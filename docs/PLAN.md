@@ -60,6 +60,90 @@ Sources are in `docs\spec\IBM3270\` (README there lists each manual and what it 
 manuals are the authority; x3270 is an oracle to run and read, never code to copy - any port is a
 clean-room rewrite in C#.
 
+### The mainframe workspace design, audited 28 November 2026
+
+Ronny's document `RetroTerm_IBM_Mainframe_Design.pdf` (14 pages, written with ChatGPT, kept
+outside the repository) was checked line by line against the source and against outside sources.
+The 3270 protocol, the 3270 core and the 3287 printer are nearly all built. Files beyond IND$FILE,
+jobs, a service layer and recognising host screens are not.
+
+**Where the document is wrong**, so nobody builds from it as written:
+- "@device is Hercules-specific" (p. 10): RFC 1646 defines `IBM-3287-1@LUNAME`; Hercules reads a hex
+  device number after the @. TK5's printer is `IBM-3287-1@00C7`, not `@0702`; its displays are
+  00C0-00C6, not 0700.
+- Hercules has NO TN3270E (SDL-Hyperion console.c). The TN3270E printer features of p. 10 and the
+  TN3270E suite of p. 14 cannot be tested on TK5; they need z/OS or a stand-in host.
+- Stock TK5 cannot run mvsMF: TK5 has HTTPD 3.3.0, mvsMF needs 4.2.0 (4.5.1 with TK5's old RAKF).
+- The model table names model 2 without -E and 3-5 with -E; RFC 2355 allows both for every model.
+- "Native / raw custom framing over serial or TCP" (p. 4) names no standard; nothing to build until
+  someone names the framing.
+- p. 11 "no automatic keyboard input into the visible terminal" contradicts mode A, where IND$FILE
+  must type into the session.
+- p. 9 route table is right but leaves out create/delete data set, delete member, logout, console.
+
+**Faults found that need fixing whatever is decided:**
+- [ ] HOSTSEND and HOSTRECEIVE (scripts, MCP) type IND$FILE into any screen; the Host Files window refuses unless at READY. Move the READY check into the shared transfer code so both surfaces refuse the same screens; test HOSTSEND refused on an ISPF panel
+- [ ] A download that times out leaves its `.part` file behind (`ReceiveFileAsync` returns before deleting it); test it
+- [ ] Transfer progress: RetroIO raises Progress, RetroTerm never shows it
+- [ ] Upload replaces a data set or member, and HOSTRECEIVE a PC file, without asking
+- [ ] During a transfer the user or a script can still type into the tab; block input while the transfer owns the session, and show it
+- [ ] The TN3270 record buffer grows with no limit; set a maximum from the largest real buffer, refuse larger with a message, test it
+- [ ] When a plain TN3270 host turns BINARY or EOR off (RFC 1576 section 4), the text is only reported, not shown
+- [ ] Check that logs and traces never show input typed into a hidden (password) field; test it
+
+**Phase 2, protocol (small):**
+- [ ] Per-connection switch: plain TN3270 only, never TN3270E
+- [ ] Device/LU name setting for display and printer connections (`type@name`, RFC 1646 / Hercules)
+- [ ] Tests: unsupported options refused (DO NAWS, WILL ECHO, DO TIMING-MARK); broken TN3270E input (short header, unknown data type, subnegotiation split across reads)
+- [ ] Research: does RetroIO's telnet option code follow RFC 1143 (no endless option ping-pong)?
+
+**Phase 3, services:**
+- [ ] Capability flags per connection that decide which Host Files actions appear
+- [ ] Profile fields: host type, provider and base URL, credential reference, job filters
+- [ ] Secure credential store (Windows credential store), only once a login is ever saved
+
+**Phase 4, files (terminal path, works on stock TK5):**
+- [ ] LISTCAT / LISTDS MEMBERS reader with the `***` more-output prompt, tested on recorded TK5 screens
+- [ ] Data set tree in Host Files, with DSORG, RECFM, LRECL, BLKSIZE, volume; cached with a time stamp, refreshed only on request; picking fills the full name
+- [ ] SPACE and APPEND on upload
+- [ ] Cancel after the host has opened the file, once the DFT abort reply is known (research below)
+- [ ] Live tests: variable-length binary round trip, permission refused, data set not found
+- [ ] B23 binary oracle case (already red, kept red)
+
+**Phase 5, jobs (terminal path):**
+- [ ] Job status, return code and SYSOUT through TSO STATUS and OUTPUT, as a feature (today only inside tests)
+- [ ] Cancel and purge with confirmation
+
+**Phase 6, printing:**
+- [ ] Mark a job cut short by a disconnect or the quiet time as incomplete in its file
+- [ ] Print preview
+- [ ] Tests: printer reconnect; two printer sessions at once
+
+**Phase 7, automation:**
+- [ ] Host screen recogniser with named states (logon, password, READY, running, more output, ISPF, RPF, RFE, console, transfer, unknown), tested on recorded screens
+- [ ] Unknown state stops script and MCP host commands with a plain message
+- [ ] Opt-in hidden management session with a second user ID that never touches the visible one
+
+**Research (no machine needed unless said):**
+- [ ] TK5 (machine): how LISTCAT/LISTDS page their output; what TK5 says to a second logon of the same user; the TRANS messages for permission refused and data set not found
+- [ ] Which DFT reply aborts a transfer the host has opened (IND-FILE-TRANSFER.md 3.11, 3.13, against a TK5 trace)
+- [ ] TK5 (machine): does HTTPD start at boot; what its JES2 spool CGI (`jesdd.html`) returns; whether the bundled FTPD is installed and what it can do
+- [ ] Variable-length binary and load modules (RECFM=U) over IND$FILE on TK5
+- [ ] Whether Avalonia's save picker asks before overwriting, on Windows and Linux
+- [ ] The largest real 3270 record size, for the limit above
+- [ ] IBM's full SCS printer manual (still not held)
+
+**Ronny's decisions, 28 November 2026:**
+- Terminal path first (TSO screens: LISTCAT, LISTDS, STATUS, OUTPUT), on stock TK5. Then mvsMF as a
+  second route, tested against the `ghcr.io/mvslovers/tk5` Docker container (Docker Desktop is on
+  this PC). His TK5 is not changed.
+- [ ] mvsMF on the connection: a checkbox in the connection setup with the mvsMF address (and login reference), plus auto-discovery (try `/zosmf/info` on the host's usual ports, bounded, never a port scan)
+- [ ] Measure the container before building: which HTTPD and mvsMF versions it really runs, which routes answer, the login, and whether it accepts a wrong password (HTTPD older than 4.5.1 with RAKF older than 2.0.0 does)
+- FTP: not now.
+- TN3270E printer features: accepted as tested against fake hosts only, marked "never run against a
+  real host". TK5's printer is plain TN3270 at 00C7, driven by JRP; against it the quiet-time job
+  split, partial jobs and every output form work.
+
 ### Ronny's review of the keyboards and symbols against IBM's pictures, 28 November 2026
 
 Compared beside GA27-2890-4 page 3-5 (Figure 3-2) and the 3270 Plus photos in `docs\spec\IBM3270\Keyboard\`.
