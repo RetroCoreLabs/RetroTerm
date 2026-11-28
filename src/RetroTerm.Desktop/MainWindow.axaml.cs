@@ -2101,6 +2101,7 @@ public partial class MainWindow : Window
 
  Terminal Emulation:  TDV2200, TDV2215, TDV1200, VT52, VT100, VT102, VT220, VT240,
                       VT320, VT340, VT420, xterm, xterm-256color, Tektronix 4014
+                      IBM 3278 models 2, 3, 4 and 5, IBM 3287 printer (TN3270E)
  Protocols:           Telnet, SSH, serial, ND-100 gateway
  Graphics:            Sixel, ReGIS, Tektronix vectors, TDV2200 graphics planes
  Features:            Virtual TDV keyboard, scripts, an MCP server for an LLM,

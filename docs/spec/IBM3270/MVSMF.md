@@ -25,7 +25,15 @@ Anything not measured is marked so.
 - Ports inside: 2121 FTP, 3270 terminals, 3505 card reader, 8080 HTTPD/mvsMF, 8888 Hercules web
   console. When the developer's own TK5 holds 3270, map the container elsewhere and bind to
   127.0.0.1 only, e.g. 13270, 18080, 12121, 18888.
-- `/zosmf/info` answered 14.9 s after `docker run` (polled every half second).
+- `/zosmf/info` answered 14.9 s after `docker run` (polled every half second); 11.8 s on a second
+  start, 28 November 2026.
+- RetroIO's live tests (`RetroIO.Protocols.Zosmf`, category `MvsMf`) run the container as
+  `retroio-mvsmf-test` with exactly three ports, all on 127.0.0.1: **28080** for 8080 (mvsMF),
+  **22121** for 2121 (FTP) and **23270** for 3270 (terminals; never host 3270, which is the
+  developer's own TK5). The tests check that all three are free before `docker run` and fail
+  naming the port if one is taken.
+- The container's 3270 port starts telnet negotiation with `FF FD 18` (IAC DO TERMINAL-TYPE),
+  measured on 23270 without logging in.
 - Users from the README: HERC01 and HERC02 (group ADMIN), HERC03 and HERC04 (group USER), IBMUSER.
   Passwords are TK5's published defaults; they are never written into this repository.
 - The minimal configuration does not start TCAM, MF1, JRP or SNASOL; JRP is the TK5 program that
@@ -63,7 +71,54 @@ Anything not measured is marked so.
   EBCDIC, fixed records with no line ends (2480 bytes), `application/octet-stream`. No ETag header.
 - Errors: missing data set 404 `{"rc":8,"category":6,"reason":4,"message":"Dataset not found"}`;
   missing member 404, reason 5, "PDS member not found".
-- Not measured: writing (PUT, POST create, DELETE), the Unix-file routes.
+- Paging: `start=NAME` (data sets and members) begins AT that name; the start name is the first
+  row of the next page. A client paging by the last name must drop that row, and a page size of 1
+  never moves on.
+- Not measured: the Unix-file routes.
+
+## Measured: writing (28 November 2026, mvsMF 1.3.0)
+
+- Every answer to a request sent with Basic auth set the same `LtpaToken2`, different from the one
+  `POST /zosmf/services/authenticate` handed out a moment before (mvsMF's docs: the Basic token is
+  "the credential every Basic request resolves to", the login token is a session of its own).
+- **Create** `POST /zosmf/restfiles/ds/{name}`, `Content-Type: application/json`,
+  `{"dsorg":"PO","recfm":"FB","lrecl":80,"blksize":3120,"primary":5,"secondary":1,"dirblk":5,"alcunit":"TRK"}`:
+  **201 Created**, empty chunked body, `Connection: close`. A PS with `lrecl` 20, `blksize` 200: 201.
+  The same name again: **500** `{"rc":900,"category":8,"reason":7,"message":"Dynamic allocation Error"}`
+  (not 409).
+- **Write member** `PUT .../ds/{name}({member})`, `text/plain`: **204**, `Connection: close`; the
+  member did not exist and was created. `LINE ONE\nLINE TWO   \n` read back as text
+  `LINE ONE\nLINE TWO\n` and as binary 160 bytes (two 80-byte EBCDIC records, blank-filled).
+- **Write sequential, text**: `ABC\r\nDEF` (no final line end) read back `ABC\nDEF\n`: CRLF and a
+  missing last line end both work.
+- **Write sequential, binary** (`X-IBM-Data-Type: binary`, `application/octet-stream`): 45 bytes to
+  a data set of 20-byte records read back as **60 bytes, the last record filled with X'00'**, not
+  blanks. Read as text the same data came back with one LF per record and trailing blanks removed.
+- A sequential write to a PDS: **400**
+  `{"rc":8,"category":6,"reason":1,"message":"Dataset is a partitioned dataset (PDS). Use /ds/{dataset-name}({member-name}) to access members"}`.
+  A write to a data set that does not exist: 404 reason 4 "Dataset not found".
+- **Delete member**: 204 (`Connection: keep-alive`); again: 404 reason 5 "PDS member not found".
+  **Delete data set**: 204; again: 404 reason 4 "Dataset not found".
+
+## Measured: cancel, purge and logout (28 November 2026, mvsMF 1.3.0)
+
+- A job with `TYPRUN=HOLD` submitted: 200, `"status":"ACTIVE","retcode":null`, and it stays so.
+- **Cancel does not exist on 1.3.0.** `PUT .../jobs/{name}/{id}` with `{"request":"cancel","version":"2.0"}`
+  answers **404** `{"rc":4,"category":6,"reason":7,"message":"Not Found"}`, for a held job, for a job
+  on OUTPUT and for `{"request":"CANCEL"}` alike. mvsMF's CHANGELOG says cancel arrived in 1.4.0
+  (#417: "It answered 404 before, because the route did not exist").
+- **Purge** `DELETE .../jobs/{name}/{id}` of the held job: **200**
+  `{"jobid":"JOB00043","message":"Request was successful.","original-jobid":"JOB00043","jobname":"RIOHOLD","owner":"HERC01","status":0}`;
+  afterwards status and a second purge are 404 reason 2. Purge is the only way to remove a held job
+  over REST on this version.
+- A job with `MSGCLASS=A` was gone from the spool as soon as it ended (404 on status): the minimal
+  TK5 prints class A. `MSGCLASS=X` keeps the output; its files list gave JESJCLIN, JESMSGLG,
+  JESJCL, JESYSMSG with `"byte-count":null`, a number `id` and `lrecl`, `"procstep":null`.
+- **Logout** with a login token: 204 and
+  `Set-Cookie: LtpaToken2=deleted; Path=/; HttpOnly; SameSite=Strict; expires=Thu, 01 Jan 1970 00:00:00 GMT`;
+  the token is then 401. A logout with no valid token: 401 with `WWW-Authenticate: Basic`, empty body.
+- Not every TK5 user has the same password: HERC03 and HERC04 have a different default from HERC01
+  and HERC02 (TK5's README lists them).
 
 ## Measured: jobs
 

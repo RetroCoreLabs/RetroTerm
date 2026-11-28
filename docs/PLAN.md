@@ -152,20 +152,7 @@ jobs, a service layer and recognising host screens are not.
 Compared beside GA27-2890-4 page 3-5 (Figure 3-2) and the 3270 Plus photos in `docs\spec\IBM3270\Keyboard\`.
 From now on every picture question goes to him WITH IBM's own figure beside ours, never alone.
 
-- [ ] 3278 typewriter: "Print" and "Click" (lower left) are not on the original keys; some symbols there are missing - draw what Figure 3-2 shows
-- [ ] 3278: INS and DEL on the right carry symbols in Figure 3-2, not (only) words - draw them
-- [ ] 3278: New Line key covers two rows; left Shift narrower to make room
-- [ ] 3278: the key above New Line shows an arrow to a bar with a small square (Figure 3-2); find out why ours shows an Enter-style arrow and "Home", and fix it
-- [ ] 3278: Lock key shows a padlock symbol in the figure (text only if a real keyboard used text)
-- [ ] 3278: also offer the Data Entry keyboard (Figure 3-3) and the Data Entry Keypunch layout (Figure 3-4) - Ronny: "histocial fun to have, yes"
-- [ ] 3270 Plus: first column key widths wrong - 1, Q, A, Z must sit on a line slanting slightly right going down, as on the photo
-- [ ] 3270 Plus colours: no blue keys on the real one; PF keys blue is acceptable, but Enter at the bottom must not be blue; far-right top-row keys are dark brown, should be the colour the photo shows (same as the number keys)
-- [ ] 3270 Plus: LEDs in Num Lock, Scroll Lock and the left Caps Lock (padlock symbol)
-- [ ] 3270 Plus: INS key above Up arrow shows a triangle symbol, not "INS"
-- [ ] 3270 Plus: key right of P carries ! and cent plus { and [; check the ) and { key against the photo (photo may say } ) and ( ])
-- [ ] 3270 Plus: PA3 same colour as the Del key below it; Del carries a symbol on the real keyboard - draw it
-- [ ] System Operator symbol on line 25: bolder lines, same white as the other line-25 symbols, still one cell high (Ronny chose this)
-- [ ] APL characters: draw all 50 ourselves at the font's size; show them sorted into "non-APL" and "APL mode" beside IBM's Figure 4-10 (GA27-2890-4 pages 4-11, 4-12) as the reference
+- [ ] Ronny to look at the comparison page of 28 November 2026 (3278 Typewriter, Data Entry and Keypunch keyboards; KB 3270 Plus slant, colours, symbols and lamps; System Operator symbol; the 50 APL characters RetroTerm now draws) and approve or name what is wrong
 - [ ] After each fix is approved beside IBM's picture: save our picture as the reference image and add a test that fails when a later change makes it look different
 - [ ] Jump partition / scroll keys: Ctrl+Tab, Page Up, Page Down where free on a 3270 tab, documented; the key description window must follow the tab's terminal type (VT100, 3270, TDV and others), with each terminal's own Alt+key mappings
 - [ ] VT 8-bit controls: send the single byte 9B as a real VT420 did, not the UTF-8 pair C2 9B
@@ -220,9 +207,7 @@ From now on every picture question goes to him WITH IBM's own figure beside ours
 - [ ] RetroTerm, 3270 keys for jump partition and scroll up/down: none. GA27-2890-4 (3278 operator guide) names no such keys - its index has no Jump, Scroll or Partition entry (checked 28 November 2026); the 3278 has no partitions. `Display3270.JumpPartition()`, `ScrollUp()`, `ScrollDown()` exist in RetroIO but no SENDKEY name or key binding reaches them. Needs a manual for a partition-capable display (3290, 3270 PC) that names the keys
 - [ ] RetroTerm, 3270 programmed symbols: set `Display3270.CellWidth`/`CellHeight` and `DotDistanceX`/`DotDistanceY` to what the renderer really draws (today RetroIO's 9 x 16 and x3270's canned 3279-2 distances, which RetroIO names as assumptions); and the plane form of a set is taken from `Display3270.Color` (always true here) because RetroIO's `ProgrammedSymbolSet` does not say which form it was loaded in - a RetroIO property for it would remove that link
 - [ ] RetroTerm, 3270 PS selection keys and per-dot field colour on a single-plane set: RetroIO has no PS keys yet (section 15); single-plane sets draw in the cell colour, never exercised because the colour screen is always on
-- [ ] APL / graphic-escape characters (code page 310). Measured on Windows 24 November 2026 (EBCDIC.md "What RetroTerm draws for code page 310"): the 3270 draws with Consolas, not Lucida Console; Consolas has 86 of the 136 characters (every box piece and block), the other 50 APL symbols are filled in from Segoe UI Symbol at that font's own size. What is left:
-  - [ ] Which font fills the 50 in on Linux and macOS (not measured; no Segoe UI Symbol there)
-  - [ ] The 50 Segoe UI Symbol glyphs sit at a different size and weight than the Consolas letters beside them - look at `ibm3270-cp310-table.png` with Ronny and decide whether that is good enough or needs our own font (see the "own font" item below)
+- [ ] APL / graphic-escape characters (code page 310). Measured on Windows 24 November 2026 (EBCDIC.md "What RetroTerm draws for code page 310"): the 3270 draws with Consolas, not Lucida Console; Consolas has 86 of the 136 characters (every box piece and block), the other 50 APL symbols were filled in from Segoe UI Symbol; since 28 November 2026 RetroTerm draws those 50 itself at the font's size (`RetroTerm.Core\Fonts\AplGlyphs.cs`), on every system. What is left:
   - [ ] X'81' and X'82', the double bars, are drawn as blanks (BUGS.md B24)
 - [ ] Field outlining (X'C2', p. 4-19, 4-20) is kept by RetroIO and the Field Outlining query reply (p. 6-49) is sent (24 November 2026; VPOS and HPOS come from `OutlineVerticalPosition` / `OutlineHorizontalPosition`, defaults 0 and 15); RetroTerm still has to draw the lines and set those two to where it draws them
 - [ ] Virtual keyboard: 3270 layout with ALT key combinations for keys a PC keyboard lacks, the same way the TDV one works

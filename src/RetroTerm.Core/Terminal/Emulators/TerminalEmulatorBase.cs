@@ -2239,6 +2239,17 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator
     public const byte SystemOperatorSymbolCharacterSet = 5;
 
     /// <summary>
+    /// The character-set number that means "draw this cell with RetroTerm's own APL drawing, not
+    /// the font glyph" (<see cref="RetroTerm.Core.Fonts.AplGlyphs"/>).
+    /// </summary>
+    /// <remarks>
+    /// For the 50 code page 310 characters the 3270 screen font does not have (Ronny,
+    /// 28 November 2026). The cell keeps the Unicode character, so a copy to the clipboard is
+    /// unchanged. 7 continues the run after <see cref="RetroTerm.Core.Fonts.DotSymbolStore.CharacterSet"/> (6).
+    /// </remarks>
+    public const byte AplGlyphCharacterSet = 7;
+
+    /// <summary>
     /// Which G set a single shift has armed for the next character: 2 for SS2, 3 for SS3, 0 for
     /// none.
     /// </summary>

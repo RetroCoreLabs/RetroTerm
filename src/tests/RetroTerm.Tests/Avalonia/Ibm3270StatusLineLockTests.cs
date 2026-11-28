@@ -5,6 +5,7 @@
 // RetroTerm — Connecting today's machines to yesterday's systems
 //
 
+using System;
 using System.Text;
 
 using Avalonia.Headless.XUnit;
@@ -87,6 +88,34 @@ namespace RetroTerm.Tests.Avalonia
 
             using RenderedScreenshot shot = RenderedScreenshot.Capture(emulator, "ibm3270-line25-system-operator");
             Assert.True(shot.CellHasInk(24, StatusLine3270.BoxColumn), "no ink at line 25 column 2: " + shot.SavedPath);
+
+            // Ronny, 28 November 2026: the same white as the other line-25 symbols. Every lit
+            // pixel of the symbol is full white - no grey edges from half-pixel or slanted lines.
+            int x0 = (int)Math.Ceiling(StatusLine3270.BoxColumn * shot.CellWidth);
+            int x1 = (int)Math.Floor((StatusLine3270.BoxColumn + 1) * shot.CellWidth);
+            int y0 = (int)Math.Ceiling(24 * shot.CellHeight);
+            int y1 = (int)Math.Floor(25 * shot.CellHeight);
+            int grey = 0;
+            int white = 0;
+            for (int y = y0; y < y1; y++)
+            {
+                for (int x = x0; x < x1; x++)
+                {
+                    var p = shot.PixelAt(x, y);
+                    int level = Math.Min(p.Red, Math.Min(p.Green, p.Blue));
+                    if (level >= 240)
+                    {
+                        white++;
+                    }
+                    else if (level > 40)
+                    {
+                        grey++;
+                    }
+                }
+            }
+
+            Assert.True(white > 0, "the System Operator symbol has no white pixels: " + shot.SavedPath);
+            Assert.True(grey == 0, grey + " grey pixels in the System Operator symbol, not the full white: " + shot.SavedPath);
 
             // 3270 data takes the screen back: My Job, the reverse-video box, again.
             emulator.ProcessData(new byte[] { Command3270.Write, 0x02 });

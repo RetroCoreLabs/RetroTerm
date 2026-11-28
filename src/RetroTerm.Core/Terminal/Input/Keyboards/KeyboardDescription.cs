@@ -64,6 +64,147 @@ namespace RetroTerm.Core.Terminal.Input.Keyboards
         /// Shift until pressed again (the 3278 Lock key).
         /// </summary>
         Lock,
+
+        /// <summary>
+        /// Num Lock: on, the number pad types its digits; off, it presses the cursor function
+        /// printed under the digit (KB 3270 Plus).
+        /// </summary>
+        NumLock,
+
+        /// <summary>
+        /// Scroll Lock: a lock with a lamp and no 3270 meaning known here (KB 3270 Plus).
+        /// </summary>
+        ScrollLock,
+    }
+
+    /// <summary>
+    /// A picture printed on a key instead of (or beside) a word. Drawn by the keyboard control as
+    /// lines, because no font has most of them.
+    /// </summary>
+    public enum KeySymbol
+    {
+        /// <summary>
+        /// No picture.
+        /// </summary>
+        None,
+
+        /// <summary>
+        /// The 3278 Print key: two small boxes joined by a line (GA27-2890-4 p. 3-37).
+        /// </summary>
+        Print,
+
+        /// <summary>
+        /// The 3278 Click key: a box with a triangle in it (GA27-2890-4 p. 3-39).
+        /// </summary>
+        Click,
+
+        /// <summary>
+        /// A padlock: the 3278 Lock key (p. 3-8) and the KB 3270 Plus Caps Lock.
+        /// </summary>
+        Padlock,
+
+        /// <summary>
+        /// An outlined arrow pointing up: Shift.
+        /// </summary>
+        Shift,
+
+        /// <summary>
+        /// An arrow to a bar on the right: Tab.
+        /// </summary>
+        Tab,
+
+        /// <summary>
+        /// An arrow to a bar on the left: Back Tab (GA27-2890-4 p. 3-29).
+        /// </summary>
+        BackTab,
+
+        /// <summary>
+        /// A line down, then an arrow to the left: New Line.
+        /// </summary>
+        NewLine,
+
+        /// <summary>
+        /// A small rounded square with a mark in its corner: Home (GA27-2890-4 p. 3-30).
+        /// </summary>
+        Home,
+
+        /// <summary>
+        /// The 3278 Insert Mode key: a caret over a solid dot (Figure 3-2).
+        /// </summary>
+        Insert,
+
+        /// <summary>
+        /// The 3278 Delete key: a solid dot struck through (Figure 3-2).
+        /// </summary>
+        Delete,
+
+        /// <summary>
+        /// The KB 3270 Plus Ins key: a small a under a caret like a triangle (Ronny's photo).
+        /// </summary>
+        InsertA,
+
+        /// <summary>
+        /// The KB 3270 Plus Del key: a small a struck through (Ronny's photo).
+        /// </summary>
+        DeleteA,
+
+        /// <summary>
+        /// An outlined arrow pointing down: the 3278 Data Entry Numeric Shift key (GA27-2890-4
+        /// p. 3-18).
+        /// </summary>
+        NumericShift,
+    }
+
+    /// <summary>
+    /// The colour of a key cap when it is not the one its <see cref="KeyRole"/> gives.
+    /// </summary>
+    public enum KeyFace
+    {
+        /// <summary>
+        /// The colour of the key's role.
+        /// </summary>
+        ByRole,
+
+        /// <summary>
+        /// The off-white of the typing keys on the KB 3270 Plus (Ronny's photo).
+        /// </summary>
+        White,
+
+        /// <summary>
+        /// The light grey of the function keys on the KB 3270 Plus (Ronny's photo).
+        /// </summary>
+        Grey,
+
+        /// <summary>
+        /// Blue: kept for the PF keys (Ronny, 28 November 2026: "PF keys blue is acceptable").
+        /// </summary>
+        Blue,
+    }
+
+    /// <summary>
+    /// A lamp in a key cap, and which lock it shows.
+    /// </summary>
+    public enum KeyIndicator
+    {
+        /// <summary>
+        /// No lamp.
+        /// </summary>
+        None,
+
+        /// <summary>
+        /// Lit while Caps Lock (the shift lock) is on.
+        /// </summary>
+        CapsLock,
+
+        /// <summary>
+        /// Lit while Num Lock is on.
+        /// </summary>
+        NumLock,
+
+        /// <summary>
+        /// Lit while Scroll Lock is on.
+        /// </summary>
+        ScrollLock,
     }
 
     /// <summary>
@@ -141,6 +282,69 @@ namespace RetroTerm.Core.Terminal.Input.Keyboards
         public KeyRole Role { get; set; } = KeyRole.Character;
 
         /// <summary>
+        /// The cap colour, when the keyboard's own colours are not the role colours.
+        /// </summary>
+        public KeyFace Face { get; set; } = KeyFace.ByRole;
+
+        /// <summary>
+        /// A picture drawn in place of the main legend. <see cref="Legend"/> still names the key.
+        /// </summary>
+        public KeySymbol Symbol { get; set; } = KeySymbol.None;
+
+        /// <summary>
+        /// A picture drawn where the top legend goes (the padlock above "Caps Lock").
+        /// </summary>
+        public KeySymbol TopSymbol { get; set; } = KeySymbol.None;
+
+        /// <summary>
+        /// A picture drawn on the key front, in place of a front legend (the 3278 Home square).
+        /// </summary>
+        public KeySymbol FrontSymbol { get; set; } = KeySymbol.None;
+
+        /// <summary>
+        /// A second shifted character printed at the top RIGHT of the cap (the KB 3270 Plus
+        /// bracket keys carry four characters).
+        /// </summary>
+        public string? TopRightLegend { get; set; }
+
+        /// <summary>
+        /// A second plain character printed at the bottom RIGHT of the cap.
+        /// </summary>
+        public string? RightLegend { get; set; }
+
+        /// <summary>
+        /// The lamp in this cap, if any.
+        /// </summary>
+        public KeyIndicator Indicator { get; set; } = KeyIndicator.None;
+
+        /// <summary>
+        /// Where the lamp sits, as a fraction of the cap's width from its left edge.
+        /// </summary>
+        public double IndicatorX { get; set; } = 0.85;
+
+        /// <summary>
+        /// Where the lamp sits, as a fraction of the cap's height from its top edge.
+        /// </summary>
+        public double IndicatorY { get; set; } = 0.18;
+
+        /// <summary>
+        /// How far the key's FIRST row reaches further left than the rest, in key units: the
+        /// KB 3270 Plus Enter (Return) key is an upside-down L. 0 for an ordinary key.
+        /// </summary>
+        public double TopRowExtendsLeft { get; set; }
+
+        /// <summary>
+        /// A number pad key: with Num Lock off it presses <see cref="NumLockOffPress"/>, or does
+        /// nothing when that is null (a PC function such as PgUp that a 3270 has no key for).
+        /// </summary>
+        public bool IsPadKey { get; set; }
+
+        /// <summary>
+        /// The key name pressed by a pad key while Num Lock is off.
+        /// </summary>
+        public string? NumLockOffPress { get; set; }
+
+        /// <summary>
         /// The modifier this key latches, or None.
         /// </summary>
         public KeyLatch Latch { get; set; } = KeyLatch.None;
@@ -190,8 +394,40 @@ namespace RetroTerm.Core.Terminal.Input.Keyboards
         /// </returns>
         public bool ResolvePress(bool shift, bool alt, out string? keyName, out string? text)
         {
+            return ResolvePress(shift, alt, numLockOff: false, out keyName, out text);
+        }
+
+        /// <summary>
+        /// Works out what one on-screen press does, with the Num Lock state.
+        /// </summary>
+        /// <param name="shift">
+        /// Shift (or Lock) is latched.
+        /// </param>
+        /// <param name="alt">
+        /// Alt is latched.
+        /// </param>
+        /// <param name="numLockOff">
+        /// Num Lock is off, so a pad key presses its cursor function.
+        /// </param>
+        /// <param name="keyName">
+        /// The key name to press, or null.
+        /// </param>
+        /// <param name="text">
+        /// The text to type, or null.
+        /// </param>
+        /// <returns>
+        /// False when the press does nothing.
+        /// </returns>
+        public bool ResolvePress(bool shift, bool alt, bool numLockOff, out string? keyName, out string? text)
+        {
             keyName = null;
             text = null;
+
+            if (numLockOff && IsPadKey)
+            {
+                keyName = NumLockOffPress;
+                return keyName != null;
+            }
 
             if (alt)
             {

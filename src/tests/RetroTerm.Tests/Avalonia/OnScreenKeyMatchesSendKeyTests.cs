@@ -70,13 +70,15 @@ namespace RetroTerm.Tests.Avalonia
         [AvaloniaTheory]
         [InlineData("IBM3278")]
         [InlineData("KB3270PLUS")]
+        [InlineData("IBM3278DE")]
+        [InlineData("IBM3278DEKP")]
         public async Task EveryKeyDoesWhatSendKeyDoes(string id)
         {
             var window = new VirtualKeyboardWindow();
             var keyboards = new Ibm3270Emulator().OnScreenKeyboards;
             window.ShowKeyboardsFor(keyboards);
             var view = window.FindControl<DescribedKeyboardView>("DescribedKeyboard")!;
-            view.Description = id == "IBM3278" ? Ibm3270Keyboards.Ibm3278 : Ibm3270Keyboards.Kb3270Plus;
+            view.Description = Ibm3270Keyboards.Find(id)!;
             var description = view.Description;
 
             KeyCap? shiftCap = null;

@@ -1742,6 +1742,14 @@ namespace RetroTerm.Ibm3270
                 c = ' ';
             }
 
+            // The 50 code page 310 characters the screen font lacks are drawn by RetroTerm itself,
+            // at the font's own size (RetroTerm.Core.Fonts.AplGlyphs; Ronny, 28 November 2026).
+            // Before that Windows filled them in from Segoe UI Symbol at its own size.
+            if (alternate && RetroTerm.Core.Fonts.AplGlyphs.Has(c))
+            {
+                return new TerminalCell(c, flags, foreground, NeutralBlack, TerminalEmulatorBase.AplGlyphCharacterSet);
+            }
+
             // Code page 310's only capital letters are its underscored ones, X'41'-X'69' ("A Line
             // Below Capital/A Underscore (APL)" in IBM's registry CP00310.txt; GA27-2837-9 fig.
             // 10-41 draws each with the line under it). The table gives the plain letter, as x3270

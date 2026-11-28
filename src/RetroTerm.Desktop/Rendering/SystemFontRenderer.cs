@@ -73,7 +73,46 @@ public class SystemFontRenderer : IFontRenderer
 
         _charWidth = testText.Width;
         _charHeight = testText.Height;
+
+        // Where this font's capital letters sit in the cell: the top of an H and its foot (the
+        // baseline). RetroTerm's own APL drawings are scaled to these, so they are the size of the
+        // letters beside them (RetroTerm.Core.Fonts.AplGlyphs).
+        var capital = new FormattedText(
+            "H",
+            System.Globalization.CultureInfo.InvariantCulture,
+            FlowDirection.LeftToRight,
+            _typeface,
+            _fontSize,
+            Brushes.White);
+        Geometry? outline = capital.BuildGeometry(new Point(0, 0));
+        if (outline != null && outline.Bounds.Height > 0)
+        {
+            _capitalTop = outline.Bounds.Top;
+            _baseline = outline.Bounds.Bottom;
+        }
+        else
+        {
+            // No outline to measure (a font that gives none): the usual proportions of a
+            // monospaced font, stated as such rather than measured.
+            _capitalTop = _charHeight * 0.25;
+            _baseline = _charHeight * 0.78;
+        }
     }
+
+    /// <summary>
+    /// The top of a capital letter, from the cell top, in pixels.
+    /// </summary>
+    private readonly double _capitalTop;
+
+    /// <summary>
+    /// The baseline, from the cell top, in pixels.
+    /// </summary>
+    private readonly double _baseline;
+
+    /// <summary>
+    /// The finished outlines of RetroTerm's own APL drawings, at the cell origin.
+    /// </summary>
+    private readonly Dictionary<char, Geometry> _aplCache = new Dictionary<char, Geometry>();
 
     /// <summary>
     /// The character shapes a host downloaded, when this terminal has any.
@@ -127,9 +166,20 @@ public class SystemFontRenderer : IFontRenderer
         }
         else if (cell.CharacterSet == SystemOperatorSymbolCharacterSet)
         {
-            // The 3270 System Operator symbol on line 25: no font has it either.
+            // The 3270 System Operator symbol on line 25: no font has it either. Drawn with edge
+            // smoothing off: the cell can sit on a fractional device pixel (the screen's own
+            // transform), and smoothed edges there came out grey instead of the white Ronny
+            // asked for (28 November 2026, measured in the rendered line 25).
             geometry = null;
-            DrawSystemOperatorSymbol(drawingContext, x, y, brush);
+            using (drawingContext.PushRenderOptions(new RenderOptions { EdgeMode = EdgeMode.Aliased }))
+            {
+                DrawSystemOperatorSymbol(drawingContext, x, y, brush);
+            }
+        }
+        else if (cell.CharacterSet == AplGlyphCharacterSet)
+        {
+            // One of the 50 code page 310 characters the font lacks: RetroTerm's own drawing.
+            geometry = GetAplGlyph((char)cell.Codepoint);
         }
         else
         {
@@ -323,6 +373,135 @@ public class SystemFontRenderer : IFontRenderer
         RetroTerm.Core.Terminal.Emulators.TerminalEmulatorBase.SystemOperatorSymbolCharacterSet;
 
     /// <summary>
+    /// The character-set number that marks a cell as one of RetroTerm's own APL drawings.
+    /// </summary>
+    private const byte AplGlyphCharacterSet =
+        RetroTerm.Core.Terminal.Emulators.TerminalEmulatorBase.AplGlyphCharacterSet;
+
+    /// <summary>
+    /// The line width of RetroTerm's own APL drawings: about the stem of the screen font's
+    /// letters, so a drawn character has the same weight as a font one beside it.
+    /// </summary>
+    internal double AplLineWidth => Math.Max(1.0, _charWidth * 0.15);
+
+    /// <summary>
+    /// Builds (once) the outline of one of RetroTerm's own APL drawings, scaled to this font.
+    /// </summary>
+    /// <remarks>
+    /// Letter units map to pixels this way: x 0 to 1 is the cell width less 12% each side; y 0 is
+    /// the top of a capital H, y 1 the baseline. The strokes are widened into filled outlines, so
+    /// the drawing goes through the same DrawGeometry call as every font glyph.
+    /// </remarks>
+    /// <param name="c">
+    /// The character.
+    /// </param>
+    /// <returns>
+    /// The outline at the cell origin, or null when the character is not one of the 50.
+    /// </returns>
+    internal Geometry? GetAplGlyph(char c)
+    {
+        if (_aplCache.TryGetValue(c, out Geometry? cached))
+        {
+            return cached;
+        }
+
+        ReadOnlySpan<RetroTerm.Core.Fonts.AplStroke> strokes = RetroTerm.Core.Fonts.AplGlyphs.StrokesOf(c);
+        if (strokes.Length == 0)
+        {
+            return null;
+        }
+
+        double left = _charWidth * 0.12;
+        double width = _charWidth * 0.76;
+        double top = _capitalTop;
+        double height = _baseline - _capitalTop;
+        double line = AplLineWidth;
+        var roundPen = new Pen(Brushes.White, line, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+        var flatPen = new Pen(Brushes.White, line, lineCap: PenLineCap.Flat);
+        var group = new GeometryGroup { FillRule = FillRule.NonZero };
+
+        for (int i = 0; i < strokes.Length; i++)
+        {
+            RetroTerm.Core.Fonts.AplStroke s = strokes[i];
+            Geometry? shape = null;
+            IPen pen = roundPen;
+            switch (s.Kind)
+            {
+                case RetroTerm.Core.Fonts.AplStrokeKind.Line:
+                    shape = new LineGeometry(
+                        new Point(left + (s.X1 * width), top + (s.Y1 * height)),
+                        new Point(left + (s.X2 * width), top + (s.Y2 * height)));
+                    break;
+                case RetroTerm.Core.Fonts.AplStrokeKind.Box:
+                    shape = new RectangleGeometry(new Rect(left + (s.X1 * width), top + (s.Y1 * height), s.X2 * width, s.Y2 * height));
+                    break;
+                case RetroTerm.Core.Fonts.AplStrokeKind.Ellipse:
+                    shape = new EllipseGeometry(new Rect(
+                        left + ((s.X1 - s.X2) * width), top + ((s.Y1 - s.Y2) * height), 2 * s.X2 * width, 2 * s.Y2 * height));
+                    break;
+                case RetroTerm.Core.Fonts.AplStrokeKind.Arc:
+                    shape = ArcGeometry(left + (s.X1 * width), top + (s.Y1 * height), s.X2 * width, s.Y2 * height, s.Start, s.End);
+                    break;
+                case RetroTerm.Core.Fonts.AplStrokeKind.Dot:
+                    // A filled dot, already a solid shape: added as it is, not widened.
+                    double r = line * 0.9;
+                    group.Children.Add(new EllipseGeometry(new Rect(left + (s.X1 * width) - r, top + (s.Y1 * height) - r, 2 * r, 2 * r)));
+                    continue;
+                case RetroTerm.Core.Fonts.AplStrokeKind.CellEdgeLine:
+                    // On the cell edge itself, inset by half the line so the whole line is inside
+                    // the cell, as DrawEdgeBars keeps the double bars inside it.
+                    double half = line / 2;
+                    shape = new LineGeometry(
+                        new Point(Math.Clamp(s.X1 * _charWidth, half, _charWidth - half), s.Y1 * _charHeight),
+                        new Point(Math.Clamp(s.X2 * _charWidth, half, _charWidth - half), s.Y2 * _charHeight));
+                    pen = flatPen;
+                    break;
+            }
+
+            if (shape != null)
+            {
+                Geometry? widened = shape.GetWidenedGeometry(pen);
+                if (widened != null)
+                {
+                    group.Children.Add(widened);
+                }
+            }
+        }
+
+        _aplCache[c] = group;
+        return group;
+    }
+
+    // Part of an ellipse as a path of short lines, from `start` to `end` degrees (0 right, 90
+    // bottom, y down). Short lines rather than an ArcSegment so the direction and the end points
+    // are exactly what the table says, whatever the sweep.
+    private static Geometry ArcGeometry(double cx, double cy, double rx, double ry, double start, double end)
+    {
+        var path = new StreamGeometry();
+        using (StreamGeometryContext context = path.Open())
+        {
+            const int Steps = 24;
+            for (int i = 0; i <= Steps; i++)
+            {
+                double angle = (start + ((end - start) * i / Steps)) * Math.PI / 180.0;
+                var point = new Point(cx + (rx * Math.Cos(angle)), cy + (ry * Math.Sin(angle)));
+                if (i == 0)
+                {
+                    context.BeginFigure(point, false);
+                }
+                else
+                {
+                    context.LineTo(point);
+                }
+            }
+
+            context.EndFigure(false);
+        }
+
+        return path;
+    }
+
+    /// <summary>
     /// Draws the 3270 System Operator symbol: an outlined box holding a stick figure, a small
     /// square head at the top, a crossbar for the arms, a body down the middle and two legs to
     /// the bottom corners.
@@ -330,8 +509,8 @@ public class SystemFontRenderer : IFontRenderer
     /// <remarks>
     /// The shape is the one GA23-0061-2 Appendix B p. B-2 prints (the page image, zoomed, 24
     /// November 2026). The proportions are read off that small print, not from a stated
-    /// measure; the manual gives none. One-pixel lines snapped to whole pixels, as
-    /// <see cref="DrawEdgeBars"/> does.
+    /// measure; the manual gives none. Snapped to whole pixels as <see cref="DrawEdgeBars"/>
+    /// does, with bars thicker than the one-pixel lines used until 28 November 2026.
     /// </remarks>
     /// <param name="drawingContext">
     /// Where to draw.
@@ -347,33 +526,56 @@ public class SystemFontRenderer : IFontRenderer
     /// </param>
     private void DrawSystemOperatorSymbol(DrawingContext drawingContext, double x, double y, IBrush brush)
     {
-        double left = Math.Round(x + (_charWidth * 0.1));
-        double right = Math.Round(x + (_charWidth * 0.9));
-        double top = Math.Round(y + (_charHeight * 0.1));
-        double bottom = Math.Round(y + (_charHeight * 0.9));
+        // Ronny, 28 November 2026: bolder lines, the same white as the other line-25 symbols,
+        // still one cell high. The first drawing used one-pixel lines, a pen on half-pixel
+        // positions and anti-aliased diagonal legs, so its head and legs came out grey, not white
+        // (seen in ibm3270-line25-system-operator.png). Now every part is a filled rectangle on
+        // whole pixels, so every lit pixel is the full foreground white.
+        //
+        // How thick: the cell is about 7 x 16 pixels at the usual font size. Lines a fifth of the
+        // width thick everywhere were tried first and filled the box solid (the rendered PNG,
+        // 28 November 2026), so the thickness follows each direction: horizontal bars a tenth of
+        // the cell HEIGHT (2 pixels at 16), upright lines a seventh of the WIDTH (1 pixel at 7).
+        double h = Math.Max(1, Math.Round(_charHeight / 10));
+        double v = Math.Max(1, Math.Round(_charWidth / 7));
+        double left = Math.Round(x);
+        double right = Math.Round(x + _charWidth);
+        double top = Math.Round(y + (_charHeight * 0.06));
+        double bottom = Math.Round(y + (_charHeight * 0.94));
         double width = right - left;
         double height = bottom - top;
-        double middle = Math.Round(left + (width / 2));
+        double middle = Math.Round(left + ((width - v) / 2));
 
         // The box.
-        drawingContext.FillRectangle(brush, new Rect(left, top, width, 1));
-        drawingContext.FillRectangle(brush, new Rect(left, bottom - 1, width, 1));
-        drawingContext.FillRectangle(brush, new Rect(left, top, 1, height));
-        drawingContext.FillRectangle(brush, new Rect(right - 1, top, 1, height));
+        drawingContext.FillRectangle(brush, new Rect(left, top, width, h));
+        drawingContext.FillRectangle(brush, new Rect(left, bottom - h, width, h));
+        drawingContext.FillRectangle(brush, new Rect(left, top, v, height));
+        drawingContext.FillRectangle(brush, new Rect(right - v, top, v, height));
 
-        // The head: a small square under the top edge.
-        double headSize = Math.Max(2, Math.Round(width * 0.3));
-        double headTop = Math.Round(top + (height * 0.12));
-        var pen = new Pen(brush, 1);
-        drawingContext.DrawRectangle(null, pen, new Rect(middle - (headSize / 2) + 0.5, headTop + 0.5, headSize - 1, headSize - 1));
+        // The head: a filled square one pixel under the top bar.
+        double head = Math.Max(2, Math.Round(width * 0.3));
+        double headTop = top + h + 1;
+        double headLeft = Math.Round(left + ((width - head) / 2));
+        drawingContext.FillRectangle(brush, new Rect(headLeft, headTop, head, head));
 
-        // The arms across the box, the body down to the hips, the legs out to the bottom corners.
+        // The arms across the box, the body down to the hips.
         double arms = Math.Round(top + (height * 0.45));
-        double hips = Math.Round(top + (height * 0.65));
-        drawingContext.FillRectangle(brush, new Rect(left, arms, width, 1));
-        drawingContext.FillRectangle(brush, new Rect(middle, headTop + headSize, 1, hips - (headTop + headSize)));
-        drawingContext.DrawLine(pen, new Point(middle + 0.5, hips), new Point(left + 0.5, bottom - 1));
-        drawingContext.DrawLine(pen, new Point(middle + 0.5, hips), new Point(right - 0.5, bottom - 1));
+        double hips = Math.Round(top + (height * 0.66));
+        drawingContext.FillRectangle(brush, new Rect(left, arms, width, h));
+        drawingContext.FillRectangle(brush, new Rect(middle, headTop + head, v, hips - (headTop + head) + 1));
+
+        // The legs out to the bottom corners, as steps of whole-pixel blocks rather than an
+        // anti-aliased diagonal, so they stay full white.
+        double legBottom = bottom - h;
+        int steps = (int)Math.Max(1, legBottom - hips);
+        double reachMax = middle - (left + v);
+        for (int i = 0; i <= steps; i++)
+        {
+            double fy = hips + i;
+            double reach = Math.Round(reachMax * i / steps);
+            drawingContext.FillRectangle(brush, new Rect(middle - reach, fy, v, 1));
+            drawingContext.FillRectangle(brush, new Rect(middle + reach, fy, v, 1));
+        }
     }
 
     /// <summary>

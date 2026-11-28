@@ -56,6 +56,23 @@ namespace RetroTerm.Desktop.Controls
         private static readonly IBrush BlankLegendBrush = new SolidColorBrush(Color.FromRgb(0xDD, 0xDD, 0xDD));
         private static readonly IBrush FrontLegendBrush = new SolidColorBrush(Color.FromRgb(0x1F, 0x3F, 0x8F));
         private static readonly IPen EdgePen = new Pen(new SolidColorBrush(Color.FromRgb(0x30, 0x30, 0x30)), 1);
+
+        // The KB 3270 Plus colours, picked off Ronny's photo (kb3270plus-native-photo-1.png): the
+        // off-white typing keys and the light grey function keys.
+        private static readonly IBrush WhiteFaceBrush = new SolidColorBrush(Color.FromRgb(0xEC, 0xEA, 0xE3));
+        private static readonly IBrush GreyFaceBrush = new SolidColorBrush(Color.FromRgb(0xC4, 0xC1, 0xB6));
+
+        // Lamps. Unlit: the dull brown the photo shows. Lit: the orange the seasip drawing
+        // (kb3270_keytops.png) marks the Num Lock, ScrLk and Caps Lock lamps with. The photo only
+        // shows them unlit, so the lit colour is the drawing's, not a measurement of a real lamp.
+        private static readonly IBrush LampOffBrush = new SolidColorBrush(Color.FromRgb(0x6B, 0x55, 0x3A));
+        private static readonly IBrush LampOnBrush = new SolidColorBrush(Color.FromRgb(0xFF, 0x7A, 0x1A));
+        private static readonly IPen LampEdgePen = new Pen(new SolidColorBrush(Color.FromRgb(0x30, 0x28, 0x20)), 1);
+
+        /// <summary>
+        /// The lamp radius in pixels.
+        /// </summary>
+        internal const double LampRadius = 4;
         // The platform's default font. A named list ("Segoe UI, Arial") was not resolved in the
         // rendered test and a colour fallback font drew I, P and the arrows in blue and purple.
         private static readonly Typeface Face = new Typeface(FontFamily.Default);
@@ -87,6 +104,11 @@ namespace RetroTerm.Desktop.Controls
                 ShiftLatched = false;
                 AltLatched = false;
                 LockOn = false;
+                ScrollLockOn = false;
+
+                // Num Lock starts ON so the number pad types its digits, as it did before Num Lock
+                // was a key here. What a real KB 3270 Plus starts with is not in any source held.
+                NumLockOn = true;
                 _pressed = null;
                 InvalidateMeasure();
                 InvalidateVisual();
@@ -107,6 +129,51 @@ namespace RetroTerm.Desktop.Controls
         /// Lock (shift until pressed again) is on.
         /// </summary>
         public bool LockOn { get; private set; }
+
+        /// <summary>
+        /// Num Lock is on: the number pad types digits.
+        /// </summary>
+        public bool NumLockOn { get; private set; } = true;
+
+        /// <summary>
+        /// Scroll Lock is on.
+        /// </summary>
+        public bool ScrollLockOn { get; private set; }
+
+        /// <summary>
+        /// Whether a lamp is lit now: each lamp follows the lock state of this keyboard.
+        /// </summary>
+        /// <param name="indicator">
+        /// The lamp.
+        /// </param>
+        /// <returns>
+        /// True when lit.
+        /// </returns>
+        public bool IsLit(KeyIndicator indicator)
+        {
+            switch (indicator)
+            {
+                case KeyIndicator.CapsLock: return LockOn;
+                case KeyIndicator.NumLock: return NumLockOn;
+                case KeyIndicator.ScrollLock: return ScrollLockOn;
+                default: return false;
+            }
+        }
+
+        /// <summary>
+        /// The centre of a cap's lamp, in this control's coordinates.
+        /// </summary>
+        /// <param name="cap">
+        /// A cap with a lamp.
+        /// </param>
+        /// <returns>
+        /// The centre.
+        /// </returns>
+        internal static Point LampCentre(KeyCap cap)
+        {
+            Rect rect = CapRect(cap);
+            return new Point(rect.X + (rect.Width * cap.IndicatorX), rect.Y + (rect.Height * cap.IndicatorY));
+        }
 
         /// <summary>
         /// Presses a cap as a click would. For tests and for the pointer handler.
@@ -130,9 +197,17 @@ namespace RetroTerm.Desktop.Controls
                     LockOn = !LockOn;
                     InvalidateVisual();
                     return;
+                case KeyLatch.NumLock:
+                    NumLockOn = !NumLockOn;
+                    InvalidateVisual();
+                    return;
+                case KeyLatch.ScrollLock:
+                    ScrollLockOn = !ScrollLockOn;
+                    InvalidateVisual();
+                    return;
             }
 
-            bool did = cap.ResolvePress(ShiftLatched || LockOn, AltLatched, out string? keyName, out string? text);
+            bool did = cap.ResolvePress(ShiftLatched || LockOn, AltLatched, !NumLockOn, out string? keyName, out string? text);
 
             // The latches are for ONE key, whether or not that key did anything.
             ShiftLatched = false;
@@ -164,7 +239,7 @@ namespace RetroTerm.Desktop.Controls
             IReadOnlyList<KeyCap> keys = _description.Keys;
             for (int i = 0; i < keys.Count; i++)
             {
-                if (CapRect(keys[i]).Contains(point))
+                if (CapRect(keys[i]).Contains(point) || (keys[i].TopRowExtendsLeft > 0 && ExtensionRect(keys[i]).Contains(point)))
                 {
                     return keys[i];
                 }
@@ -233,15 +308,52 @@ namespace RetroTerm.Desktop.Controls
                 cap.Height * UnitSize - Gap);
         }
 
+        // The part of an L-shaped key's first row that reaches left of its body.
+        private static Rect ExtensionRect(KeyCap cap)
+        {
+            return new Rect(
+                (cap.X - cap.TopRowExtendsLeft) * UnitSize + Gap,
+                cap.Y * UnitSize + Gap,
+                (cap.TopRowExtendsLeft + cap.Width) * UnitSize - Gap,
+                UnitSize - Gap);
+        }
+
         private void DrawCap(DrawingContext context, KeyCap cap)
         {
             Rect rect = CapRect(cap);
-            context.DrawRectangle(FillFor(cap), EdgePen, rect, 4, 4);
+            IBrush fill = FillFor(cap);
+            if (cap.TopRowExtendsLeft > 0)
+            {
+                // An upside-down L (the KB 3270 Plus Return key): one outline round both parts.
+                Rect top = ExtensionRect(cap);
+                var outline = new StreamGeometry();
+                using (StreamGeometryContext g = outline.Open())
+                {
+                    g.BeginFigure(top.TopLeft, true);
+                    g.LineTo(top.TopRight);
+                    g.LineTo(rect.BottomRight);
+                    g.LineTo(rect.BottomLeft);
+                    g.LineTo(new Point(rect.X, top.Bottom));
+                    g.LineTo(top.BottomLeft);
+                    g.EndFigure(true);
+                }
+
+                context.DrawGeometry(fill, EdgePen, outline);
+            }
+            else
+            {
+                context.DrawRectangle(fill, EdgePen, rect, 4, 4);
+            }
 
             List<KeyLabel> labels = LayoutLabels(cap);
             for (int i = 0; i < labels.Count; i++)
             {
-                context.DrawText(labels[i].Text, labels[i].Origin);
+                labels[i].Draw(context, default);
+            }
+
+            if (cap.Indicator != KeyIndicator.None)
+            {
+                context.DrawEllipse(IsLit(cap.Indicator) ? LampOnBrush : LampOffBrush, LampEdgePen, LampCentre(cap), LampRadius, LampRadius);
             }
         }
 
@@ -257,17 +369,77 @@ namespace RetroTerm.Desktop.Controls
                 Which = which;
                 Text = text;
                 Origin = origin;
+                Stroke = null;
+                Fill = null;
+                Ink = null;
+            }
+
+            public KeyLabel(string which, Geometry? stroke, Geometry? fill, IBrush ink)
+            {
+                Which = which;
+                Text = null;
+                Origin = default;
+                Stroke = stroke;
+                Fill = fill;
+                Ink = ink;
             }
 
             /// <summary>
-            /// "main", "top" or "front".
+            /// "main", "top", "front", "topright" or "right".
             /// </summary>
             public string Which { get; }
 
-            public FormattedText Text { get; }
+            /// <summary>
+            /// The text, or null for a symbol.
+            /// </summary>
+            public FormattedText? Text { get; }
 
             public Point Origin { get; }
+
+            /// <summary>
+            /// A symbol's lines (drawn with a pen), already in place.
+            /// </summary>
+            public Geometry? Stroke { get; }
+
+            /// <summary>
+            /// A symbol's solid parts, already in place.
+            /// </summary>
+            public Geometry? Fill { get; }
+
+            /// <summary>
+            /// The symbol's colour.
+            /// </summary>
+            public IBrush? Ink { get; }
+
+            /// <summary>
+            /// Draws the legend, moved by <paramref name="offset"/>. The control and the legend
+            /// test both draw through this, so the test measures what is drawn.
+            /// </summary>
+            public void Draw(DrawingContext context, Vector offset)
+            {
+                if (Text != null)
+                {
+                    context.DrawText(Text, Origin + offset);
+                    return;
+                }
+
+                using (context.PushTransform(Matrix.CreateTranslation(offset.X, offset.Y)))
+                {
+                    if (Fill != null)
+                    {
+                        context.DrawGeometry(Ink, null, Fill);
+                    }
+
+                    if (Stroke != null)
+                    {
+                        context.DrawGeometry(null, new Pen(Ink, SymbolLine, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), Stroke);
+                    }
+                }
+            }
         }
+
+        // The line width of key symbols, about the stem of the legend letters.
+        private const double SymbolLine = 1.6;
 
         /// <summary>
         /// The key's drawn rectangle in this control's coordinates.
@@ -280,8 +452,9 @@ namespace RetroTerm.Desktop.Controls
         internal static List<KeyLabel> LayoutLabels(KeyCap cap)
         {
             Rect rect = CapRect(cap);
-            var labels = new List<KeyLabel>(3);
-            IBrush ink = cap.Role == KeyRole.Blank ? BlankLegendBrush : LegendBrush;
+            var labels = new List<KeyLabel>(4);
+            bool darkCap = cap.Role == KeyRole.Blank && cap.Face == KeyFace.ByRole;
+            IBrush ink = darkCap ? BlankLegendBrush : LegendBrush;
 
             // The legends are placed from the outside in, each by its MEASURED size, so none of
             // them can run into another or off the key. Two faults this replaced (found by eye on
@@ -296,16 +469,72 @@ namespace RetroTerm.Desktop.Controls
 
             // Front legend first: ONE line, at the largest size up to 9 pt whose width fits the
             // key, sat on the key's bottom edge. Everything above it is what the others may use.
-            if (cap.FrontLegend != null)
+            // A front SYMBOL (the 3278 Home square) takes the same strip.
+            if (cap.FrontSymbol != KeySymbol.None)
             {
-                IBrush front = cap.Role == KeyRole.Blank ? BlankLegendBrush : FrontLegendBrush;
+                IBrush front = darkCap ? BlankLegendBrush : FrontLegendBrush;
+                double size = 12;
+                var box = new Rect(rect.X + ((rect.Width - size) / 2), bottom - size - 2, size, size);
+                labels.Add(Symbol("front", cap.FrontSymbol, box, front));
+                bottom = box.Y - 1;
+            }
+            else if (cap.FrontLegend != null)
+            {
+                IBrush front = darkCap ? BlankLegendBrush : FrontLegendBrush;
                 FormattedText formatted = OneLine(cap.FrontLegend, 9, front, inner);
                 double y = bottom - formatted.Height;
                 labels.Add(new KeyLabel("front", formatted, new Point(rect.X + (rect.Width - formatted.Width) / 2, y)));
                 bottom = y;
             }
 
-            if (cap.TopLegend != null)
+            // Four characters on one cap (the KB 3270 Plus bracket keys): two columns, each with
+            // its shifted character over its plain one.
+            if (cap.TopRightLegend != null || cap.RightLegend != null)
+            {
+                double half = (rect.Width - 10) / 2;
+                double rightX = rect.X + 5 + half;
+                if (cap.TopLegend != null)
+                {
+                    labels.Add(new KeyLabel("top", OneLine(cap.TopLegend, 11, ink, half), new Point(rect.X + 5, top)));
+                }
+
+                if (cap.TopRightLegend != null)
+                {
+                    labels.Add(new KeyLabel("topright", OneLine(cap.TopRightLegend, 11, ink, half), new Point(rightX, top)));
+                }
+
+                FormattedText main = OneLine(cap.Legend, 11, ink, half);
+                double lowerY = bottom - main.Height;
+                labels.Add(new KeyLabel("main", main, new Point(rect.X + 5, lowerY)));
+                if (cap.RightLegend != null)
+                {
+                    labels.Add(new KeyLabel("right", OneLine(cap.RightLegend, 11, ink, half), new Point(rightX, lowerY)));
+                }
+
+                return labels;
+            }
+
+            if (cap.TopSymbol != KeySymbol.None)
+            {
+                // A picture over the words (the KB 3270 Plus Caps Lock: a padlock over "Caps Lock").
+                double size = Math.Min(14, (bottom - top) / 2);
+                labels.Add(Symbol("top", cap.TopSymbol, new Rect(rect.X + 5, top + 1, size, size), ink));
+                top += size + 2;
+                if (cap.Legend.Length > 0)
+                {
+                    FormattedText main = OneLine(cap.Legend, 10, ink, inner - (cap.Indicator != KeyIndicator.None ? 2 * LampRadius + 4 : 0));
+                    labels.Add(new KeyLabel("main", main, new Point(rect.X + 5, top + (bottom - top - main.Height) / 2)));
+                }
+            }
+            else if (cap.Symbol != KeySymbol.None)
+            {
+                // A picture in place of the main legend, centred in the space left; at most 20 px
+                // so a wide key does not get a huge picture. A tall key (New Line) keeps it square.
+                double size = Math.Min(20, Math.Min(inner, bottom - top - 6));
+                var box = new Rect(rect.X + ((rect.Width - size) / 2), top + ((bottom - top - size) / 2), size, size);
+                labels.Add(Symbol("main", cap.Symbol, box, ink));
+            }
+            else if (cap.TopLegend != null)
             {
                 FormattedText formatted = OneLine(cap.TopLegend, 11, ink, inner);
                 labels.Add(new KeyLabel("top", formatted, new Point(rect.X + 5, top)));
@@ -321,12 +550,176 @@ namespace RetroTerm.Desktop.Controls
             {
                 // Centred in the space left between the key's top and the front legend. It may wrap
                 // (CURSR BLINK takes two lines) but must fit that space, so the size comes down
-                // until the measured block does.
-                FormattedText main = Fitted(cap.Legend, LegendSize(cap.Legend), ink, inner, bottom - top, TextAlignment.Center);
-                labels.Add(new KeyLabel("main", main, new Point(rect.X + 4, top + (bottom - top - main.Height) / 2)));
+                // until the measured block does. A lamp in the top right corner takes its strip.
+                double reserve = cap.Indicator != KeyIndicator.None ? 2 * LampRadius + 2 : 0;
+                FormattedText main = Fitted(cap.Legend, LegendSize(cap.Legend), ink, inner, bottom - top - reserve, TextAlignment.Center);
+                labels.Add(new KeyLabel("main", main, new Point(rect.X + 4, top + reserve + (bottom - top - reserve - main.Height) / 2)));
             }
 
             return labels;
+        }
+
+        // A key symbol drawn into `box` (its lines are kept a half line inside it).
+        private static KeyLabel Symbol(string which, KeySymbol symbol, Rect box, IBrush ink)
+        {
+            var stroke = new StreamGeometry();
+            var fill = new StreamGeometry();
+            using (StreamGeometryContext s = stroke.Open())
+            {
+                using (StreamGeometryContext f = fill.Open())
+                {
+                    double pad = SymbolLine / 2;
+                    var inside = box.Deflate(pad);
+                    BuildSymbol(symbol, new SymbolPen(s, f, inside));
+                }
+            }
+
+            return new KeyLabel(which, stroke, fill, ink);
+        }
+
+        // Draws symbols in a unit box (0 to 1 both ways, y down) mapped onto a pixel rectangle.
+        private readonly struct SymbolPen
+        {
+            private readonly StreamGeometryContext _stroke;
+            private readonly StreamGeometryContext _fill;
+            private readonly Rect _box;
+
+            public SymbolPen(StreamGeometryContext stroke, StreamGeometryContext fill, Rect box)
+            {
+                _stroke = stroke;
+                _fill = fill;
+                _box = box;
+            }
+
+            private Point P(double x, double y) => new Point(_box.X + (x * _box.Width), _box.Y + (y * _box.Height));
+
+            // An open or closed run of lines through the given points (x, y pairs).
+            public void Lines(bool closed, params double[] xy)
+            {
+                _stroke.BeginFigure(P(xy[0], xy[1]), false);
+                for (int i = 2; i < xy.Length; i += 2)
+                {
+                    _stroke.LineTo(P(xy[i], xy[i + 1]));
+                }
+
+                _stroke.EndFigure(closed);
+            }
+
+            public void Box(double x, double y, double w, double h)
+            {
+                Lines(true, x, y, x + w, y, x + w, y + h, x, y + h);
+            }
+
+            // A filled shape through the points.
+            public void Solid(params double[] xy)
+            {
+                _fill.BeginFigure(P(xy[0], xy[1]), true);
+                for (int i = 2; i < xy.Length; i += 2)
+                {
+                    _fill.LineTo(P(xy[i], xy[i + 1]));
+                }
+
+                _fill.EndFigure(true);
+            }
+
+            // Part of an ellipse, from `from` to `to` degrees (0 right, 90 bottom), as lines.
+            public void Arc(double cx, double cy, double rx, double ry, double from, double to, bool filled = false)
+            {
+                const int Steps = 20;
+                StreamGeometryContext g = filled ? _fill : _stroke;
+                for (int i = 0; i <= Steps; i++)
+                {
+                    double a = (from + ((to - from) * i / Steps)) * Math.PI / 180.0;
+                    Point p = P(cx + (rx * Math.Cos(a)), cy + (ry * Math.Sin(a)));
+                    if (i == 0)
+                    {
+                        g.BeginFigure(p, filled);
+                    }
+                    else
+                    {
+                        g.LineTo(p);
+                    }
+                }
+
+                g.EndFigure(filled);
+            }
+        }
+
+        // Every key symbol, read off GA27-2890-4 Figure 3-2 (at 600 dpi) and Ronny's KB 3270 Plus
+        // photo. The figure gives no measures, so the proportions are by eye.
+        private static void BuildSymbol(KeySymbol symbol, SymbolPen p)
+        {
+            switch (symbol)
+            {
+                case KeySymbol.Print:
+                    // Two small boxes joined by a short line (p. 3-37: "Print (two boxes) key").
+                    p.Box(0, 0.32, 0.36, 0.36);
+                    p.Box(0.64, 0.32, 0.36, 0.36);
+                    p.Lines(false, 0.36, 0.5, 0.64, 0.5);
+                    break;
+                case KeySymbol.Click:
+                    // A box with a triangle in it pointing left (p. 3-39).
+                    p.Box(0, 0.2, 1, 0.6);
+                    p.Lines(true, 0.25, 0.5, 0.62, 0.32, 0.62, 0.68);
+                    break;
+                case KeySymbol.Padlock:
+                    // The shackle, the body, and a keyhole.
+                    p.Arc(0.5, 0.45, 0.27, 0.35, 180, 360);
+                    p.Lines(false, 0.23, 0.45, 0.23, 0.5);
+                    p.Lines(false, 0.77, 0.45, 0.77, 0.5);
+                    p.Box(0.1, 0.5, 0.8, 0.5);
+                    p.Arc(0.5, 0.7, 0.08, 0.08, 0, 360, filled: true);
+                    break;
+                case KeySymbol.Shift:
+                    p.Lines(true, 0.5, 0.05, 0.95, 0.5, 0.7, 0.5, 0.7, 0.95, 0.3, 0.95, 0.3, 0.5, 0.05, 0.5);
+                    break;
+                case KeySymbol.NumericShift:
+                    p.Lines(true, 0.5, 0.95, 0.95, 0.5, 0.7, 0.5, 0.7, 0.05, 0.3, 0.05, 0.3, 0.5, 0.05, 0.5);
+                    break;
+                case KeySymbol.Tab:
+                    p.Lines(false, 0, 0.5, 0.88, 0.5);
+                    p.Solid(0.88, 0.5, 0.6, 0.33, 0.6, 0.67);
+                    p.Lines(false, 1, 0.25, 1, 0.75);
+                    break;
+                case KeySymbol.BackTab:
+                    p.Lines(false, 1, 0.5, 0.12, 0.5);
+                    p.Solid(0.12, 0.5, 0.4, 0.33, 0.4, 0.67);
+                    p.Lines(false, 0, 0.25, 0, 0.75);
+                    break;
+                case KeySymbol.NewLine:
+                    // Down, then left to an arrow head (Figure 3-2).
+                    p.Lines(false, 0.9, 0.05, 0.9, 0.75, 0.15, 0.75);
+                    p.Solid(0.05, 0.75, 0.32, 0.6, 0.32, 0.9);
+                    break;
+                case KeySymbol.Home:
+                    // A small rounded square with a short mark from its top left corner inward
+                    // (Figure 3-2, the front of the Back Tab key; p. 3-30).
+                    p.Lines(true, 0.2, 0.05, 0.8, 0.05, 0.95, 0.2, 0.95, 0.8, 0.8, 0.95, 0.2, 0.95, 0.05, 0.8, 0.05, 0.2);
+                    p.Lines(false, 0.22, 0.22, 0.45, 0.45);
+                    break;
+                case KeySymbol.Insert:
+                    // A caret over a solid dot (Figure 3-2).
+                    p.Lines(false, 0.12, 0.6, 0.5, 0.15, 0.88, 0.6);
+                    p.Arc(0.5, 0.68, 0.16, 0.16, 0, 360, filled: true);
+                    break;
+                case KeySymbol.Delete:
+                    // A solid dot struck through with a slash (Figure 3-2).
+                    p.Arc(0.45, 0.58, 0.2, 0.2, 0, 360, filled: true);
+                    p.Lines(false, 0.8, 0.05, 0.2, 0.95);
+                    break;
+                case KeySymbol.InsertA:
+                    // A caret like a roof over a small a (the photo).
+                    p.Lines(false, 0.02, 0.92, 0.5, 0.05, 0.98, 0.92);
+                    p.Arc(0.47, 0.68, 0.15, 0.15, 0, 360);
+                    p.Lines(false, 0.62, 0.5, 0.62, 0.84);
+                    break;
+                case KeySymbol.DeleteA:
+                    // A small a struck through (the photo).
+                    p.Arc(0.45, 0.62, 0.17, 0.17, 0, 360);
+                    p.Lines(false, 0.62, 0.42, 0.62, 0.8);
+                    p.Lines(false, 0.85, 0.12, 0.15, 0.95);
+                    break;
+            }
         }
 
         // The smallest size a legend is ever drawn at; below this it is not readable anyway.
@@ -377,6 +770,13 @@ namespace RetroTerm.Desktop.Controls
                 || (cap.Latch == KeyLatch.Lock && LockOn))
             {
                 return LatchedBrush;
+            }
+
+            switch (cap.Face)
+            {
+                case KeyFace.White: return WhiteFaceBrush;
+                case KeyFace.Grey: return GreyFaceBrush;
+                case KeyFace.Blue: return AttentionBrush;
             }
 
             switch (cap.Role)

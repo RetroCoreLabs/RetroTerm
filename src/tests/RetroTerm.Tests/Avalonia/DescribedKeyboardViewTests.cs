@@ -32,9 +32,11 @@ namespace RetroTerm.Tests.Avalonia
         [AvaloniaTheory]
         [InlineData("IBM3278")]
         [InlineData("KB3270PLUS")]
+        [InlineData("IBM3278DE")]
+        [InlineData("IBM3278DEKP")]
         public void EveryKeyIsDrawnInsideTheControl(string id)
         {
-            var description = id == "IBM3278" ? Ibm3270Keyboards.Ibm3278 : Ibm3270Keyboards.Kb3270Plus;
+            var description = Ibm3270Keyboards.Find(id)!;
             var view = new DescribedKeyboardView { Description = description };
             var bitmap = Render(view, "keyboard-" + id);
 
@@ -59,9 +61,11 @@ namespace RetroTerm.Tests.Avalonia
         [AvaloniaTheory]
         [InlineData("IBM3278")]
         [InlineData("KB3270PLUS")]
+        [InlineData("IBM3278DE")]
+        [InlineData("IBM3278DEKP")]
         public void EveryLegendsInkFitsItsKeyAndTouchesNoOtherLegend(string id)
         {
-            var description = id == "IBM3278" ? Ibm3270Keyboards.Ibm3278 : Ibm3270Keyboards.Kb3270Plus;
+            var description = Ibm3270Keyboards.Find(id)!;
             var faults = new List<string>();
 
             for (int i = 0; i < description.Keys.Count; i++)
@@ -128,7 +132,7 @@ namespace RetroTerm.Tests.Avalonia
             {
                 using (var context = target.CreateDrawingContext())
                 {
-                    context.DrawText(label.Text, new Point(label.Origin.X - left, label.Origin.Y - top));
+                    label.Draw(context, new Vector(-left, -top));
                 }
 
                 using var stream = new MemoryStream();
@@ -159,6 +163,49 @@ namespace RetroTerm.Tests.Avalonia
 
             // Right and Bottom of a PixelRect are one past the last pixel.
             return new PixelRect(minX + left, minY + top, maxX - minX + 1, maxY - minY + 1);
+        }
+
+        /// <summary>
+        /// The KB 3270 Plus lamps in Caps Lock, Num Lock and Scroll Lock follow the keyboard's own
+        /// lock state: pressing the key lights its lamp, pressing it again puts it out. Read from
+        /// the rendered pixels at the lamp's centre.
+        /// </summary>
+        [AvaloniaTheory]
+        [InlineData("Caps Lock")]
+        [InlineData("Num Lock")]
+        [InlineData("ScrLk")]
+        public void EachLockKeysLampFollowsItsLock(string legend)
+        {
+            var view = new DescribedKeyboardView { Description = Ibm3270Keyboards.Kb3270Plus };
+            var key = Find(view, legend);
+            Assert.NotEqual(KeyIndicator.None, key.Indicator);
+            var lamp = DescribedKeyboardView.LampCentre(key);
+
+            bool before = view.IsLit(key.Indicator);
+            SKColor first = Render(view, "keyboard-KB3270PLUS-lamps").GetPixel((int)lamp.X, (int)lamp.Y);
+            view.Press(key);
+            Assert.NotEqual(before, view.IsLit(key.Indicator));
+            SKColor second = Render(view, "keyboard-KB3270PLUS-lamps-toggled").GetPixel((int)lamp.X, (int)lamp.Y);
+            view.Press(key);
+            SKColor third = Render(view, "keyboard-KB3270PLUS-lamps").GetPixel((int)lamp.X, (int)lamp.Y);
+
+            // Lit is the orange of the seasip drawing: strong red, little blue. Unlit is dull.
+            SKColor lit = before ? first : second;
+            SKColor dark = before ? second : first;
+            Assert.True(lit.Red > 230 && lit.Blue < 60, legend + " lit lamp is " + lit);
+            Assert.True(dark.Red < 150, legend + " dark lamp is " + dark);
+            Assert.Equal(first, third);
+        }
+
+        [AvaloniaFact]
+        public void NumLockStartsOnAndTheCapsLampLightsWithLock()
+        {
+            var view = new DescribedKeyboardView { Description = Ibm3270Keyboards.Kb3270Plus };
+            Assert.True(view.IsLit(KeyIndicator.NumLock));
+            Assert.False(view.IsLit(KeyIndicator.CapsLock));
+            view.Press(Find(view, "Caps Lock"));
+            Assert.True(view.LockOn);
+            Assert.True(view.IsLit(KeyIndicator.CapsLock));
         }
 
         [AvaloniaFact]

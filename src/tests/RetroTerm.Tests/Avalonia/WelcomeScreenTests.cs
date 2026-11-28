@@ -69,7 +69,28 @@ public class WelcomeScreenTests
     public void NothingIsPromisedThatIsNotBuilt()
     {
         var text = MainWindow.WelcomeText();
-        Assert.DoesNotContain("3270", text);
         Assert.DoesNotContain("coming soon", text);
+    }
+
+    /// <summary>
+    /// The 3270 terminals got their own line under the Terminal Emulation list, after the Tektronix
+    /// 4014 (Ronny, 28 November 2026), once they were built. Until then this test said "3270" must
+    /// not appear at all; now every model and the printer the factory builds must be named.
+    /// </summary>
+    [Fact]
+    public void Every3270ModelAndThePrinterAreNamedAfterTheTektronix()
+    {
+        var text = MainWindow.WelcomeText();
+        var models = RetroTerm.Core.Protocols.ConnectionFactory.Ibm3278Models;
+        int row = text.IndexOf("IBM 3278 models", System.StringComparison.Ordinal);
+        Assert.True(row > text.IndexOf("Tektronix 4014", System.StringComparison.Ordinal), "the 3270 line comes after the Tektronix 4014");
+        string line = text.Substring(row, text.IndexOf('\n', row) - row);
+        for (int i = 0; i < models.Length; i++)
+        {
+            // IBM-3278-2 is shown as model 2.
+            Assert.Contains(models[i][^1].ToString(), line);
+        }
+
+        Assert.Contains("IBM 3287 printer", line);
     }
 }
