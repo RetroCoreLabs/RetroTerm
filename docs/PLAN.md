@@ -60,6 +60,29 @@ Sources are in `docs\spec\IBM3270\` (README there lists each manual and what it 
 manuals are the authority; x3270 is an oracle to run and read, never code to copy - any port is a
 clean-room rewrite in C#.
 
+### Ronny's review of the keyboards and symbols against IBM's pictures, 28 November 2026
+
+Compared beside GA27-2890-4 page 3-5 (Figure 3-2) and the 3270 Plus photos in `docs\spec\IBM3270\Keyboard\`.
+From now on every picture question goes to him WITH IBM's own figure beside ours, never alone.
+
+- [ ] 3278 typewriter: "Print" and "Click" (lower left) are not on the original keys; some symbols there are missing - draw what Figure 3-2 shows
+- [ ] 3278: INS and DEL on the right carry symbols in Figure 3-2, not (only) words - draw them
+- [ ] 3278: New Line key covers two rows; left Shift narrower to make room
+- [ ] 3278: the key above New Line shows an arrow to a bar with a small square (Figure 3-2); find out why ours shows an Enter-style arrow and "Home", and fix it
+- [ ] 3278: Lock key shows a padlock symbol in the figure (text only if a real keyboard used text)
+- [ ] 3278: also offer the Data Entry keyboard (Figure 3-3) and the Data Entry Keypunch layout (Figure 3-4) - Ronny: "histocial fun to have, yes"
+- [ ] 3270 Plus: first column key widths wrong - 1, Q, A, Z must sit on a line slanting slightly right going down, as on the photo
+- [ ] 3270 Plus colours: no blue keys on the real one; PF keys blue is acceptable, but Enter at the bottom must not be blue; far-right top-row keys are dark brown, should be the colour the photo shows (same as the number keys)
+- [ ] 3270 Plus: LEDs in Num Lock, Scroll Lock and the left Caps Lock (padlock symbol)
+- [ ] 3270 Plus: INS key above Up arrow shows a triangle symbol, not "INS"
+- [ ] 3270 Plus: key right of P carries ! and cent plus { and [; check the ) and { key against the photo (photo may say } ) and ( ])
+- [ ] 3270 Plus: PA3 same colour as the Del key below it; Del carries a symbol on the real keyboard - draw it
+- [ ] System Operator symbol on line 25: bolder lines, same white as the other line-25 symbols, still one cell high (Ronny chose this)
+- [ ] APL characters: draw all 50 ourselves at the font's size; show them sorted into "non-APL" and "APL mode" beside IBM's Figure 4-10 (GA27-2890-4 pages 4-11, 4-12) as the reference
+- [ ] After each fix is approved beside IBM's picture: save our picture as the reference image and add a test that fails when a later change makes it look different
+- [ ] Jump partition / scroll keys: Ctrl+Tab, Page Up, Page Down where free on a 3270 tab, documented; the key description window must follow the tab's terminal type (VT100, 3270, TDV and others), with each terminal's own Alt+key mappings
+- [ ] VT 8-bit controls: send the single byte 9B as a real VT420 did, not the UTF-8 pair C2 9B
+
 **A. Read and document — no machine, no Ronny**
 - [ ] The open questions still left at the end of each spec file (data stream, EBCDIC, TN3270, keyboard, IND$FILE, 3270 PC keys) — the ones a held manual could answer were settled on 24 November 2026; the rest need a TK5 or z/OS trace, or a manual not held (named in each question)
 - [ ] 3270 PC keys, what is still open (the keys themselves are written up in `docs\spec\IBM3270\3270-PC-WORKSTATION-KEYS.md` from SC23-0103-2 and 84X0982): what ExSel / Entry Assist does and whether it sends anything (needs the Entry Assist RPQ BK1147 User's Guide, not found yet); whether Print in a host window reaches the host; plain/Shift/Alt legends for the keys other than Jump and WS Ctrl (the summary card SX23-0231-02 is image only)
