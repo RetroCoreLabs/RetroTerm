@@ -68,6 +68,39 @@ public class InMemoryConnection : IConnection, IDisposable
     }
 
     /// <summary>
+    /// Every size the host was told, in order (IConnection.ResizeTerminalAsync).
+    /// </summary>
+    public List<(int Columns, int Rows)> ResizeHistory { get; } = new();
+
+    /// <summary>
+    /// Raised after a size is recorded in <see cref="ResizeHistory"/>, on the thread that sent it,
+    /// so a test can wait for the host to be told instead of sleeping.
+    /// </summary>
+    public event Action<int, int>? Resized;
+
+    /// <summary>
+    /// Records the size the host is told.
+    /// </summary>
+    /// <param name="columns">
+    /// New width in character cells.
+    /// </param>
+    /// <param name="rows">
+    /// New height in character cells.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// Unused.
+    /// </param>
+    /// <returns>
+    /// A completed task.
+    /// </returns>
+    public Task ResizeTerminalAsync(int columns, int rows, CancellationToken cancellationToken = default)
+    {
+        ResizeHistory.Add((columns, rows));
+        Resized?.Invoke(columns, rows);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
     /// Gets all data that was sent through this connection
     /// </summary>
     public IReadOnlyList<byte[]> GetSentData() => _sentData;

@@ -48,6 +48,10 @@ public sealed class InProcessSessionHost : ITerminalSessionHost, IDisposable
         var session = new TerminalSession(emulator, parameters.DisplayName);
         // The card reader and the double click, by the rule the desktop tab and CONNECT use.
         Ibm3270ConnectionSettings.ApplyToSession(session, parameters);
+        // Auto resize, kept on the session as CONNECT and the desktop tab keep it. There is no
+        // window here, so nothing ever asks for a new size; it is carried so the session says
+        // the same thing whichever host opened it.
+        session.AutoResize = parameters.FollowWindowSize;
         var connection = _connectionFactory(parameters);
 
         try

@@ -32,8 +32,11 @@ namespace RetroTerm.Tests.Avalonia;
 /// carries the reason beside it, and already withholds itself from the TDV profiles - so the
 /// default is read from the terminal's own profile. A second list would be a second thing to keep
 /// in step, which is how these things drift apart.
-/// A connection may override it either way: some people want a VT100 held at 80 by 24, and a TDV
-/// can be configured for 132 columns in SINTRAN.
+/// A connection may turn it off for a terminal that has it (the Auto resize checkbox: some people
+/// want a VT100 held at 80 by 24), but never on for one that does not. Until 28 November 2026 a TDV
+/// could be told to follow the window; Ronny, 24 November 2026: "for 3270, the size is a setting
+/// ... we can allow auto resize, but then that is a checkbox in the connection setup", for the
+/// terminals whose host can be told a size.
 /// </remarks>
 [Collection("Avalonia")]
 public class FixedGeometryTerminalTests
@@ -133,13 +136,14 @@ public class FixedGeometryTerminalTests
     }
 
     [AvaloniaFact]
-    public void AConnectionCanOverrideItEitherWay()
+    public void AConnectionCanTurnItOffButNeverOnForAFixedTerminal()
     {
-        // A TDV told to follow the window does.
+        // A TDV told to follow the window (a connection saved before the checkbox could say so)
+        // still keeps its own screen.
         var tdv = CanvasFor("TDV2200");
         tdv.FollowWindowSize = true;
-        Assert.True(tdv.FollowsWindowSize());
-        Assert.NotEmpty(ArrangeAt(tdv, 1600, 900));
+        Assert.False(tdv.FollowsWindowSize());
+        Assert.Empty(ArrangeAt(tdv, 1600, 900));
 
         // And a VT told to hold still does that.
         var vt = CanvasFor("VT100");
@@ -151,13 +155,13 @@ public class FixedGeometryTerminalTests
     [AvaloniaFact]
     public void ClearingTheOverrideGoesBackToTheProfilesAnswer()
     {
-        var canvas = CanvasFor("TDV2200");
+        var canvas = CanvasFor("VT100");
 
-        canvas.FollowWindowSize = true;
-        Assert.True(canvas.FollowsWindowSize());
+        canvas.FollowWindowSize = false;
+        Assert.False(canvas.FollowsWindowSize());
 
         canvas.FollowWindowSize = null;
-        Assert.False(canvas.FollowsWindowSize());
+        Assert.True(canvas.FollowsWindowSize());
     }
 
     [AvaloniaFact]
@@ -203,7 +207,7 @@ public class FixedGeometryTerminalTests
         // round trip, where it then silently reverts to the default on the next launch.
         var editing = new RetroTerm.Desktop.ViewModels.ConnectionProfileViewModel();
 
-        editing.ScreenSizeMode = RetroTerm.Desktop.ViewModels.ConnectionProfileViewModel.FixedSizeLabel;
+        editing.AutoResize = false;
         editing.Size = "132x25";
 
         var saved = editing.ToHostConfiguration();
@@ -213,9 +217,8 @@ public class FixedGeometryTerminalTests
         var reloaded = new RetroTerm.Desktop.ViewModels.ConnectionProfileViewModel();
         reloaded.LoadFromConfiguration(saved);
 
-        Assert.Equal(
-            RetroTerm.Desktop.ViewModels.ConnectionProfileViewModel.FixedSizeLabel,
-            reloaded.ScreenSizeMode);
+        Assert.False(reloaded.AutoResize);
+        Assert.False(reloaded.AutoResizeSetting);
 
         // And it reaches the thing that actually connects.
         Assert.False(reloaded.ToConnectionParameters().FollowWindowSize);
@@ -224,13 +227,13 @@ public class FixedGeometryTerminalTests
     [AvaloniaFact]
     public void SayingNothingStaysNullRatherThanBecomingFalse()
     {
-        // "Default for terminal" must not save as "follow the window", or every existing saved
-        // connection would quietly stop honouring its profile.
+        // An untouched checkbox must not save as "follow the window", or every existing saved
+        // connection would quietly stop honouring its profile. It shows ticked (a VT100 follows
+        // the window by default) while the stored value stays null.
         var editing = new RetroTerm.Desktop.ViewModels.ConnectionProfileViewModel();
 
-        Assert.Equal(
-            RetroTerm.Desktop.ViewModels.ConnectionProfileViewModel.DefaultSizeLabel,
-            editing.ScreenSizeMode);
+        Assert.True(editing.AutoResize);
+        Assert.Null(editing.AutoResizeSetting);
 
         Assert.Null(editing.ToHostConfiguration().FollowWindowSize);
         Assert.Null(editing.ToConnectionParameters().FollowWindowSize);

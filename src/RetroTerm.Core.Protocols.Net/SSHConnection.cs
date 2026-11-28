@@ -243,37 +243,34 @@ public class SSHConnection : IConnection
     }
 
     /// <summary>
-    /// Resizes the terminal window
+    /// Resizes the terminal window and tells the server.
     /// </summary>
+    /// <param name="columns">
+    /// New width in character cells.
+    /// </param>
+    /// <param name="rows">
+    /// New height in character cells.
+    /// </param>
     public void ResizeTerminal(int columns, int rows)
     {
         if (_stream == null)
             throw new InvalidOperationException("Not connected");
 
         TerminalSize = (columns, rows);
-
-        try
-        {
-            // SSH.NET doesn't have a direct resize method, but we can send SIGWINCH
-            // For now, we'll just update our internal state
-            // A full implementation would need to send the resize signal
-        }
-        catch (Exception ex)
-        {
-            ErrorOccurred?.Invoke(new IOException("Failed to resize terminal", ex));
-        }
+        SendWindowChange();
     }
 
     /// <summary>
-    /// Records the new terminal size for this session.
+    /// Records the new terminal size for this session and tells the server with an SSH
+    /// <c>window-change</c> channel request (RFC 4254 section 6.7).
     /// </summary>
     /// <remarks>
-    /// <para><b>This does not reach the far end yet, and says so</b></para>
-    /// SSH carries a resize as a <c>window-change</c> channel request, and the SSH.NET build
-    /// referenced here exposes no way to send one on a shell stream. So the size is kept, and a
-    /// connection opened AFTER a resize gets the right size, while a program already running does
-    /// not hear about it. Saying nothing at all would be worse: the size a host is told at login
-    /// would silently be the window's, then never change.
+    /// <para><b>The far end is told</b></para>
+    /// SSH.NET's <c>ShellStream.ChangeWindowSize</c> sends the request. Until 28 November 2026 this
+    /// only kept the size, with a comment saying the SSH.NET build had no way to send one; the
+    /// 2026.0.0 build referenced here has it, so a program already running now hears the resize.
+    /// With no stream yet (a window dragged before anything is connected) the size is only kept,
+    /// and the shell is opened with it.
     /// Unlike <see cref="ResizeTerminal"/> this does not throw when there is no stream. A window
     /// being dragged before anything is connected is ordinary, not an error.
     /// </remarks>
@@ -284,7 +281,7 @@ public class SSHConnection : IConnection
     /// New height in character cells.
     /// </param>
     /// <param name="cancellationToken">
-    /// Unused; nothing is sent.
+    /// Unused; the request is one message, sent before this returns.
     /// </param>
     /// <returns>
     /// A completed task.
@@ -292,7 +289,33 @@ public class SSHConnection : IConnection
     public Task ResizeTerminalAsync(int columns, int rows, CancellationToken cancellationToken = default)
     {
         TerminalSize = (columns, rows);
+        if (_stream != null && IsConnected)
+        {
+            SendWindowChange();
+        }
         return Task.CompletedTask;
+    }
+
+    // Sends TerminalSize as a window-change request. The pixel sizes are the same 8 by 16 per
+    // cell estimate the shell is opened with (CreateShellStream above); RFC 4254 lets a client
+    // send 0 when it does not know them, and the estimate is what this connection already says.
+    private void SendWindowChange()
+    {
+        var stream = _stream;
+        if (stream == null) return;
+
+        try
+        {
+            stream.ChangeWindowSize(
+                (uint)TerminalSize.Columns,
+                (uint)TerminalSize.Rows,
+                (uint)TerminalSize.Columns * 8,
+                (uint)TerminalSize.Rows * 16);
+        }
+        catch (Exception ex)
+        {
+            ErrorOccurred?.Invoke(new IOException("Failed to resize terminal", ex));
+        }
     }
 
     private async Task ReceiveLoopAsync(CancellationToken cancellationToken)

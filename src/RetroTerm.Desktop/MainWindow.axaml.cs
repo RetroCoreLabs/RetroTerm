@@ -576,11 +576,9 @@ public partial class MainWindow : Window
         control.ScrollOffsetChanged += (offset) => OnTabScrollOffsetChanged(tab, offset);
         control.RegisGraphicsInputChanged += (mode) => OnTabRegisGraphicsInputChanged(tab, mode);
 
-        // The window drives the terminal size. Handed straight to the session, which resizes the
-        // emulator on its pump and tells the host - neither of which is the UI's business.
-        // Fire-and-forget on purpose: a resize must not block laying the window out, and the
-        // session reports its own failures through ErrorOccurred, which is already wired above.
-        control.TerminalResizeRequested += (columns, rows) => _ = tab.Session.ResizeAsync(columns, rows);
+        // The window drives the terminal size: wired in the TabSession constructor, which links
+        // the control to its session (moved there 28 November 2026 so a headless test drives the
+        // same wiring the window uses).
 
         // Ctrl+plus, Ctrl+minus and Ctrl+0 change the zoom from the keyboard. The dropdown has
         // to follow, or the status bar would claim a size the terminal is not at.

@@ -123,7 +123,9 @@ public sealed class RetroTermToolProvider
             Ibm3270ConnectionSettings.ModelParameter(),
             Ibm3270ConnectionSettings.CodePageParameter(),
             // A screen larger than the model's, the same declaration CONNECT and CONNSAVE use.
-            Ibm3270ConnectionSettings.ScreenSizeParameter()
+            Ibm3270ConnectionSettings.ScreenSizeParameter(),
+            // Auto resize, the same declaration and check CONNECT and CONNSAVE use.
+            TerminalSizeChoices.AutoResizeParameter()
             },
             // The double click, the card reader and the 3287 printer settings: the same
             // declarations CONNSAVE uses. The tab is new, so the printer settings apply too.
@@ -457,6 +459,19 @@ public sealed class RetroTermToolProvider
                 return Error("terminal_open needs a stored connection name, a host, " +
                              "or protocol=serial with port_name");
             }
+        }
+
+        // auto_resize on an ad-hoc connection, by the rule CONNECT and CONNSAVE use, for the
+        // terminal this connection opens with. A stored connection brings its own (name= ignores
+        // every other argument).
+        if (name == null)
+        {
+            if (TerminalSizeChoices.CheckAutoResize(EmulatorFactory.CanonicalName(parameters.EmulatorType) ?? parameters.EmulatorType,
+                    GetString(args, TerminalSizeChoices.AutoResizeArgument), out var autoResize) is string problemAutoResize)
+            {
+                return Error("terminal_open: " + problemAutoResize);
+            }
+            parameters.FollowWindowSize = autoResize;
         }
 
         var id = await _host.OpenSessionAsync(parameters, ct).ConfigureAwait(false);

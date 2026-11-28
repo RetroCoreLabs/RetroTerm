@@ -8,6 +8,7 @@
 using System;
 using System.Globalization;
 
+using RetroTerm.Core.Commands;
 using RetroTerm.Core.Protocols;
 using RetroTerm.Core.Terminal.Emulators;
 using RetroTerm.Core.Terminal.Profiles;
@@ -310,6 +311,170 @@ namespace RetroTerm.Core.Configuration
         {
             string model = ConnectionFactory.Ibm3278Models[index].Substring(Ibm3278.Length + 1);
             return ConnectionFactory.Ibm3278ModelSizes[index] + " (model " + model + ")";
+        }
+
+        /// <summary>
+        /// The argument name that carries the auto resize setting on CONNECT, CONNSAVE and
+        /// terminal_open.
+        /// </summary>
+        public const string AutoResizeArgument = "auto_resize";
+
+        /// <summary>
+        /// The auto resize argument, declared once for CONNECT, CONNSAVE and terminal_open, so
+        /// the script surface and the MCP surface take the same word with the same meaning.
+        /// </summary>
+        /// <returns>
+        /// The parameter declaration.
+        /// </returns>
+        public static CommandParameter AutoResizeParameter()
+        {
+            return new CommandParameter(AutoResizeArgument, CommandParameterType.Bool, required: false, defaultValue: null,
+                "true: the window decides the columns and rows and the host is told each new size "
+                + "(telnet NAWS, SSH window-change); false: the size stays the connection's setting. "
+                + "Only for a terminal whose size the host can be told (the VTs and xterms); refused "
+                + "for a 3270 and for a fixed-size terminal such as a TDV. Left out: the terminal's "
+                + "own default, which is on for those terminals");
+        }
+
+        /// <summary>
+        /// Whether a terminal type gets the auto resize choice at all: the Manage Connections
+        /// checkbox, and the auto_resize argument.
+        /// </summary>
+        /// <remarks>
+        /// Ronny, 24 November 2026: "for 3270, the size is a setting. for some screens, like xterm
+        /// and maybe others the host can ask for size we can allow auto resize, but then that is a
+        /// checkbox in the connection setup."
+        /// The line is the one <see cref="AllowsAnySize"/> already draws: a profile with
+        /// TerminalFeatures.HostResize (the VTs that can change size and the xterms). A 3278 is
+        /// never offered it (its screen is fixed when the terminal is built, and the host is told
+        /// it once in the query reply), nor is a TDV, the VT52 or the Tektronix 4014, which each
+        /// had one screen.
+        /// </remarks>
+        /// <param name="emulatorType">
+        /// The terminal type, as a connection stores it.
+        /// </param>
+        /// <returns>
+        /// True when the choice is offered.
+        /// </returns>
+        public static bool OffersAutoResize(string? emulatorType)
+        {
+            return emulatorType != null && AllowsAnySize(emulatorType);
+        }
+
+        /// <summary>
+        /// Whether a running terminal follows the window: the one rule the terminal canvas asks.
+        /// </summary>
+        /// <remarks>
+        /// A terminal that is not offered the choice (no TerminalFeatures.HostResize on its
+        /// profile) never follows the window, whatever a connection saved before the checkbox
+        /// existed says. Until 28 November 2026 a saved "Follow window" made a TDV grow with the
+        /// window; the size box had already been held to the TDV's one screen on 23 November.
+        /// For a terminal that is offered it, a connection that says nothing (null) follows the
+        /// window, which is what every such connection did before the checkbox.
+        /// </remarks>
+        /// <param name="profile">
+        /// The running terminal's profile, or null when there is no terminal yet.
+        /// </param>
+        /// <param name="setting">
+        /// The connection's auto resize setting, or null when it says nothing.
+        /// </param>
+        /// <returns>
+        /// True when a change of window size should change the columns and rows.
+        /// </returns>
+        public static bool FollowsWindow(TerminalProfile? profile, bool? setting)
+        {
+            // No terminal yet means nothing to resize, and true is the harmless answer: the first
+            // arrange after one arrives asks again.
+            if (profile == null) return setting ?? true;
+            if (!profile.Supports(TerminalFeatures.HostResize)) return false;
+            return setting ?? true;
+        }
+
+        /// <summary>
+        /// Reads an auto_resize argument for a terminal type, by the one rule CONNECT, CONNSAVE
+        /// and terminal_open share.
+        /// </summary>
+        /// <param name="emulatorType">
+        /// The terminal the connection ends up with.
+        /// </param>
+        /// <param name="raw">
+        /// The argument as given, or null when it was not given.
+        /// </param>
+        /// <param name="value">
+        /// The setting read, or null when the argument was not given.
+        /// </param>
+        /// <returns>
+        /// Null when the argument is accepted, else why it is refused.
+        /// </returns>
+        public static string? CheckAutoResize(string? emulatorType, string? raw, out bool? value)
+        {
+            return CheckAutoResize(OffersAutoResize(emulatorType), emulatorType ?? "this terminal", raw, out value);
+        }
+
+        /// <summary>
+        /// Reads an auto_resize argument for a terminal that is already running, as CONNECT does:
+        /// CONNECT keeps the tab's terminal, so the check is against that terminal's profile.
+        /// </summary>
+        /// <param name="profile">
+        /// The running terminal's profile.
+        /// </param>
+        /// <param name="raw">
+        /// The argument as given, or null when it was not given.
+        /// </param>
+        /// <param name="value">
+        /// The setting read, or null when the argument was not given.
+        /// </param>
+        /// <returns>
+        /// Null when the argument is accepted, else why it is refused.
+        /// </returns>
+        public static string? CheckAutoResize(TerminalProfile profile, string? raw, out bool? value)
+        {
+            if (profile == null) throw new ArgumentNullException(nameof(profile));
+            return CheckAutoResize(profile.Supports(TerminalFeatures.HostResize), profile.Name, raw, out value);
+        }
+
+        // The rule both overloads share; terminalName is only for the message.
+        private static string? CheckAutoResize(bool offered, string terminalName, string? raw, out bool? value)
+        {
+            value = null;
+            if (raw == null) return null;
+
+            if (!CommandParameterValidation.IsBoolValue(raw))
+            {
+                return "'" + AutoResizeArgument + "' must be true or false, not '" + raw + "'";
+            }
+
+            if (!offered)
+            {
+                return "'" + AutoResizeArgument + "' is only for a terminal whose size the host can be told (a VT or an xterm); "
+                    + terminalName + " keeps its own screen size";
+            }
+
+            // The spellings CommandArgs.GetBool reads, which IsBoolValue has just checked.
+            value = (bool.TryParse(raw, out bool parsed) && parsed)
+                || raw == "1"
+                || string.Equals(raw, "on", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(raw, "yes", StringComparison.OrdinalIgnoreCase);
+            return null;
+        }
+
+        /// <summary>
+        /// The auto resize line CONNSHOW prints for a stored connection.
+        /// </summary>
+        /// <param name="emulatorType">
+        /// The stored terminal type.
+        /// </param>
+        /// <param name="setting">
+        /// The stored setting.
+        /// </param>
+        /// <returns>
+        /// The value part of the line, without a newline.
+        /// </returns>
+        public static string DescribeAutoResize(string? emulatorType, bool? setting)
+        {
+            if (!OffersAutoResize(emulatorType)) return "no (this terminal keeps its own screen size)";
+            if (setting == null) return "yes (the terminal's default)";
+            return setting.Value ? "yes" : "no";
         }
     }
 }

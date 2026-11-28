@@ -273,3 +273,15 @@ holds for them was not checked.
 - **What would make it green:** an s3270 that does not add the blank, or a decision by Ronny to drop
   this case from the oracle (it is the only binary transfer compared offline; the live round trip in
   `HostStreamRecorderTests` checks the binary file comes back byte for byte).
+
+## B26 - Telnet: TERMINAL-TYPE IS is sent without the host asking (RFC 1091)
+
+Found 28 November 2026 while fixing the window-size option next to it. When the host sends
+`IAC DO TERMINAL-TYPE`, `src\RetroTerm.Core.Protocols.Net\TelnetConnection.cs` answers
+`IAC WILL TERMINAL-TYPE` and at once sends `IAC SB TERMINAL-TYPE IS <name> IAC SE`. RFC 1091 has
+the client send IS only in reply to the host's `IAC SB TERMINAL-TYPE SEND IAC SE`, and a host that
+sends SEND gets no IS for it (the subnegotiation is not read). Hosts used so far accept the early
+IS, which is why nothing has failed. Not fixed: it needs the client to read the SEND
+subnegotiation, and a test against a host that only answers SEND.
+The window-size option beside it (RFC 1073, NAWS) was fixed the same day: the size now goes out
+after the WILL, and only once the host has asked.

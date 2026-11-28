@@ -67,6 +67,16 @@ public class TelnetConnection : IConnection
     /// </summary>
     public (int Width, int Height) WindowSize { get; set; } = (80, 24);
 
+    /// <summary>
+    /// True once the server has asked for window sizes (IAC DO NAWS) and this side has agreed.
+    /// </summary>
+    /// <remarks>
+    /// RFC 1073: the size subnegotiation is only sent after the option is agreed, so a resize
+    /// before that (or on a server that refused it with DONT) sends nothing. Until 28 November
+    /// 2026 every resize sent IAC SB NAWS to any connected server, asked or not.
+    /// </remarks>
+    private volatile bool _nawsAgreed;
+
     public TelnetConnection(string host, int port = 23)
     {
         if (string.IsNullOrWhiteSpace(host))
@@ -93,6 +103,7 @@ public class TelnetConnection : IConnection
             // that listens on IPv4 only no longer waits ~2 s for the refused ::1 attempt (B12).
             _client = await TcpConnector.ConnectAsync(_host, _port, cancellationToken);
             _stream = new NetworkStream(_client, ownsSocket: true);
+            _nawsAgreed = false;
 
             // Start receive loop
             _receiveCts = new CancellationTokenSource();
@@ -315,8 +326,15 @@ public class TelnetConnection : IConnection
                 // Server wants us to enable an option
                 if (option == TERMINAL_TYPE || option == NAWS)
                 {
-                    // Accept TERMINAL_TYPE and NAWS
+                    // Accept TERMINAL_TYPE and NAWS. The WILL goes out FIRST: RFC 1073 has the
+                    // client agree and then send its size. Until 28 November 2026 the size
+                    // subnegotiation was written before the WILL that agreed to it.
                     response = new byte[] { IAC, WILL, option };
+                    if (_stream != null)
+                    {
+                        await _stream.WriteAsync(response, cancellationToken);
+                        await _stream.FlushAsync(cancellationToken);
+                    }
 
                     // Send subnegotiation if needed
                     if (option == TERMINAL_TYPE)
@@ -325,8 +343,11 @@ public class TelnetConnection : IConnection
                     }
                     else if (option == NAWS)
                     {
+                        _nawsAgreed = true;
                         await SendWindowSize(cancellationToken);
                     }
+
+                    return;
                 }
                 else
                 {
@@ -337,7 +358,12 @@ public class TelnetConnection : IConnection
 
             case WONT:
             case DONT:
-                // Server is refusing an option (no response needed typically)
+                // Server is refusing an option (no response needed typically). A DONT NAWS
+                // stops the size reports (RFC 1073).
+                if (command == DONT && option == NAWS)
+                {
+                    _nawsAgreed = false;
+                }
                 return;
 
             default:
@@ -399,7 +425,9 @@ public class TelnetConnection : IConnection
     {
         WindowSize = (width, height);
 
-        if (Status == ConnectionStatus.Connected)
+        // Only once the server has agreed to NAWS; before that the new size is kept and goes out
+        // with the agreement (see _nawsAgreed).
+        if (Status == ConnectionStatus.Connected && _nawsAgreed)
         {
             await SendWindowSize(CancellationToken.None);
         }

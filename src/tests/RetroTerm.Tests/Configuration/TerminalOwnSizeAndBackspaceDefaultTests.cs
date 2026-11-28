@@ -281,7 +281,7 @@ public class TerminalOwnSizeAndBackspaceDefaultTests
             return base.ConnectAsync(cancellationToken);
         }
 
-        public Task ResizeTerminalAsync(int columns, int rows, CancellationToken cancellationToken = default)
+        public new Task ResizeTerminalAsync(int columns, int rows, CancellationToken cancellationToken = default)
         {
             Columns = columns;
             Rows = rows;

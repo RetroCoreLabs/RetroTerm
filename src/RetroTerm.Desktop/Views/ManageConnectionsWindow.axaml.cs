@@ -95,7 +95,7 @@ public partial class ManageConnectionsWindow : Window
     /// <summary>
     /// Whether this connection follows the window or keeps the size above.
     /// </summary>
-    private ComboBox? _screenSizeModeCombo;
+    private CheckBox? _autoResizeCheck;
     private ComboBox? _languageCombo;
     private ComboBox? _colorPresetCombo;
     private CheckBox? _singlePhosphorCheck;
@@ -326,11 +326,22 @@ public partial class ManageConnectionsWindow : Window
         };
         _terminalPanel.Children.Add(_sizeProblem);
         if (_emulatorCombo != null) _emulatorCombo.Name = "EmulatorCombo";
-        // Straight after the size, because it says what that size MEANS: a fixed connection keeps
-        // it, and one following the window overrides it on the first arrange. The choices come from
-        // the view model rather than being listed again here.
-        _terminalPanel.Children.Add(CreateLabeledComboBox("Screen Size Mode", out _screenSizeModeCombo,
-            ViewModels.ConnectionProfileViewModel.ScreenSizeModes));
+        // Straight after the size, because it says what that size MEANS: off, the connection keeps
+        // it; on, the window decides the columns and rows and the host is told each new size.
+        // Shown only for a terminal whose size the host can be told (Ronny, 24 November 2026:
+        // "for 3270, the size is a setting"), never for a 3278 or a fixed-size TDV - the rule is
+        // TerminalSizeChoices.OffersAutoResize, the same one CONNECT, CONNSAVE and terminal_open
+        // apply to auto_resize. It replaced the three-way "Screen Size Mode" dropdown.
+        _autoResizeCheck = new CheckBox
+        {
+            Name = "AutoResizeCheck",
+            Content = "Auto resize (the window sets columns and rows, and the host is told)",
+            Foreground = TextPrimary,
+            FontSize = 13,
+        };
+        ToolTip.SetTip(_autoResizeCheck,
+            "On: resizing the window changes the terminal's columns and rows and tells the host (telnet NAWS, SSH window-change). Off: the size above is kept.");
+        _terminalPanel.Children.Add(_autoResizeCheck);
         _terminalPanel.Children.Add(CreateLabeledComboBox("Language", out _languageCombo,
             RetroTerm.Core.Terminal.Emulators.TDV.TDVLanguageOptions.DisplayNames()));
 
@@ -435,12 +446,14 @@ public partial class ManageConnectionsWindow : Window
                     profile.Size = TerminalSizeChoices.Format(columns, rows);
             };
         }
-        if (_screenSizeModeCombo != null)
+        if (_autoResizeCheck != null)
         {
-            _screenSizeModeCombo.SelectionChanged += (_, _) =>
+            _autoResizeCheck.IsCheckedChanged += (_, _) =>
             {
-                if (_screenSizeModeCombo.SelectedItem is string mode)
-                    _viewModel.CurrentProfile.ScreenSizeMode = mode;
+                // Only a click writes the setting: a load sets the box through RefreshAutoResizeBox
+                // with this guard up, so an untouched connection stays null (the terminal's default).
+                if (_refreshingAutoResizeBox) return;
+                _viewModel.CurrentProfile.AutoResize = _autoResizeCheck.IsChecked == true;
             };
         }
         if (_languageCombo != null)
@@ -1703,7 +1716,6 @@ public partial class ManageConnectionsWindow : Window
         }
 
         RefreshSizeBox();
-        if (_screenSizeModeCombo != null) _screenSizeModeCombo.SelectedItem = profile.ScreenSizeMode;
         if (_languageCombo != null) _languageCombo.SelectedItem = profile.Language;
         // Terminal colours: select the matching list entry without writing anything back.
         LoadColourControls(profile);
@@ -1837,6 +1849,29 @@ public partial class ManageConnectionsWindow : Window
         }
     }
 
+    // True while RefreshAutoResizeBox sets the checkbox, so that setting is not taken as a click.
+    private bool _refreshingAutoResizeBox;
+
+    /// <summary>
+    /// Shows the Auto resize checkbox only for a terminal that is offered it, ticked as the
+    /// profile says. Nothing is written to the profile.
+    /// </summary>
+    private void RefreshAutoResizeBox()
+    {
+        if (_autoResizeCheck == null) return;
+        var profile = _viewModel.CurrentProfile;
+        _refreshingAutoResizeBox = true;
+        try
+        {
+            _autoResizeCheck.IsVisible = profile.OffersAutoResize;
+            _autoResizeCheck.IsChecked = profile.AutoResize;
+        }
+        finally
+        {
+            _refreshingAutoResizeBox = false;
+        }
+    }
+
     /// <summary>
     /// Fills the size box for the profile's terminal and selects the profile's size.
     /// </summary>
@@ -1872,6 +1907,10 @@ public partial class ManageConnectionsWindow : Window
         {
             _refreshingSizeBox = false;
         }
+
+        // The terminal decides the size box AND whether Auto resize is offered, so both follow
+        // a change of terminal from the same place.
+        RefreshAutoResizeBox();
     }
 
     // Shows why a typed size was refused under the size box, or hides the line.

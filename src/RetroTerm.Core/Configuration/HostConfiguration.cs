@@ -413,6 +413,11 @@ public class HostConfiguration
             EmulatorType = EmulatorType ?? "VT100",
             Width = Width,
             Height = Height,
+            // Auto resize. Missing here until 28 November 2026, so a stored connection opened by
+            // CONNECT name=..., terminal_open name=... or the favourites menu lost its setting;
+            // only the Connect button in Manage Connections (which builds its parameters from the
+            // form) honoured it.
+            FollowWindowSize = FollowWindowSize,
             PortName = PortName,
             BaudRate = BaudRate,
             DataBits = DataBits,

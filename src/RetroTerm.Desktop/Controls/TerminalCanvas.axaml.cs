@@ -1301,8 +1301,11 @@ public partial class TerminalCanvas : Control
     /// a window is wide would be an emulator inventing a machine that never existed. A VT or an
     /// xterm has no such constraint.
     /// So this is read from the emulator rather than decided again, and a second list that could
-    /// drift never exists. A connection may still override it either way - some people want a VT100
-    /// held at 80 by 24, and Ronny's TDVs can be configured for 132 columns in SINTRAN.
+    /// drift never exists. A connection may turn it OFF for a terminal that has it (the Auto resize
+    /// checkbox; some people want a VT100 held at 80 by 24), but cannot turn it on for one that
+    /// does not: since 28 November 2026 (Ronny, 24 November: "for 3270, the size is a setting")
+    /// a TDV or a 3278 never follows the window, and a true saved before then is ignored for them.
+    /// The rule is TerminalSizeChoices.FollowsWindow in Core.
     /// A terminal that does NOT follow the window behaves as everything used to: the grid stays put
     /// and the picture is scaled to fit, which is what <see cref="ZoomPercent"/> 0 already draws.
     /// </remarks>
@@ -1331,12 +1334,11 @@ public partial class TerminalCanvas : Control
     /// </returns>
     public bool FollowsWindowSize()
     {
-        if (_followWindowSize.HasValue) return _followWindowSize.Value;
-
-        // No emulator yet means nothing to resize, and true is the harmless answer - the first
-        // arrange after one arrives asks again.
-        return _emulator?.Profile.Supports(
-            RetroTerm.Core.Terminal.Profiles.TerminalFeatures.HostResize) ?? true;
+        // One rule, in Core, for the canvas and for the commands that read and save the setting:
+        // a terminal with a fixed screen (a TDV, a 3278, the VT52, the 4014) never follows the
+        // window, whatever the connection says; any other follows it unless the connection's auto
+        // resize is off. No emulator yet is answered there too.
+        return RetroTerm.Core.Configuration.TerminalSizeChoices.FollowsWindow(_emulator?.Profile, _followWindowSize);
     }
 
     /// <summary>

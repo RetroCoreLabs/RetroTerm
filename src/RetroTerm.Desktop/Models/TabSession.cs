@@ -45,8 +45,11 @@ public sealed class TabSession : IDisposable
             _lastConnectionParameters = value;
 
             // Null means "whatever this terminal should do", which is what the control already
-            // defaults to, so a connection that says nothing changes nothing.
-            Control.FollowWindowSize = value?.FollowWindowSize;
+            // defaults to, so a connection that says nothing changes nothing. Set on the SESSION,
+            // which hands it to the control (OnAutoResizeChanged): CONNECT sets the same property,
+            // so a script or MCP connect and a window connect reach the control the same way.
+            Session.AutoResize = value?.FollowWindowSize;
+            Control.FollowWindowSize = Session.AutoResize;
 
             // The Keyboard tab's two key settings, applied here for the same reason and with the
             // same consequence if they were not: a connection opened by one of the five paths
@@ -144,6 +147,31 @@ public sealed class TabSession : IDisposable
         Id = Guid.NewGuid();
         Session = session ?? throw new ArgumentNullException(nameof(session));
         Control = control ?? throw new ArgumentNullException(nameof(control));
+        Control.FollowWindowSize = Session.AutoResize;
+        Session.AutoResizeChanged += OnAutoResizeChanged;
+
+        // The window drives the terminal size. Handed straight to the session, which resizes the
+        // emulator on its pump and tells the host - neither of which is the UI's business.
+        // Fire-and-forget on purpose: a resize must not block laying the window out, and the
+        // session reports its own failures through ErrorOccurred. The control only asks when the
+        // terminal follows the window (TerminalSizeChoices.FollowsWindow).
+        Control.TerminalResizeRequested += OnTerminalResizeRequested;
+    }
+
+    private void OnTerminalResizeRequested(int columns, int rows) => _ = Session.ResizeAsync(columns, rows);
+
+    // The session's auto resize setting changed - by CONNECT from a script or MCP, which run off
+    // the UI thread, or by LastConnectionParameters on it. The control lays itself out again when
+    // the value changes, which may only happen on the UI thread.
+    private void OnAutoResizeChanged()
+    {
+        if (global::Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+        {
+            Control.FollowWindowSize = Session.AutoResize;
+            return;
+        }
+
+        global::Avalonia.Threading.Dispatcher.UIThread.Post(() => Control.FollowWindowSize = Session.AutoResize);
     }
 
     public string Title
@@ -178,6 +206,8 @@ public sealed class TabSession : IDisposable
     {
         _quietTimeTimer?.Dispose();
         _quietTimeTimer = null;
+        Session.AutoResizeChanged -= OnAutoResizeChanged;
+        Control.TerminalResizeRequested -= OnTerminalResizeRequested;
 
         if (Logger != null)
         {

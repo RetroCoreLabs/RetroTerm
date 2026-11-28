@@ -176,6 +176,8 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
                 Ibm3270ScreenSize = null;
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(IsDirty));
+                // The Auto resize checkbox is shown or hidden by the terminal.
+                OnPropertyChanged(nameof(OffersAutoResize));
             }
         }
     }
@@ -251,59 +253,44 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// How this connection decides its screen size, as the three words the dropdown shows.
+    /// The Auto resize checkbox: true when the window decides the columns and rows and the host
+    /// is told each new size, false when the size stays the one in the size box.
     /// </summary>
     /// <remarks>
-    /// Three states rather than a checkbox, because "use whatever this terminal should do" is the
-    /// normal answer and is not the same as either of the other two. The default comes from the
-    /// terminal's profile - see TerminalCanvas.FollowWindowSize - so a TDV holds its hardware
-    /// geometry and a VT follows the window without anyone choosing.
+    /// Ronny, 24 November 2026: "for 3270, the size is a setting. for some screens, like xterm and
+    /// maybe others the host can ask for size we can allow auto resize, but then that is a
+    /// checkbox in the connection setup."
+    /// It replaced a three-way "Screen Size Mode" dropdown (Default for terminal, Follow window,
+    /// Fixed size) on 28 November 2026. The stored value is still the null-means-default
+    /// FollowWindowSize: a connection saved before the checkbox, or never touched, stays null and
+    /// shows ticked for a terminal that follows the window by default, which is what it did
+    /// before. Only a click writes true or false.
+    /// Only shown for a terminal that is offered it (<see cref="OffersAutoResize"/>); for any other
+    /// the stored value is ignored by TerminalSizeChoices.FollowsWindow.
     /// </remarks>
-    public string ScreenSizeMode
+    public bool AutoResize
     {
-        get => _followWindowSize switch
-        {
-            true => FollowWindowLabel,
-            false => FixedSizeLabel,
-            _ => DefaultSizeLabel,
-        };
+        get => _followWindowSize ?? true;
         set
         {
-            bool? wanted = value switch
-            {
-                FollowWindowLabel => true,
-                FixedSizeLabel => false,
-                _ => null,
-            };
+            if (_followWindowSize == value) return;
 
-            if (_followWindowSize == wanted) return;
-
-            _followWindowSize = wanted;
+            _followWindowSize = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(IsDirty));
         }
     }
 
     /// <summary>
-    /// The dropdown's choices, in order.
+    /// The stored auto resize setting as it is: null when the connection says nothing.
     /// </summary>
-    public static string[] ScreenSizeModes { get; } =
-        { DefaultSizeLabel, FollowWindowLabel, FixedSizeLabel };
+    public bool? AutoResizeSetting => _followWindowSize;
 
     /// <summary>
-    /// Let the terminal's own profile decide.
+    /// Whether this connection's terminal gets the Auto resize checkbox: a terminal whose size the
+    /// host can be told (TerminalSizeChoices.OffersAutoResize), never a 3278 or a fixed-size TDV.
     /// </summary>
-    public const string DefaultSizeLabel = "Default for terminal";
-
-    /// <summary>
-    /// The window decides how many columns and rows there are.
-    /// </summary>
-    public const string FollowWindowLabel = "Follow window";
-
-    /// <summary>
-    /// Keep the size below, and scale the picture to the window.
-    /// </summary>
-    public const string FixedSizeLabel = "Fixed size";
+    public bool OffersAutoResize => TerminalSizeChoices.OffersAutoResize(_emulatorType);
 
     public string Language
     {

@@ -115,7 +115,10 @@ public sealed class ConnectCommand : ISessionCommand
         // A 3278's screen is fixed when its terminal is built, and CONNECT keeps the tab's
         // terminal, so CONNECT takes screen_size only to check it: the tab's own screen is
         // accepted, any other is refused by name and terminal_open screen_size=... makes it.
-        Ibm3270ConnectionSettings.ScreenSizeParameter()
+        Ibm3270ConnectionSettings.ScreenSizeParameter(),
+        // Auto resize: the same declaration CONNSAVE and terminal_open use, checked against the
+        // tab's terminal, which CONNECT keeps (TerminalSizeChoices.CheckAutoResize).
+        TerminalSizeChoices.AutoResizeParameter()
     },
     // The double click and the card reader: both work on the tab CONNECT runs in, so CONNECT
     // takes them. The 3287 printer settings it does not (Ibm3270ConnectionSettings.PrinterArgumentNames
@@ -300,6 +303,21 @@ public sealed class ConnectCommand : ISessionCommand
             }
         }
 
+        // auto_resize: given now it is checked against the tab's terminal, which CONNECT keeps,
+        // and wins over a stored connection's own setting; not given, the stored setting (or
+        // nothing, for an ad-hoc connection) applies. Set on the session, where the window's
+        // control reads it from (TerminalSession.AutoResize).
+        var problemAutoResize = TerminalSizeChoices.CheckAutoResize(session.Emulator.Profile,
+            args.GetString(TerminalSizeChoices.AutoResizeArgument), out var autoResize);
+        if (problemAutoResize != null)
+        {
+            return CommandResult.Fail(problemAutoResize);
+        }
+        if (args.Contains(TerminalSizeChoices.AutoResizeArgument))
+        {
+            parameters.FollowWindowSize = autoResize;
+        }
+
         // The terminal type the host is told comes from the tab's terminal, which CONNECT keeps,
         // on both paths (TellHostTheTabsTerminal says why).
         var terminalProblem = TellHostTheTabsTerminal(session, parameters, name);
@@ -330,6 +348,10 @@ public sealed class ConnectCommand : ISessionCommand
         // connection, by the rule the desktop tab and the headless host use. Always set, so a
         // connection that names no card reader does not keep the one the tab had before.
         Ibm3270ConnectionSettings.ApplyToSession(session, parameters);
+
+        // Before the connect, so the size the host is told at login is already the window's
+        // when auto resize is on.
+        session.AutoResize = parameters.FollowWindowSize;
 
         try
         {
@@ -505,6 +527,9 @@ public sealed class ConnShowCommand : ISessionCommand
         }
         sb.Append("emulator: ").Append(config.EmulatorType)
           .Append(' ').Append(config.Width).Append('x').Append(config.Height).Append('\n');
+        // The Manage Connections checkbox, in the words TerminalSizeChoices uses for it.
+        sb.Append("auto resize: ")
+          .Append(TerminalSizeChoices.DescribeAutoResize(config.EmulatorType, config.FollowWindowSize)).Append('\n');
         if (ConnectionFactory.ParseProtocolType(config.Protocol) == ConnectionFactory.ProtocolType.TN3270)
         {
             // The same default the window's code page box names when none is saved.
@@ -600,7 +625,9 @@ public sealed class ConnSaveCommand : ISessionCommand
         Ibm3270ConnectionSettings.CodePageParameter(),
         // A screen larger than the model's, saved where the window's size box reads it
         // (Ibm3270ScreenSize).
-        Ibm3270ConnectionSettings.ScreenSizeParameter()
+        Ibm3270ConnectionSettings.ScreenSizeParameter(),
+        // Auto resize, saved where the window's Auto resize checkbox reads it (FollowWindowSize).
+        TerminalSizeChoices.AutoResizeParameter()
     },
     // The double click, the card reader and the 3287 printer settings, saved where the window's
     // Keyboard, Protocol and Printer tabs read them.
@@ -669,6 +696,19 @@ public sealed class ConnSaveCommand : ISessionCommand
         }
         bool screenGiven = args.Contains(Ibm3270ConnectionSettings.ScreenSizeArgument);
 
+        // auto_resize: only for a terminal that may follow the window, the one the saved
+        // connection ends up with (a new one without emulator= is a VT100, as below), by the rule
+        // the window's checkbox uses (TerminalSizeChoices.OffersAutoResize).
+        string? autoResizeTerminal = effectiveTerminal ?? (existing == null ? "VT100" : null);
+        var problemAutoResize = TerminalSizeChoices.CheckAutoResize(
+            EmulatorFactory.CanonicalName(autoResizeTerminal) ?? autoResizeTerminal,
+            args.GetString(TerminalSizeChoices.AutoResizeArgument), out var autoResize);
+        if (problemAutoResize != null)
+        {
+            return CommandResult.Fail(problemAutoResize);
+        }
+        bool autoResizeGiven = args.Contains(TerminalSizeChoices.AutoResizeArgument);
+
         if (existing == null)
         {
             // The terminal's own screen unless the caller gives a size. A TDV saved from a script
@@ -696,7 +736,8 @@ public sealed class ConnSaveCommand : ISessionCommand
                 OnConnectScript = NullIfEmpty(args.GetString("onconnect")),
                 OnDisconnectScript = NullIfEmpty(args.GetString("ondisconnect")),
                 CodePage = codePage,
-                Ibm3270ScreenSize = screen
+                Ibm3270ScreenSize = screen,
+                FollowWindowSize = autoResize
             };
             choices.ApplyTo(config);
 
@@ -773,6 +814,7 @@ public sealed class ConnSaveCommand : ISessionCommand
         if (args.Contains("width")) existing.Width = args.GetInt("width", existing.Width);
         if (args.Contains("height")) existing.Height = args.GetInt("height", existing.Height);
         if (args.Contains("favorite")) existing.IsFavorite = args.GetBool("favorite", existing.IsFavorite);
+        if (autoResizeGiven) existing.FollowWindowSize = autoResize;
         if (args.Contains("onconnect")) existing.OnConnectScript = NullIfEmpty(args.GetString("onconnect"));
         if (args.Contains("ondisconnect")) existing.OnDisconnectScript = NullIfEmpty(args.GetString("ondisconnect"));
 

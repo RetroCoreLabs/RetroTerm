@@ -196,6 +196,38 @@ public partial class TerminalSession : IDisposable
     public int? CardReaderPort { get; set; }
 
     /// <summary>
+    /// The connection's auto resize setting: true when the window decides the columns and rows
+    /// (and the host is told each new size), false when the size stays the connection's setting,
+    /// null when the connection says nothing and the terminal's own default applies.
+    /// </summary>
+    /// <remarks>
+    /// Kept on the session, not on the window's control, so every way a connection is made sets
+    /// it in one place: the window's own connect paths (through TabSession) and the CONNECT
+    /// command, which runs from a script or over MCP and never sees the window. Until 28 November
+    /// 2026 it lived only on the control, so a CONNECT by stored name kept whatever the tab had.
+    /// Whether the terminal may follow the window at all is decided by
+    /// TerminalSizeChoices.FollowsWindow, which ignores this for a terminal with a fixed screen.
+    /// </remarks>
+    public bool? AutoResize
+    {
+        get => _autoResize;
+        set
+        {
+            if (_autoResize == value) return;
+            _autoResize = value;
+            AutoResizeChanged?.Invoke();
+        }
+    }
+
+    private bool? _autoResize;
+
+    /// <summary>
+    /// Raised when <see cref="AutoResize"/> changes, on the thread that changed it. The window
+    /// moves the new value onto its control from here.
+    /// </summary>
+    public event Action? AutoResizeChanged;
+
+    /// <summary>
     /// Creates a new terminal session with the specified emulator
     /// </summary>
     public TerminalSession(TerminalEmulatorBase emulator, string title = "Terminal")
