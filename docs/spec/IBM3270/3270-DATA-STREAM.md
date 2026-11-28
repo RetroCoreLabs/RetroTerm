@@ -1020,7 +1020,10 @@ default size, BUFFSZ = the larger of the two cell counts, then `13 02 00 01`, WA
 "supports more than one usable area size" and so must send an Alternate Usable Area is **left open
 by the manual**: it does not say whether a smaller implicit partition size on the same surface is a
 second usable area. RetroTerm sends none and that is left as it is.
-`src\tests\RetroTerm.Tests\Ibm3270\Ibm3270QueryReplyTests.cs` pins the bytes of each model.
+`src\tests\RetroTerm.Tests\Ibm3270\Ibm3270QueryReplyTests.cs` pins the bytes of each model; since
+RetroIO 0.1.0-alpha.4 those are ADDR X'3', UNITS mm with Xr X'000A02E5' and Yr X'0002006F', BUFFSZ 0
+(p. 6-88, 6-89, 6-90), and the Character Sets reply X'B2', X'40', FORM X'7E000000' with six free
+loadable sets (p. 6-21 to 6-28).
 
 Whether x3270 or tnz ever sends one of these was not checked in their source for this pass
 (**NOT VERIFIED**); the oracle table above describes only their base bytes.
@@ -1713,8 +1716,18 @@ Choices made here that the manual does not settle, said plainly:
   mention zero windows); the attention keys still work with a zero active window (p. 5-34 names only
   typing data).
 
-RetroTerm draws only the active partition today (it reads the display getters) and has no
-partition-aware layout; that is a RetroTerm plan item. A screen above 16 383 cells is still refused:
+**RetroTerm draws every partition since 28 November 2026** (RetroIO 0.1.0-alpha.4): each screen
+position comes from `TryGetScreenPosition`, so each partition's window shows at its viewport and a
+position in no viewport is blank (p. 5-14); the cursor is drawn at the active partition's cursor,
+moved by its viewport and window origin (p. 2-3, 2-5), and on the right end of line 25 when
+`CursorOnIndicatorRow` (p. 5-34). A mouse click lands on the partition drawn there and is taken
+only in the active one. Line 25 words for scripts: PWAIT "this partition is waiting for the host",
+"invalid field, the host refused it", "keystroke queue full"; the query-reply TWAIT is "waiting
+for the host" (it was reported as an operator error before). Tests:
+`src\tests\RetroTerm.Tests\Ibm3270\Ibm3270PartitionScreenTests.cs`,
+`src\tests\RetroTerm.Tests\Avalonia\Ibm3270PartitionRenderTests.cs`. GA27-2890-4 names no keys for
+jump partition or scrolling (its index has none; the 3278 has no partitions), so RetroTerm has no
+SENDKEY name for them yet (PLAN.md). A screen above 16 383 cells is still refused:
 16-bit addressing works inside an explicit partition, but implicit partition 0 at the alternate size
 is always 12/14-bit (p. 4-4), so the model's own sizes must stay within 16 383 cells.
 
@@ -2048,6 +2061,16 @@ Print oddities, written down rather than guessed at:
 off; bit 0 blue, bit 1 red, bit 2 green; ORed when shown, so the colour is X'F0' + mask), or
 `set.GetSymbol(code)` the whole slot row by row, `SlotWidth` x `SlotHeight`. `GetEnvelope(code)`
 gives the envelope pairs. The LCID comes from `GetFieldCharacterSet` / `GetCharacterCharacterSet`.
+
+**What RetroTerm draws (28 November 2026).** A position whose set (`GetCharacterSetAt`) is a
+loadable LCID X'40'-X'EF' becomes a programmed symbol cell; the emulator copies every set after a
+record holding a Load PS (the renderer draws on another thread), and the renderer fills each run of
+dots of one plane mask in the colour X'F0' + mask (p. 5-24), the slot scaled to the cell, edges on
+whole pixels so neighbouring symbols join. The X'40' slot, codes outside X'41'-X'FE' and an LCID
+that has been released show a blank (the last is RetroTerm's choice; p. 5-22 calls such a reference
+an error and says nothing about the screen). **Skip suppression is not drawn:** RetroTerm's cell has
+no separate skip - the slot is the whole cell, so symbols on two rows already touch - and the manual
+gives no skip size for this display (PLAN.md). Picture: `images\rendered\ibm3270-programmed-symbol.png`.
 
 ---
 

@@ -9,6 +9,7 @@ using System;
 using System.Collections.Generic;
 using RetroIO.Protocols.Tn3270;
 using RetroTerm.Core.Commands.Builtin;
+using RetroTerm.Core.Fonts;
 using RetroTerm.Core.Protocols;
 using RetroTerm.Core.Terminal.Buffer;
 using RetroTerm.Core.Terminal.Emulators;
@@ -77,6 +78,9 @@ namespace RetroTerm.Ibm3270
 
         // Not readonly: Reset puts a new one in place, a 3278 just switched on (see Reset).
         private Display3270 _display;
+
+        // The renderer's copy of the programmed symbol sets (PublishProgrammedSymbols).
+        private readonly DotSymbolStore _dotSymbols = new DotSymbolStore();
 
         // True while the connection runs TN3270E (set by the session through ITn3270EAware).
         private bool _inTn3270E;
@@ -182,8 +186,24 @@ namespace RetroTerm.Ibm3270
                 columns: alternateColumns,
                 rows: _statusRow + 1);
             (_display, _transfer) = CreateDisplay();
+
+            // The colours a programmed symbol dot shows for its plane mask: mask = the low three
+            // bits of the colour value X'F1' to X'F7' (RetroIO ProgrammedSymbolSet remarks,
+            // GA23-0059-4 p. 5-24), drawn in the same colours as the extended colour attribute.
+            var planes = new TerminalColor[8];
+            for (int mask = 1; mask < 8; mask++)
+            {
+                planes[mask] = ExtendedColour((byte)(0xF0 + mask), NeutralWhite);
+            }
+
+            _dotSymbols.SetPlaneColours(planes);
             Paint();
         }
+
+        /// <summary>
+        /// Gets the copy of the programmed symbol sets the renderer draws from.
+        /// </summary>
+        public override DotSymbolStore? DotSymbols => _dotSymbols;
 
         /// <summary>
         /// The TERMINAL-TYPE of a screen larger than its model's: "IBM-DYNAMIC" (RFC 2355
@@ -254,7 +274,7 @@ namespace RetroTerm.Ibm3270
             if ((long)columns * rows > MaximumCells)
             {
                 return columns + "x" + rows + " is " + ((long)columns * rows) + " cells, and a screen has at most " + MaximumCells
-                    + ": 14-bit buffer addresses reach no further, and 16-bit ones need Create Partition, which is not built (GA23-0059-4 p. D-1)";
+                    + ": 14-bit buffer addresses reach no further, and 16-bit ones exist only inside a partition the host makes with Create Partition, never in the terminal's own screen (GA23-0059-4 p. 4-4, D-1)";
             }
 
             return null;
@@ -354,6 +374,10 @@ namespace RetroTerm.Ibm3270
             _bound = false;
             _luName = null;
             _lastRecordOutcome = HostRecordOutcome.Applied;
+
+            // The new model starts with empty programmed symbol sets, so the renderer's copy must
+            // too, or it would draw the dropped session's symbols.
+            PublishProgrammedSymbols();
             Paint();
         }
 
@@ -402,12 +426,27 @@ namespace RetroTerm.Ibm3270
         /// Every lock the operator caused (protected field, too much data, a mandatory field) is
         /// reported as an operator error: the host never lifts those, only Reset does
         /// (Display3270.Reset).
+        /// <para>
+        /// Since RetroIO 0.1.0-alpha.4 (24 November 2026) the conditions it added have words of
+        /// their own, so a script can tell them apart: PWAIT, the active partition waits for the
+        /// host while there is more than one partition (GA23-0059-4 p. 2-9, 3-20; the host lifts
+        /// it, Reset does not); the invalid-field condition after the host refused a trigger field
+        /// (p. 4-24) and a full keystroke queue (p. 4-25 note 4), which RetroIO clears with Reset.
+        /// The query-reply TWAIT (RetroIO QueryReplySent, p. 3-20, 10-5) is "waiting for the
+        /// host": the host's next write lifts it and Reset does not. Until that date it fell to
+        /// the default and was reported as an operator error, which made WAITUNLOCK give up at
+        /// once on a lock the host was about to lift.
+        /// </para>
         /// </remarks>
         public string? KeyboardLockReason => _display.Lock switch
         {
             KeyboardLock.None => null,
             KeyboardLock.WaitingForHost => Ibm3270LockReasons.WaitingForHost,
+            KeyboardLock.QueryReplySent => Ibm3270LockReasons.WaitingForHost,
             KeyboardLock.SystemLock => Ibm3270LockReasons.SystemLock,
+            KeyboardLock.PartitionWait => Ibm3270LockReasons.PartitionWait,
+            KeyboardLock.InvalidField => Ibm3270LockReasons.InvalidField,
+            KeyboardLock.KeystrokeQueueFull => Ibm3270LockReasons.KeystrokeQueueFull,
             _ => Ibm3270LockReasons.OperatorError,
         };
 
@@ -448,6 +487,15 @@ namespace RetroTerm.Ibm3270
                 _display.LeaveNvtMode();
                 bool applied = _display.ProcessOutbound(data);
                 _lastRecordOutcome = applied ? HostRecordOutcome.Applied : ErrorKind(data);
+
+                // A Load PS changes the dots even when a later field fails (p. 5-22: an error
+                // found while the RWS is being changed keeps what was loaded), so the copy is made
+                // whether or not the record applied.
+                if (HoldsLoadProgrammedSymbols(data))
+                {
+                    PublishProgrammedSymbols();
+                }
+
                 Paint();
                 OnInvalidated();
             }
@@ -1004,8 +1052,13 @@ namespace RetroTerm.Ibm3270
         /// </returns>
         public bool PointerClick(int row, int column, bool doubleClick)
         {
-            int columns = _display.Columns;
-            if (row < 0 || column < 0 || column >= columns || row >= _display.Size / columns)
+            // The screen position is looked up through the viewports (RetroIO TryGetScreenPosition,
+            // which accounts for a scrolled window), so a click lands on the character drawn
+            // there. A click in a partition that is not the active one is not taken: the cursor
+            // lives in the active partition (GA23-0059-4 p. 2-5), and the only key that changes it
+            // is the jump key (p. 2-5), which a mouse click is not.
+            if (!_display.TryGetScreenPosition(row, column, out Partition3270? partition, out int address)
+                || partition == null || partition != _display.ActivePartition)
             {
                 return false;
             }
@@ -1017,7 +1070,6 @@ namespace RetroTerm.Ibm3270
                 return false;
             }
 
-            int address = (row * columns) + column;
             Local(() =>
             {
                 _display.MoveCursor(address);
@@ -1490,25 +1542,68 @@ namespace RetroTerm.Ibm3270
             return true;
         }
 
+        // Draws every screen position from the partition whose viewport covers it (RetroIO
+        // TryGetScreenPosition: in implicit partition state the one implicit partition, in explicit
+        // partitioned state each partition's window at its viewport, GA23-0059-4 p. 2-3, 2-7).
+        // Until 24 November 2026 only the active partition was drawn, from (0, 0), whatever its
+        // viewport - a second partition never showed at all.
         private void Paint()
         {
-            int columns = _display.Columns;
-            int rows = _display.Rows;
             int width = _alternateColumns;
+            int screenRows = _display.ScreenRows;
+            int screenColumns = _display.ScreenColumns;
             var blank = new TerminalCell(' ', CharacterAttributes.None, NeutralWhite, NeutralBlack);
             for (int row = 0; row < _statusRow; row++)
             {
                 for (int column = 0; column < width; column++)
                 {
-                    // Outside the size the host is using (the default 24 x 80 on a larger model).
-                    Buffer.SetCell(row, column, row < rows && column < columns ? CellFor((row * columns) + column) : blank);
+                    // Outside the size the host is using (the default 24 x 80 on a larger model),
+                    // and screen positions no viewport covers: "a destroyed partition's viewport is
+                    // cleared" (p. 5-14), so nothing is shown there.
+                    TerminalCell cell = blank;
+                    if (row < screenRows && column < screenColumns
+                        && _display.TryGetScreenPosition(row, column, out Partition3270? partition, out int address)
+                        && partition != null)
+                    {
+                        cell = CellFor(partition, address);
+                    }
+
+                    Buffer.SetCell(row, column, cell);
                 }
             }
 
             PaintStatusLine(width);
+            PlaceCursor(width);
+        }
 
-            int cursor = _display.CursorAddress;
-            Cursor.MoveTo(cursor / columns, cursor % columns);
+        // The cursor is shown at the active partition's cursor position (p. 2-5), which is drawn
+        // at its viewport, row moved by the window origin (p. 2-3). With every window of zero
+        // extent "the screen cursor is placed at the right-hand end of the indicator row"
+        // (p. 5-34, 5-14; RetroIO CursorOnIndicatorRow), which here is line 25.
+        private void PlaceCursor(int width)
+        {
+            if (_display.CursorOnIndicatorRow)
+            {
+                if (Buffer.Height > _statusRow)
+                {
+                    Cursor.MoveTo(_statusRow, width - 1);
+                }
+
+                return;
+            }
+
+            Partition3270 active = _display.ActivePartition;
+            int columns = active.Columns;
+            int cursor = active.CursorAddress;
+            int row = cursor / columns;
+            int column = cursor % columns;
+            if (_display.ExplicitPartitioned)
+            {
+                row = row - active.WindowRow + active.ViewportRow;
+                column += active.ViewportColumn;
+            }
+
+            Cursor.MoveTo(row, column);
         }
 
         // Line 25. wc3270 draws the "4" and the box in reverse video and the "A" underlined
@@ -1547,16 +1642,16 @@ namespace RetroTerm.Ibm3270
             }
         }
 
-        private TerminalCell CellFor(int address)
+        private TerminalCell CellFor(Partition3270 partition, int address)
         {
-            int fa = _display.GetFieldAttributeFor(address);
-            byte attribute = fa >= 0 ? _display.GetByte(fa) : (byte)0;
+            int fa = partition.GetFieldAttributeFor(address);
+            byte attribute = fa >= 0 ? partition.GetByte(fa) : (byte)0;
 
             TerminalColor foreground = BaseColour(fa, attribute);
             CharacterAttributes flags = CharacterAttributes.None;
 
             // A field attribute position shows as a blank (GA23-0059-4 p. 4-13).
-            if (_display.IsFieldAttribute(address))
+            if (partition.IsFieldAttribute(address))
             {
                 return new TerminalCell(' ', flags, foreground, NeutralBlack);
             }
@@ -1573,10 +1668,10 @@ namespace RetroTerm.Ibm3270
             }
 
             // Extended colour: the character attribute wins over the field's (p. 4-15).
-            byte colour = _display.GetCharacterColor(address);
+            byte colour = partition.GetCharacterColor(address);
             if (colour == 0 && fa >= 0)
             {
-                colour = _display.GetFieldColor(fa);
+                colour = partition.GetFieldColor(fa);
             }
 
             if (colour != 0)
@@ -1584,10 +1679,10 @@ namespace RetroTerm.Ibm3270
                 foreground = ExtendedColour(colour, foreground);
             }
 
-            byte highlight = _display.GetCharacterHighlight(address);
+            byte highlight = partition.GetCharacterHighlight(address);
             if (highlight == 0 && fa >= 0)
             {
-                highlight = _display.GetFieldHighlight(fa);
+                highlight = partition.GetFieldHighlight(fa);
             }
 
             // Highlight values X'F1' blink, X'F2' reverse, X'F4' underscore (GA23-0059-4 p. 4-18).
@@ -1613,14 +1708,20 @@ namespace RetroTerm.Ibm3270
             // wins over the field's, X'00' meaning "take the field's" (GA23-0059-4 p. 4-19). TK5's
             // M.7 TERMTEST writes its APL sample line and its symbol set 1 table this way
             // (SA 43 F1, measured 24 November 2026); until then only GE was looked at here.
-            byte charset = _display.GetCharacterCharacterSet(address);
-            if (charset == 0 && fa >= 0)
+            // Since RetroIO 0.1.0-alpha.4 the rule is RetroIO's own GetCharacterSetAt (GE first,
+            // then the character's LCID, then the field's, then the base set X'F0'; p. 4-9 note 1,
+            // 4-19), so this drawing and RetroIO's skip suppression cannot disagree about a set.
+            byte charset = Display3270.GetCharacterSetAt(partition, address);
+            byte code = partition.GetByte(address);
+
+            // A loadable set's LCID, X'40' to X'EF' (p. 4-19): a programmed symbol, drawn from the
+            // dots the host loaded (Load PS, p. 5-18 to 5-33).
+            if (charset >= 0x40 && charset <= 0xEF)
             {
-                charset = _display.GetFieldCharacterSet(fa);
+                return ProgrammedSymbolCell(charset, code, flags, foreground);
             }
 
-            byte code = _display.GetByte(address);
-            bool alternate = _display.IsGraphicEscape(address) || charset == GraphicEscapeSetId;
+            bool alternate = charset == GraphicEscapeSetId;
             char c = alternate ? CodePage.Cp310.ToUnicode(code) : _display.CodePage.ToUnicode(code);
 
             // Code page 310 X'81' "Double Vertical, Bar Graphic" and X'82' "Double Horizontal, Bar
@@ -1653,6 +1754,94 @@ namespace RetroTerm.Ibm3270
             }
 
             return new TerminalCell(c, flags, foreground, NeutralBlack);
+        }
+
+        // A cell from a loaded set: the renderer draws the slot's dots (SystemFontRenderer,
+        // DrawDotSymbol) from the copy in _dotSymbols. The X'40' slot "is never loaded and always
+        // holds a blank" (p. 5-18), and a code outside X'41' to X'FE' has no slot, so both show a
+        // blank. An LCID that is on no set any more (released by a later Load PS, p. 5-22: "any
+        // subsequent reference to this released LCID will be an error condition") also shows a
+        // blank: the manual does not say what such a position shows, and a blank is this
+        // terminal's choice.
+        private TerminalCell ProgrammedSymbolCell(byte lcid, byte code, CharacterAttributes flags, TerminalColor foreground)
+        {
+            ProgrammedSymbolSet? set = _display.ProgrammedSymbols.Find(lcid);
+            if (set == null || code <= ProgrammedSymbolSet.FirstCode || code > ProgrammedSymbolSet.LastCode)
+            {
+                return new TerminalCell(' ', flags, foreground, NeutralBlack);
+            }
+
+            int number = set.Rws - ProgrammedSymbolStore.FirstRws;
+            return new TerminalCell(DotSymbolStore.CodepointFor(number, code), flags, foreground, NeutralBlack, DotSymbolStore.CharacterSet);
+        }
+
+        // Copies every loadable set into _dotSymbols, for the renderer on the UI thread (see
+        // DotSymbolStore for why a copy). Called after a record that held a Load PS.
+        private void PublishProgrammedSymbols()
+        {
+            ProgrammedSymbolStore store = _display.ProgrammedSymbols;
+            for (int i = 0; i < store.Count && i < DotSymbolStore.MaximumSets; i++)
+            {
+                ProgrammedSymbolSet set = store[i];
+                if (set.SlotWidth <= 0 || set.SlotHeight <= 0)
+                {
+                    _dotSymbols.Publish(i, null);
+                    continue;
+                }
+
+                int size = set.SlotWidth * set.SlotHeight;
+                byte[] dots = new byte[DotSymbolSet.SlotCount * size];
+                for (int slot = 0; slot < DotSymbolSet.SlotCount; slot++)
+                {
+                    ReadOnlySpan<byte> symbol = set.GetSymbol((byte)(ProgrammedSymbolSet.FirstCode + slot));
+                    if (symbol.Length == size)
+                    {
+                        symbol.CopyTo(dots.AsSpan(slot * size, size));
+                    }
+                }
+
+                // RetroIO's set does not say which plane form it was loaded in; it stores mask 7
+                // for every lit dot when loaded single-plane (ProgrammedSymbolSet remarks) and
+                // loads triple-plane when Display3270.Color is true, which this terminal never
+                // changes. So Color is the form here.
+                _dotSymbols.Publish(i, new DotSymbolSet(set.SlotWidth, set.SlotHeight, _display.Color, dots));
+            }
+        }
+
+        // True when a record is a Write Structured Field holding a Load Programmed Symbols field,
+        // ID X'06' (GA23-0059-4 p. 5-18). Structured fields are a 2-byte length counting itself, then
+        // the ID; length 0 means "the rest of the record" (p. 5-2). Only X'F3' is taken as a WSF,
+        // as RetroIO's ProcessOutbound takes only Command3270.WriteStructuredField.
+        private static bool HoldsLoadProgrammedSymbols(ReadOnlySpan<byte> record)
+        {
+            if (record.Length < 1 || record[0] != Command3270.WriteStructuredField)
+            {
+                return false;
+            }
+
+            int at = 1;
+            while (at + 3 <= record.Length)
+            {
+                int length = (record[at] << 8) | record[at + 1];
+                if (record[at + 2] == 0x06)
+                {
+                    return true;
+                }
+
+                if (length == 0)
+                {
+                    return false;
+                }
+
+                if (length < 3)
+                {
+                    return false;
+                }
+
+                at += length;
+            }
+
+            return false;
         }
 
         /// <summary>

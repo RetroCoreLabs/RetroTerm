@@ -7281,6 +7281,12 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator
     public Fonts.SoftFont SoftFont { get; } = new Fonts.SoftFont();
 
     /// <summary>
+    /// Gets the dot-drawn symbols with a colour per dot that the host loaded (the 3270's
+    /// programmed symbols), or null for a terminal that has none.
+    /// </summary>
+    public virtual Fonts.DotSymbolStore? DotSymbols => null;
+
+    /// <summary>
     /// The name the Sixel plane is registered under.
     /// </summary>
     public const string SixelPlaneId = "sixel";

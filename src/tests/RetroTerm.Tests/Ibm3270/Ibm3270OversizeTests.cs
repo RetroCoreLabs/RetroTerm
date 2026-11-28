@@ -135,27 +135,30 @@ public class Ibm3270OversizeTests
     }
 
     [Fact]
-    public void TheUsableAreaReportsTheLargerScreenAndTwelveFourteenBitAddressing()
+    public void TheUsableAreaReportsTheLargerScreenAnd16BitAddressingForPartitions()
     {
-        // p. 6-87, 6-88: ADDR X'1' is "12/14-bit addressing allowed". X'3' (12/14/16) would say
-        // the terminal takes 16-bit addresses, which only a partition made by Create Partition
-        // uses (p. D-1), and that is not built, so X'1' is the true answer for any size.
-        // W x H is the larger screen, the 24 x 80 default fits inside it (p. 6-89), and BUFFSZ is
-        // 5000 = X'1388'.
+        // W x H is the larger screen, the 24 x 80 default fits inside it (p. 6-89). Changed with
+        // RetroIO 0.1.0-alpha.4, each byte checked against the page:
+        // - ADDR X'3' "12/14/16-bit addressing allowed. This value is used to support partitions
+        //   that use the 16-bit addressing" (p. 6-88): Create Partition is built now. Was X'1'.
+        //   The terminal's own screen (implicit partition 0) stays 12/14-bit (p. 4-4).
+        // - UNITS mm with real Xr and Yr: X'FFFFFFFF' "is not allowed if the device supports Load
+        //   PS" (p. 6-89). RetroIO's defaults, x3270's 3279-2 numbers (an assumption it names).
+        // - BUFFSZ 0: with partitions "the BUFFSZ parameter will be set to zero" (p. 6-90). Was 5000.
         byte[] reply = ReplyFor(new Ibm3270Emulator(2, 100, 50), 0x81);
 
         byte[] expected =
         {
             0x00, 0x17, 0x81, 0x81,
-            0x01,                                   // 12/14-bit addressing (p. 6-88, X'1')
+            0x03,                                   // ADDR X'3', 12/14/16-bit (p. 6-88)
             0x00,
             0x00, 0x64,                             // W 100
             0x00, 0x32,                             // H 50
-            0x00,
-            0xFF, 0xFF, 0xFF, 0xFF,
-            0xFF, 0xFF, 0xFF, 0xFF,
+            0x01,                                   // UNITS millimetres
+            0x00, 0x0A, 0x02, 0xE5,                 // Xr 10/741 mm
+            0x00, 0x02, 0x00, 0x6F,                 // Yr 2/111 mm
             0x09, 0x10,
-            0x13, 0x88,                             // BUFFSZ 5000
+            0x00, 0x00,                             // BUFFSZ 0 (p. 6-90)
         };
         Assert.Equal(expected, reply);
     }

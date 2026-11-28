@@ -165,9 +165,9 @@ public sealed class WaitUnlockCommand : ISessionCommand
                 return ok;
             }
 
-            if (reason == Ibm3270LockReasons.OperatorError)
+            if (Ibm3270LockReasons.OnlyResetClears(reason))
             {
-                return CommandResult.Fail("the keyboard is locked by an operator error, which only Reset clears (SENDKEY IBM.RESET)");
+                return CommandResult.Fail("the keyboard is locked (" + reason + "), which only Reset clears (SENDKEY IBM.RESET)");
             }
 
             if (!session.IsConnected)
@@ -210,4 +210,36 @@ public static class Ibm3270LockReasons
     /// The operator did something not allowed (X Protected, X Overflow, ...); Reset clears it.
     /// </summary>
     public const string OperatorError = "operator error";
+
+    /// <summary>
+    /// PWAIT: this partition sent to the host and waits for its answer, while there is more than
+    /// one partition (X, a clock between two arrows; GA23-0059-4 p. 3-20). The host lifts it; the
+    /// jump key leads to another partition, where typing is allowed.
+    /// </summary>
+    public const string PartitionWait = "this partition is waiting for the host";
+
+    /// <summary>
+    /// The host refused a trigger field (GA23-0059-4 p. 4-24, the invalid-field condition); Reset
+    /// clears it.
+    /// </summary>
+    public const string InvalidField = "invalid field, the host refused it";
+
+    /// <summary>
+    /// Keys typed while the host checked a trigger field filled the queue (GA23-0059-4 p. 4-25
+    /// note 4); Reset clears it.
+    /// </summary>
+    public const string KeystrokeQueueFull = "keystroke queue full";
+
+    /// <summary>
+    /// True for a lock only Reset clears, never the host: an operator error, an invalid field or
+    /// a full keystroke queue (RetroIO's KeyboardLock remarks for each).
+    /// </summary>
+    /// <param name="reason">
+    /// The reason as <see cref="IStatusLineTerminal.KeyboardLockReason"/> gives it.
+    /// </param>
+    /// <returns>
+    /// True when waiting for the host cannot end it.
+    /// </returns>
+    public static bool OnlyResetClears(string? reason) =>
+        reason == OperatorError || reason == InvalidField || reason == KeystrokeQueueFull;
 }

@@ -31,7 +31,8 @@ public static class TerminalEmulatorFontRendererExtensions
             // Default for VT100, VT220, TDV1200 and the rest. The emulator's downloaded character
             // set is handed over rather than copied, so a set that arrives mid-session is drawn
             // without anything having to notice and pass it again.
-            _ => new SystemFontRenderer { SoftFont = emulator.SoftFont },
+            // The 3270's programmed symbols are handed over the same way (null for the others).
+            _ => new SystemFontRenderer { SoftFont = emulator.SoftFont, DotSymbols = emulator.DotSymbols },
         };
     }
 }

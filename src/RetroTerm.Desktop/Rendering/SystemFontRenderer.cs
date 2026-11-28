@@ -114,7 +114,13 @@ public class SystemFontRenderer : IFontRenderer
         // A 3270 edge-bar cell (code page 310 X'81' and X'82') has no font glyph at all: its shape
         // is lines on the cell edges, which no character in any font draws, so it is drawn here.
         Geometry? geometry;
-        if (cell.CharacterSet == EdgeBarCharacterSet)
+        if (cell.CharacterSet == RetroTerm.Core.Fonts.DotSymbolStore.CharacterSet)
+        {
+            // A 3270 programmed symbol: dots the host loaded, each with its own colour.
+            geometry = null;
+            DrawDotSymbol(drawingContext, cell.Codepoint, x, y, brush);
+        }
+        else if (cell.CharacterSet == EdgeBarCharacterSet)
         {
             geometry = null;
             DrawEdgeBars(drawingContext, cell.Codepoint, x, y, brush);
@@ -160,6 +166,143 @@ public class SystemFontRenderer : IFontRenderer
             drawingContext.DrawLine(pen, new Point(x, strikeY), new Point(x + _charWidth, strikeY));
         }
     }
+
+    /// <summary>
+    /// The 3270 programmed symbols the host loaded, when this terminal has any.
+    /// </summary>
+    /// <remarks>
+    /// The emulator's own store, handed over once like <see cref="SoftFont"/>: the store swaps
+    /// each set in whole after a Load PS, so the renderer never needs telling.
+    /// </remarks>
+    public RetroTerm.Core.Fonts.DotSymbolStore? DotSymbols { get; set; }
+
+    /// <summary>
+    /// The store generation <see cref="_planeBrushes"/> were built from: the plane colours can
+    /// change with it.
+    /// </summary>
+    private int _dotGeneration = -1;
+
+    /// <summary>
+    /// One brush per plane mask, rebuilt with the cache.
+    /// </summary>
+    private readonly IBrush?[] _planeBrushes = new IBrush?[8];
+
+    /// <summary>
+    /// Draws a 3270 programmed symbol from the dots the host loaded (Load PS, GA23-0059-4
+    /// p. 5-18 to 5-33).
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The slot is scaled to the cell, the way <see cref="BuildSoftGlyph"/> scales a DECDLD
+    /// character: RetroIO's slot is SDW x SDH (9 x 16 by default), the cell is whatever this font
+    /// draws, and a symbol should be the size of the text around it.
+    /// </para>
+    /// <para>
+    /// Colour (p. 5-24): "when shown the planes are ORed per dot", so a dot of a triple-plane set
+    /// shows the 3270 colour X'F0' + mask - mask 1 blue (X'F1'), 2 red, 3 pink, 4 green, 5
+    /// turquoise, 6 yellow, 7 white - in the emulator's colours for those values. A single-plane
+    /// set is on or off and drawn in the cell's colour. One shape per colour, so a symbol in three
+    /// colours is three fills.
+    /// </para>
+    /// </remarks>
+    /// <param name="drawingContext">
+    /// Where to draw.
+    /// </param>
+    /// <param name="codepoint">
+    /// The cell's codepoint, from DotSymbolStore.CodepointFor.
+    /// </param>
+    /// <param name="x">
+    /// Left edge of the cell, in pixels.
+    /// </param>
+    /// <param name="y">
+    /// Top edge of the cell, in pixels.
+    /// </param>
+    /// <param name="brush">
+    /// The cell's foreground, for a single-plane set.
+    /// </param>
+    private void DrawDotSymbol(DrawingContext drawingContext, uint codepoint, double x, double y, IBrush brush)
+    {
+        var store = DotSymbols;
+        if (store == null || !RetroTerm.Core.Fonts.DotSymbolStore.TrySplit(codepoint, out int setNumber, out byte code))
+        {
+            return;
+        }
+
+        var set = store.Get(setNumber);
+        if (set == null)
+        {
+            return;
+        }
+
+        int generation = store.Generation;
+        if (generation != _dotGeneration)
+        {
+            for (int i = 0; i < _planeBrushes.Length; i++)
+            {
+                _planeBrushes[i] = null;
+            }
+
+            _dotGeneration = generation;
+        }
+
+        // Each run of dots of one colour is filled as a rectangle whose edges are snapped to
+        // whole pixels in SCREEN coordinates, as DrawEdgeBars does. The cell is a fractional
+        // number of pixels wide (Consolas), and unsnapped edges left a dim seam between two
+        // symbols side by side (seen in images\rendered\ibm3270-programmed-symbol.png, 28
+        // November 2026), where a 3270 shows one solid shape. So no cached geometry here: a shape
+        // built at the origin and moved to a fractional x cannot be snapped.
+        // A single-plane set: every lit dot counts as one colour, the cell's.
+        int firstMask = set.TriplePlane ? 1 : 0;
+        int lastMask = set.TriplePlane ? 7 : 0;
+        double dotWidth = _charWidth / set.Width;
+        double dotHeight = _charHeight / set.Height;
+        for (int mask = firstMask; mask <= lastMask; mask++)
+        {
+            IBrush fill = brush;
+            if (set.TriplePlane)
+            {
+                fill = _planeBrushes[mask] ??= PlaneBrush(store.PlaneColour(mask));
+            }
+
+            for (int row = 0; row < set.Height; row++)
+            {
+                double top = Math.Round(y + (row * dotHeight));
+                double bottom = Math.Round(y + ((row + 1) * dotHeight));
+                int column = 0;
+                while (column < set.Width)
+                {
+                    if (!DotMatches(set.GetDot(code, column, row), mask))
+                    {
+                        column++;
+                        continue;
+                    }
+
+                    int runStart = column;
+                    while (column < set.Width && DotMatches(set.GetDot(code, column, row), mask))
+                    {
+                        column++;
+                    }
+
+                    double left = Math.Round(x + (runStart * dotWidth));
+                    double right = Math.Round(x + (column * dotWidth));
+                    if (right > left && bottom > top)
+                    {
+                        drawingContext.FillRectangle(fill, new Rect(left, top, right - left, bottom - top));
+                    }
+                }
+            }
+        }
+    }
+
+    // A brush for one 3270 colour as the emulator gave it.
+    private static IBrush PlaneBrush(RetroTerm.Core.Terminal.Buffer.TerminalColor colour)
+    {
+        (byte r, byte g, byte b) = colour.ToRgb();
+        return new ImmutableSolidColorBrush(Color.FromRgb(r, g, b));
+    }
+
+    // Mask 0 means "any lit dot" (a single-plane set); else the dot's mask must be exactly it.
+    private static bool DotMatches(byte dot, int mask) => mask == 0 ? dot != 0 : dot == mask;
 
     /// <summary>
     /// The character-set number that marks a cell as coming from the downloaded set.
