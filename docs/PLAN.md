@@ -138,7 +138,10 @@ jobs, a service layer and recognising host screens are not.
   second route, tested against the `ghcr.io/mvslovers/tk5` Docker container (Docker Desktop is on
   this PC). His TK5 is not changed.
 - [ ] mvsMF on the connection: a checkbox in the connection setup with the mvsMF address (and login reference), plus auto-discovery (try `/zosmf/info` on the host's usual ports, bounded, never a port scan)
-- [ ] Measure the container before building: which HTTPD and mvsMF versions it really runs, which routes answer, the login, and whether it accepts a wrong password (HTTPD older than 4.5.1 with RAKF older than 2.0.0 does)
+- The container was measured on 28 November 2026: `docs\spec\IBM3270\MVSMF.md` (HTTPD 4.3.0, mvsMF
+  1.3.0, every route tried answers, a wrong password is refused; the differences from z/OSMF the
+  client must handle are listed there)
+- [ ] Measure mvsMF writes (PUT/POST/DELETE on data sets), cancel/purge, token lifetime
 - FTP: not now.
 - TN3270E printer features: accepted as tested against fake hosts only, marked "never run against a
   real host". TK5's printer is plain TN3270 at 00C7, driven by JRP; against it the quiet-time job
