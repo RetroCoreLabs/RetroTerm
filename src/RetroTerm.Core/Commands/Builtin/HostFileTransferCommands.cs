@@ -111,30 +111,54 @@ public static class HostFileTransfer
     /// <returns>
     /// Null and the host's message on success; otherwise the reason.
     /// </returns>
-    public static async Task<(bool Success, string Message, bool TimedOut)> RunAsync(TerminalSession session, bool upload, Stream file, string command, int timeoutMs, CancellationToken cancellationToken)
+    public static Task<(bool Success, string Message, bool TimedOut)> RunAsync(TerminalSession session, bool upload, Stream file, string command, int timeoutMs, CancellationToken cancellationToken)
+    {
+        return RunAsync(session, upload, file, command, timeoutMs, cancellationToken, null);
+    }
+
+    // RunAsync with a callback run on the session thread once the transfer has ended and the
+    // file is closed, also when that is long after a timeout: ReceiveFileAsync deletes its .part
+    // file there.
+    private static async Task<(bool Success, string Message, bool TimedOut)> RunAsync(TerminalSession session, bool upload, Stream file, string command, int timeoutMs, CancellationToken cancellationToken, Action? afterFileClosed)
     {
         if (session.Emulator is not IHostFileTransfer terminal)
         {
             file.Dispose();
+            afterFileClosed?.Invoke();
             return (false, "this tab's terminal (" + session.Emulator.GetType().Name + ") has no host file transfer", false);
+        }
+
+        // The tab belongs to the transfer from here until the host's message (or the end of
+        // the connection): nothing else may type into it (TerminalSession.IsHostFileTransferRunning).
+        if (!session.BeginHostFileTransfer())
+        {
+            file.Dispose();
+            afterFileClosed?.Invoke();
+            return (false, TerminalSession.HostFileTransferRunningMessage, false);
         }
 
         var done = new TaskCompletionSource<(bool, string)>(TaskCreationOptions.RunContinuationsAsynchronously);
         HostFileTransferFinished? onFinished = null;
+        Action<long> onProgress = session.ReportHostFileTransferProgress;
         onFinished = (success, message) =>
         {
             terminal.HostFileTransferFinished -= onFinished;
+            terminal.HostFileTransferProgress -= onProgress;
             file.Dispose();
+            afterFileClosed?.Invoke();
+            session.EndHostFileTransfer();
             done.TrySetResult((success, message));
         };
 
         string? refused = await session.RunOnSessionThreadAsync(() =>
         {
             terminal.HostFileTransferFinished += onFinished;
+            terminal.HostFileTransferProgress += onProgress;
             string? problem = terminal.StartHostFileTransfer(upload, file, command);
             if (problem != null)
             {
                 terminal.HostFileTransferFinished -= onFinished;
+                terminal.HostFileTransferProgress -= onProgress;
             }
 
             return problem;
@@ -143,11 +167,13 @@ public static class HostFileTransfer
         if (refused != null)
         {
             file.Dispose();
+            afterFileClosed?.Invoke();
+            session.EndHostFileTransfer();
             return (false, refused, false);
         }
 
         Task finished = done.Task;
-        Task late = Task.Delay(timeoutMs, cancellationToken);
+        Task late = session.TransferTimeout(timeoutMs, cancellationToken);
         if (await Task.WhenAny(finished, late).ConfigureAwait(false) != finished)
         {
             // Not started yet: give up cleanly. Started: the host's message still ends it, and
@@ -155,7 +181,7 @@ public static class HostFileTransfer
             await session.RunOnSessionThreadAsync(() => terminal.CancelHostFileTransfer()).ConfigureAwait(false);
             if (!done.Task.IsCompleted)
             {
-                return (false, "the host had not finished the transfer after " + timeoutMs + " ms", true);
+                return (false, "the host had not finished the transfer after " + timeoutMs + " ms (" + session.HostFileTransferBytes + " bytes had moved)", true);
             }
         }
 
@@ -277,16 +303,59 @@ public static class HostFileTransfer
         return IsAtReadyAsync(session, acceptBlank: true);
     }
 
+    /// <summary>
+    /// The one check every surface makes before an IND$FILE command is typed: the IBM Host Files
+    /// window, HOSTSEND and HOSTRECEIVE in a script, and the same two over MCP.
+    /// </summary>
+    /// <remarks>
+    /// Until 28 November 2026 only the window checked; HOSTSEND and HOSTRECEIVE typed IND$FILE
+    /// into whatever screen was there, an ISPF panel included, where it is a wrong command at
+    /// best (guide 08, common problems, "IND$FILE does nothing").
+    /// </remarks>
+    /// <param name="session">
+    /// The session.
+    /// </param>
+    /// <returns>
+    /// Null when an IND$FILE command may be typed now; otherwise the plain reason:
+    /// <see cref="NotAtReadyMessage"/>, a locked keyboard, or a terminal that has no host file
+    /// transfer.
+    /// </returns>
+    public static async Task<string?> CheckReadyAsync(TerminalSession session)
+    {
+        if (session.Emulator is not IHostFileTransfer)
+        {
+            return "This tab's terminal (" + session.Emulator.GetType().Name + ") has no host file transfer; it needs an IBM 3270 tab.";
+        }
+
+        (bool ready, string? lockReason) = await ReadyStateAsync(session, acceptBlank: true).ConfigureAwait(false);
+        if (ready)
+        {
+            return null;
+        }
+
+        return lockReason != null
+            ? "The keyboard is locked (" + lockReason + "). Wait for the host, or press Reset, then try again."
+            : NotAtReadyMessage;
+    }
+
     private static async Task<bool> IsAtReadyAsync(TerminalSession session, bool acceptBlank)
+    {
+        (bool ready, _) = await ReadyStateAsync(session, acceptBlank).ConfigureAwait(false);
+        return ready;
+    }
+
+    // Whether the screen is at READY, and the keyboard lock's reason when it is locked.
+    private static async Task<(bool Ready, string? LockReason)> ReadyStateAsync(TerminalSession session, bool acceptBlank)
     {
         if (session.Emulator is not IHostFileTransfer || session.Emulator is not IStatusLineTerminal terminal)
         {
-            return false;
+            return (false, null);
         }
 
         ScreenSnapshot snapshot = await session.ReadScreenAsync(stripTrailingBlanks: false).ConfigureAwait(false);
-        (bool locked, int statusRow) = await session.RunOnSessionThreadAsync(() =>
-            (terminal.KeyboardLockReason != null, session.Emulator is IRuledRowTerminal ruled ? ruled.RuleAboveRow : -1)).ConfigureAwait(false);
+        (string? lockReason, int statusRow) = await session.RunOnSessionThreadAsync(() =>
+            (terminal.KeyboardLockReason, session.Emulator is IRuledRowTerminal ruled ? ruled.RuleAboveRow : -1)).ConfigureAwait(false);
+        bool locked = lockReason != null;
 
         // The status line (the 3270's line 25) is in the buffer below the host's rows; it is not
         // the host's, and its "X SYSTEM" or LU name must not count as a line of text.
@@ -298,7 +367,87 @@ public static class HostFileTransfer
             rows.Add(all[r]);
         }
 
-        return IsAtReady(rows, snapshot.CursorRow, locked, acceptBlank);
+        return (IsAtReady(rows, snapshot.CursorRow, locked, acceptBlank), lockReason);
+    }
+
+    /// <summary>
+    /// The one rule, on every surface, for a transfer that could replace something.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Download: a PC file already at the path would be replaced. That can be seen, so only then
+    /// is consent needed.
+    /// </para>
+    /// <para>
+    /// Upload: IND$FILE PUT replaces a data set or member that is already on the host (APPEND
+    /// adds to it instead; IND-FILE-TRANSFER.md section 2.1). Whether one is there cannot be
+    /// told beforehand without guessing: the obvious way, LISTDS at READY, has not been measured
+    /// on TK5 for a member or for a data set that is missing (its output and paging are an open
+    /// research item in docs\PLAN.md), so a reading of it would be a guess. So every upload
+    /// without APPEND needs consent: the window asks each time, a script or MCP says
+    /// overwrite=yes.
+    /// </para>
+    /// <para>
+    /// Built 28 November 2026; until then an upload replaced a data set and HOSTRECEIVE a PC
+    /// file without a word.
+    /// </para>
+    /// </remarks>
+    /// <param name="upload">
+    /// True for PUT.
+    /// </param>
+    /// <param name="dataSet">
+    /// The host data set.
+    /// </param>
+    /// <param name="path">
+    /// The PC file.
+    /// </param>
+    /// <param name="options">
+    /// The other IND$FILE options, which may hold APPEND.
+    /// </param>
+    /// <returns>
+    /// Null when nothing can be replaced; otherwise what would be, in a sentence for the
+    /// window's question.
+    /// </returns>
+    public static string? WhatWouldBeReplaced(bool upload, string dataSet, string path, string options)
+    {
+        if (upload)
+        {
+            return HasOption(options, "APPEND")
+                ? null
+                : "Sending to " + dataSet + " replaces it if it is already on the host. RetroTerm cannot check that first.";
+        }
+
+        return File.Exists(path) ? "The PC file " + path + " is already there and would be replaced." : null;
+    }
+
+    /// <summary>
+    /// What a script or MCP is told when a transfer could replace something and overwrite=yes
+    /// was not given.
+    /// </summary>
+    /// <param name="replaced">
+    /// What <see cref="WhatWouldBeReplaced"/> said.
+    /// </param>
+    /// <returns>
+    /// The refusal.
+    /// </returns>
+    public static string OverwriteRefusal(string replaced)
+    {
+        return replaced + " Nothing was sent. Give overwrite=yes to go ahead.";
+    }
+
+    // Whether a blank-separated IND$FILE option list holds one option, in any case.
+    private static bool HasOption(string options, string option)
+    {
+        string[] words = options.Split(' ');
+        for (int i = 0; i < words.Length; i++)
+        {
+            if (string.Equals(words[i], option, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -452,8 +601,11 @@ public static class HostFileTransfer
     /// <remarks>
     /// The bytes go to a ".part" file next to the target, which becomes the target only when the
     /// host says the transfer is complete; a failed transfer never leaves half a file under the
-    /// real name, nor touches a file that was already there. After a timeout the .part file is
-    /// left: the host may still be writing it, and it is closed when the host's message comes.
+    /// real name, nor touches a file that was already there. After a timeout the host may still
+    /// be writing the .part file, so it is deleted when the transfer really ends: the host's late
+    /// message, a reset of the terminal, or the end of the connection. Until 28 November 2026 the
+    /// method returned on a timeout before it got to the delete, and the .part file stayed for
+    /// good.
     /// </remarks>
     /// <param name="session">
     /// The session.
@@ -477,9 +629,41 @@ public static class HostFileTransfer
     {
         string part = path + ".part";
         Stream file = new FileStream(part, FileMode.Create, FileAccess.Write);
-        var outcome = await RunAsync(session, false, file, command, timeoutMs, cancellationToken).ConfigureAwait(false);
+
+        // The file can close before RunAsync returns (the usual case) or long after a timeout.
+        // Whichever comes second deletes the .part file of a transfer that was given up.
+        var gate = new object();
+        bool closed = false;
+        bool gaveUp = false;
+        void AfterFileClosed()
+        {
+            lock (gate)
+            {
+                closed = true;
+                if (!gaveUp)
+                {
+                    return;
+                }
+            }
+
+            File.Delete(part);
+        }
+
+        var outcome = await RunAsync(session, false, file, command, timeoutMs, cancellationToken, AfterFileClosed).ConfigureAwait(false);
         if (outcome.TimedOut)
         {
+            bool deleteNow;
+            lock (gate)
+            {
+                gaveUp = true;
+                deleteNow = closed;
+            }
+
+            if (deleteNow)
+            {
+                File.Delete(part);
+            }
+
             return outcome;
         }
 
@@ -553,6 +737,10 @@ public static class HostFileTransfer
     /// <param name="path">
     /// The PC file, replaced only when the transfer is complete.
     /// </param>
+    /// <param name="overwrite">
+    /// True when the user agreed that a PC file already at the path may be replaced; false
+    /// refuses when one is there (WhatWouldBeReplaced).
+    /// </param>
     /// <param name="timeoutMs">
     /// How long to wait for the host's message.
     /// </param>
@@ -562,9 +750,15 @@ public static class HostFileTransfer
     /// <returns>
     /// The outcome.
     /// </returns>
-    public static Task<HostFilesOutcome> DownloadAsync(TerminalSession session, string? dataSet, bool binary, string path, int timeoutMs, CancellationToken cancellationToken)
+    public static Task<HostFilesOutcome> DownloadAsync(TerminalSession session, string? dataSet, bool binary, string path, bool overwrite, int timeoutMs, CancellationToken cancellationToken)
     {
         string? problem = CheckDataSetName(dataSet, out string name) ?? MemberMode(name, binary);
+        string? replaced = WhatWouldBeReplaced(false, name, path, string.Empty);
+        if (problem == null && replaced != null && !overwrite)
+        {
+            problem = OverwriteRefusal(replaced);
+        }
+
         if (problem != null)
         {
             return Task.FromResult(new HostFilesOutcome(false, problem, null));
@@ -598,6 +792,10 @@ public static class HostFileTransfer
     /// <param name="blksize">
     /// The block size, or empty.
     /// </param>
+    /// <param name="overwrite">
+    /// True when the user agreed that a data set already on the host may be replaced
+    /// (WhatWouldBeReplaced); false refuses every upload without APPEND.
+    /// </param>
     /// <param name="timeoutMs">
     /// How long to wait for the host's message.
     /// </param>
@@ -607,7 +805,7 @@ public static class HostFileTransfer
     /// <returns>
     /// The outcome.
     /// </returns>
-    public static Task<HostFilesOutcome> UploadAsync(TerminalSession session, string? dataSet, bool binary, string path, string? recfm, string? lrecl, string? blksize, int timeoutMs, CancellationToken cancellationToken)
+    public static Task<HostFilesOutcome> UploadAsync(TerminalSession session, string? dataSet, bool binary, string path, string? recfm, string? lrecl, string? blksize, bool overwrite, int timeoutMs, CancellationToken cancellationToken)
     {
         string? problem = CheckDataSetName(dataSet, out string name) ?? MemberMode(name, binary);
         string options = string.Empty;
@@ -615,6 +813,12 @@ public static class HostFileTransfer
         if (problem == null && !File.Exists(path))
         {
             problem = "File not found: " + path;
+        }
+
+        string? replaced = WhatWouldBeReplaced(true, name, path, options);
+        if (problem == null && replaced != null && !overwrite)
+        {
+            problem = OverwriteRefusal(replaced);
         }
 
         if (problem != null)
@@ -663,9 +867,10 @@ public static class HostFileTransfer
     // nothing is pressed: the host may still be moving the file.
     private static async Task<HostFilesOutcome> AtReadyAsync(TerminalSession session, Func<Task<(bool Success, string Message, bool TimedOut)>> transfer, CancellationToken cancellationToken)
     {
-        if (!await IsAtReadyAsync(session).ConfigureAwait(false))
+        string? notReady = await CheckReadyAsync(session).ConfigureAwait(false);
+        if (notReady != null)
         {
-            return new HostFilesOutcome(false, NotAtReadyMessage, null);
+            return new HostFilesOutcome(false, notReady, null);
         }
 
         // Cancelled while the READY check ran: nothing has been typed yet, so nothing is. Until
@@ -794,6 +999,7 @@ public sealed class HostFilesOutcome
 public sealed class HostSendCommand : ISessionCommand
 {
     public string Name => "HOSTSEND";
+    public bool TypesIntoTheTab => true;
     public string Summary => "Send a PC file to an IBM host data set with IND$FILE PUT (TSO must be at READY)";
     public string Example => "HOSTSEND \"C:\\\\temp\\\\hello.txt\" HELLO.TEXT"; // \\ in the DSL — \ starts an escape
     public bool CanTimeOut => true;
@@ -811,6 +1017,8 @@ public sealed class HostSendCommand : ISessionCommand
             "More IND$FILE options, for example RECFM(F) LRECL(80)"),
         new CommandParameter("timeout", CommandParameterType.Int, required: false, defaultValue: "120000",
             "Give up waiting for the host after this many milliseconds"),
+        new CommandParameter("overwrite", CommandParameterType.Bool, required: false, defaultValue: "false",
+            "yes to let the upload replace the data set if it is already on the host; RetroTerm cannot check first, so without it every upload (except with APPEND) is refused"),
     };
 
     public async Task<CommandResult> ExecuteAsync(TerminalSession session, CommandArgs args, CancellationToken cancellationToken)
@@ -828,7 +1036,22 @@ public sealed class HostSendCommand : ISessionCommand
             return CommandResult.Fail("file not found: " + path);
         }
 
-        string command = HostFileTransfer.Command(true, args.GetString("dataset") ?? string.Empty, mode, (args.GetString("options") ?? string.Empty).Trim());
+        string dataSet = args.GetString("dataset") ?? string.Empty;
+        string options = (args.GetString("options") ?? string.Empty).Trim();
+        string? replaced = HostFileTransfer.WhatWouldBeReplaced(true, dataSet, path, options);
+        if (replaced != null && !args.GetBool("overwrite", false))
+        {
+            return CommandResult.Fail(HostFileTransfer.OverwriteRefusal(replaced));
+        }
+
+        // The same READY check the IBM Host Files window makes, with the same words.
+        string? notReady = await HostFileTransfer.CheckReadyAsync(session).ConfigureAwait(false);
+        if (notReady != null)
+        {
+            return CommandResult.Fail(notReady);
+        }
+
+        string command = HostFileTransfer.Command(true, dataSet, mode, options);
         var outcome = await HostFileTransfer.SendFileAsync(session, path, command, args.GetInt("timeout", HostFileTransfer.DefaultTimeoutMs), cancellationToken).ConfigureAwait(false);
         return HostFileTransfer.Result(outcome, clock);
     }
@@ -845,6 +1068,7 @@ public sealed class HostSendCommand : ISessionCommand
 public sealed class HostReceiveCommand : ISessionCommand
 {
     public string Name => "HOSTRECEIVE";
+    public bool TypesIntoTheTab => true;
     public string Summary => "Receive an IBM host data set into a PC file with IND$FILE GET (TSO must be at READY)";
     public string Example => "HOSTRECEIVE \"C:\\\\temp\\\\back.txt\" HELLO.TEXT"; // \\ in the DSL — \ starts an escape
     public bool CanTimeOut => true;
@@ -862,6 +1086,8 @@ public sealed class HostReceiveCommand : ISessionCommand
             "More IND$FILE options, for example APPEND"),
         new CommandParameter("timeout", CommandParameterType.Int, required: false, defaultValue: "120000",
             "Give up waiting for the host after this many milliseconds"),
+        new CommandParameter("overwrite", CommandParameterType.Bool, required: false, defaultValue: "false",
+            "yes to let the transfer replace a PC file that is already at path; without it such a transfer is refused"),
     };
 
     public async Task<CommandResult> ExecuteAsync(TerminalSession session, CommandArgs args, CancellationToken cancellationToken)
@@ -880,7 +1106,21 @@ public sealed class HostReceiveCommand : ISessionCommand
             return CommandResult.Fail("folder not found for: " + path);
         }
 
-        string command = HostFileTransfer.Command(false, args.GetString("dataset") ?? string.Empty, mode, (args.GetString("options") ?? string.Empty).Trim());
+        string dataSet = args.GetString("dataset") ?? string.Empty;
+        string? replaced = HostFileTransfer.WhatWouldBeReplaced(false, dataSet, path, string.Empty);
+        if (replaced != null && !args.GetBool("overwrite", false))
+        {
+            return CommandResult.Fail(HostFileTransfer.OverwriteRefusal(replaced));
+        }
+
+        // The same READY check the IBM Host Files window makes, with the same words.
+        string? notReady = await HostFileTransfer.CheckReadyAsync(session).ConfigureAwait(false);
+        if (notReady != null)
+        {
+            return CommandResult.Fail(notReady);
+        }
+
+        string command = HostFileTransfer.Command(false, dataSet, mode, (args.GetString("options") ?? string.Empty).Trim());
         var outcome = await HostFileTransfer.ReceiveFileAsync(session, path, command, args.GetInt("timeout", HostFileTransfer.DefaultTimeoutMs), cancellationToken).ConfigureAwait(false);
         return HostFileTransfer.Result(outcome, clock);
     }

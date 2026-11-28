@@ -165,7 +165,8 @@ namespace RetroTerm.Tests.Oracle
             }
 
             var args = new RetroTerm.Core.Commands.CommandArgs().Set("path", _transferPath).Set("dataset", transfer.DataSet)
-                .Set("mode", transfer.Mode).Set("options", transfer.Options).Set("timeout", HostStreamReplay.TimeoutMs.ToString(CultureInfo.InvariantCulture));
+                .Set("mode", transfer.Mode).Set("options", transfer.Options).Set("timeout", HostStreamReplay.TimeoutMs.ToString(CultureInfo.InvariantCulture))
+                .Set("overwrite", "yes");
             RetroTerm.Core.Commands.ISessionCommand command = transfer.Upload
                 ? new RetroTerm.Core.Commands.Builtin.HostSendCommand()
                 : new RetroTerm.Core.Commands.Builtin.HostReceiveCommand();

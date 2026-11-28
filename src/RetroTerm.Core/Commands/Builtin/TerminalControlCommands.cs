@@ -46,6 +46,7 @@ public static class TerminalControlCommands
 public sealed class EmulationCommand : ISessionCommand
 {
     public string Name => "EMULATION";
+    public bool TypesIntoTheTab => true;
     public string Summary => "Change the terminal type on a live connection, keeping the screen and the connection";
     public string Example => "EMULATION type=TDV2200";
     public bool ProducesOutput => true;
@@ -98,6 +99,7 @@ public sealed class EmulationCommand : ISessionCommand
 public sealed class ResetCommand : ISessionCommand
 {
     public string Name => "RESET";
+    public bool TypesIntoTheTab => true;
     public string Summary => "Reset the terminal emulator (modes, character sets, screen) — recovers a garbled display";
     public string Example => "RESET";
 
@@ -117,6 +119,7 @@ public sealed class ResetCommand : ISessionCommand
 public sealed class ClearCommand : ISessionCommand
 {
     public string Name => "CLEAR";
+    public bool TypesIntoTheTab => true;
     public string Summary => "Clear the screen and the scrollback buffer";
     public string Example => "CLEAR";
 

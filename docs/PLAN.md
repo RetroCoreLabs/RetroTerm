@@ -81,15 +81,7 @@ jobs, a service layer and recognising host screens are not.
   must type into the session.
 - p. 9 route table is right but leaves out create/delete data set, delete member, logout, console.
 
-**Faults found that need fixing whatever is decided:**
-- [ ] HOSTSEND and HOSTRECEIVE (scripts, MCP) type IND$FILE into any screen; the Host Files window refuses unless at READY. Move the READY check into the shared transfer code so both surfaces refuse the same screens; test HOSTSEND refused on an ISPF panel
-- [ ] A download that times out leaves its `.part` file behind (`ReceiveFileAsync` returns before deleting it); test it
-- [ ] Transfer progress: RetroIO raises Progress, RetroTerm never shows it
-- [ ] Upload replaces a data set or member, and HOSTRECEIVE a PC file, without asking
-- [ ] During a transfer the user or a script can still type into the tab; block input while the transfer owns the session, and show it
-- [ ] The TN3270 record buffer grows with no limit; set a maximum from the largest real buffer, refuse larger with a message, test it
-- [ ] When a plain TN3270 host turns BINARY or EOR off (RFC 1576 section 4), the text is only reported, not shown
-- [ ] Check that logs and traces never show input typed into a hidden (password) field; test it
+**Faults found that need fixing whatever is decided:** all eight fixed 28 November 2026. Left open from them: an upload cannot know whether the data set is already there (LISTDS on TK5 not measured, see Phase 3), so the window asks before every upload and HOSTSEND needs overwrite=yes unless APPEND; and a transfer the host has opened still cannot be stopped (see the DFT abort item).
 
 **Phase 2, protocol (small):**
 - [ ] Per-connection switch: plain TN3270 only, never TN3270E
@@ -130,7 +122,6 @@ jobs, a service layer and recognising host screens are not.
 - [ ] TK5 (machine): does HTTPD start at boot; what its JES2 spool CGI (`jesdd.html`) returns; whether the bundled FTPD is installed and what it can do
 - [ ] Variable-length binary and load modules (RECFM=U) over IND$FILE on TK5
 - [ ] Whether Avalonia's save picker asks before overwriting, on Windows and Linux
-- [ ] The largest real 3270 record size, for the limit above
 - [ ] IBM's full SCS printer manual (still not held)
 
 **Ronny's decisions, 28 November 2026:**

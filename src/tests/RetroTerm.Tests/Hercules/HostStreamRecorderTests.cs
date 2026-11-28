@@ -420,7 +420,7 @@ namespace RetroTerm.Tests.Hercules
 
                     tap.Mark("transfer " + new TransferLine(upload, mode, dataSet, bytes, options).Format());
                     var args = new RetroTerm.Core.Commands.CommandArgs().Set("path", path).Set("dataset", dataSet)
-                        .Set("mode", mode).Set("options", options).Set("timeout", "60000");
+                        .Set("mode", mode).Set("options", options).Set("timeout", "60000").Set("overwrite", "yes");
                     RetroTerm.Core.Commands.ISessionCommand command = upload
                         ? new RetroTerm.Core.Commands.Builtin.HostSendCommand()
                         : new RetroTerm.Core.Commands.Builtin.HostReceiveCommand();

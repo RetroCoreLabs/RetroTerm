@@ -187,8 +187,8 @@ namespace RetroTerm.Tests.Ibm3270
             {
                 CancellationToken token = TestContext.Current.CancellationToken;
                 HostFilesOutcome view = await HostFileTransfer.ViewAsync(session, "A.TEXT", 1000, token);
-                HostFilesOutcome down = await HostFileTransfer.DownloadAsync(session, "A.TEXT", false, path + ".down", 1000, token);
-                HostFilesOutcome up = await HostFileTransfer.UploadAsync(session, "A.TEXT", false, path, "", "", "", 1000, token);
+                HostFilesOutcome down = await HostFileTransfer.DownloadAsync(session, "A.TEXT", false, path + ".down", false, 1000, token);
+                HostFilesOutcome up = await HostFileTransfer.UploadAsync(session, "A.TEXT", false, path, "", "", "", true, 1000, token);
 
                 Assert.Equal(HostFileTransfer.NotAtReadyMessage, view.Message);
                 Assert.Equal(HostFileTransfer.NotAtReadyMessage, down.Message);
@@ -223,7 +223,7 @@ namespace RetroTerm.Tests.Ibm3270
         {
             var (session, connection, _) = await HostFileTransferCommandTests.Open(Ready);
 
-            HostFilesOutcome down = await HostFileTransfer.DownloadAsync(session, "HERC01.DEMO.CNTL(HELLO)", true, Path.Combine(Path.GetTempPath(), "x.bin"), 1000, TestContext.Current.CancellationToken);
+            HostFilesOutcome down = await HostFileTransfer.DownloadAsync(session, "HERC01.DEMO.CNTL(HELLO)", true, Path.Combine(Path.GetTempPath(), "x.bin"), false, 1000, TestContext.Current.CancellationToken);
 
             Assert.False(down.Success);
             Assert.Equal("A member can only be moved as Text.", down.Message);
@@ -238,7 +238,7 @@ namespace RetroTerm.Tests.Ibm3270
             File.WriteAllText(path, "HELLO\r\n", Encoding.ASCII);
             try
             {
-                Task<HostFilesOutcome> run = HostFileTransfer.UploadAsync(session, " NEW.TEXT ", false, path, "f", "80", "", 10000, TestContext.Current.CancellationToken);
+                Task<HostFilesOutcome> run = HostFileTransfer.UploadAsync(session, " NEW.TEXT ", false, path, "f", "80", "", true, 10000, TestContext.Current.CancellationToken);
                 await WaitForSentAsync(connection, 1);
 
                 // The command goes at the start of the input field the cursor is in, which TK5's
@@ -305,7 +305,7 @@ namespace RetroTerm.Tests.Ibm3270
             string path = Path.Combine(Path.GetTempPath(), "rtt-hostfiles-" + Guid.NewGuid().ToString("N") + ".bin");
             try
             {
-                Task<HostFilesOutcome> run = HostFileTransfer.DownloadAsync(session, "'SYS2.DATA'", true, path, 10000, TestContext.Current.CancellationToken);
+                Task<HostFilesOutcome> run = HostFileTransfer.DownloadAsync(session, "'SYS2.DATA'", true, path, false, 10000, TestContext.Current.CancellationToken);
                 await WaitForSentAsync(connection, 1);
                 ScreenSnapshot typed = await session.ReadScreenAsync(stripTrailingBlanks: true);
                 Assert.Equal("READY  IND$FILE GET 'SYS2.DATA'", typed.Text.Split('\n')[0].Trim());
@@ -371,7 +371,7 @@ namespace RetroTerm.Tests.Ibm3270
             return sent.Count > 0 && sent[sent.Count - 1].Length > 0 && sent[sent.Count - 1][0] == 0x6D;
         }
 
-        private static async Task WaitForSentAsync(InMemoryConnection connection, int count)
+        internal static async Task WaitForSentAsync(InMemoryConnection connection, int count)
         {
             var clock = Stopwatch.StartNew();
             while (connection.GetSentData().Count < count)

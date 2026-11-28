@@ -14,6 +14,7 @@ using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using RetroTerm.Core.Commands.Builtin;
 using RetroTerm.Core.Session;
 
@@ -117,6 +118,22 @@ public sealed class HostFilesWindow : Window
         // Closing the window stops the wait; a transfer the host has started still ends with
         // the host's message and closes its file then (HostFileTransfer.RunAsync).
         Closed += (_, _) => _running?.Cancel();
+
+        ConfirmReplaceAsync = question => ConfirmReplaceDialog.AskAsync(this, question);
+    }
+
+    /// <summary>
+    /// The status line's text while a transfer runs.
+    /// </summary>
+    /// <param name="bytes">
+    /// The file bytes moved so far.
+    /// </param>
+    /// <returns>
+    /// For example "Working ... 16367 bytes moved".
+    /// </returns>
+    public static string ProgressText(long bytes)
+    {
+        return "Working ... " + bytes.ToString(System.Globalization.CultureInfo.InvariantCulture) + " bytes moved";
     }
 
     /// <summary>
@@ -186,10 +203,50 @@ public sealed class HostFilesWindow : Window
     /// <returns>
     /// A task that ends with the action.
     /// </returns>
-    public Task DownloadAsync(string path)
+    public async Task DownloadAsync(string path)
     {
         bool binary = _mode.SelectedIndex == 1;
-        return RunAsync(token => HostFileTransfer.DownloadAsync(_session, _dataSet.Text, binary, path, HostFileTransfer.DefaultTimeoutMs, token));
+        string dataSet = (_dataSet.Text ?? string.Empty).Trim();
+        if (_running != null || !await AgreedToReplaceAsync(HostFileTransfer.WhatWouldBeReplaced(false, dataSet, path, string.Empty)).ConfigureAwait(true))
+        {
+            return;
+        }
+
+        await RunAsync(token => HostFileTransfer.DownloadAsync(_session, _dataSet.Text, binary, path, true, HostFileTransfer.DefaultTimeoutMs, token)).ConfigureAwait(true);
+    }
+
+    /// <summary>
+    /// Gets or sets how the window asks before a transfer replaces something; the argument is
+    /// the sentence from HostFileTransfer.WhatWouldBeReplaced, the answer true for Replace.
+    /// Shows <see cref="ConfirmReplaceDialog"/> unless a test sets its own.
+    /// </summary>
+    public Func<string, Task<bool>> ConfirmReplaceAsync { get; set; }
+
+    // Asks when something would be replaced, after the READY check (nobody should answer a
+    // question only to be told to go to READY). False, with the reason on the status line, when
+    // nothing is to run. The transfer itself checks READY again: the screen can change while the
+    // question is open.
+    private async Task<bool> AgreedToReplaceAsync(string? replaced)
+    {
+        if (replaced == null)
+        {
+            return true;
+        }
+
+        string? notReady = await HostFileTransfer.CheckReadyAsync(_session).ConfigureAwait(true);
+        if (notReady != null)
+        {
+            _status.Text = notReady;
+            return false;
+        }
+
+        if (await ConfirmReplaceAsync(replaced).ConfigureAwait(true))
+        {
+            return true;
+        }
+
+        _status.Text = "Nothing was sent: " + replaced;
+        return false;
     }
 
     /// <summary>
@@ -201,13 +258,23 @@ public sealed class HostFilesWindow : Window
     /// <returns>
     /// A task that ends with the action.
     /// </returns>
-    public Task UploadAsync(string path)
+    public async Task UploadAsync(string path)
     {
         bool binary = _mode.SelectedIndex == 1;
         string? recfm = _recfm.Text;
         string? lrecl = _lrecl.Text;
         string? blksize = _blksize.Text;
-        return RunAsync(token => HostFileTransfer.UploadAsync(_session, _dataSet.Text, binary, path, recfm, lrecl, blksize, HostFileTransfer.DefaultTimeoutMs, token));
+        string dataSet = (_dataSet.Text ?? string.Empty).Trim();
+
+        // The window has no APPEND, so every upload may replace a data set, and RetroTerm cannot
+        // tell beforehand whether one is there (HostFileTransfer.WhatWouldBeReplaced): it asks
+        // every time.
+        if (_running != null || !await AgreedToReplaceAsync(HostFileTransfer.WhatWouldBeReplaced(true, dataSet, path, string.Empty)).ConfigureAwait(true))
+        {
+            return;
+        }
+
+        await RunAsync(token => HostFileTransfer.UploadAsync(_session, _dataSet.Text, binary, path, recfm, lrecl, blksize, true, HostFileTransfer.DefaultTimeoutMs, token)).ConfigureAwait(true);
     }
 
     private static TextBlock Label(string text)
@@ -240,6 +307,18 @@ public sealed class HostFilesWindow : Window
         _running = new CancellationTokenSource();
         SetBusy(true);
         _status.Text = "Working ...";
+
+        // The bytes moved so far, from the session (RetroIO IndFileTransfer.Progress, raised on the
+        // session thread), onto the status line on the UI thread. A late one that lands after the
+        // outcome is dropped: RunAsync has ended by then.
+        Action<long> onProgress = bytes => Dispatcher.UIThread.Post(() =>
+        {
+            if (_running != null)
+            {
+                _status.Text = ProgressText(bytes);
+            }
+        });
+        _session.HostFileTransferProgress += onProgress;
         try
         {
             HostFilesOutcome outcome = await action(_running.Token).ConfigureAwait(true);
@@ -248,6 +327,7 @@ public sealed class HostFilesWindow : Window
         }
         finally
         {
+            _session.HostFileTransferProgress -= onProgress;
             _running.Dispose();
             _running = null;
             SetBusy(false);

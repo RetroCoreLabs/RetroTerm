@@ -285,3 +285,12 @@ IS, which is why nothing has failed. Not fixed: it needs the client to read the 
 subnegotiation, and a test against a host that only answers SEND.
 The window-size option beside it (RFC 1073, NAWS) was fixed the same day: the size now goes out
 after the WILL, and only once the host has asked.
+
+## B27 - OPCOM progress tests fail now and then when the whole suite runs
+
+Seen 28 November 2026, twice, each time in a full suite run and never when the class runs on its
+own: `OpcomProgressReportingTests.AFailedCommandSaysSoAndSaysWhy` once, and
+`OpcomProgressReportingTests.AMemoryDumpCountsItsWordsUpAsTheyArrive` once. Both passed again on
+the next run, and three runs of the class alone were green. The cause is not known; a test that
+waits on the wall clock instead of on a signal would fail this way on a busy machine, but that has
+not been checked. Not fixed.

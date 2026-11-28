@@ -62,8 +62,9 @@ namespace RetroTerm.Ibm3270
     /// <para>
     /// 3270 mode starts when BINARY and EOR are on in both directions (RFC 1576 section 3). From then
     /// on every record that ends with IAC EOR is raised as <see cref="RecordReceived"/>. Host data
-    /// that arrives outside 3270 mode (NVT text) is not shown anywhere yet, so it is reported through
-    /// <see cref="ProtocolError"/> instead of being dropped without a word.
+    /// that arrives outside 3270 mode in plain TN3270 is NVT text (RFC 1576 section 4) and is raised
+    /// through <see cref="HostMessageReceived"/> as NVT data, so the screen shows it the way it
+    /// shows TN3270E's NVT-DATA (since 28 November 2026; before, it was only reported).
     /// </para>
     /// </remarks>
     public sealed class Tn3270Protocol : ITelnetReaderHandler, ITelnetOptionPolicy
@@ -258,6 +259,43 @@ namespace RetroTerm.Ibm3270
         }
 
         /// <summary>
+        /// The longest record from the host that is taken, in bytes, telnet framing removed.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Worked out 28 November 2026 from the largest screen and the most a screen position
+        /// can cost in the data stream (docs\spec\IBM3270\3270-DATA-STREAM.md, sections 3.1, 5.3
+        /// and the addressing section, from GA23-0059-4 p. 4-2, 4-16 and D-1):
+        /// </para>
+        /// <para>
+        /// - Positions: 16-bit addressing, the largest the data stream has (set by Create
+        ///   Partition, p. D-1), reaches 65 536 addresses.
+        /// - One position at most 23 bytes: SBA (3), SA for each of its six character types
+        ///   (X'00', X'41', X'42', X'43', X'45', X'46'; 3 each, 18), and GE with its character
+        ///   (2). A field attribute costs less: SBA (3) and SFE with all eight types (2 + 16).
+        /// - On top, one IND$FILE data buffer, as large as DFT allows: 32 767 bytes (x3270's
+        ///   largest LIMOUT, IND-FILE-TRANSFER.md section 4), plus 5 for a TN3270E header (RFC 2355
+        ///   section 8) and 16 for the Write Structured Field and Outbound 3270DS headers.
+        /// </para>
+        /// <para>
+        /// So 23 x 65 536 + 32 767 + 5 + 16 = 1 540 116 bytes. The real records seen are far
+        /// smaller: TK5's largest is a full 24 x 80 screen or a 16 384-byte IND$FILE buffer. A host
+        /// could still build a longer record the 3270 would take, by repeating orders that change
+        /// nothing (SBA twice); no host is known to, and such a record is refused like any other
+        /// above the limit. Until 28 November 2026 there was no limit, and a host that never sent
+        /// END-OF-RECORD could fill the PC's memory.
+        /// </para>
+        /// </remarks>
+        public const int MaxRecordLength = (23 * 65536) + 32767 + 5 + 16;
+
+        /// <summary>
+        /// Gets why the connection must close, or null: set when the host sent a record longer
+        /// than <see cref="MaxRecordLength"/>. Nothing more is read once it is set; the connection
+        /// checks it after each read and closes.
+        /// </summary>
+        public string? Failure { get; private set; }
+
+        /// <summary>
         /// One complete 3270 record from the host, IAC EOR removed and IAC IAC undoubled. The memory
         /// is only valid during the call.
         /// </summary>
@@ -412,6 +450,17 @@ namespace RetroTerm.Ibm3270
             }
 
             _out.Clear();
+
+            // Plain TN3270 outside 3270 mode is an NVT connection (RFC 1576 section 4, see
+            // OnData): the screen's NVT mode sends the typed line as text, and END-OF-RECORD,
+            // which is not agreed then, must not follow it.
+            if (!In3270Mode && !_negotiator.IsLocalEnabled(TelnetOption.Tn3270E))
+            {
+                TelnetEncoder.WriteData(_out, record);
+                _write(_out.WrittenMemory);
+                return;
+            }
+
             if (InTn3270E)
             {
                 // 3270-DATA, no request, no response. With RESPONSES the sequence number counts
@@ -504,6 +553,34 @@ namespace RetroTerm.Ibm3270
         /// </param>
         void ITelnetReaderHandler.OnData(ReadOnlySpan<byte> data)
         {
+            // After a record too long to be real nothing more is taken: the connection closes.
+            if (Failure != null)
+            {
+                return;
+            }
+
+            // RFC 1576 section 4: "At any place before and during the TN3270 connection
+            // negotiation process, other telnet commands and data may be transferred and will be
+            // interpreted under the existing telnet state". In plain TN3270, before BINARY and
+            // EOR are on both ways (or after the host turned one off), the data is therefore NVT
+            // text (RFC 854), and is shown as TN3270E's NVT-DATA is, by the screen's NVT mode
+            // (RetroIO Display3270.ProcessNvtData). Until 28 November 2026 it was collected as
+            // part of a 3270 record and only reported when an END-OF-RECORD came.
+            if (!In3270Mode && !_negotiator.IsLocalEnabled(TelnetOption.Tn3270E))
+            {
+                HostMessageReceived?.Invoke(Tn3270EHostMessage.NvtData, data.ToArray());
+                return;
+            }
+
+            if (_record.WrittenCount + data.Length > MaxRecordLength)
+            {
+                Failure = "The host sent a 3270 record of more than " + MaxRecordLength
+                    + " bytes, longer than any real 3270 record can be. The session was closed.";
+                _record.Clear();
+                ProtocolError?.Invoke(Failure);
+                return;
+            }
+
             Span<byte> target = _record.GetSpan(data.Length);
             data.CopyTo(target);
             _record.Advance(data.Length);
@@ -514,6 +591,12 @@ namespace RetroTerm.Ibm3270
         /// </summary>
         void ITelnetReaderHandler.OnEndOfRecord()
         {
+            // The end of the record that was too long, or anything after it: not taken.
+            if (Failure != null)
+            {
+                return;
+            }
+
             if (!In3270Mode)
             {
                 ProtocolError?.Invoke("The host sent END-OF-RECORD before 3270 mode was agreed (RFC 1576 section 3); the record was not shown.");

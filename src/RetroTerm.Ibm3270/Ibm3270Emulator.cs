@@ -44,7 +44,7 @@ namespace RetroTerm.Ibm3270
     /// 80 to the host.
     /// </para>
     /// </remarks>
-    public sealed class Ibm3270Emulator : TerminalEmulatorBase, ILocalKeyboard, INamedKeyTerminal, IHasOnScreenKeyboards, IConnectionStatusAware, IBreakSource, IStatusLineTerminal, IPointerCursorTerminal, IFieldPaste, IFieldScreen, IHostFileTransfer, ICodePageTerminal, ITn3270EAware, IRuledRowTerminal, IHostRecordOutcomeTerminal, IModelScreenTerminal
+    public sealed class Ibm3270Emulator : TerminalEmulatorBase, ILocalKeyboard, INamedKeyTerminal, IHasOnScreenKeyboards, IConnectionStatusAware, IBreakSource, IStatusLineTerminal, IPointerCursorTerminal, IFieldPaste, IFieldScreen, IHostFileTransfer, ICodePageTerminal, ITn3270EAware, IRuledRowTerminal, IHostRecordOutcomeTerminal, IModelScreenTerminal, RetroTerm.Core.Logging.IHiddenInputRedaction
     {
         // The 3279 colours as x3270 draws them in RGB mode: Common\c3270\cscreen.c, rgbmap (the
         // table wc3270 also takes its blue from, remap_blue in wc3270\screen.c). Fixed RGB, not
@@ -101,6 +101,13 @@ namespace RetroTerm.Ibm3270
         // The PC side of IND$FILE (IHostFileTransfer). Fed by the display's X'D0' fields.
         // Not readonly: built again with each new display (Reset).
         private IndFileTransfer _transfer;
+
+        // True from the moment StartHostFileTransfer types the IND$FILE command until the
+        // transfer ends (EndTransfer). While it is, no key changes the screen (Local): a key
+        // typed into the middle of a transfer would change the field TSO reads, or send a record
+        // the host's IND$FILE does not expect. Volatile: set on the session thread, read by the
+        // UI thread where a key press arrives.
+        private volatile bool _transferRunning;
 
         // Where the connection is, for line 25. Set on the session thread by the session.
         private StatusLineConnection _connection = StatusLineConnection.NotConnected;
@@ -334,6 +341,7 @@ namespace RetroTerm.Ibm3270
             display.FileTransferLimit = FileTransferBufferSize;
             var transfer = new IndFileTransfer(display);
             transfer.Finished += OnTransferFinished;
+            transfer.Progress += OnTransferProgress;
             return (display, transfer);
         }
 
@@ -360,6 +368,11 @@ namespace RetroTerm.Ibm3270
             old.ProtocolError -= OnProtocolError;
             old.Alarm -= OnAlarm;
             _transfer.Finished -= OnTransferFinished;
+            _transfer.Progress -= OnTransferProgress;
+
+            // A transfer still running belongs to the dropped session and can never end now:
+            // its listener is told, so the file is closed and the tab takes keys again.
+            EndTransfer(false, "the terminal was reset before the host finished the transfer");
 
             (_display, _transfer) = CreateDisplay();
             _display.CodePage = old.CodePage;
@@ -580,6 +593,16 @@ namespace RetroTerm.Ibm3270
                 ConnectionStatus.Connecting => StatusLineConnection.Connecting,
                 _ => StatusLineConnection.NotConnected,
             };
+
+            // The connection is gone, so the host's closing message can never come: the
+            // transfer ends here, or its file stays open and the tab refuses keys for ever.
+            // IndFileTransfer has no way to stop a transfer the host has opened; the model is
+            // replaced by Reset before a reconnect.
+            if (status == ConnectionStatus.Disconnected || status == ConnectionStatus.Error)
+            {
+                EndTransfer(false, "the connection ended before the host finished the transfer");
+            }
+
             Refresh();
         }
 
@@ -1457,16 +1480,12 @@ namespace RetroTerm.Ibm3270
                 _transfer.ExpectDownload(file);
             }
 
+            _transferRunning = true;
             _display.Attention(Aid.Enter);
             Refresh();
             return null;
         }
 
-        /// <summary>
-        /// Gives up on a transfer the host has not opened yet (IHostFileTransfer). One the host
-        /// has opened ends with the host's message, which is the only way IND$FILE ends (section
-        /// 3.13).
-        /// </summary>
         /// <inheritdoc/>
         int ICodePageTerminal.CodePage => _display.CodePage.Number;
 
@@ -1501,18 +1520,216 @@ namespace RetroTerm.Ibm3270
             return null;
         }
 
+        /// <summary>
+        /// Gives up on a transfer the host has not opened yet (IHostFileTransfer). One the host
+        /// has opened ends with the host's message, which is the only way IND$FILE ends (section
+        /// 3.13).
+        /// </summary>
+        /// <remarks>
+        /// This summary sat on ICodePageTerminal.CodePage until 28 November 2026, left there
+        /// when the code page members were put between it and this method.
+        /// </remarks>
         public void CancelHostFileTransfer()
         {
             if (_transfer.State == FileTransferState.Armed)
             {
                 _transfer.Disarm();
-                HostFileTransferFinished?.Invoke(false, "cancelled before the host started the transfer");
+                EndTransfer(false, "cancelled before the host started the transfer");
             }
         }
 
+        /// <summary>
+        /// Raised each time the running IND$FILE transfer moves a data record (IHostFileTransfer),
+        /// on the session thread. The argument is the file bytes moved so far.
+        /// </summary>
+        public event Action<long>? HostFileTransferProgress;
+
         private void OnTransferFinished(bool success, string message)
         {
+            EndTransfer(success, message);
+        }
+
+        private void OnTransferProgress(long bytes)
+        {
+            HostFileTransferProgress?.Invoke(bytes);
+        }
+
+        // The one way a transfer ends, whoever ends it: the host's message, a cancel before the
+        // host opened it, a reset or a lost connection. Raises HostFileTransferFinished once per
+        // started transfer and gives the keys back. Does nothing when no transfer is running.
+        private void EndTransfer(bool success, string message)
+        {
+            if (!_transferRunning)
+            {
+                return;
+            }
+
+            _transferRunning = false;
             HostFileTransferFinished?.Invoke(success, message);
+        }
+
+        /// <summary>
+        /// Gives the bytes to log for one outbound record, with every character the operator
+        /// typed into a non-display field replaced by an asterisk (IHiddenInputRedaction).
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// The record is walked the way the 3270 builds it (RetroIO Display3270, SendReadModified
+        /// and SendReadBuffer; GA23-0059-4 p. 3-11 to 3-13, 4-2): an AID and the cursor address,
+        /// then data with SBA, SF, SFE, SA and GE orders between. Each data byte's buffer address
+        /// is kept, and the byte is replaced when the field it is in is non-display (field
+        /// attribute bits B'11' in X'0C', p. 4-13). From a partition with a PID other than 0 the
+        /// record is an Inbound 3270DS structured field (AID X'88', p. 6-7), whose data is walked
+        /// the same way against that partition; any other structured field (a Query Reply, an
+        /// IND$FILE data record) holds no field data and is left as it is. A SysReq test request
+        /// starts with SOH % / STX instead of the AID and cursor (p. 9-3).
+        /// </para>
+        /// <para>
+        /// The field is looked up on the screen as it is now; this is called straight after the
+        /// record was built, before the host can change anything. X'5C' is the asterisk in every
+        /// EBCDIC code page RetroTerm has.
+        /// </para>
+        /// </remarks>
+        /// <param name="outbound">
+        /// The record as it goes to the connection.
+        /// </param>
+        /// <returns>
+        /// The same array when nothing in it is hidden, otherwise a changed copy.
+        /// </returns>
+        public byte[] RedactHiddenInput(byte[] outbound)
+        {
+            ArgumentNullException.ThrowIfNull(outbound);
+            byte[]? copy = null;
+            if (outbound.Length == 0)
+            {
+                return outbound;
+            }
+
+            if (outbound[0] == Aid.StructuredField)
+            {
+                int at = 1;
+                while (at + 3 <= outbound.Length)
+                {
+                    // Display3270 always fills in the length (Send); one that does not fit
+                    // ends the walk, and what is left is logged as it is.
+                    int length = (outbound[at] << 8) | outbound[at + 1];
+                    if (length < 3 || at + length > outbound.Length)
+                    {
+                        break;
+                    }
+
+                    // Inbound 3270DS: length, X'80', PID, then AID and cursor and data.
+                    if (outbound[at + 2] == 0x80 && length >= 7)
+                    {
+                        Partition3270? partition = _display.GetPartition(outbound[at + 3]);
+                        if (partition != null)
+                        {
+                            RedactData(outbound, ref copy, at + 7, at + length, partition);
+                        }
+                    }
+
+                    at += length;
+                }
+
+                return copy ?? outbound;
+            }
+
+            Partition3270 plain = _display.GetPartition(0) ?? _display.ActivePartition;
+            int start = outbound[0] == 0x01 ? 4 : 3;
+            RedactData(outbound, ref copy, start, outbound.Length, plain);
+            return copy ?? outbound;
+        }
+
+        // Walks the data part of one inbound record, from "from" up to "to", and blanks out the
+        // characters that sit in a non-display field of the partition.
+        private static void RedactData(byte[] record, ref byte[]? copy, int from, int to, Partition3270 partition)
+        {
+            int size = partition.Size;
+            if (size <= 0)
+            {
+                return;
+            }
+
+            // Read Buffer and an unformatted Read Modified start at address 0 with no SBA.
+            int address = 0;
+            bool hidden = HiddenAt(partition, address);
+            for (int i = from; i < to; i++)
+            {
+                byte b = record[i];
+                switch (b)
+                {
+                    case Order3270.SetBufferAddress:
+                        if (i + 2 >= to)
+                        {
+                            return;
+                        }
+
+                        if (partition.SixteenBitAddressing)
+                        {
+                            address = (record[i + 1] << 8) | record[i + 2];
+                        }
+                        else if (!BufferAddress.TryDecode(record[i + 1], record[i + 2], out address))
+                        {
+                            return;
+                        }
+
+                        address %= size;
+                        hidden = HiddenAt(partition, address);
+                        i += 2;
+                        continue;
+                    case Order3270.StartField:
+                        i += 1;
+                        hidden = HiddenAt(partition, address);
+                        address = (address + 1) % size;
+                        continue;
+                    case Order3270.StartFieldExtended:
+                        if (i + 1 >= to)
+                        {
+                            return;
+                        }
+
+                        i += 1 + (2 * record[i + 1]);
+                        hidden = HiddenAt(partition, address);
+                        address = (address + 1) % size;
+                        continue;
+                    case Order3270.SetAttribute:
+                        i += 2;
+                        continue;
+                    case Order3270.GraphicEscape:
+                        i += 1;
+                        if (i >= to)
+                        {
+                            return;
+                        }
+
+                        break;
+                }
+
+                if (hidden)
+                {
+                    copy ??= (byte[])record.Clone();
+                    copy[i] = 0x5C;
+                }
+
+                address = (address + 1) % size;
+            }
+        }
+
+        // Whether the field that holds an address is non-display: the nearest field attribute at
+        // or before it, going round the buffer. An unformatted screen has none: nothing hidden.
+        private static bool HiddenAt(Partition3270 partition, int address)
+        {
+            int size = partition.Size;
+            for (int k = 0; k < size; k++)
+            {
+                int a = (address - k + size) % size;
+                if (partition.IsFieldAttribute(a))
+                {
+                    return (partition.GetByte(a) & FieldAttribute.NonDisplay) == FieldAttribute.NonDisplay;
+                }
+            }
+
+            return false;
         }
 
         private bool Attention(byte aid)
@@ -1522,6 +1739,15 @@ namespace RetroTerm.Ibm3270
 
         private bool Local(SessionJob action)
         {
+            // An IND$FILE transfer owns the screen: the key is taken and does nothing, so it can
+            // neither reach the host nor change the field TSO reads. The tab shows the transfer
+            // (the XFR indicator, TerminalSession.IsTransferActive), and scripts and MCP are told
+            // in words by CommandRegistry (TerminalSession.HostFileTransferRunningMessage).
+            if (_transferRunning)
+            {
+                return true;
+            }
+
             // The decision (this key is ours) was made on the UI thread; the change runs on the
             // session thread (ILocalKeyboard.SessionThread).
             SessionThreadRunner? sessionThread = SessionThread;

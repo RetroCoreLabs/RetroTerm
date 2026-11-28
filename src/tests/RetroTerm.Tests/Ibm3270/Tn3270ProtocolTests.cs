@@ -244,6 +244,11 @@ namespace RetroTerm.Tests.Ibm3270
         {
             var (p, wire, _, _) = Create();
 
+            // In 3270 mode, where a record is a 3270 record. Outside it (no handshake yet) the
+            // connection is NVT, and since 28 November 2026 no END-OF-RECORD follows
+            // (Tn3270ProtocolFaultTests.TextBeforeThe3270HandshakeIsNvtData).
+            p.Feed(HostBytes);
+            wire.Clear();
             p.SendRecord(new byte[] { 0x7D, 0xFF, 0x40 });
 
             Assert.Equal(new byte[] { 0x7D, 0xFF, 0xFF, 0x40, 0xFF, 0xEF }, wire.ToArray());

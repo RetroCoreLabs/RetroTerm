@@ -70,6 +70,7 @@ public sealed class FieldsCommand : ISessionCommand
 public sealed class SetFieldCommand : ISessionCommand
 {
     public string Name => "SETFIELD";
+    public bool TypesIntoTheTab => true;
     public string Summary => "Put text into a 3270 input field by its FIELDS number (the field is emptied first; nothing is sent until a key like IBM.ENTER)";
     public string Example => "SETFIELD 2 HERC01";
 
@@ -101,6 +102,7 @@ public sealed class SetFieldCommand : ISessionCommand
 public sealed class CursorCommand : ISessionCommand
 {
     public string Name => "CURSOR";
+    public bool TypesIntoTheTab => true;
     public string Summary => "Move the 3270 cursor to a row and column (counted from 1)";
     public string Example => "CURSOR 10 20";
 

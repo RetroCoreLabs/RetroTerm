@@ -194,6 +194,166 @@ namespace RetroTerm.Tests.Avalonia
             window.Close();
         }
 
+        [AvaloniaFact]
+        public async Task UploadAsksFirstAndSendsNothingWhenTheAnswerIsNo()
+        {
+            var (session, connection, _) = await HostFileTransferCommandTests.Open(HostFilesTests.Ready);
+            string path = Path.Combine(Path.GetTempPath(), "rtt-hostfileswindow-" + Guid.NewGuid().ToString("N") + ".txt");
+            File.WriteAllText(path, "X", Encoding.ASCII);
+            var window = new HostFilesWindow(session, "TK5");
+            string? asked = null;
+            window.ConfirmReplaceAsync = question =>
+            {
+                asked = question;
+                return Task.FromResult(false);
+            };
+            window.Fill("RTTFT.TEXT", false, string.Empty, string.Empty, string.Empty);
+            window.Show();
+            try
+            {
+                await window.UploadAsync(path);
+
+                // RetroTerm cannot tell whether the data set is on the host, so it asks every time.
+                Assert.Equal("Sending to RTTFT.TEXT replaces it if it is already on the host. RetroTerm cannot check that first.", asked);
+                Assert.Equal("Nothing was sent: " + asked, window.StatusText);
+                Assert.Empty(connection.GetSentData());
+                Assert.False(window.IsBusy);
+            }
+            finally
+            {
+                window.Close();
+                File.Delete(path);
+            }
+        }
+
+        [AvaloniaFact]
+        public async Task DownloadOverAnExistingPcFileAsksFirst()
+        {
+            var (session, connection, _) = await HostFileTransferCommandTests.Open(HostFilesTests.Ready);
+            string path = Path.Combine(Path.GetTempPath(), "rtt-hostfileswindow-" + Guid.NewGuid().ToString("N") + ".txt");
+            File.WriteAllText(path, "OLD", Encoding.ASCII);
+            var window = new HostFilesWindow(session, "TK5");
+            string? asked = null;
+            window.ConfirmReplaceAsync = question =>
+            {
+                asked = question;
+                return Task.FromResult(false);
+            };
+            window.Fill("RTTFT.TEXT", false, string.Empty, string.Empty, string.Empty);
+            window.Show();
+            try
+            {
+                await window.DownloadAsync(path);
+
+                Assert.Equal("The PC file " + path + " is already there and would be replaced.", asked);
+                Assert.Equal("OLD", File.ReadAllText(path, Encoding.ASCII));
+                Assert.Empty(connection.GetSentData());
+            }
+            finally
+            {
+                window.Close();
+                File.Delete(path);
+            }
+        }
+
+        [AvaloniaFact]
+        public async Task TheStatusLineShowsTheBytesMovedWhileADownloadRuns()
+        {
+            var (session, connection, _) = await HostFileTransferCommandTests.Open(HostFilesTests.Ready);
+            string path = Path.Combine(Path.GetTempPath(), "rtt-hostfileswindow-" + Guid.NewGuid().ToString("N") + ".txt");
+            var window = new HostFilesWindow(session, "TK5");
+            window.Fill("RTTFT.TEXT", false, string.Empty, string.Empty, string.Empty);
+            window.Show();
+            try
+            {
+                Task download = window.DownloadAsync(path);
+                await HostFilesTests.WaitForSentAsync(connection, 1);
+                byte[][] records = HostFileTransferCommandTests.Tk5Download("TRANS03   File transfer complete");
+                for (int i = 0; i < 4; i++)
+                {
+                    connection.SimulateReceive(records[i]);
+                    await session.FlushAsync();
+                }
+
+                global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Assert.Equal("Working ... 44 bytes moved", window.StatusText);
+
+                var shot = RenderedScreenshot.CaptureWindow(window, "host-files-window-progress");
+                Assert.NotNull(shot);
+                using (shot)
+                {
+                    _output.WriteLine("saved to " + shot!.SavedPath);
+                }
+
+                for (int i = 4; i < records.Length; i++)
+                {
+                    connection.SimulateReceive(records[i]);
+                    await session.FlushAsync();
+                }
+
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                while (!LastSentIsClear(connection))
+                {
+                    Assert.True(clock.ElapsedMilliseconds < 10000, "Clear was not pressed after the download: " + window.StatusText);
+                    await Task.Delay(10, TestContext.Current.CancellationToken);
+                }
+
+                connection.SimulateReceive(HostFileTransferCommandTests.Hex("F5 C3 13"));
+                await session.FlushAsync();
+                await download;
+                global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+                Assert.Equal("TRANS03   File transfer complete", window.StatusText);
+                Assert.Equal("HELLO FROM RETROTERM\r\nLINE TWO OF THE TEST\r\n", File.ReadAllText(path, Encoding.ASCII));
+            }
+            finally
+            {
+                window.Close();
+                File.Delete(path);
+                File.Delete(path + ".part");
+            }
+        }
+
+        [AvaloniaFact]
+        public async Task TheReplaceQuestionDrawsAndReplaceAnswersYes()
+        {
+            var owner = new Window { Width = 600, Height = 400 };
+            owner.Show();
+            var dialog = new ConfirmReplaceDialog("The PC file C:\\temp\\back.txt is already there and would be replaced.");
+            _ = dialog.ShowDialog(owner);
+            try
+            {
+                Assert.Equal("The PC file C:\\temp\\back.txt is already there and would be replaced.", dialog.Question);
+                var shot = RenderedScreenshot.CaptureWindow(dialog, "confirm-replace-dialog");
+                Assert.NotNull(shot);
+                using (shot)
+                {
+                    _output.WriteLine("saved to " + shot!.SavedPath);
+                    Assert.True(shot.HasAnyPixelDifferentFrom(shot.PixelAt(0, 0)), "the dialog is one flat colour");
+                }
+
+                Find<Button>(dialog, "ReplaceButton")!.RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Assert.True(await dialog.Answer());
+            }
+            finally
+            {
+                dialog.Close();
+                owner.Close();
+            }
+        }
+
+        [AvaloniaFact]
+        public async Task ClosingTheReplaceQuestionIsNo()
+        {
+            var owner = new Window { Width = 600, Height = 400 };
+            owner.Show();
+            var dialog = new ConfirmReplaceDialog("x");
+            _ = dialog.ShowDialog(owner);
+            dialog.Close();
+            Assert.False(await dialog.Answer());
+            owner.Close();
+        }
+
         private static string Sent(RetroTerm.Tests.TDV.InMemoryConnection connection)
         {
             var sb = new StringBuilder();

@@ -38,14 +38,18 @@ namespace RetroTerm.Tests.Ibm3270
             Order3270.InsertCursor,
         };
 
-        // EW, WCC restore, SF unprotected, five blanks, SF protected, IC at address 1: an input
-        // field five characters long.
+        // EW, WCC restore, READY on row 0, then on row 1 (address 80) SF unprotected, five
+        // blanks, SF protected, IC at address 81: TSO at READY, but an input field only five
+        // characters long. Since 28 November 2026 HOSTSEND refuses anything but READY first, so
+        // the field-length check needs a READY screen to be reached at all.
         private static readonly byte[] ShortField =
         {
             Command3270.EraseWrite, 0x02,
+            Order3270.SetBufferAddress, 0x40, 0x40, 0xD9, 0xC5, 0xC1, 0xC4, 0xE8,
+            Order3270.SetBufferAddress, 0xC1, 0x50,
             Order3270.StartField, 0x40, 0x40, 0x40, 0x40, 0x40, 0x40,
             Order3270.StartField, 0x60,
-            Order3270.SetBufferAddress, 0x40, 0xC1,
+            Order3270.SetBufferAddress, 0xC1, 0x51,
             Order3270.InsertCursor,
         };
 
@@ -104,21 +108,22 @@ namespace RetroTerm.Tests.Ibm3270
         [Fact]
         public async Task HostSendTypesTheCommandAndEndsOnTheHostsMessage()
         {
-            var (session, connection, _) = await Open(Screen);
+            var (session, connection, _) = await Open(HostFilesTests.Ready);
             string path = Path.Combine(Path.GetTempPath(), "rtt-hostsend-" + Guid.NewGuid().ToString("N") + ".txt");
             File.WriteAllText(path, "HELLO\r\n", Encoding.ASCII);
             try
             {
                 Task<CommandResult> run = new HostSendCommand().ExecuteAsync(session,
-                    new CommandArgs().Set("path", path).Set("dataset", "RTTFT.TEXT").Set("mode", "ascii").Set("options", "").Set("timeout", "10000"),
+                    new CommandArgs().Set("path", path).Set("dataset", "RTTFT.TEXT").Set("mode", "ascii").Set("options", "").Set("timeout", "10000").Set("overwrite", "yes"),
                     TestContext.Current.CancellationToken);
-                await session.FlushAsync();
+                await HostFilesTests.WaitForSentAsync(connection, 1);
 
                 // Enter with the command typed into the field: AID 7D, the cursor, then SBA to
-                // address 6 and "IND$FILE PUT RTTFT.TEXT ASCII CRLF" in EBCDIC.
+                // address 8 (the input field after "READY " on the READY screen) and
+                // "IND$FILE PUT RTTFT.TEXT ASCII CRLF" in EBCDIC.
                 byte[] enter = connection.GetSentData()[0];
                 Assert.Equal(0x7D, enter[0]);
-                Assert.Equal(Hex("11 40 C6 C9 D5 C4 5B C6 C9 D3 C5 40 D7 E4 E3 40 D9 E3 E3 C6 E3 4B E3 C5 E7 E3 40 C1 E2 C3 C9 C9 40 C3 D9 D3 C6"), enter.AsSpan(3).ToArray());
+                Assert.Equal(Hex("11 40 C8 C9 D5 C4 5B C6 C9 D3 C5 40 D7 E4 E3 40 D9 E3 E3 C6 E3 4B E3 C5 E7 E3 40 C1 E2 C3 C9 C9 40 C3 D9 D3 C6"), enter.AsSpan(3).ToArray());
 
                 byte[][] records = Tk5Upload();
                 for (int i = 0; i < records.Length; i++)
@@ -144,7 +149,13 @@ namespace RetroTerm.Tests.Ibm3270
                     }
                 }
 
-                Assert.True(found, "no upload data buffer was sent");
+                var dump = new StringBuilder();
+                for (int i = 0; i < sent.Count; i++)
+                {
+                    dump.Append('[').Append(BitConverter.ToString(sent[i], 0, Math.Min(24, sent[i].Length))).Append(']');
+                }
+
+                Assert.True(found, "no upload data buffer was sent: " + dump);
             }
             finally
             {
@@ -188,11 +199,11 @@ namespace RetroTerm.Tests.Ibm3270
 
         private static async Task<CommandResult> ReceiveAsync(string path, string message)
         {
-            var (session, connection, _) = await Open(Screen);
+            var (session, connection, _) = await Open(HostFilesTests.Ready);
             Task<CommandResult> run = new HostReceiveCommand().ExecuteAsync(session,
-                new CommandArgs().Set("path", path).Set("dataset", "RTTFT.TEXT").Set("mode", "ascii").Set("options", "").Set("timeout", "10000"),
+                new CommandArgs().Set("path", path).Set("dataset", "RTTFT.TEXT").Set("mode", "ascii").Set("options", "").Set("timeout", "10000").Set("overwrite", "yes"),
                 TestContext.Current.CancellationToken);
-            await session.FlushAsync();
+            await HostFilesTests.WaitForSentAsync(connection, 1);
             byte[][] records = Tk5Download(message);
             for (int i = 0; i < records.Length; i++)
             {
@@ -254,7 +265,7 @@ namespace RetroTerm.Tests.Ibm3270
             try
             {
                 CommandResult result = await new HostSendCommand().ExecuteAsync(session,
-                    new CommandArgs().Set("path", path).Set("dataset", "A").Set("mode", "ascii").Set("options", "").Set("timeout", "1000"),
+                    new CommandArgs().Set("path", path).Set("dataset", "A").Set("mode", "ascii").Set("options", "").Set("timeout", "1000").Set("overwrite", "yes"),
                     TestContext.Current.CancellationToken);
 
                 // A command cut off at the field's end would run on the host with another meaning
@@ -272,7 +283,7 @@ namespace RetroTerm.Tests.Ibm3270
         [Fact]
         public async Task HostSendRefusesWhileTheKeyboardIsLocked()
         {
-            var (session, connection, emulator) = await Open(Screen);
+            var (session, connection, emulator) = await Open(HostFilesTests.Ready);
             Assert.True(emulator.HandleKey("Enter", false, false, false));
             await session.FlushAsync();
             connection.ClearSentData();
@@ -281,7 +292,7 @@ namespace RetroTerm.Tests.Ibm3270
             try
             {
                 CommandResult result = await new HostSendCommand().ExecuteAsync(session,
-                    new CommandArgs().Set("path", path).Set("dataset", "A").Set("mode", "ascii").Set("options", "").Set("timeout", "1000"),
+                    new CommandArgs().Set("path", path).Set("dataset", "A").Set("mode", "ascii").Set("options", "").Set("timeout", "1000").Set("overwrite", "yes"),
                     TestContext.Current.CancellationToken);
 
                 Assert.False(result.Success);

@@ -105,10 +105,10 @@ namespace RetroTerm.Tests.Hercules
             steps.Add(Tk5CommonSteps.Tso("clean up RTTFT.TEXT", "DELETE RTTFT.TEXT", "", false));
 
             steps.Add(Transfer("HOSTSEND", new HostSendCommand(),
-                new CommandArgs().Set("path", up).Set("dataset", "RTTFT.TEXT").Set("mode", "ascii").Set("options", "").Set("timeout", "60000"), results));
+                new CommandArgs().Set("path", up).Set("dataset", "RTTFT.TEXT").Set("mode", "ascii").Set("options", "").Set("timeout", "60000").Set("overwrite", "yes"), results));
             steps.Add(Tk5CommonSteps.Tso("LISTDS", "LISTDS RTTFT.TEXT", user + ".RTTFT.TEXT", false));
             steps.Add(Transfer("HOSTRECEIVE", new HostReceiveCommand(),
-                new CommandArgs().Set("path", down).Set("dataset", "RTTFT.TEXT").Set("mode", "ascii").Set("options", "").Set("timeout", "60000"), results));
+                new CommandArgs().Set("path", down).Set("dataset", "RTTFT.TEXT").Set("mode", "ascii").Set("options", "").Set("timeout", "60000").Set("overwrite", "yes"), results));
 
             steps.Add(Tk5CommonSteps.Tso("delete the data set", "DELETE RTTFT.TEXT", "READY", false));
             steps.Add(Tk5CommonSteps.Logoff());

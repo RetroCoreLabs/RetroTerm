@@ -26,6 +26,7 @@ namespace RetroTerm.Core.Commands.Builtin;
 public sealed class SendKeyCommand : ISessionCommand
 {
     public string Name => "SENDKEY";
+    public bool TypesIntoTheTab => true;
     public string Summary => "Press a named terminal key: TDV.HJELP, IBM.PF3, IBM.ENTER, VT.PF1, VT.UP (a bare name like HJELP uses the tab's own terminal) — the family must match the tab";
     public string Example => "SENDKEY HJELP";
 

@@ -456,12 +456,22 @@ namespace RetroTerm.Ibm3270
                         break;
                     }
 
+                    string? failure;
                     lock (_gate)
                     {
                         _protocol.Feed(buffer.AsSpan(0, read));
+                        failure = _protocol.Failure;
                     }
 
                     RaiseEventsFromFeed();
+
+                    // A record longer than any real one (Tn3270Protocol.MaxRecordLength): the
+                    // protocol has said so through ProtocolError, which reached the session as an
+                    // error, and the connection closes rather than read on.
+                    if (failure != null)
+                    {
+                        break;
+                    }
                 }
             }
             catch (OperationCanceledException)

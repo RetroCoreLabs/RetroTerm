@@ -101,6 +101,7 @@ public sealed class HelpCommand : ISessionCommand
 public sealed class SendCommand : ISessionCommand
 {
     public string Name => "SEND";
+    public bool TypesIntoTheTab => true;
     public string Summary => "Send exactly the given text — nothing is appended; end with \\r yourself for a carriage return";
     public string Example => "SEND \"LIST-FILES\\r\"";
 
@@ -125,6 +126,7 @@ public sealed class SendCommand : ISessionCommand
 public sealed class SendRawCommand : ISessionCommand
 {
     public string Name => "SENDRAW";
+    public bool TypesIntoTheTab => true;
     public string Summary => "Send raw bytes given as hex pairs (e.g. 1B0D) or the keyword ESC";
     public string Example => "SENDRAW ESC";
 
@@ -358,6 +360,14 @@ public sealed class StatusCommand : ISessionCommand
         {
             sb.Append("never received");
         }
+
+        // An IND$FILE transfer's progress: the one place a script or MCP can see it while
+        // HOSTSEND or HOSTRECEIVE is still waiting (the window shows it on its status line).
+        if (session.IsHostFileTransferRunning)
+        {
+            sb.Append('\n').Append("host file transfer: running, ").Append(session.HostFileTransferBytes).Append(" bytes moved");
+        }
+
         return Task.FromResult(CommandResult.Ok(sb.ToString()));
     }
 }

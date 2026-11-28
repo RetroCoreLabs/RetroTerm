@@ -60,9 +60,99 @@ public partial class TerminalSession : IDisposable
     public bool IsConnected => _connection?.IsConnected ?? false;
 
     /// <summary>
-    /// Gets whether a file transfer is currently active
+    /// Gets whether a file transfer is currently active: a Kermit, XMODEM or ZMODEM transfer
+    /// through a transfer handler, or an IND$FILE transfer on a 3270 tab.
     /// </summary>
-    public bool IsTransferActive => _isTransferActive;
+    /// <remarks>
+    /// The IND$FILE one counts since 28 November 2026, so the main window's XFR indicator and
+    /// transfer menu show it the same way as the others.
+    /// </remarks>
+    public bool IsTransferActive => _isTransferActive || _hostFileTransferRunning != 0;
+
+    /// <summary>
+    /// What a script, MCP or the keyboard is told when it tries to type into a tab whose
+    /// IND$FILE transfer is running.
+    /// </summary>
+    public const string HostFileTransferRunningMessage = "A file transfer is running on this tab. Nothing can be typed into it until the transfer ends.";
+
+    // 1 while an IND$FILE transfer owns this tab (BeginHostFileTransfer to EndHostFileTransfer),
+    // and the bytes it has moved so far. Interlocked: set on the session thread, read anywhere.
+    private int _hostFileTransferRunning;
+    private long _hostFileTransferBytes;
+
+    /// <summary>
+    /// Gets whether an IND$FILE transfer owns this tab now: from the moment its command is typed
+    /// until the host's closing message (or the connection's end).
+    /// </summary>
+    /// <remarks>
+    /// While it does, commands that type into the tab are refused
+    /// (ISessionCommand.TypesIntoTheTab, checked by CommandRegistry), and so are
+    /// <see cref="SendInputAsync"/> and <see cref="SendBytesAsync"/>, with
+    /// <see cref="HostFileTransferRunningMessage"/>.
+    /// </remarks>
+    public bool IsHostFileTransferRunning => Volatile.Read(ref _hostFileTransferRunning) != 0;
+
+    /// <summary>
+    /// How a host file transfer waits out its timeout: given the milliseconds and the
+    /// cancellation token, a task that completes when the time is up. Task.Delay on the wall
+    /// clock unless a test hands in one it ends by hand, so a timeout test never races the
+    /// wall clock. (RetroTerm.Core targets netstandard2.1, which has no TimeProvider.)
+    /// </summary>
+    public Func<int, CancellationToken, Task> TransferTimeout { get; set; } = Task.Delay;
+
+    /// <summary>
+    /// Gets the file bytes the running (or last) IND$FILE transfer has moved.
+    /// </summary>
+    public long HostFileTransferBytes => Interlocked.Read(ref _hostFileTransferBytes);
+
+    /// <summary>
+    /// Raised each time the running IND$FILE transfer moves a data record; the argument is the
+    /// file bytes moved so far. Raised on the session thread.
+    /// </summary>
+    public event Action<long>? HostFileTransferProgress;
+
+    /// <summary>
+    /// Marks the tab as owned by an IND$FILE transfer. HostFileTransfer.RunAsync calls it just
+    /// before the command is typed.
+    /// </summary>
+    /// <returns>
+    /// False when a transfer of any kind is already running; nothing is changed then.
+    /// </returns>
+    public bool BeginHostFileTransfer()
+    {
+        if (_isTransferActive || Interlocked.CompareExchange(ref _hostFileTransferRunning, 1, 0) != 0)
+        {
+            return false;
+        }
+
+        Interlocked.Exchange(ref _hostFileTransferBytes, 0);
+        TransferStateChanged?.Invoke(true);
+        return true;
+    }
+
+    /// <summary>
+    /// Records the IND$FILE transfer's progress and raises <see cref="HostFileTransferProgress"/>.
+    /// </summary>
+    /// <param name="bytes">
+    /// The file bytes moved so far.
+    /// </param>
+    public void ReportHostFileTransferProgress(long bytes)
+    {
+        Interlocked.Exchange(ref _hostFileTransferBytes, bytes);
+        HostFileTransferProgress?.Invoke(bytes);
+    }
+
+    /// <summary>
+    /// The IND$FILE transfer has ended: the tab takes input again. Does nothing when none was
+    /// running.
+    /// </summary>
+    public void EndHostFileTransfer()
+    {
+        if (Interlocked.Exchange(ref _hostFileTransferRunning, 0) != 0)
+        {
+            TransferStateChanged?.Invoke(false);
+        }
+    }
 
     /// <summary>
     /// Gets the active file transfer handler, or null if no transfer is in progress.
@@ -461,13 +551,28 @@ public partial class TerminalSession : IDisposable
 
         try
         {
-            Volatile.Read(ref _dataLogger)?.LogOutgoing(data);
+            // The loggers get a copy without what was typed into hidden fields (a 3270 password,
+            // IHiddenInputRedaction); only the connection gets the real bytes. Made only when
+            // something is logging, and here on the raising thread (the pump), before the await,
+            // while the emulator's screen is still the one the record came from.
+            ISessionDataLogger? dataLogger = Volatile.Read(ref _dataLogger);
+            bool debugLog = ApplicationLogger.IsEnabled(LogCategory.Session, LogLevel.Debug);
+            byte[] forLogs = data;
+            if ((dataLogger != null || ProtocolTracer.Enabled || debugLog) && Emulator is IHiddenInputRedaction redaction)
+            {
+                forLogs = redaction.RedactHiddenInput(data);
+            }
+
+            dataLogger?.LogOutgoing(forLogs);
 
             // THE single TX feed point for the protocol trace (emulator reply path).
-            ProtocolTracer.TraceOutgoing(data);
+            ProtocolTracer.TraceOutgoing(forLogs);
 
-            ApplicationLogger.Log(LogCategory.Session, LogLevel.Debug, "TerminalSession",
-                $"Emulator reply, {data.Length} bytes", data);
+            if (debugLog)
+            {
+                ApplicationLogger.Log(LogCategory.Session, LogLevel.Debug, "TerminalSession",
+                    $"Emulator reply, {data.Length} bytes", forLogs);
+            }
 
             Interlocked.Add(ref _bytesSent, data.Length);
 
@@ -769,6 +874,12 @@ public partial class TerminalSession : IDisposable
     /// </summary>
     public Task SendInputAsync(string input, CancellationToken cancellationToken = default)
     {
+        // An IND$FILE transfer owns the tab: typing now would land in the middle of it.
+        if (IsHostFileTransferRunning)
+        {
+            throw new InvalidOperationException(HostFileTransferRunningMessage);
+        }
+
         // A block-mode terminal (the IBM 3270) does not put typed text on the line: it types into
         // its own fields, and only an attention key sends a record. Text from MCP and scripts
         // (SEND "HERC03\r") must therefore go through the same local keyboard a person uses,
@@ -821,6 +932,11 @@ public partial class TerminalSession : IDisposable
         if (_connection == null || !_connection.IsConnected)
         {
             throw new InvalidOperationException("Cannot send input when not connected");
+        }
+
+        if (IsHostFileTransferRunning)
+        {
+            throw new InvalidOperationException(HostFileTransferRunningMessage);
         }
 
         Volatile.Read(ref _dataLogger)?.LogOutgoing(data.Span);
@@ -1179,7 +1295,7 @@ public partial class TerminalSession : IDisposable
         if (_connection == null || !_connection.IsConnected)
             throw new InvalidOperationException("Cannot start file transfer when not connected");
 
-        if (_isTransferActive)
+        if (IsTransferActive)
             throw new InvalidOperationException("A file transfer is already in progress");
 
         _transferHandler = handler;
@@ -1260,7 +1376,7 @@ public partial class TerminalSession : IDisposable
     public void AttachOpcomHandler(IOpcomHandler handler)
     {
         if (handler == null) throw new ArgumentNullException(nameof(handler));
-        if (_isTransferActive)
+        if (IsTransferActive)
             throw new InvalidOperationException("Cannot attach OPCOM handler during file transfer");
 
         _opcomHandler = handler;

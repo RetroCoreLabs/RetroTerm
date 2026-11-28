@@ -111,6 +111,7 @@ public sealed class LocalKeyCommand : ISessionCommand
     /// The command's name in the script DSL.
     /// </summary>
     public string Name => "LOCALKEY";
+    public bool TypesIntoTheTab => true;
 
     /// <summary>
     /// One line for the generated help.
@@ -355,6 +356,7 @@ public sealed class PasteCommand : ISessionCommand
     /// The command's name in the script DSL.
     /// </summary>
     public string Name => "PASTE";
+    public bool TypesIntoTheTab => true;
 
     /// <summary>
     /// One line for the generated help.

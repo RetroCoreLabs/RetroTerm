@@ -138,6 +138,13 @@ public sealed class CommandRegistry
             return CommandResult.Fail(validationError!);
         }
 
+        // A file transfer owns the tab: nothing may type into it until the transfer ends
+        // (ISessionCommand.TypesIntoTheTab). Checked here, where every surface meets.
+        if (command.TypesIntoTheTab && session.IsHostFileTransferRunning)
+        {
+            return CommandResult.Fail(TerminalSession.HostFileTransferRunningMessage);
+        }
+
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
         try
         {

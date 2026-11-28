@@ -38,6 +38,12 @@ namespace RetroTerm.Core.Transfer
         event HostFileTransferFinished? HostFileTransferFinished;
 
         /// <summary>
+        /// Raised each time the running transfer moves a data record one way or the other; the
+        /// argument is the file bytes moved so far (for IND$FILE, RetroIO IndFileTransfer.Progress).
+        /// </summary>
+        event System.Action<long>? HostFileTransferProgress;
+
+        /// <summary>
         /// Gets ready to move one file and types the host command that starts it, then Enter.
         /// </summary>
         /// <param name="upload">

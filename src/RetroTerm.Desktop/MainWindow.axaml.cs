@@ -3154,22 +3154,53 @@ public partial class MainWindow : Window
             return;
         }
 
+        // Ask before a transfer replaces something; the command refuses without overwrite=yes,
+        // and this is the person saying yes (HostFileTransfer.WhatWouldBeReplaced, the one rule).
+        string? replaced = Core.Commands.Builtin.HostFileTransfer.WhatWouldBeReplaced(upload,
+            args.GetString("dataset") ?? string.Empty, args.GetString("path") ?? string.Empty, (args.GetString("options") ?? string.Empty).Trim());
+        if (replaced != null)
+        {
+            if (!await Views.ConfirmReplaceDialog.AskAsync(this, replaced).ConfigureAwait(true))
+            {
+                UpdateStatus("Nothing was sent: " + replaced);
+                return;
+            }
+
+            args.Set("overwrite", "yes");
+        }
+
         _hostTransferCancel = new CancellationTokenSource();
         CancelTransferMenuItem.IsEnabled = true;
-        UpdateStatus((upload ? "Sending " : "Receiving ") + args.GetString("path") + " ...");
+        string what = (upload ? "Sending " : "Receiving ") + args.GetString("path");
+        UpdateStatus(what + " ...");
+
+        // The bytes moved so far on the status bar (RetroIO IndFileTransfer.Progress through the
+        // session), posted from the session thread.
+        bool finished = false;
+        Action<long> onProgress = bytes => Dispatcher.UIThread.Post(() =>
+        {
+            if (!finished)
+            {
+                UpdateStatus(what + ": " + bytes + " bytes moved");
+            }
+        });
+        tab.Session.HostFileTransferProgress += onProgress;
         try
         {
             var result = await GetOrCreateCommandRegistry()
                 .ExecuteAsync(dialog.CommandName, tab.Session, args, _hostTransferCancel.Token)
                 .ConfigureAwait(true);
+            finished = true;
             UpdateStatus(result.Success ? result.Output ?? "Transfer complete" : "Transfer failed: " + result.Error);
         }
         catch (Exception ex)
         {
+            finished = true;
             UpdateStatus("Transfer failed: " + ex.Message);
         }
         finally
         {
+            tab.Session.HostFileTransferProgress -= onProgress;
             _hostTransferCancel.Dispose();
             _hostTransferCancel = null;
             CancelTransferMenuItem.IsEnabled = false;

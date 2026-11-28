@@ -74,6 +74,21 @@ public interface ISessionCommand
     bool ProducesCapture => ProducesOutput;
 
     /// <summary>
+    /// True when the command types into its tab, presses a key there, pastes, sends bytes, or
+    /// changes the tab's terminal (SEND, SENDKEY, PASTE, RESET and the like).
+    /// </summary>
+    /// <remarks>
+    /// While an IND$FILE transfer owns the tab (TerminalSession.IsHostFileTransferRunning) these
+    /// commands are refused by CommandRegistry.ExecuteAsync with
+    /// TerminalSession.HostFileTransferRunningMessage, before the command runs. The rule is read
+    /// from here at dispatch, which is where the script and MCP surfaces meet, so it cannot be
+    /// built on one surface and missed on the other (CLAUDE.md, the two-surface trap). Added
+    /// 28 November 2026: until then a script or MCP call could type into the screen in the
+    /// middle of a transfer.
+    /// </remarks>
+    bool TypesIntoTheTab => false;
+
+    /// <summary>
     /// Executes the command against a session.
     /// </summary>
     Task<CommandResult> ExecuteAsync(TerminalSession session, CommandArgs args, CancellationToken cancellationToken);

@@ -25,6 +25,7 @@ namespace RetroTerm.Core.Commands.Builtin;
 public sealed class CodePageCommand : ISessionCommand
 {
     public string Name => "CODEPAGE";
+    public bool TypesIntoTheTab => true;
     public string Summary => "Show the 3270 tab's EBCDIC code page and the ones to choose from, or change it (277 for Denmark and Norway)";
     public string Example => "CODEPAGE 277";
     public bool ProducesOutput => true;

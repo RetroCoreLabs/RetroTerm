@@ -81,7 +81,7 @@ namespace RetroTerm.Tests.Hercules
                 steps.Add(new Tk5Step("Upload", async t =>
                 {
                     var terminal = (RetroTermTk5Terminal)t;
-                    HostFilesOutcome outcome = await HostFileTransfer.UploadAsync(terminal.Session, "RTTHF.TEXT", false, up, "", "", "", 60000, TestContext.Current.CancellationToken);
+                    HostFilesOutcome outcome = await HostFileTransfer.UploadAsync(terminal.Session, "RTTHF.TEXT", false, up, "", "", "", true, 60000, TestContext.Current.CancellationToken);
                     outcomes.Add(outcome);
                     _output.WriteLine("Upload: " + outcome.Success + " " + outcome.Message);
                     Assert.True(outcome.Success, outcome.Message + "\nRecords, oldest first:\n" + terminal.WireText());
