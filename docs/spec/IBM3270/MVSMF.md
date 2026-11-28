@@ -55,7 +55,11 @@ Anything not measured is marked so.
   either JSON (`returnCode`, `reasonCode`) or plain text "401 Unauthorized"; do not assume JSON.
 - Worth knowing: a valid cookie together with a WRONG Basic password is accepted (the cookie wins);
   the password is not case-sensitive (RAKF); HERC03, an ordinary user, can list and read
-  SYS1.PARMLIB. Token lifetime not measured.
+  SYS1.PARMLIB.
+- Token lifetime (measured 28 November 2026): a login token left idle for 25 minutes was still
+  accepted; another left idle for 33 minutes was refused (401). That fits the 30-minute idle
+  timeout of HTTPD (`SESSION_TIMEOUT`) that mvsMF's docs name; the exact edge was not measured.
+  A client must expect a 401 on a token that sat idle, and log in again.
 
 ## Measured: data sets
 
@@ -136,8 +140,7 @@ Anything not measured is marked so.
   set. JESJCLIN is one real z/OSMF does not list.
 - `.../files/{ddid}/records`: text/plain, chunked, the spool text.
 - Missing job: 404 `{"rc":4,"category":6,"reason":2,...}`.
-- Cancel and purge (`PUT` / `DELETE` on `.../jobs/{name}/{id}`): routes exist in the source, not
-  measured.
+- Cancel and purge: measured, see "Measured: cancel, purge and logout" below.
 
 ## What RetroTerm's client must do
 
@@ -150,4 +153,9 @@ Anything not measured is marked so.
 - Binary reads: split the records itself using `lrecl` (no line ends in the data).
 - Accept chunked and Content-Length bodies; reopen the connection after `Connection: close`.
 - Accept 200 or 201 for a submit; poll until `OUTPUT`; `retcode` may be null.
-- Errors are JSON `{rc, category, reason, message}` with 400 or 404; a 401 body may be plain text.
+- Errors are JSON `{rc, category, reason, message}` with 400, 404 or 500; a 401 body may be plain text.
+- When paging with `start`, drop the first row of each later page (it is the start name again).
+- A token refused after an idle spell: log in again with Basic and carry on.
+- Do not offer cancel on mvsMF 1.3.0 (404); purge works. Writes of binary data pad the last record
+  with X'00'.
+- The client for all of this is RetroIO's `RetroIO.Protocols.Zosmf` (`ZosmfClient`).
