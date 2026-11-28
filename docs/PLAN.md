@@ -1,7 +1,7 @@
 # RetroTerm — what is left to do
 
 **Full path:** `docs\PLAN.md`
-**Updated:** 11 September 2026
+**Updated:** 28 November 2026
 **Next:** parked on 11 September 2026 at Ronny's call - "these are not very important right now".
 When it resumes, the TDV thread's next step is the GRM rendered test (Phase 4), and everything
 else needs Ronny or a machine. The open code defects are in `BUGS.md` at the repo root (B3 to B5,
@@ -144,6 +144,9 @@ Compared beside GA27-2890-4 page 3-5 (Figure 3-2) and the 3270 Plus photos in `d
 From now on every picture question goes to him WITH IBM's own figure beside ours, never alone.
 
 - [ ] Ronny to look at the comparison page of 28 November 2026 (3278 Typewriter, Data Entry and Keypunch keyboards; KB 3270 Plus slant, colours, symbols and lamps; System Operator symbol; the 50 APL characters RetroTerm now draws) and approve or name what is wrong
+- [ ] Ronny to look at the second comparison page of 28 November 2026 (the scratchpad compare.html: 3278 keys white and charcoal with blue only for the keypunch numbers and the double-speed arrows; KB 3270 Plus PF keys now grey as on the photo, which overrides his earlier "blue is acceptable"; the System Operator symbol from his 9 x 16 pattern; line 25 drawn with IBM's pictures) and approve or name what is wrong
+- [ ] Line 25 against oec (lowobservable/oec, drives a real 3278 over coax), differences found 28 November 2026 and not changed, because x3270 is the named layout oracle: oec puts the insert symbol in column 45 (counted from 1), RetroTerm in column 49 on an 80-column screen (wc3270's M-31); oec has a shift indicator in column 35, RetroTerm shows none. The message column (8 from 1), the two-cell clock and the X / arrow / operator / arrow and X / operator / > sequences agree. Ronny to say which layout line 25 follows
+- [ ] Line 25 symbols with no picture yet: "Not Connected" and "[TCP]" stay as x3270's words after the X (a 3278 has no such states); the padlock (GA27-2890-4 p. 2-25, Security Key) and NUM are not shown because RetroTerm has neither state
 - [ ] After each fix is approved beside IBM's picture: save our picture as the reference image and add a test that fails when a later change makes it look different
 - [ ] Jump partition / scroll keys: Ctrl+Tab, Page Up, Page Down where free on a 3270 tab, documented; the key description window must follow the tab's terminal type (VT100, 3270, TDV and others), with each terminal's own Alt+key mappings
 - [ ] VT 8-bit controls: send the single byte 9B as a real VT420 did, not the UTF-8 pair C2 9B
@@ -186,7 +189,6 @@ From now on every picture question goes to him WITH IBM's own figure beside ours
 - [ ] Align the 3270 with wc3270 (Ronny, 22 November 2026): run the same steps in RetroTerm and in `s3270.exe` (the window-less wc3270, in the Hercules wc3270 folder) against TK5 and compare screen text and cursor after each step; then the layout, colours and keys against wc3270
 - [ ] Move RetroTerm's own telnet client and telnet server onto `RetroIO.Protocols.Telnet`, one at a time, each with its own tests
 - [ ] Large 3270 screens, what is left (the setting itself is built, 24 November 2026: `screen_size` on terminal_open, CONNECT, CONNSAVE, shown by CONNSHOW, stored as `Ibm3270ScreenSize`, typed into the Terminal Size box in Manage Connections, held to `Ibm3270Emulator.CheckScreenSize`; the host is told IBM-DYNAMIC):
-- [ ] Line 25 both ways (Ronny, 24 November 2026): scripts and MCP keep reading the words ("X Protected", "X NUM", "X Wait"), the rendered line 25 draws IBM's pictures (GA27-2890-4 p. 2-21, 2-22) for each lock reason
 - [ ] Screens above 16 383 cells: 16-bit addressing now works inside an explicit partition (RetroIO, 24 November 2026, 3270-DATA-STREAM.md 13.3), but implicit partition 0 is always 12/14-bit (p. 4-4, D-1), so the session's own screen size stays at most 16 383 cells; s3270 4.5 refuses such a screen too ("Exceeds protocol limit")
 - [ ] Partitions, what RetroIO still lacks (3270-DATA-STREAM.md 13.3, 10):
   - [ ] Modify Partition, what stays refused (vertical case built 24 November 2026, 3270-DATA-STREAM.md 13.3): PROT (needs partition protection), PW/PH other than the cell size (one cell size, VCP 0), CW and WV other than W or 0 (no horizontal windowing), and Modify in implicit partition state (p. 5-34 does not say what it means)

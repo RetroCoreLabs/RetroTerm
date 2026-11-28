@@ -279,6 +279,144 @@ namespace RetroTerm.Tests.Avalonia
             throw new Xunit.Sdk.XunitException("no key '" + legend + "'");
         }
 
+        // The first key whose legend and top legend match.
+        private static KeyCap KeyOf(KeyboardDescription description, string legend, string? top = null)
+        {
+            for (int i = 0; i < description.Keys.Count; i++)
+            {
+                KeyCap cap = description.Keys[i];
+                if (cap.Legend == legend && (top == null || cap.TopLegend == top))
+                {
+                    return cap;
+                }
+            }
+
+            throw new Xunit.Sdk.XunitException("no key '" + legend + "'");
+        }
+
+        // The cap's own colour: a pixel just inside its left edge, half way down, where no
+        // legend reaches.
+        private static SKColor FaceOf(SKBitmap bitmap, KeyCap cap)
+        {
+            Rect key = DescribedKeyboardView.KeyRect(cap);
+            return bitmap.GetPixel((int)key.X + 3, (int)(key.Y + (key.Height / 2)));
+        }
+
+        // How many clearly blue pixels lie in a part of a key (fractions of its rectangle).
+        private static int BluePixels(SKBitmap bitmap, KeyCap cap, double fromY, double toY)
+        {
+            Rect key = DescribedKeyboardView.KeyRect(cap);
+            int count = 0;
+            for (int y = (int)(key.Y + (key.Height * fromY)); y < (int)(key.Y + (key.Height * toY)); y++)
+            {
+                for (int x = (int)key.X + 2; x < (int)key.Right - 2; x++)
+                {
+                    SKColor c = bitmap.GetPixel(x, y);
+                    if (c.Blue > c.Red + 30 && c.Blue > c.Green + 15)
+                    {
+                        count++;
+                    }
+                }
+            }
+
+            return count;
+        }
+
+        /// <summary>
+        /// GA27-2890-4: on the 3278 keyboards the character keys are WHITE and every other key is
+        /// CHARCOAL with white legends; no key body is blue (the blue PF, PA and Enter bodies came
+        /// from the seasip scancode-group colours and were wrong). Looked at in keyboard-IBM3278.png,
+        /// keyboard-IBM3278DE.png and keyboard-IBM3278DEKP.png, 28 November 2026.
+        /// </summary>
+        [AvaloniaTheory]
+        [InlineData("IBM3278")]
+        [InlineData("IBM3278DE")]
+        [InlineData("IBM3278DEKP")]
+        public void The3278HasWhiteCharacterKeysAndCharcoalOthers(string id)
+        {
+            KeyboardDescription description = Ibm3270Keyboards.Find(id)!;
+            SKBitmap bitmap = Render(new DescribedKeyboardView { Description = description }, "keyboard-" + id);
+            var faults = new List<string>();
+            for (int i = 0; i < description.Keys.Count; i++)
+            {
+                KeyCap cap = description.Keys[i];
+                SKColor face = FaceOf(bitmap, cap);
+                int level = (face.Red + face.Green + face.Blue) / 3;
+                bool blueBody = face.Blue > face.Red + 30;
+                if (cap.Role == KeyRole.Character ? level < 200 : level > 90)
+                {
+                    faults.Add(Name(cap) + " is " + face + (cap.Role == KeyRole.Character ? ", not white" : ", not charcoal"));
+                }
+
+                if (blueBody)
+                {
+                    faults.Add(Name(cap) + " has a blue body " + face);
+                }
+            }
+
+            Assert.True(faults.Count == 0, string.Join("\n", faults));
+        }
+
+        /// <summary>
+        /// The double-speed cursor arrows on the front of the 3278 cursor-left and cursor-right keys
+        /// (GA27-2890-4 p. 2-4, 2-5, Figure 3-2) are drawn, in blue, under the single arrows.
+        /// </summary>
+        [AvaloniaFact]
+        public void TheDoubleSpeedArrowsAreDrawnInBlueOnTheCursorKeyFronts()
+        {
+            KeyboardDescription description = Ibm3270Keyboards.Ibm3278;
+            SKBitmap bitmap = Render(new DescribedKeyboardView { Description = description }, "keyboard-IBM3278");
+            KeyCap left = KeyOf(description, "←", null);
+            for (int i = 0; i < description.Keys.Count; i++)
+            {
+                if (description.Keys[i].Press == "LEFT")
+                {
+                    left = description.Keys[i];
+                }
+            }
+
+            KeyCap right = KeyOf(description, "→");
+            Assert.Equal(KeySymbol.DoubleSpeedLeft, left.FrontSymbol);
+            Assert.Equal(KeySymbol.DoubleSpeedRight, right.FrontSymbol);
+
+            // The lower half is the key front; the upper half (the single arrow) has no blue.
+            Assert.True(BluePixels(bitmap, left, 0.55, 1) > 20, "no blue double-speed arrow on the cursor-left key front");
+            Assert.True(BluePixels(bitmap, right, 0.55, 1) > 20, "no blue double-speed arrow on the cursor-right key front");
+            Assert.Equal(0, BluePixels(bitmap, left, 0, 0.45));
+        }
+
+        /// <summary>
+        /// The numbers on the Keypunch Layout letter keys are printed in blue (GA27-2890-4
+        /// Figure 3-4); on the plain Data Entry keyboard they are the ordinary dark lettering.
+        /// </summary>
+        [AvaloniaFact]
+        public void TheKeypunchNumbersAreBlue()
+        {
+            KeyboardDescription keypunch = Ibm3270Keyboards.Ibm3278DataEntryKeypunch;
+            SKBitmap bitmap = Render(new DescribedKeyboardView { Description = keypunch }, "keyboard-IBM3278DEKP");
+            Assert.True(BluePixels(bitmap, KeyOf(keypunch, "U", "1"), 0, 0.5) > 5, "the 1 over U is not blue");
+            Assert.True(BluePixels(bitmap, KeyOf(keypunch, "M", "7"), 0, 0.5) > 5, "the 7 over M is not blue");
+            Assert.Equal(0, BluePixels(bitmap, KeyOf(keypunch, "Q", "+"), 0, 0.5));
+
+            KeyboardDescription dataEntry = Ibm3270Keyboards.Ibm3278DataEntry;
+            SKBitmap plain = Render(new DescribedKeyboardView { Description = dataEntry }, "keyboard-IBM3278DE");
+            Assert.Equal(0, BluePixels(plain, KeyOf(dataEntry, "U", "1"), 0, 0.5));
+        }
+
+        /// <summary>
+        /// The KB 3270 Plus PF keys are the grey of the other function keys, as on the photo
+        /// (kb3270plus-native-photo-1.png), not blue.
+        /// </summary>
+        [AvaloniaFact]
+        public void TheKb3270PlusPfKeysAreGreyAsOnThePhoto()
+        {
+            KeyboardDescription plus = Ibm3270Keyboards.Kb3270Plus;
+            SKBitmap bitmap = Render(new DescribedKeyboardView { Description = plus }, "keyboard-KB3270PLUS");
+            SKColor pf1 = FaceOf(bitmap, KeyOf(plus, "PF1"));
+            SKColor help = FaceOf(bitmap, KeyOf(plus, "Help"));
+            Assert.True(RenderedScreenshot.ApproximatelyEqual(pf1, help, 6), "PF1 " + pf1 + " is not the grey of Help " + help);
+        }
+
         private static SKBitmap Render(DescribedKeyboardView view, string saveAs)
         {
             view.Measure(new Size(4000, 4000));

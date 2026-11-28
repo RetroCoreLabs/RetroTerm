@@ -1844,16 +1844,16 @@ namespace RetroTerm.Ibm3270
 
             Span<char> line = stackalloc char[columns];
             StatusLine3270.Build(_display, _connection, _luName, _inTn3270E, line);
+
+            // IBM's pictures for line 25 (GA27-2890-4 p. 2-19 to 2-27), one per column, drawn in
+            // place of x3270's words. The cells keep the words' letters, so DrawnStatusLine, a
+            // screen read and a copy still give "X Wait" and the rest (Ronny, 28 November 2026:
+            // pictures on screen, words for scripts and MCP).
+            Span<OiaPicture> pictures = stackalloc OiaPicture[columns];
+            PlaceStatusPictures(line, pictures);
+
             for (int column = 0; column < columns; column++)
             {
-                CharacterAttributes flags = column switch
-                {
-                    StatusLine3270.ReadyColumn => CharacterAttributes.Reverse,
-                    StatusLine3270.BoxColumn => CharacterAttributes.Reverse,
-                    StatusLine3270.OnlineColumn => CharacterAttributes.Underline,
-                    _ => CharacterAttributes.None,
-                };
-
                 // The System Operator symbol (the SSCP-LU session owns the screen) is an outlined
                 // stick figure, not a reverse-video box (GA23-0061-2 p. B-2), and no font has it:
                 // the renderer draws it (TerminalEmulatorBase.SystemOperatorSymbolCharacterSet).
@@ -1864,7 +1864,94 @@ namespace RetroTerm.Ibm3270
                     continue;
                 }
 
+                if (pictures[column] != OiaPicture.None)
+                {
+                    Buffer.SetCell(_statusRow, column, new TerminalCell(line[column], CharacterAttributes.None, NeutralWhite, NeutralBlack,
+                        OiaPictures.CharacterSetOf(pictures[column])));
+                    continue;
+                }
+
+                // My Job, the solid box (p. 2-20), stays a reverse-video blank: that IS a solid box.
+                CharacterAttributes flags = column == StatusLine3270.BoxColumn ? CharacterAttributes.Reverse : CharacterAttributes.None;
                 Buffer.SetCell(_statusRow, column, new TerminalCell(line[column], flags, NeutralWhite, NeutralBlack));
+            }
+        }
+
+        // Which IBM picture each column of line 25 shows. Decided from the STATE (connection and
+        // keyboard lock), not by reading the words back; the words are only checked to say how
+        // many letters a picture hides.
+        //
+        // What is drawn, all from GA27-2890-4: the boxed 4 and the A/B over a bar (p. 2-20); the ?
+        // in a box (p. 2-20) for "not in 3270 mode"; X for Do Not Enter (p. 2-21); X and the clock
+        // for Time (p. 2-21; the clock is TWO cells, codes F4 F5, in lowobservable/oec display.py,
+        // which drives a real 3278 over coax); X, arrow, operator, arrow for Go Elsewhere and X,
+        // operator, > for
+        // Too Much Data (p. 2-22); the caret for Insert (p. 2-27). Partition wait is X, then the
+        // clock between two arrows pointing outwards (GA23-0059-4 p. 3-20). SYSTEM and -f are
+        // IBM's own letters (p. 2-21, 2-23), so they stay text. Not Connected and [TCP] are x3270's
+        // words for states a 3278 has no picture for; they stay text after the X.
+        private void PlaceStatusPictures(ReadOnlySpan<char> line, Span<OiaPicture> pictures)
+        {
+            pictures.Clear();
+            pictures[StatusLine3270.ReadyColumn] = OiaPicture.Ready4;
+            pictures[StatusLine3270.OnlineColumn] = _inTn3270E ? OiaPicture.OnlineB : OiaPicture.OnlineA;
+            if (_connection != StatusLineConnection.Connected)
+            {
+                pictures[StatusLine3270.BoxColumn] = OiaPicture.Unowned;
+            }
+
+            int m = StatusLine3270.MessageColumn;
+            string message = StatusLine3270.Message(_display, _connection);
+            if (message.Length > 0)
+            {
+                // Every message starts with the X.
+                pictures[m] = OiaPicture.DoNotEnter;
+            }
+
+            if (_connection == StatusLineConnection.Connected)
+            {
+                switch (_display.Lock)
+                {
+                    case KeyboardLock.WaitingForHost:
+                    case KeyboardLock.QueryReplySent:
+                        Cover(pictures, m + 2, message.Length - 2);
+                        pictures[m + 2] = OiaPicture.ClockLeft;
+                        pictures[m + 3] = OiaPicture.ClockRight;
+                        break;
+                    case KeyboardLock.PartitionWait:
+                        Cover(pictures, m + 2, message.Length - 2);
+                        pictures[m + 2] = OiaPicture.ArrowLeft;
+                        pictures[m + 3] = OiaPicture.ClockLeft;
+                        pictures[m + 4] = OiaPicture.ClockRight;
+                        pictures[m + 5] = OiaPicture.ArrowRight;
+                        break;
+                    case KeyboardLock.OperatorError:
+                        Cover(pictures, m + 2, message.Length - 2);
+                        pictures[m + 2] = OiaPicture.ArrowLeft;
+                        pictures[m + 3] = OiaPicture.Operator;
+                        pictures[m + 4] = OiaPicture.ArrowRight;
+                        break;
+                    case KeyboardLock.TooMuchData:
+                        Cover(pictures, m + 2, message.Length - 2);
+                        pictures[m + 2] = OiaPicture.Operator;
+                        pictures[m + 3] = OiaPicture.MoreThan;
+                        break;
+                }
+
+                // Insert mode: StatusLine3270 puts its "I" at M-36+5 (wc3270's place).
+                int insert = line.Length - 1 - 36 + 5;
+                if (_display.InsertMode && line[insert] == 'I')
+                {
+                    pictures[insert] = OiaPicture.Insert;
+                }
+            }
+        }
+
+        private static void Cover(Span<OiaPicture> pictures, int from, int count)
+        {
+            for (int i = 0; i < count && from + i < pictures.Length; i++)
+            {
+                pictures[from + i] = OiaPicture.Covered;
             }
         }
 

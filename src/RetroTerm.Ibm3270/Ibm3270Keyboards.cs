@@ -163,8 +163,8 @@ namespace RetroTerm.Ibm3270
             k.Add(new KeyCap(c + 1, 1, 1, "DEL") { Role = KeyRole.Edit, Press = "DELETE", Symbol = KeySymbol.Delete });
             k.Add(Edit(c, 2, 1, "↑", "UP"));
             k.Add(Edit(c + 1, 2, 1, "↓", "DOWN"));
-            k.Add(new KeyCap(c, 3, 1, "←") { Role = KeyRole.Edit, Press = "LEFT", FrontLegend = "⇇" });
-            k.Add(new KeyCap(c + 1, 3, 1, "→") { Role = KeyRole.Edit, Press = "RIGHT", FrontLegend = "⇉" });
+            k.Add(new KeyCap(c, 3, 1, "←") { Role = KeyRole.Edit, Press = "LEFT", FrontLegend = "⇇", FrontSymbol = KeySymbol.DoubleSpeedLeft, BlueFront = true });
+            k.Add(new KeyCap(c + 1, 3, 1, "→") { Role = KeyRole.Edit, Press = "RIGHT", FrontLegend = "⇉", FrontSymbol = KeySymbol.DoubleSpeedRight, BlueFront = true });
         }
 
         // Back Tab with Home on its front: the key above New Line (Figure 3-2, an arrow to a bar
@@ -280,6 +280,7 @@ namespace RetroTerm.Ibm3270
                 k.Add(Attn(P + (i % 3), i / 3, 1, "PF" + (13 + i), "PF" + (13 + i)));
             }
 
+            Colour3278(k, keypunch: false);
             return new KeyboardDescription("IBM3278", "IBM 3278 Typewriter (87 keys)", "IBM", k);
         }
 
@@ -303,6 +304,27 @@ namespace RetroTerm.Ibm3270
             else
             {
                 k.Add(Attn(m + 12, 4, 2.25, rightLegend, "ENTER"));
+            }
+        }
+
+        // The 3278 key colours (GA27-2890-4, checked 28 November 2026): the character keys are
+        // WHITE and all other keys CHARCOAL, with white legends on the charcoal. Blue is only
+        // lettering: the numbers printed on the Keypunch Layout letter keys (Figure 3-4) and the
+        // double-speed cursor arrows (set in CursorBlock3278). Until then these keyboards took the
+        // seasip scancode-group colours, which made the PF, PA and Enter keys blue bodies - wrong.
+        // A character key is one that types: KeyRole.Character, which includes the space bar.
+        private static void Colour3278(List<KeyCap> k, bool keypunch)
+        {
+            for (int i = 0; i < k.Count; i++)
+            {
+                KeyCap cap = k[i];
+                cap.Face = cap.Role == KeyRole.Character ? KeyFace.White : KeyFace.Charcoal;
+
+                // The keypunch numbers: the digit over a letter, comma, period or slash.
+                if (keypunch && cap.TopLegend != null && cap.TopLegend.Length == 1 && char.IsDigit(cap.TopLegend[0]))
+                {
+                    cap.BlueTopLegend = true;
+                }
             }
         }
 
@@ -428,14 +450,17 @@ namespace RetroTerm.Ibm3270
             k.Add(Attn(C + 1, 0, 1, "PA2", "PA2"));
             CursorBlock3278(k, C);
 
+            Colour3278(k, keypunch);
             return keypunch
                 ? new KeyboardDescription("IBM3278DEKP", "IBM 3278 Data Entry Keypunch Layout (75 keys)", "IBM", k)
                 : new KeyboardDescription("IBM3278DE", "IBM 3278 Data Entry (75 keys)", "IBM", k);
         }
 
         // The KB 3270 Plus colours from Ronny's photo: off-white typing keys, light grey
-        // everything else. The PF keys stay blue (Ronny, 28 November 2026: "PF keys blue is
-        // acceptable"); there is no other blue key on the real one.
+        // everything else. The PF keys were left blue on 28 November 2026 (Ronny: "PF keys blue
+        // is acceptable"), but the photo (kb3270plus-native-photo-1.png) shows them the same grey
+        // as the other function keys, and the 3278 research the same day found blue only as
+        // lettering, so they are grey now.
         private static KeyCap White(KeyCap cap)
         {
             cap.Face = KeyFace.White;
@@ -474,10 +499,10 @@ namespace RetroTerm.Ibm3270
             {
                 double x = M + i * 1.25;
                 KeyCap upper = Attn(x, 0, 1, "PF" + (13 + i), "PF" + (13 + i));
-                upper.Face = KeyFace.Blue;
+                upper.Face = KeyFace.Grey;
                 k.Add(upper);
                 KeyCap lower = Attn(x, 1, 1, "PF" + (1 + i), "PF" + (1 + i));
-                lower.Face = KeyFace.Blue;
+                lower.Face = KeyFace.Grey;
                 k.Add(lower);
             }
 
@@ -613,6 +638,16 @@ namespace RetroTerm.Ibm3270
             k.Add(Grey(new KeyCap(N + 3, R + 3, 1, "Enter") { Role = KeyRole.Attention, Press = "ENTER", Height = 2 }));
             k.Add(Pad(N, R + 4, 2, "0", "Ins", "INSERT"));
             k.Add(Pad(N + 2, R + 4, 1, ".", "Del", "DELETE"));
+
+            // The second legends on the key fronts are printed blue on the photo (PA1, PA2, Home,
+            // PgUp and the rest); the 3278 fronts are not blue (Colour3278), so it is marked per key.
+            for (int i = 0; i < k.Count; i++)
+            {
+                if (k[i].FrontLegend != null)
+                {
+                    k[i].BlueFront = true;
+                }
+            }
 
             return new KeyboardDescription("KB3270PLUS", "3270 PC (KB 3270 Plus, 122 keys)", "IBM", k);
         }

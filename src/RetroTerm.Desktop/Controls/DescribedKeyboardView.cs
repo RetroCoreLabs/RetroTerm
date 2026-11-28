@@ -62,6 +62,12 @@ namespace RetroTerm.Desktop.Controls
         private static readonly IBrush WhiteFaceBrush = new SolidColorBrush(Color.FromRgb(0xEC, 0xEA, 0xE3));
         private static readonly IBrush GreyFaceBrush = new SolidColorBrush(Color.FromRgb(0xC4, 0xC1, 0xB6));
 
+        // The 3278 charcoal (GA27-2890-4: every key that is not a character key), and the blue of
+        // the lettering printed on a charcoal key (the double-speed arrows). The manual is a black
+        // and white scan, so both shades are chosen to read well, not measured.
+        private static readonly IBrush CharcoalFaceBrush = new SolidColorBrush(Color.FromRgb(0x3A, 0x3A, 0x3C));
+        private static readonly IBrush BlueOnCharcoalBrush = new SolidColorBrush(Color.FromRgb(0x6F, 0xA8, 0xFF));
+
         // Lamps. Unlit: the dull brown the photo shows. Lit: the orange the seasip drawing
         // (kb3270_keytops.png) marks the Num Lock, ScrLk and Caps Lock lamps with. The photo only
         // shows them unlit, so the lit colour is the drawing's, not a measurement of a real lamp.
@@ -453,8 +459,14 @@ namespace RetroTerm.Desktop.Controls
         {
             Rect rect = CapRect(cap);
             var labels = new List<KeyLabel>(4);
-            bool darkCap = cap.Role == KeyRole.Blank && cap.Face == KeyFace.ByRole;
+            // White legends on a dark cap: the dark blank keys, and every 3278 charcoal key.
+            bool darkCap = (cap.Role == KeyRole.Blank && cap.Face == KeyFace.ByRole) || cap.Face == KeyFace.Charcoal;
             IBrush ink = darkCap ? BlankLegendBrush : LegendBrush;
+
+            // Blue lettering (GA27-2890-4: the keypunch numbers and the double-speed arrows): the
+            // lighter blue on a charcoal cap, the darker on a white one.
+            IBrush blue = darkCap ? BlueOnCharcoalBrush : FrontLegendBrush;
+            IBrush topInk = cap.BlueTopLegend ? blue : ink;
 
             // The legends are placed from the outside in, each by its MEASURED size, so none of
             // them can run into another or off the key. Two faults this replaced (found by eye on
@@ -472,15 +484,20 @@ namespace RetroTerm.Desktop.Controls
             // A front SYMBOL (the 3278 Home square) takes the same strip.
             if (cap.FrontSymbol != KeySymbol.None)
             {
-                IBrush front = darkCap ? BlankLegendBrush : FrontLegendBrush;
+                IBrush front = cap.BlueFront ? blue : darkCap ? BlankLegendBrush : LegendBrush;
+
+                // The double-speed arrows are a long line with two heads (p. 2-4, Figure 3-2), so
+                // they get a wide, low box; the Home square keeps its square one.
+                bool arrow = cap.FrontSymbol == KeySymbol.DoubleSpeedLeft || cap.FrontSymbol == KeySymbol.DoubleSpeedRight;
                 double size = 12;
-                var box = new Rect(rect.X + ((rect.Width - size) / 2), bottom - size - 2, size, size);
+                double wide = arrow ? Math.Min(inner, 28) : size;
+                var box = new Rect(rect.X + ((rect.Width - wide) / 2), bottom - size - 2, wide, size);
                 labels.Add(Symbol("front", cap.FrontSymbol, box, front));
                 bottom = box.Y - 1;
             }
             else if (cap.FrontLegend != null)
             {
-                IBrush front = darkCap ? BlankLegendBrush : FrontLegendBrush;
+                IBrush front = cap.BlueFront ? blue : darkCap ? BlankLegendBrush : LegendBrush;
                 FormattedText formatted = OneLine(cap.FrontLegend, 9, front, inner);
                 double y = bottom - formatted.Height;
                 labels.Add(new KeyLabel("front", formatted, new Point(rect.X + (rect.Width - formatted.Width) / 2, y)));
@@ -536,7 +553,7 @@ namespace RetroTerm.Desktop.Controls
             }
             else if (cap.TopLegend != null)
             {
-                FormattedText formatted = OneLine(cap.TopLegend, 11, ink, inner);
+                FormattedText formatted = OneLine(cap.TopLegend, 11, topInk, inner);
                 labels.Add(new KeyLabel("top", formatted, new Point(rect.X + 5, top)));
                 top += formatted.Height;
                 if (cap.Legend.Length > 0)
@@ -713,6 +730,19 @@ namespace RetroTerm.Desktop.Controls
                     p.Arc(0.47, 0.68, 0.15, 0.15, 0, 360);
                     p.Lines(false, 0.62, 0.5, 0.62, 0.84);
                     break;
+                case KeySymbol.DoubleSpeedLeft:
+                    // One line with two solid arrow heads one behind the other at its left end
+                    // (GA27-2890-4 p. 2-4 "Double-speed move cursor left", Figure 3-2 key front).
+                    p.Lines(false, 0.3, 0.5, 1, 0.5);
+                    p.Solid(0, 0.5, 0.25, 0.15, 0.25, 0.85);
+                    p.Solid(0.25, 0.5, 0.5, 0.15, 0.5, 0.85);
+                    break;
+                case KeySymbol.DoubleSpeedRight:
+                    // The same, pointing right (p. 2-5).
+                    p.Lines(false, 0, 0.5, 0.7, 0.5);
+                    p.Solid(1, 0.5, 0.75, 0.15, 0.75, 0.85);
+                    p.Solid(0.75, 0.5, 0.5, 0.15, 0.5, 0.85);
+                    break;
                 case KeySymbol.DeleteA:
                     // A small a struck through (the photo).
                     p.Arc(0.45, 0.62, 0.17, 0.17, 0, 360);
@@ -777,6 +807,7 @@ namespace RetroTerm.Desktop.Controls
                 case KeyFace.White: return WhiteFaceBrush;
                 case KeyFace.Grey: return GreyFaceBrush;
                 case KeyFace.Blue: return AttentionBrush;
+                case KeyFace.Charcoal: return CharcoalFaceBrush;
             }
 
             switch (cap.Role)

@@ -173,7 +173,18 @@ public class SystemFontRenderer : IFontRenderer
             geometry = null;
             using (drawingContext.PushRenderOptions(new RenderOptions { EdgeMode = EdgeMode.Aliased }))
             {
-                DrawSystemOperatorSymbol(drawingContext, x, y, brush);
+                DrawOiaPicture(drawingContext, RetroTerm.Core.Fonts.OiaPicture.SystemOperator, x, y, brush);
+            }
+        }
+        else if (RetroTerm.Core.Fonts.OiaPictures.FromCharacterSet(cell.CharacterSet) != RetroTerm.Core.Fonts.OiaPicture.None)
+        {
+            // The other IBM pictures of line 25 (the boxed 4, the X, the clock, ...): the same
+            // dot drawing as the System Operator symbol. A covered cell draws nothing; its letter
+            // is only there for a read of the screen.
+            geometry = null;
+            using (drawingContext.PushRenderOptions(new RenderOptions { EdgeMode = EdgeMode.Aliased }))
+            {
+                DrawOiaPicture(drawingContext, RetroTerm.Core.Fonts.OiaPictures.FromCharacterSet(cell.CharacterSet), x, y, brush);
             }
         }
         else if (cell.CharacterSet == AplGlyphCharacterSet)
@@ -502,18 +513,32 @@ public class SystemFontRenderer : IFontRenderer
     }
 
     /// <summary>
-    /// Draws the 3270 System Operator symbol: an outlined box holding a stick figure, a small
-    /// square head at the top, a crossbar for the arms, a body down the middle and two legs to
-    /// the bottom corners.
+    /// Draws one of the IBM pictures of line 25 (<see cref="RetroTerm.Core.Fonts.OiaPictures"/>):
+    /// the 9 x 16 dot pattern scaled to the cell.
     /// </summary>
     /// <remarks>
-    /// The shape is the one GA23-0061-2 Appendix B p. B-2 prints (the page image, zoomed, 24
-    /// November 2026). The proportions are read off that small print, not from a stated
-    /// measure; the manual gives none. Snapped to whole pixels as <see cref="DrawEdgeBars"/>
-    /// does, with bars thicker than the one-pixel lines used until 28 November 2026.
+    /// <para>
+    /// The System Operator symbol was drawn here until 28 November 2026 from rectangles sized as
+    /// fractions of the cell (a tenth of the height, a seventh of the width). Ronny asked for IBM's
+    /// outline drawing with more dots, on the full 9 x 16 cell, so every picture is now a dot
+    /// pattern, and the System Operator symbol is the pattern he gave.
+    /// </para>
+    /// <para>
+    /// Which pixels a dot lights is <see cref="RetroTerm.Core.Fonts.OiaPictures.PixelsOfDot"/>:
+    /// the pixels whose centres fall inside the dot or, when the cell is narrower than 9 pixels
+    /// (Consolas at the usual size is about 7) and no pixel centre does, the one pixel under the
+    /// dot's own centre. A first version lit every pixel a dot touched at all, and at 7 pixels
+    /// wide that closed the gaps: the hole of the boxed 4 and the System Operator's hollow head
+    /// filled in (seen in ibm3270-line25-wait.png, 28 November 2026). Every part is a filled rectangle on whole pixels with smoothing off, so
+    /// every lit pixel is the full foreground white (the grey edges of the first drawing, seen in
+    /// ibm3270-line25-system-operator.png, cannot come back).
+    /// </para>
     /// </remarks>
     /// <param name="drawingContext">
     /// Where to draw.
+    /// </param>
+    /// <param name="picture">
+    /// Which picture.
     /// </param>
     /// <param name="x">
     /// Left edge of the cell, in pixels.
@@ -524,60 +549,32 @@ public class SystemFontRenderer : IFontRenderer
     /// <param name="brush">
     /// The cell's foreground.
     /// </param>
-    private void DrawSystemOperatorSymbol(DrawingContext drawingContext, double x, double y, IBrush brush)
+    private void DrawOiaPicture(DrawingContext drawingContext, RetroTerm.Core.Fonts.OiaPicture picture, double x, double y, IBrush brush)
     {
-        // Ronny, 28 November 2026: bolder lines, the same white as the other line-25 symbols,
-        // still one cell high. The first drawing used one-pixel lines, a pen on half-pixel
-        // positions and anti-aliased diagonal legs, so its head and legs came out grey, not white
-        // (seen in ibm3270-line25-system-operator.png). Now every part is a filled rectangle on
-        // whole pixels, so every lit pixel is the full foreground white.
-        //
-        // How thick: the cell is about 7 x 16 pixels at the usual font size. Lines a fifth of the
-        // width thick everywhere were tried first and filled the box solid (the rendered PNG,
-        // 28 November 2026), so the thickness follows each direction: horizontal bars a tenth of
-        // the cell HEIGHT (2 pixels at 16), upright lines a seventh of the WIDTH (1 pixel at 7).
-        double h = Math.Max(1, Math.Round(_charHeight / 10));
-        double v = Math.Max(1, Math.Round(_charWidth / 7));
-        double left = Math.Round(x);
-        double right = Math.Round(x + _charWidth);
-        double top = Math.Round(y + (_charHeight * 0.06));
-        double bottom = Math.Round(y + (_charHeight * 0.94));
-        double width = right - left;
-        double height = bottom - top;
-        double middle = Math.Round(left + ((width - v) / 2));
-
-        // The box.
-        drawingContext.FillRectangle(brush, new Rect(left, top, width, h));
-        drawingContext.FillRectangle(brush, new Rect(left, bottom - h, width, h));
-        drawingContext.FillRectangle(brush, new Rect(left, top, v, height));
-        drawingContext.FillRectangle(brush, new Rect(right - v, top, v, height));
-
-        // The head: a filled square one pixel under the top bar.
-        double head = Math.Max(2, Math.Round(width * 0.3));
-        double headTop = top + h + 1;
-        double headLeft = Math.Round(left + ((width - head) / 2));
-        drawingContext.FillRectangle(brush, new Rect(headLeft, headTop, head, head));
-
-        // The arms across the box, the body down to the hips.
-        double arms = Math.Round(top + (height * 0.45));
-        double hips = Math.Round(top + (height * 0.66));
-        drawingContext.FillRectangle(brush, new Rect(left, arms, width, h));
-        drawingContext.FillRectangle(brush, new Rect(middle, headTop + head, v, hips - (headTop + head) + 1));
-
-        // The legs out to the bottom corners, as steps of whole-pixel blocks rather than an
-        // anti-aliased diagonal, so they stay full white.
-        double legBottom = bottom - h;
-        int steps = (int)Math.Max(1, legBottom - hips);
-        double reachMax = middle - (left + v);
-        for (int i = 0; i <= steps; i++)
+        ReadOnlySpan<string> rows = RetroTerm.Core.Fonts.OiaPictures.RowsOf(picture);
+        if (rows.Length == 0)
         {
-            double fy = hips + i;
-            double reach = Math.Round(reachMax * i / steps);
-            drawingContext.FillRectangle(brush, new Rect(middle - reach, fy, v, 1));
-            drawingContext.FillRectangle(brush, new Rect(middle + reach, fy, v, 1));
+            return;
+        }
+
+        double left = Math.Round(x);
+        double top = Math.Round(y);
+        int width = (int)(Math.Round(x + _charWidth) - left);
+        int height = (int)(Math.Round(y + _charHeight) - top);
+        for (int row = 0; row < rows.Length; row++)
+        {
+            RetroTerm.Core.Fonts.OiaPictures.PixelsOfDot(row, RetroTerm.Core.Fonts.OiaPictures.Height, height, out int y0, out int rowsTall);
+            string dots = rows[row];
+            for (int column = 0; column < dots.Length; column++)
+            {
+                if (dots[column] == '#')
+                {
+                    RetroTerm.Core.Fonts.OiaPictures.PixelsOfDot(column, RetroTerm.Core.Fonts.OiaPictures.Width, width, out int x0, out int wide);
+                    drawingContext.FillRectangle(brush, new Rect(left + x0, top + y0, wide, rowsTall));
+                }
+            }
         }
     }
-
     /// <summary>
     /// Draws the lines of an edge-bar cell: U+2551 a line down the left and the right edge,
     /// U+2550 a line along the top and the bottom edge.

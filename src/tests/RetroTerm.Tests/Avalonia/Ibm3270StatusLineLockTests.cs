@@ -12,6 +12,8 @@ using Avalonia.Headless.XUnit;
 
 using RetroIO.Protocols.Tn3270;
 
+using RetroTerm.Core.Fonts;
+
 using RetroTerm.Ibm3270;
 
 using Xunit;
@@ -73,6 +75,165 @@ namespace RetroTerm.Tests.Avalonia
             return text.ToString().TrimEnd();
         }
 
+        // Checks that a line-25 cell carries an IBM picture and that the rendered cell shows that
+        // picture's dots and nothing else: each pixel must be lit exactly when a lit dot of the
+        // 9 x 16 pattern falls on it (the rule of OiaPictures.PixelsOfDot, worked out again here).
+        // The top two pixel rows are skipped: the rule above line 25 runs along them.
+        private static void AssertPicture(Ibm3270Emulator emulator, RenderedScreenshot shot, int column, OiaPicture picture)
+        {
+            var cell = emulator.Buffer.GetCell(24, column);
+            byte expectedSet = picture == OiaPicture.SystemOperator
+                ? RetroTerm.Core.Terminal.Emulators.TerminalEmulatorBase.SystemOperatorSymbolCharacterSet
+                : OiaPictures.CharacterSetOf(picture);
+            Assert.True(expectedSet == cell.CharacterSet, "column " + column + " should be " + picture + ", its character set is " + cell.CharacterSet);
+
+            ReadOnlySpan<string> rows = OiaPictures.RowsOf(picture);
+            double left = Math.Round(column * shot.CellWidth);
+            double top = Math.Round(24 * shot.CellHeight);
+            int width = (int)(Math.Round((column + 1) * shot.CellWidth) - left);
+            int height = (int)(Math.Round(25 * shot.CellHeight) - top);
+            // The expected pixels, worked out here on their own: a pixel shows the dot its centre
+            // falls in; a dot no pixel centre falls in (the cell is narrower than 9) lights the
+            // pixel under its own centre.
+            var expected = new bool[height, width];
+            for (int r = 0; r < OiaPictures.Height; r++)
+            {
+                for (int c = 0; c < OiaPictures.Width; c++)
+                {
+                    if (rows.Length == 0 || rows[r][c] != '#')
+                    {
+                        continue;
+                    }
+
+                    bool any = false;
+                    for (int py = 0; py < height; py++)
+                    {
+                        for (int px = 0; px < width; px++)
+                        {
+                            if ((int)Math.Floor((py + 0.5) * OiaPictures.Height / height) == r
+                                && (int)Math.Floor((px + 0.5) * OiaPictures.Width / width) == c)
+                            {
+                                expected[py, px] = true;
+                                any = true;
+                            }
+                        }
+                    }
+
+                    if (!any)
+                    {
+                        int ey = (int)Math.Floor((r + 0.5) * height / OiaPictures.Height);
+                        int ex = (int)Math.Floor((c + 0.5) * width / OiaPictures.Width);
+                        bool rowHasCentre = false;
+                        for (int py = 0; py < height; py++)
+                        {
+                            if ((int)Math.Floor((py + 0.5) * OiaPictures.Height / height) == r)
+                            {
+                                expected[py, ex] = true;
+                                rowHasCentre = true;
+                            }
+                        }
+
+                        if (!rowHasCentre)
+                        {
+                            expected[ey, ex] = true;
+                        }
+                    }
+                }
+            }
+
+            var wrong = new StringBuilder();
+            for (int py = 2; py < height; py++)
+            {
+                for (int px = 0; px < width; px++)
+                {
+                    var p = shot.PixelAt((int)left + px, (int)top + py);
+                    bool lit = Math.Min(p.Red, Math.Min(p.Green, p.Blue)) >= 200;
+                    if (lit != expected[py, px])
+                    {
+                        wrong.Append(' ').Append(px).Append(',').Append(py).Append(lit ? "+" : "-");
+                    }
+                }
+            }
+            Assert.True(wrong.Length == 0, picture + " at column " + column + " differs at" + wrong + " (" + shot.SavedPath + ")");
+        }
+
+        // Line 25 rendered and saved as ibm3270-line25-<name>.png.
+        private static RenderedScreenshot Shot(Ibm3270Emulator emulator, string name)
+        {
+            emulator.Refresh();
+            return RenderedScreenshot.Capture(emulator, "ibm3270-line25-" + name);
+        }
+
+        [AvaloniaFact]
+        public void Line25DrawsIbmsPicturesForWaitWhileTheWordsStayReadable()
+        {
+            // GA27-2890-4 p. 2-20 and 2-21: the boxed 4, A over a bar, then X and the clock. The
+            // clock is two cells (oec, display.py: F4 F5). The words read back unchanged.
+            Ibm3270Emulator emulator = Screen(0);
+            emulator.Display.Attention(Aid.Enter);
+            Assert.Equal("X Wait", Message(emulator, "wait"));
+            Assert.Contains("X Wait", emulator.DrawnStatusLine, StringComparison.Ordinal);
+
+            using RenderedScreenshot shot = Shot(emulator, "wait");
+            AssertPicture(emulator, shot, StatusLine3270.ReadyColumn, OiaPicture.Ready4);
+            AssertPicture(emulator, shot, StatusLine3270.OnlineColumn, OiaPicture.OnlineA);
+            AssertPicture(emulator, shot, 7, OiaPicture.DoNotEnter);
+            AssertPicture(emulator, shot, 9, OiaPicture.ClockLeft);
+            AssertPicture(emulator, shot, 10, OiaPicture.ClockRight);
+            AssertPicture(emulator, shot, 11, OiaPicture.Covered);
+        }
+
+        [AvaloniaFact]
+        public void ProtectedIsXArrowOperatorArrow()
+        {
+            // GA27-2890-4 p. 2-22, Go Elsewhere; oec: F6 00 F8 DB D8.
+            Ibm3270Emulator emulator = Screen(0);
+            emulator.Display.MoveCursor(20);
+            Assert.False(emulator.Display.Type('x'));
+
+            using RenderedScreenshot shot = Shot(emulator, "protected");
+            AssertPicture(emulator, shot, 7, OiaPicture.DoNotEnter);
+            AssertPicture(emulator, shot, 9, OiaPicture.ArrowLeft);
+            AssertPicture(emulator, shot, 10, OiaPicture.Operator);
+            AssertPicture(emulator, shot, 11, OiaPicture.ArrowRight);
+            Assert.Equal("X Protected", Message(emulator, "protected"));
+        }
+
+        [AvaloniaFact]
+        public void OverflowIsXOperatorMoreThan()
+        {
+            // GA27-2890-4 p. 2-22, Too Much Data; oec: F6 00 DB then >.
+            Ibm3270Emulator emulator = Screen(0);
+            for (int i = 0; i < 4; i++)
+            {
+                Assert.True(emulator.Display.Type('A'));
+            }
+
+            emulator.Display.MoveCursor(1);
+            emulator.Display.ToggleInsert();
+            Assert.False(emulator.Display.Type('B'));
+
+            using RenderedScreenshot shot = Shot(emulator, "overflow");
+            AssertPicture(emulator, shot, 7, OiaPicture.DoNotEnter);
+            AssertPicture(emulator, shot, 9, OiaPicture.Operator);
+            AssertPicture(emulator, shot, 10, OiaPicture.MoreThan);
+
+            // Insert mode is on: the caret (p. 2-27) where StatusLine3270 puts its I.
+            AssertPicture(emulator, shot, 80 - 1 - 36 + 5, OiaPicture.Insert);
+            Assert.Equal("X Overflow", Message(emulator, "overflow"));
+        }
+
+        [AvaloniaFact]
+        public void NotConnectedShowsTheQuestionBoxAndTheX()
+        {
+            // p. 2-20: ? in an outlined box. "Not Connected" has no 3278 picture and stays text.
+            var emulator = new Ibm3270Emulator();
+            using RenderedScreenshot shot = Shot(emulator, "not-connected");
+            AssertPicture(emulator, shot, StatusLine3270.BoxColumn, OiaPicture.Unowned);
+            AssertPicture(emulator, shot, 7, OiaPicture.DoNotEnter);
+            Assert.True(shot.CellHasInk(24, 9), "the words Not Connected are gone: " + shot.SavedPath);
+        }
+
         [AvaloniaFact]
         public void WhileTheSscpOwnsTheScreenColumnTwoDrawsTheSystemOperatorSymbol()
         {
@@ -89,11 +250,17 @@ namespace RetroTerm.Tests.Avalonia
             using RenderedScreenshot shot = RenderedScreenshot.Capture(emulator, "ibm3270-line25-system-operator");
             Assert.True(shot.CellHasInk(24, StatusLine3270.BoxColumn), "no ink at line 25 column 2: " + shot.SavedPath);
 
+            // Dot for dot the outline drawing (GA23-0061-2 p. B-2; Ronny's 9 x 16 pattern).
+            AssertPicture(emulator, shot, StatusLine3270.BoxColumn, OiaPicture.SystemOperator);
+
             // Ronny, 28 November 2026: the same white as the other line-25 symbols. Every lit
             // pixel of the symbol is full white - no grey edges from half-pixel or slanted lines.
             int x0 = (int)Math.Ceiling(StatusLine3270.BoxColumn * shot.CellWidth);
             int x1 = (int)Math.Floor((StatusLine3270.BoxColumn + 1) * shot.CellWidth);
-            int y0 = (int)Math.Ceiling(24 * shot.CellHeight);
+            // From two pixels down: the grey rule above line 25 runs along the top of the cell
+            // and is not part of the symbol (the old drawing started its box a pixel lower, over
+            // the rule, which is why this was not needed before 28 November 2026).
+            int y0 = (int)Math.Ceiling(24 * shot.CellHeight) + 2;
             int y1 = (int)Math.Floor(25 * shot.CellHeight);
             int grey = 0;
             int white = 0;

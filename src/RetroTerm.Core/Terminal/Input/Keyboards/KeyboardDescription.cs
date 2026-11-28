@@ -153,6 +153,18 @@ namespace RetroTerm.Core.Terminal.Input.Keyboards
         /// p. 3-18).
         /// </summary>
         NumericShift,
+
+        /// <summary>
+        /// Double-speed move cursor left: one line with two arrow heads one behind the other,
+        /// printed on the front of the 3278 cursor-left key (GA27-2890-4 p. 2-4, Figure 3-2 p. 3-5,
+        /// p. 3-30).
+        /// </summary>
+        DoubleSpeedLeft,
+
+        /// <summary>
+        /// Double-speed move cursor right (GA27-2890-4 p. 2-5, Figure 3-2, p. 3-30).
+        /// </summary>
+        DoubleSpeedRight,
     }
 
     /// <summary>
@@ -176,9 +188,16 @@ namespace RetroTerm.Core.Terminal.Input.Keyboards
         Grey,
 
         /// <summary>
-        /// Blue: kept for the PF keys (Ronny, 28 November 2026: "PF keys blue is acceptable").
+        /// Blue. No keyboard uses it since 28 November 2026: the KB 3270 Plus photo shows the PF
+        /// keys grey, and GA27-2890-4 makes no 3278 key cap blue (blue is only lettering there).
         /// </summary>
         Blue,
+
+        /// <summary>
+        /// The charcoal of every 3278 key that is not a character key (GA27-2890-4: character
+        /// keys white, all other keys charcoal, with white legends).
+        /// </summary>
+        Charcoal,
     }
 
     /// <summary>
@@ -311,6 +330,18 @@ namespace RetroTerm.Core.Terminal.Input.Keyboards
         /// A second plain character printed at the bottom RIGHT of the cap.
         /// </summary>
         public string? RightLegend { get; set; }
+
+        /// <summary>
+        /// True when the top legend is printed in blue (the numbers on the 3278 Keypunch Layout
+        /// letter keys, GA27-2890-4 Figure 3-4).
+        /// </summary>
+        public bool BlueTopLegend { get; set; }
+
+        /// <summary>
+        /// True when the front legend or front symbol is printed in blue (the 3278 double-speed
+        /// cursor arrows, GA27-2890-4 Figure 3-2).
+        /// </summary>
+        public bool BlueFront { get; set; }
 
         /// <summary>
         /// The lamp in this cap, if any.
