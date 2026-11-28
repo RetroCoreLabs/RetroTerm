@@ -854,7 +854,7 @@ public sealed class TerminalProfile
         if (text.Length == 0) return Array.Empty<byte>();
 
         if (TransportEncoding == TransportEncoding.Utf8)
-            return System.Text.Encoding.UTF8.GetBytes(text);
+            return EncodeUtf8KeepingC1Controls(text);
 
         // 8-bit: one char, one byte. Explicit loop rather than Encoding.Latin1, which does not
         // exist on netstandard2.1 — and this is the same one-for-one conversion TDVEmulatorBase
@@ -869,5 +869,70 @@ public sealed class TerminalProfile
             bytes[i] = c <= 0xFF ? (byte)c : (byte)'?';
         }
         return bytes;
+    }
+
+    /// <summary>
+    /// UTF-8 for text, but a C1 control character (U+0080 to U+009F) goes out as its single byte.
+    /// </summary>
+    /// <remarks>
+    /// A C1 control is a control, not text: a VT has exactly one byte for each, and when 8-bit
+    /// controls are selected (S8C1T or DECSCL) its keys send CSI as the byte 9/11 and SS3 as 8/15
+    /// (VT420 Programmer Reference, EK-VT420-RM-002, Chapter 3 key tables). The keyboard mapper
+    /// builds those keys as the characters U+009B and U+008F; plain UTF-8 would put them on the
+    /// line as the pairs C2 9B and C2 8F, which no DEC host reads as CSI. Ronny's decision,
+    /// 28 November 2026: send the single byte, as a real VT did. Every other character is
+    /// ordinary UTF-8, so typed and pasted text is unchanged.
+    /// </remarks>
+    /// <param name="text">
+    /// The text to send, possibly holding C1 control characters from a key.
+    /// </param>
+    /// <returns>
+    /// The bytes for the wire.
+    /// </returns>
+    private static byte[] EncodeUtf8KeepingC1Controls(string text)
+    {
+        int firstC1 = -1;
+        for (int i = 0; i < text.Length; i++)
+        {
+            if (text[i] >= '\u0080' && text[i] <= '\u009F')
+            {
+                firstC1 = i;
+                break;
+            }
+        }
+
+        if (firstC1 < 0)
+        {
+            return System.Text.Encoding.UTF8.GetBytes(text);
+        }
+
+        // Worst case three bytes per UTF-16 unit (a surrogate pair is four bytes for two units).
+        var buffer = new byte[text.Length * 3];
+        int length = 0;
+        int start = 0;
+        for (int i = 0; i <= text.Length; i++)
+        {
+            bool end = i == text.Length;
+            if (!end && (text[i] < '\u0080' || text[i] > '\u009F'))
+            {
+                continue;
+            }
+
+            if (i > start)
+            {
+                length += System.Text.Encoding.UTF8.GetBytes(text, start, i - start, buffer, length);
+            }
+
+            if (!end)
+            {
+                buffer[length++] = (byte)text[i];
+            }
+
+            start = i + 1;
+        }
+
+        var result = new byte[length];
+        Array.Copy(buffer, result, length);
+        return result;
     }
 }

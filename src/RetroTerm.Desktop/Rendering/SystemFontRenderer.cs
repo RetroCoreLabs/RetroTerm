@@ -514,7 +514,9 @@ public class SystemFontRenderer : IFontRenderer
 
     /// <summary>
     /// Draws one of the IBM pictures of line 25 (<see cref="RetroTerm.Core.Fonts.OiaPictures"/>):
-    /// the 9 x 16 dot pattern scaled to the cell.
+    /// its shapes (<see cref="RetroTerm.Core.Fonts.OiaVectors"/>) drawn at the cell's pixel size.
+    /// On a 9 x 16 cell that is exactly the 9 x 16 dot pattern; the paragraphs below are the
+    /// history of how the dots were scaled before.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -551,27 +553,38 @@ public class SystemFontRenderer : IFontRenderer
     /// </param>
     private void DrawOiaPicture(DrawingContext drawingContext, RetroTerm.Core.Fonts.OiaPicture picture, double x, double y, IBrush brush)
     {
-        ReadOnlySpan<string> rows = RetroTerm.Core.Fonts.OiaPictures.RowsOf(picture);
-        if (rows.Length == 0)
-        {
-            return;
-        }
-
         double left = Math.Round(x);
         double top = Math.Round(y);
         int width = (int)(Math.Round(x + _charWidth) - left);
         int height = (int)(Math.Round(y + _charHeight) - top);
-        for (int row = 0; row < rows.Length; row++)
+
+        // Since 28 November 2026 the picture is drawn from its shapes at the cell's real pixel size
+        // (RetroTerm.Core.Fonts.OiaVectors), not by scaling the 9 x 16 dots, so it is sharp at any
+        // zoom. Each run of lit pixels in a row is one rectangle on whole pixels.
+        bool[] lit = RetroTerm.Core.Fonts.OiaVectors.Pixels(picture, width, height);
+        if (lit.Length == 0)
         {
-            RetroTerm.Core.Fonts.OiaPictures.PixelsOfDot(row, RetroTerm.Core.Fonts.OiaPictures.Height, height, out int y0, out int rowsTall);
-            string dots = rows[row];
-            for (int column = 0; column < dots.Length; column++)
+            return;
+        }
+
+        for (int row = 0; row < height; row++)
+        {
+            int column = 0;
+            while (column < width)
             {
-                if (dots[column] == '#')
+                if (!lit[(row * width) + column])
                 {
-                    RetroTerm.Core.Fonts.OiaPictures.PixelsOfDot(column, RetroTerm.Core.Fonts.OiaPictures.Width, width, out int x0, out int wide);
-                    drawingContext.FillRectangle(brush, new Rect(left + x0, top + y0, wide, rowsTall));
+                    column++;
+                    continue;
                 }
+
+                int start = column;
+                while (column < width && lit[(row * width) + column])
+                {
+                    column++;
+                }
+
+                drawingContext.FillRectangle(brush, new Rect(left + start, top + row, column - start, 1));
             }
         }
     }

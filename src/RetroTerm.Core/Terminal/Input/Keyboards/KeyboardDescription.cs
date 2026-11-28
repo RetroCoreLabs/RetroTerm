@@ -194,6 +194,12 @@ namespace RetroTerm.Core.Terminal.Input.Keyboards
         Blue,
 
         /// <summary>
+        /// The PF1 to PF12 keys of the KB 3270 Plus: grey as on Ronny's photo, or blue when
+        /// Preferences say so (Ronny, 28 November 2026). The drawing code decides which.
+        /// </summary>
+        Kb3270PlusPf,
+
+        /// <summary>
         /// The charcoal of every 3278 key that is not a character key (GA27-2890-4: character
         /// keys white, all other keys charcoal, with white legends).
         /// </summary>

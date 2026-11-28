@@ -112,6 +112,17 @@
                                       Foreground="{DynamicResource PrimaryTextBrush}" FontSize="12"
                                       Margin="4,0"
                                       IsCheckedChanged="OnTerminalMonoChanged"/>
+                            <Grid ColumnDefinitions="Auto,*" Margin="4,8,4,0">
+                                <TextBlock Grid.Column="0" Text="KB 3270 Plus keys PF1 to PF12:" FontSize="12"
+                                           Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,8,0"
+                                           VerticalAlignment="Center"/>
+                                <ComboBox Grid.Column="1" Name="Kb3270PlusPfColourCombo"
+                                          FontSize="12" Padding="6,4" MinWidth="220" HorizontalAlignment="Left"
+                                          SelectionChanged="OnKb3270PlusPfColourChanged">
+                                    <ComboBoxItem Content="Grey, as on the real keyboard"/>
+                                    <ComboBoxItem Content="Blue"/>
+                                </ComboBox>
+                            </Grid>
                         </StackPanel>
                     </Border>
                 </StackPanel>

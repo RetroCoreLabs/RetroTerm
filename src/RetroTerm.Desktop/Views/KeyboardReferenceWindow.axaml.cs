@@ -13,6 +13,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
+using RetroTerm.Core.Terminal.Emulators;
 using RetroTerm.Core.Terminal.Emulators.TDV;
 using RetroTerm.Core.Terminal.Input;
 
@@ -20,46 +21,153 @@ namespace RetroTerm.Desktop.Views;
 
 public partial class KeyboardReferenceWindow : Window
 {
-    private readonly string _emulatorType;
+    private string _emulatorType = "TDV2200";
+
+    // The emulator the page describes: the active tab's, or one made from the type name.
+    private TerminalEmulatorBase? _emulator;
 
     public KeyboardReferenceWindow() : this("TDV2200")
     {
     }
 
-    public KeyboardReferenceWindow(string emulatorType)
+    public KeyboardReferenceWindow(string emulatorType) : this(null, emulatorType)
     {
-        _emulatorType = emulatorType;
+    }
 
+    /// <summary>
+    /// Opens the reference for one tab's terminal.
+    /// </summary>
+    /// <param name="emulator">
+    /// The tab's emulator, or null to make a fresh one from the type name.
+    /// </param>
+    /// <param name="emulatorType">
+    /// The terminal type name, as the tab holds it.
+    /// </param>
+    public KeyboardReferenceWindow(TerminalEmulatorBase? emulator, string emulatorType)
+    {
         AvaloniaXamlLoader.Load(this);
+        ShowFor(emulator, emulatorType);
+    }
 
-        Title = $"Keyboard Reference - {emulatorType}";
+    /// <summary>
+    /// The family the page is showing now: "TDV", "IBM3270" or "MAPPER" (a VT, ANSI, xterm or
+    /// other terminal whose keys go through the keyboard mapper). For tests.
+    /// </summary>
+    internal string Family { get; private set; } = "TDV";
 
+    /// <summary>
+    /// Rebuilds the page for another terminal. The main window calls this when the active tab
+    /// changes, so an open reference always describes the tab in front (Ronny, 28 November 2026).
+    /// </summary>
+    /// <param name="emulator">
+    /// The tab's emulator, or null to make a fresh one from the type name.
+    /// </param>
+    /// <param name="emulatorType">
+    /// The terminal type name, as the tab holds it.
+    /// </param>
+    public void ShowFor(TerminalEmulatorBase? emulator, string emulatorType)
+    {
+        _emulatorType = string.IsNullOrEmpty(emulatorType) ? "TDV2200" : emulatorType;
+        _emulator = emulator ?? RetroTerm.Core.Configuration.EmulatorFactory.CreateEmulator(_emulatorType);
+
+        Title = $"Keyboard Reference - {_emulatorType}";
         var windowTitle = this.FindControl<TextBlock>("WindowTitle");
         if (windowTitle != null)
         {
-            windowTitle.Text = $"Keyboard Reference - {emulatorType}";
+            windowTitle.Text = $"Keyboard Reference - {_emulatorType}";
         }
 
+        ResetPage();
         PopulateKeyMappings();
+    }
+
+    // Puts every tab, heading and grid back as the XAML has them, so a page built for one terminal
+    // leaves nothing behind for the next.
+    private void ResetPage()
+    {
+        string[] grids = { "ApplicationKeysGrid", "EditingKeysGrid", "PushKeysGrid", "NavigationKeysGrid" };
+        for (int i = 0; i < grids.Length; i++)
+        {
+            var grid = this.FindControl<Grid>(grids[i]);
+            if (grid != null)
+            {
+                grid.Children.Clear();
+                grid.RowDefinitions.Clear();
+                grid.ColumnDefinitions.Clear();
+            }
+        }
+
+        string[] tabs = { "ApplicationTab", "EditingTab", "PushTab", "NavigationTab" };
+        string[] headers = { "Application", "Editing", "PUSH Keys", "Navigation" };
+        for (int i = 0; i < tabs.Length; i++)
+        {
+            var tab = this.FindControl<TabItem>(tabs[i]);
+            if (tab != null)
+            {
+                tab.IsVisible = true;
+                tab.Header = headers[i];
+            }
+        }
+
+        var first = this.FindControl<TabItem>("ApplicationTab");
+        if (first != null)
+        {
+            first.IsSelected = true;
+        }
+
+        var subtitle = this.FindControl<TextBlock>("SubtitleText");
+        if (subtitle != null)
+        {
+            subtitle.Text = "Special key mappings and escape sequences";
+        }
+
+        var heading = this.FindControl<TextBlock>("NavigationHeading");
+        if (heading != null)
+        {
+            heading.Text = "Fixed keys - one byte in every mode";
+        }
+    }
+
+    // Shows only the one tab, under a new header, for a terminal that has no TDV tabs.
+    private void ShowOnlyNavigationTab(string header)
+    {
+        string[] tabs = { "ApplicationTab", "EditingTab", "PushTab" };
+        for (int i = 0; i < tabs.Length; i++)
+        {
+            var tab = this.FindControl<TabItem>(tabs[i]);
+            if (tab != null)
+            {
+                tab.IsVisible = false;
+            }
+        }
+
+        var nav = this.FindControl<TabItem>("NavigationTab");
+        if (nav != null)
+        {
+            nav.Header = header;
+            nav.IsSelected = true;
+        }
     }
 
     private void PopulateKeyMappings()
     {
-        if (_emulatorType.StartsWith("IBM-3278", StringComparison.OrdinalIgnoreCase))
+        // Decided by the emulator itself, not by its name: the 3270 types into its own fields, a
+        // TDV has its key registry, and everything else presses keys through the mapper its
+        // profile names.
+        if (_emulator is RetroTerm.Ibm3270.Ibm3270Emulator)
         {
+            Family = "IBM3270";
             Populate3270Keys();
         }
-        else if (_emulatorType.Contains("TDV"))
+        else if (_emulator is TDVEmulatorBase)
         {
+            Family = "TDV";
             PopulateTDVKeys();
-        }
-        else if (_emulatorType.Contains("VT"))
-        {
-            PopulateVTKeys();
         }
         else
         {
-            PopulateTDVKeys(); // Default to TDV
+            Family = "MAPPER";
+            PopulateMapperKeys(_emulator!);
         }
     }
 
@@ -228,6 +336,8 @@ public partial class KeyboardReferenceWindow : Window
         {
             char c = seq[i];
             if (c == 0x1B) sb.Append("ESC ");
+            else if (c == 0x9B) sb.Append("CSI ");
+            else if (c == 0x8F) sb.Append("SS3 ");
             else if (c < 0x20) sb.Append("0x").Append(((int)c).ToString("X2")).Append(' ');
             else if (c == 0x7F) sb.Append("DEL ");
             else sb.Append(c);
@@ -236,43 +346,171 @@ public partial class KeyboardReferenceWindow : Window
     }
 
 
-    private void PopulateVTKeys()
+    /// <summary>
+    /// The page for a VT, ANSI, xterm or other terminal whose keys go through the keyboard mapper:
+    /// every PC key and modifier combination the terminal window hands to the mapper, with what it
+    /// sends now.
+    /// </summary>
+    /// <remarks>
+    /// Until 28 November 2026 this page was ten rows typed in by hand (Home said ESC[1~ where the
+    /// mapper sends ESC[H). It is now asked of the same code a real key press runs.
+    /// </remarks>
+    /// <param name="emulator">
+    /// The tab's emulator; its live modes decide the bytes.
+    /// </param>
+    private void PopulateMapperKeys(TerminalEmulatorBase emulator)
     {
-        // VT100/VT220 key mappings
-        var navGrid = this.FindControl<Grid>("NavigationKeysGrid");
-        if (navGrid != null)
+        var rows = MapperKeyRows(emulator);
+        var subtitle = this.FindControl<TextBlock>("SubtitleText");
+        if (subtitle != null)
         {
-            navGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            for (int i = 0; i < 10; i++) navGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            navGrid.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(150)));
-            navGrid.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(150)));
-            navGrid.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(1, GridUnitType.Star)));
+            subtitle.Text = "What each PC key sends on this " + emulator.Profile.Name + " tab, in its current modes";
+        }
 
-            AddKeyHeader(navGrid, 0);
+        var heading = this.FindControl<TextBlock>("NavigationHeading");
+        if (heading != null)
+        {
+            heading.Text = "Letters, digits and symbols type themselves. Backspace and Delete can be changed per connection.";
+        }
 
-            var vtKeys = new[]
+        var grid = this.FindControl<Grid>("NavigationKeysGrid");
+        if (grid != null)
+        {
+            FillGrid(grid, rows);
+        }
+
+        ShowOnlyNavigationTab(emulator.Profile.Name);
+    }
+
+    // The modifier combinations the page tries, in the order rows are listed.
+    private static readonly Avalonia.Input.KeyModifiers[] PageModifiers =
+    {
+        Avalonia.Input.KeyModifiers.None,
+        Avalonia.Input.KeyModifiers.Shift,
+        Avalonia.Input.KeyModifiers.Alt,
+        Avalonia.Input.KeyModifiers.Alt | Avalonia.Input.KeyModifiers.Shift,
+        Avalonia.Input.KeyModifiers.Control,
+        Avalonia.Input.KeyModifiers.Control | Avalonia.Input.KeyModifiers.Shift,
+        Avalonia.Input.KeyModifiers.Control | Avalonia.Input.KeyModifiers.Alt,
+        Avalonia.Input.KeyModifiers.Control | Avalonia.Input.KeyModifiers.Alt | Avalonia.Input.KeyModifiers.Shift,
+    };
+
+    /// <summary>
+    /// The rows of the mapper page: every PC key and modifier that the terminal window hands to the
+    /// mapper (AvaloniaKeyHelper.RoutesToMapper), with what VtNamedKeys.Encode - the one press
+    /// path, DECUDK first and then the mapper with the emulator's live modes - sends for it. For
+    /// tests as well as for the window.
+    /// </summary>
+    /// <param name="emulator">
+    /// The emulator whose keys to list.
+    /// </param>
+    /// <returns>
+    /// One row per key combination that sends something: the key as Avalonia names it, its label,
+    /// the modifiers, the text it sends, and the visible form.
+    /// </returns>
+    internal static List<(Avalonia.Input.Key key, Avalonia.Input.KeyModifiers mods, string label, string text)> MapperKeyPresses(TerminalEmulatorBase emulator)
+    {
+        var rows = new List<(Avalonia.Input.Key key, Avalonia.Input.KeyModifiers mods, string label, string text)>();
+        var mapper = KeyboardMapperFactory.CreateMapperForLayout(emulator.Profile.KeyboardLayout);
+        if (mapper == null)
+        {
+            return rows;
+        }
+
+        bool applicationKeypad = emulator.GetActiveModes().HasFlag(TerminalModes.ApplicationKeypad);
+        var values = (Avalonia.Input.Key[])Enum.GetValues(typeof(Avalonia.Input.Key));
+        var seenValue = new HashSet<int>();
+        var keys = new List<Avalonia.Input.Key>();
+        for (int i = 0; i < values.Length; i++)
+        {
+            // Avalonia has two names for some keys (Return and Enter); list each key once.
+            if (seenValue.Add((int)values[i]))
             {
-                ("Up Arrow", "ESC[A", "Cursor up"),
-                ("Down Arrow", "ESC[B", "Cursor down"),
-                ("Right Arrow", "ESC[C", "Cursor forward"),
-                ("Left Arrow", "ESC[D", "Cursor backward"),
-                ("F1-F4", "ESC O P-S", "Function keys (app mode)"),
-                ("F5-F10", "ESC[15~-21~", "Function keys"),
-                ("F11-F20", "ESC[23~-34~", "Extended function keys"),
-                ("Home", "ESC[1~", "Cursor to home"),
-                ("End", "ESC[4~", "Cursor to end"),
-                ("Page Up/Down", "ESC[5~/6~", "Scroll pages")
-            };
-
-            for (int i = 0; i < vtKeys.Length; i++)
-            {
-                AddKeyRow(navGrid, i + 1, vtKeys[i].Item1, vtKeys[i].Item2, vtKeys[i].Item3);
+                keys.Add(values[i]);
             }
         }
 
-        // Hide TDV-specific tabs for VT terminals
-        // For VT terminals, we only show the Navigation tab
-        // TDV-specific tabs (Application, Editing, PUSH) are not populated
+        for (int m = 0; m < PageModifiers.Length; m++)
+        {
+            var avMods = PageModifiers[m];
+            var coreMods = RetroTerm.Desktop.Helpers.AvaloniaKeyHelper.ConvertModifiers(avMods);
+            for (int k = 0; k < keys.Count; k++)
+            {
+                var key = keys[k];
+                if (!RetroTerm.Desktop.Helpers.AvaloniaKeyHelper.RoutesToMapper(key, avMods, applicationKeypad))
+                {
+                    continue;
+                }
+
+                int vk = RetroTerm.Desktop.Helpers.AvaloniaKeyHelper.ToVKCodeForMapper(key);
+                if (vk <= 0)
+                {
+                    continue;
+                }
+
+                string? text = VtNamedKeys.Encode(emulator, mapper, vk, coreMods);
+                if (string.IsNullOrEmpty(text))
+                {
+                    continue;
+                }
+
+                rows.Add((key, avMods, ModifierLabel(avMods) + PcKeyLabel(key.ToString()), text));
+            }
+        }
+
+        return rows;
+    }
+
+    /// <summary>
+    /// The rows of the mapper page as the window shows them.
+    /// </summary>
+    /// <param name="emulator">
+    /// The emulator whose keys to list.
+    /// </param>
+    /// <returns>
+    /// One row per key: the PC key, the visible sequence and what kind of thing it sends.
+    /// </returns>
+    internal static List<(string key, string seq, string desc)> MapperKeyRows(TerminalEmulatorBase emulator)
+    {
+        var presses = MapperKeyPresses(emulator);
+        var rows = new List<(string key, string seq, string desc)>(presses.Count);
+        for (int i = 0; i < presses.Count; i++)
+        {
+            rows.Add((presses[i].label, ToVisible(presses[i].text), DescribeSequence(presses[i].text)));
+        }
+
+        return rows;
+    }
+
+    // "Ctrl+Alt+Shift+" and so on.
+    private static string ModifierLabel(Avalonia.Input.KeyModifiers mods)
+    {
+        var sb = new StringBuilder();
+        if (mods.HasFlag(Avalonia.Input.KeyModifiers.Control)) sb.Append("Ctrl+");
+        if (mods.HasFlag(Avalonia.Input.KeyModifiers.Alt)) sb.Append("Alt+");
+        if (mods.HasFlag(Avalonia.Input.KeyModifiers.Shift)) sb.Append("Shift+");
+        return sb.ToString();
+    }
+
+    // What kind of thing a key sends, in words.
+    private static string DescribeSequence(string text)
+    {
+        if (text.Length == 1 && text[0] == 0x1B)
+        {
+            return "Escape";
+        }
+
+        if (text.Length == 1 && text[0] < 0x20)
+        {
+            return "Control character " + ((int)text[0]).ToString("X2");
+        }
+
+        if (text[0] == (char)0x9B || text[0] == (char)0x8F)
+        {
+            return "Control sequence, 8-bit form (the host turned 8-bit controls on)";
+        }
+
+        return text[0] == 0x1B ? "Escape sequence" : "Text";
     }
 
     /// <summary>
@@ -312,20 +550,7 @@ public partial class KeyboardReferenceWindow : Window
         }
 
         // Only the one tab means anything on a 3270: the other three are TDV keys and PUSH keys.
-        var tabs = new List<Avalonia.LogicalTree.ILogical>(Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(this));
-        for (int i = 0; i < tabs.Count; i++)
-        {
-            if (tabs[i] is TabItem tab)
-            {
-                bool keep = tab.Header as string == "Navigation";
-                tab.IsVisible = keep;
-                if (keep)
-                {
-                    tab.Header = "IBM 3270";
-                    tab.IsSelected = true;
-                }
-            }
-        }
+        ShowOnlyNavigationTab("IBM 3270");
     }
 
     /// <summary>

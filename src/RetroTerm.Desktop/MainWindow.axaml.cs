@@ -1026,6 +1026,12 @@ public partial class MainWindow : Window
         UpdateMenuState();
         UpdateRecIndicator();
 
+        // The Keyboard Reference window describes the tab in front, so it follows the switch.
+        if (_keyboardReferenceWindow != null)
+        {
+            _keyboardReferenceWindow.ShowFor(tab.Session.Emulator, tab.EmulatorType ?? tab.Session.Emulator.Profile.Name);
+        }
+
         // Update virtual keyboard
         if (_virtualKeyboardWindow != null && _virtualKeyboardWindow.IsVisible)
         {
@@ -3762,9 +3768,23 @@ public partial class MainWindow : Window
     private void OnKeyboardReferenceClick(object? sender, RoutedEventArgs e)
     {
         var emulatorType = _activeTab?.EmulatorType ?? "TDV2200";
-        var keyboardWindow = new KeyboardReferenceWindow(emulatorType);
+
+        // One reference window, kept so a tab change can rebuild it for the new tab's terminal.
+        if (_keyboardReferenceWindow != null)
+        {
+            _keyboardReferenceWindow.ShowFor(_activeTab?.Session.Emulator, emulatorType);
+            _keyboardReferenceWindow.Activate();
+            return;
+        }
+
+        var keyboardWindow = new KeyboardReferenceWindow(_activeTab?.Session.Emulator, emulatorType);
+        keyboardWindow.Closed += (_, _) => _keyboardReferenceWindow = null;
+        _keyboardReferenceWindow = keyboardWindow;
         keyboardWindow.Show(this);
     }
+
+    // The open Keyboard Reference window, or null. It follows the active tab (28 November 2026).
+    private KeyboardReferenceWindow? _keyboardReferenceWindow;
 
     private void OnConfigurePushKeysClick(object? sender, RoutedEventArgs e)
     {

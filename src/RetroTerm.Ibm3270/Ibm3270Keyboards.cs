@@ -502,7 +502,10 @@ namespace RetroTerm.Ibm3270
                 upper.Face = KeyFace.Grey;
                 k.Add(upper);
                 KeyCap lower = Attn(x, 1, 1, "PF" + (1 + i), "PF" + (1 + i));
-                lower.Face = KeyFace.Grey;
+
+                // PF1-PF12 only: grey as on the photo unless Preferences choose blue (Ronny,
+                // 28 November 2026). PF13-PF24 above them stay grey either way.
+                lower.Face = KeyFace.Kb3270PlusPf;
                 k.Add(lower);
             }
 

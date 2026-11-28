@@ -76,8 +76,8 @@ namespace RetroTerm.Tests.Avalonia
         }
 
         // Checks that a line-25 cell carries an IBM picture and that the rendered cell shows that
-        // picture's dots and nothing else: each pixel must be lit exactly when a lit dot of the
-        // 9 x 16 pattern falls on it (the rule of OiaPictures.PixelsOfDot, worked out again here).
+        // picture and nothing else: each pixel must be lit exactly when the picture's shapes,
+        // drawn at the cell's size, light it.
         // The top two pixel rows are skipped: the rule above line 25 runs along them.
         private static void AssertPicture(Ibm3270Emulator emulator, RenderedScreenshot shot, int column, OiaPicture picture)
         {
@@ -87,57 +87,21 @@ namespace RetroTerm.Tests.Avalonia
                 : OiaPictures.CharacterSetOf(picture);
             Assert.True(expectedSet == cell.CharacterSet, "column " + column + " should be " + picture + ", its character set is " + cell.CharacterSet);
 
-            ReadOnlySpan<string> rows = OiaPictures.RowsOf(picture);
             double left = Math.Round(column * shot.CellWidth);
             double top = Math.Round(24 * shot.CellHeight);
             int width = (int)(Math.Round((column + 1) * shot.CellWidth) - left);
             int height = (int)(Math.Round(25 * shot.CellHeight) - top);
-            // The expected pixels, worked out here on their own: a pixel shows the dot its centre
-            // falls in; a dot no pixel centre falls in (the cell is narrower than 9) lights the
-            // pixel under its own centre.
+            // The expected pixels: the picture's shapes drawn at this cell's size
+            // (OiaVectors, since 28 November 2026). That those shapes are the 9 x 16 dot pattern
+            // at 9 x 16 is checked on its own in OiaVectorsTests, so this checks that the screen
+            // shows the shapes, pixel for pixel, and nothing else.
+            bool[] shapes = OiaVectors.Pixels(picture, width, height);
             var expected = new bool[height, width];
-            for (int r = 0; r < OiaPictures.Height; r++)
+            for (int py = 0; py < height; py++)
             {
-                for (int c = 0; c < OiaPictures.Width; c++)
+                for (int px = 0; px < width; px++)
                 {
-                    if (rows.Length == 0 || rows[r][c] != '#')
-                    {
-                        continue;
-                    }
-
-                    bool any = false;
-                    for (int py = 0; py < height; py++)
-                    {
-                        for (int px = 0; px < width; px++)
-                        {
-                            if ((int)Math.Floor((py + 0.5) * OiaPictures.Height / height) == r
-                                && (int)Math.Floor((px + 0.5) * OiaPictures.Width / width) == c)
-                            {
-                                expected[py, px] = true;
-                                any = true;
-                            }
-                        }
-                    }
-
-                    if (!any)
-                    {
-                        int ey = (int)Math.Floor((r + 0.5) * height / OiaPictures.Height);
-                        int ex = (int)Math.Floor((c + 0.5) * width / OiaPictures.Width);
-                        bool rowHasCentre = false;
-                        for (int py = 0; py < height; py++)
-                        {
-                            if ((int)Math.Floor((py + 0.5) * OiaPictures.Height / height) == r)
-                            {
-                                expected[py, ex] = true;
-                                rowHasCentre = true;
-                            }
-                        }
-
-                        if (!rowHasCentre)
-                        {
-                            expected[ey, ex] = true;
-                        }
-                    }
+                    expected[py, px] = shapes.Length != 0 && shapes[(py * width) + px];
                 }
             }
 

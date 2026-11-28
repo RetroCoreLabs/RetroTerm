@@ -58,6 +58,13 @@ double click select the word instead, as wc3270 does.
 
 PgUp and PgDn send PF7 and PF8, the page keys of most mainframe programs.
 
+**Jump partition and scroll up/down have no key yet.** A host that splits the screen into
+partitions (areas) expects keys to move between them and to scroll one. The keys asked for were
+Ctrl+Tab, PgUp and PgDn, but all three are already taken on a 3270 tab: Ctrl+Tab moves to the next
+RetroTerm tab, and PgUp and PgDn are PF7 and PF8 (checked 28 November 2026 in
+`MainWindow.OnWindowKeyDown` and `Ibm3270Emulator.PcKeyToName`). None was taken away from its
+present use; the keys stay unbound until other keys are chosen.
+
 ## 4. Keys that only change your own screen
 
 | 3270 key | What it does | Key in RetroTerm |

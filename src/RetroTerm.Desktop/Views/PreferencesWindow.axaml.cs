@@ -89,6 +89,7 @@ public partial class PreferencesWindow : Window
         PopulateThemes();
         LoadCurrentSettings();
         LoadTerminalColours();
+        LoadKb3270PlusPfColour();
         _initializing = false;
     }
 
@@ -181,6 +182,27 @@ public partial class PreferencesWindow : Window
         }
 
         RefreshTerminalSwatch();
+    }
+
+    /// <summary>
+    /// Shows the saved colour of the KB 3270 Plus PF1 to PF12 keys, without writing anything back.
+    /// </summary>
+    private void LoadKb3270PlusPfColour()
+    {
+        var combo = this.FindControl<ComboBox>("Kb3270PlusPfColourCombo");
+        if (combo == null) return;
+        var wasInitializing = _initializing;
+        _initializing = true;
+        combo.SelectedIndex = ThemeManager.Instance.Kb3270PlusPfKeysBlue ? 1 : 0;
+        _initializing = wasInitializing;
+    }
+
+    private void OnKb3270PlusPfColourChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_initializing) return;
+        var combo = this.FindControl<ComboBox>("Kb3270PlusPfColourCombo");
+        if (combo == null || combo.SelectedIndex < 0) return;
+        ThemeManager.Instance.SetKb3270PlusPfKeysBlue(combo.SelectedIndex == 1);
     }
 
     private void OnTerminalMonoChanged(object? sender, RoutedEventArgs e)

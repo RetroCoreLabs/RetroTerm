@@ -98,6 +98,24 @@ namespace RetroTerm.Desktop.Controls
             TextOptions.SetTextRenderingMode(this, TextRenderingMode.Antialias);
         }
 
+        /// <inheritdoc/>
+        protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+        {
+            base.OnAttachedToVisualTree(e);
+
+            // A keyboard colour chosen in Preferences shows at once on an open keyboard.
+            RetroTerm.Desktop.Themes.ThemeManager.Instance.KeyboardColoursChanged += OnKeyboardColoursChanged;
+        }
+
+        /// <inheritdoc/>
+        protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+        {
+            RetroTerm.Desktop.Themes.ThemeManager.Instance.KeyboardColoursChanged -= OnKeyboardColoursChanged;
+            base.OnDetachedFromVisualTree(e);
+        }
+
+        private void OnKeyboardColoursChanged() => InvalidateVisual();
+
         /// <summary>
         /// The keyboard drawn, or null for none.
         /// </summary>
@@ -806,6 +824,8 @@ namespace RetroTerm.Desktop.Controls
             {
                 case KeyFace.White: return WhiteFaceBrush;
                 case KeyFace.Grey: return GreyFaceBrush;
+                case KeyFace.Kb3270PlusPf:
+                    return RetroTerm.Desktop.Themes.ThemeManager.Instance.Kb3270PlusPfKeysBlue ? AttentionBrush : GreyFaceBrush;
                 case KeyFace.Blue: return AttentionBrush;
                 case KeyFace.Charcoal: return CharcoalFaceBrush;
             }

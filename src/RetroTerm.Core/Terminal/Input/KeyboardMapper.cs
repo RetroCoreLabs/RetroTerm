@@ -195,9 +195,10 @@ public abstract class BaseKeyboardMapper : IKeyboardMapper
     /// </returns>
     /// <remarks>
     /// The result is a string whose first character is U+009B or U+008F. How that becomes bytes is
-    /// the profile's transport encoding, the same as for everything else typed: one byte on an
-    /// 8-bit line (exactly the manual's 9/11), two bytes (C2 9B) on a UTF-8 line. The manual has no
-    /// UTF-8, so it says nothing about the second case.
+    /// the profile's transport encoding: one byte on an 8-bit line (exactly the manual's 9/11), and
+    /// since 28 November 2026 one byte on a UTF-8 line too - TerminalProfile.EncodeForTransport
+    /// sends a C1 control as its single byte, never as the UTF-8 pair C2 9B (Ronny's decision: as a
+    /// real VT did). The manual has no UTF-8, so the single byte is the only form it describes.
     /// </remarks>
     protected static string? ToEightBitControls(string? sequence)
     {
@@ -411,6 +412,14 @@ public abstract class BaseKeyboardMapper : IKeyboardMapper
     /// </summary>
     protected static string? MapUniversalControl(int keyCode, KeyModifiers modifiers)
     {
+        // Ctrl+6 is RS (0x1E) with any other modifier too: on a US layout the caret is Shift+6, so
+        // Ctrl+Shift+6 is how people type Ctrl+^. Moved here from TerminalCanvas on 28 November
+        // 2026 with the same test it had there (Ctrl held, anything else allowed).
+        if (keyCode == 54 && modifiers.HasFlag(KeyModifiers.Ctrl))
+        {
+            return "\x1e";
+        }
+
         // Bare Ctrl only. Ctrl+Shift+letter is a different combination and may be bound to
         // something; the old UI fallbacks tested for Control exactly, and that is preserved.
         if (modifiers != KeyModifiers.Ctrl)
@@ -428,6 +437,8 @@ public abstract class BaseKeyboardMapper : IKeyboardMapper
         {
             case 32: return "\x00";  // Ctrl+Space  → NUL
             case 8: return "\x00";   // Ctrl+Back   → NUL (would otherwise send BS)
+            case 226: return "\x1c"; // Ctrl+backslash (VK_OEM_102) is FS, moved from TerminalCanvas
+            case 221: return "\x1d"; // Ctrl+] (VK_OEM_6) is GS, moved from TerminalCanvas
             default: return null;
         }
     }

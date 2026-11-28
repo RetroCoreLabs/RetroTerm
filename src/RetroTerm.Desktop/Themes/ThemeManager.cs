@@ -183,6 +183,34 @@ public sealed class ThemeManager
 
     public event Action? ThemeChanged;
 
+    /// <summary>
+    /// Whether the PF1 to PF12 keys of the on-screen KB 3270 Plus keyboard are drawn blue. False
+    /// (the default) draws them grey, as on Ronny's photo of a real one. Chosen in Preferences,
+    /// Appearance (Ronny, 28 November 2026).
+    /// </summary>
+    public bool Kb3270PlusPfKeysBlue { get; private set; }
+
+    /// <summary>
+    /// Raised when a keyboard colour changed, so an open on-screen keyboard redraws.
+    /// </summary>
+    public event Action? KeyboardColoursChanged;
+
+    /// <summary>
+    /// Sets the colour of the KB 3270 Plus PF1 to PF12 keys and saves it.
+    /// </summary>
+    /// <param name="blue">
+    /// True for blue, false for grey as on the photo.
+    /// </param>
+    /// <param name="persist">
+    /// False in tests, so a test run never overwrites the user's real preferences.
+    /// </param>
+    public void SetKb3270PlusPfKeysBlue(bool blue, bool persist = true)
+    {
+        Kb3270PlusPfKeysBlue = blue;
+        if (persist) SavePreferences();
+        KeyboardColoursChanged?.Invoke();
+    }
+
     private ThemeManager()
     {
         _currentTheme = BuiltInThemes.Dark;
@@ -396,6 +424,7 @@ public sealed class ThemeManager
                 writer.WriteLine($"terminal-bg={DefaultTerminalBackground}");
             }
             writer.WriteLine($"terminal-mono={DefaultTerminalSinglePhosphor}");
+            writer.WriteLine($"kb3270plus-pf-blue={Kb3270PlusPfKeysBlue}");
         }
         catch
         {
@@ -473,6 +502,8 @@ public sealed class ThemeManager
                     storedTerminalBackground = RetroTerm.Core.Configuration.TerminalColourMath.Normalise(value);
                 else if (key == "terminal-mono")
                     DefaultTerminalSinglePhosphor = string.Equals(value, "True", StringComparison.OrdinalIgnoreCase);
+                else if (key == "kb3270plus-pf-blue")
+                    Kb3270PlusPfKeysBlue = string.Equals(value, "True", StringComparison.OrdinalIgnoreCase);
             }
 
             // Only a complete pair counts, so a half-written file cannot give a terminal one colour

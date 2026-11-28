@@ -417,6 +417,73 @@ namespace RetroTerm.Tests.Avalonia
             Assert.True(RenderedScreenshot.ApproximatelyEqual(pf1, help, 6), "PF1 " + pf1 + " is not the grey of Help " + help);
         }
 
+        /// <summary>
+        /// Preferences can make the KB 3270 Plus PF1 to PF12 keys blue (Ronny, 28 November 2026);
+        /// PF13 to PF24 stay grey, and grey comes back when the choice is undone.
+        /// </summary>
+        [AvaloniaFact]
+        public void TheKb3270PlusPfKeysTurnBlueWhenPreferencesSaySo()
+        {
+            KeyboardDescription plus = Ibm3270Keyboards.Kb3270Plus;
+            var manager = RetroTerm.Desktop.Themes.ThemeManager.Instance;
+            try
+            {
+                manager.SetKb3270PlusPfKeysBlue(true, persist: false);
+                SKBitmap bitmap = Render(new DescribedKeyboardView { Description = plus }, "keyboard-KB3270PLUS-blue-pf");
+                SKColor pf1 = FaceOf(bitmap, KeyOf(plus, "PF1"));
+                SKColor pf12 = FaceOf(bitmap, KeyOf(plus, "PF12"));
+                SKColor pf13 = FaceOf(bitmap, KeyOf(plus, "PF13"));
+                SKColor help = FaceOf(bitmap, KeyOf(plus, "Help"));
+                Assert.True(pf1.Blue > pf1.Red + 30, "PF1 is " + pf1 + ", not blue");
+                Assert.True(pf12.Blue > pf12.Red + 30, "PF12 is " + pf12 + ", not blue");
+                Assert.True(RenderedScreenshot.ApproximatelyEqual(pf13, help, 6), "PF13 " + pf13 + " is not the grey of Help " + help);
+            }
+            finally
+            {
+                manager.SetKb3270PlusPfKeysBlue(false, persist: false);
+            }
+
+            SKBitmap grey = Render(new DescribedKeyboardView { Description = plus }, "keyboard-KB3270PLUS");
+            Assert.True(RenderedScreenshot.ApproximatelyEqual(FaceOf(grey, KeyOf(plus, "PF1")), FaceOf(grey, KeyOf(plus, "Help")), 6));
+        }
+
+        /// <summary>
+        /// The choice is made in Preferences and is kept in the preferences file.
+        /// </summary>
+        [AvaloniaFact]
+        public void ThePreferencesWindowSetsAndSavesThePfKeyColour()
+        {
+            var manager = RetroTerm.Desktop.Themes.ThemeManager.Instance;
+            string file = Path.Combine(Path.GetTempPath(), "retroterm-pfcolour-" + System.Guid.NewGuid().ToString("N") + ".txt");
+            RetroTerm.Desktop.Themes.ThemeManager.PreferencesPathForTesting = file;
+            try
+            {
+                manager.SetKb3270PlusPfKeysBlue(false, persist: false);
+                var window = new RetroTerm.Desktop.Views.PreferencesWindow();
+                window.Show();
+                var combo = global::Avalonia.Controls.ControlExtensions.FindControl<global::Avalonia.Controls.ComboBox>(window, "Kb3270PlusPfColourCombo")!;
+                Assert.Equal(0, combo.SelectedIndex);
+
+                combo.SelectedIndex = 1;
+                Assert.True(manager.Kb3270PlusPfKeysBlue);
+                window.Close();
+
+                // Read back from the file: the saved value comes back.
+                manager.SetKb3270PlusPfKeysBlue(false, persist: false);
+                manager.LoadPreferencesForTesting();
+                Assert.True(manager.Kb3270PlusPfKeysBlue);
+            }
+            finally
+            {
+                manager.SetKb3270PlusPfKeysBlue(false, persist: false);
+                RetroTerm.Desktop.Themes.ThemeManager.PreferencesPathForTesting = null;
+                if (File.Exists(file))
+                {
+                    File.Delete(file);
+                }
+            }
+        }
+
         private static SKBitmap Render(DescribedKeyboardView view, string saveAs)
         {
             view.Measure(new Size(4000, 4000));

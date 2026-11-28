@@ -46,7 +46,7 @@
                     BorderThickness="0">
 
             <!-- Application Control Keys Tab -->
-            <TabItem Header="Application">
+            <TabItem x:Name="ApplicationTab" Header="Application">
                 <ScrollViewer>
                     <StackPanel Margin="20">
                         <TextBlock Text="Application Control Keys"
@@ -61,7 +61,7 @@
             </TabItem>
 
             <!-- Editing Keys Tab -->
-            <TabItem Header="Editing">
+            <TabItem x:Name="EditingTab" Header="Editing">
                 <ScrollViewer>
                     <StackPanel Margin="20">
                         <TextBlock Text="PC keys that reach a TDV key"
@@ -76,7 +76,7 @@
             </TabItem>
 
             <!-- PUSH Keys Tab -->
-            <TabItem Header="PUSH Keys">
+            <TabItem x:Name="PushTab" Header="PUSH Keys">
                 <ScrollViewer>
                     <StackPanel Margin="20">
                         <TextBlock Text="Programmable Function Keys"
@@ -96,7 +96,7 @@
             </TabItem>
 
             <!-- Navigation Keys Tab -->
-            <TabItem Header="Navigation">
+            <TabItem x:Name="NavigationTab" Header="Navigation">
                 <ScrollViewer>
                     <StackPanel Margin="20">
                         <TextBlock x:Name="NavigationHeading" Text="Fixed keys - one byte in every mode"

@@ -1635,33 +1635,10 @@ public partial class TerminalCanvas : Control
         // (BaseKeyboardMapper.MapKey), so they cannot disagree with each other and the rule is
         // where the rest of the terminal's key encoding is, rather than in a view.
 
-        if (e.KeyModifiers == Avalonia.Input.KeyModifiers.Control && e.Key == Key.OemBackslash)
-        {
-            InputReceived?.Invoke("\x1c");
-            e.Handled = true;
-            return;
-        }
-
-        if (e.KeyModifiers == Avalonia.Input.KeyModifiers.Control && e.Key == Key.OemCloseBrackets)
-        {
-            InputReceived?.Invoke("\x1d");
-            e.Handled = true;
-            return;
-        }
-
-        if (e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Control) && e.Key == Key.D6)
-        {
-            InputReceived?.Invoke("\x1e");
-            e.Handled = true;
-            return;
-        }
-
-        if (e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Control) && e.Key == Key.OemMinus)
-        {
-            InputReceived?.Invoke("\x1f");
-            e.Handled = true;
-            return;
-        }
+        // NOTE: Ctrl+backslash (FS), Ctrl+] (GS) and Ctrl+6 (RS) used to be sent from here, after
+        // the mapper, so the Key Reference window could not see them. They are in the Core mapper
+        // now (BaseKeyboardMapper.MapUniversalControl, 28 November 2026). The Ctrl+minus (US) that
+        // sat beside them never ran: zoom (step 0 above) takes every Ctrl+minus first.
     }
 
     private void OnKeyUp(object? sender, KeyEventArgs e)
@@ -1732,29 +1709,10 @@ public partial class TerminalCanvas : Control
     /// </summary>
     private bool ShouldRouteToMapper(Key key, Avalonia.Input.KeyModifiers modifiers)
     {
-        // Never route bare modifier key presses — they have no terminal meaning
-        if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt
-            or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin)
-            return false;
-
-        // Any key with Alt or Ctrl modifier should go through the mapper
-        // (handles Alt+letter, Alt+number, Ctrl+letter bindings, etc.)
-        if (modifiers.HasFlag(Avalonia.Input.KeyModifiers.Alt))
-            return true;
-        if (modifiers.HasFlag(Avalonia.Input.KeyModifiers.Control))
-            return true;
-
-        // Keypad keys go to the mapper ONLY while application keypad mode is on, because that is
-        // the only time they mean something other than the character printed on them. In numeric
-        // mode they must keep travelling the ordinary text path — routing them here as well would
-        // deliver every keypad digit twice.
-        if (AvaloniaKeyHelper.IsKeypadKey(key))
-        {
-            return GetTerminalModes().HasFlag(TerminalModes.ApplicationKeypad);
-        }
-
-        // Special keys always go through the mapper
-        return AvaloniaKeyHelper.IsSpecialKey(key);
+        // The rule lives in AvaloniaKeyHelper so the Key Reference window lists exactly the keys
+        // this canvas hands to the mapper (28 November 2026), instead of keeping a second copy.
+        return AvaloniaKeyHelper.RoutesToMapper(key, modifiers,
+            GetTerminalModes().HasFlag(TerminalModes.ApplicationKeypad));
     }
 
 

@@ -9,6 +9,7 @@ using System;
 using System.Text;
 using RetroTerm.Core.Terminal.Emulators;
 using RetroTerm.Core.Terminal.Emulators.TDV;
+using RetroTerm.Core.Terminal.Input;
 using RetroTerm.Core.Terminal.Profiles;
 using Xunit;
 
@@ -229,5 +230,34 @@ public class TransportEncodingTests
             new[] { 1 });
 
         Assert.Equal(TransportEncoding.Utf8, profile.TransportEncoding);
+    }
+
+    [Fact]
+    public void AVtKeyWithEightBitControlsSendsTheSingleByte9BOnAUtf8Line()
+    {
+        // S8C1T in force: Up arrow is CSI A, and CSI is the one byte 9/11 (VT420 Programmer
+        // Reference, EK-VT420-RM-002, Chapter 3). Until 28 November 2026 the UTF-8 line carried it
+        // as the pair C2 9B, which no DEC host reads as CSI.
+        var mapper = new VT100KeyboardMapper();
+        string? up = mapper.MapKey(38, KeyModifiers.None, TerminalModes.EightBitControls);
+        Assert.NotNull(up);
+
+        byte[] bytes = TerminalProfile.VT100.EncodeForTransport(up!);
+
+        Assert.Equal(new byte[] { 0x9B, (byte)'A' }, bytes);
+    }
+
+    [Fact]
+    public void SevenBitControlsAndOrdinaryTextAreUnchangedAroundAC1Control()
+    {
+        // Without 8-bit controls the same key is still ESC [ A.
+        string? up = new VT100KeyboardMapper().MapKey(38, KeyModifiers.None, TerminalModes.None);
+        Assert.Equal(new byte[] { 0x1B, (byte)'[', (byte)'A' }, TerminalProfile.VT100.EncodeForTransport(up!));
+
+        // Text on either side of a C1 control stays UTF-8: o-slash is C3 B8, SS3 is the byte 8F.
+        string mixed = "x" + (char)0xF8 + (char)0x8F + "P" + (char)0xF8;
+        Assert.Equal(
+            new byte[] { (byte)'x', 0xC3, 0xB8, 0x8F, (byte)'P', 0xC3, 0xB8 },
+            TerminalProfile.VT100.EncodeForTransport(mixed));
     }
 }

@@ -294,3 +294,16 @@ own: `OpcomProgressReportingTests.AFailedCommandSaysSoAndSaysWhy` once, and
 the next run, and three runs of the class alone were green. The cause is not known; a test that
 waits on the wall clock instead of on a signal would fail this way on a busy machine, but that has
 not been checked. Not fixed.
+
+## B28 - Media and other unnamed PC keys send a VT function-key sequence
+
+Found 28 November 2026 by the new Key Reference test (`KeyReferenceFollowsTheTerminalTests`),
+which presses every Avalonia key on a real terminal canvas. `TDVKeyBindingConfiguration.AvaloniaKeyToVK`
+(`src\RetroTerm.Core\Terminal\Input\TDVKeyBindingConfiguration.cs`) ends its table with
+`_ => avaloniaKey`: a key it does not name is handed on as its Avalonia number, as if that number
+were a Windows key code. Several Avalonia numbers are the codes of other keys, so on a VT tab the
+browser keys and the volume keys send F11 to F20 sequences (BrowserBack sends `ESC [23~`, the F11
+code; VolumeUp sends `ESC [34~`, F20), and Help sends what Page Up with Ctrl+Alt+Shift sends. The
+Key Reference page shows them, because it lists what the keys really send. Not fixed: the same
+conversion feeds the TDV key-binding popup and the virtual keyboard, so returning "no key" for an
+unnamed key needs those checked too.

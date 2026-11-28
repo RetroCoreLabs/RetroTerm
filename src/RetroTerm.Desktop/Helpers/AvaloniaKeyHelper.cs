@@ -83,4 +83,51 @@ public static class AvaloniaKeyHelper
             _ => false
         };
     }
+
+    /// <summary>
+    /// Whether the terminal canvas hands this key press to the keyboard mapper (the table that
+    /// turns a key into the bytes a VT or TDV sends) rather than to the ordinary text path.
+    /// </summary>
+    /// <remarks>
+    /// Moved here from TerminalCanvas on 28 November 2026 so the Key Reference window builds its
+    /// list with the same rule the canvas presses keys with - one rule, not two copies.
+    /// </remarks>
+    /// <param name="key">
+    /// The key pressed.
+    /// </param>
+    /// <param name="modifiers">
+    /// The modifiers held.
+    /// </param>
+    /// <param name="applicationKeypad">
+    /// Whether the terminal is in application keypad mode (DECKPAM).
+    /// </param>
+    /// <returns>
+    /// True when the key goes to the mapper.
+    /// </returns>
+    public static bool RoutesToMapper(Key key, Avalonia.Input.KeyModifiers modifiers, bool applicationKeypad)
+    {
+        // Never route bare modifier key presses — they have no terminal meaning
+        if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt
+            or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin)
+            return false;
+
+        // Any key with Alt or Ctrl modifier should go through the mapper
+        // (handles Alt+letter, Alt+number, Ctrl+letter bindings, etc.)
+        if (modifiers.HasFlag(Avalonia.Input.KeyModifiers.Alt))
+            return true;
+        if (modifiers.HasFlag(Avalonia.Input.KeyModifiers.Control))
+            return true;
+
+        // Keypad keys go to the mapper ONLY while application keypad mode is on, because that is
+        // the only time they mean something other than the character printed on them. In numeric
+        // mode they must keep travelling the ordinary text path — routing them here as well would
+        // deliver every keypad digit twice.
+        if (IsKeypadKey(key))
+        {
+            return applicationKeypad;
+        }
+
+        // Special keys always go through the mapper
+        return IsSpecialKey(key);
+    }
 }
