@@ -803,9 +803,57 @@ public class SystemFontRenderer : IFontRenderer
                     column++;
                 }
 
-                drawingContext.FillRectangle(brush, new Rect(x + (start * dotWidth), y + (row * dotHeight), (column - start) * dotWidth, dotHeight));
+                FillDots(drawingContext, brush, x, y, dotWidth, dotHeight, start, column, row);
             }
         }
+    }
+
+    /// <summary>
+    /// Fills a run of lit dots (columns start up to but not including end, in one row) on whole
+    /// pixels.
+    /// </summary>
+    /// <remarks>
+    /// In the TrueType font the cell is narrower than the ROM's 9 dots, so a dot is a fraction of
+    /// a pixel wide (about 1.2 at the usual size). A rectangle with fractional edges, drawn with
+    /// smoothing off, lights only the pixels whose centres it covers, so some one-dot strokes lit
+    /// no pixel at all: the boxed 4 lost its upright and the A its sides (font-compare
+    /// line-25 crops, 29 November 2026). Each dot edge is rounded to a whole pixel instead, and a
+    /// dot is never narrower or shorter than one pixel, so every stroke of the glyph stays.
+    /// </remarks>
+    /// <param name="drawingContext">
+    /// Where to draw.
+    /// </param>
+    /// <param name="brush">
+    /// The foreground.
+    /// </param>
+    /// <param name="x">
+    /// Left edge of the cell.
+    /// </param>
+    /// <param name="y">
+    /// Top edge of the cell.
+    /// </param>
+    /// <param name="dotWidth">
+    /// One dot's width in the cell.
+    /// </param>
+    /// <param name="dotHeight">
+    /// One dot's height in the cell.
+    /// </param>
+    /// <param name="start">
+    /// First lit column.
+    /// </param>
+    /// <param name="end">
+    /// The column after the last lit one.
+    /// </param>
+    /// <param name="row">
+    /// The row.
+    /// </param>
+    private static void FillDots(DrawingContext drawingContext, IBrush brush, double x, double y, double dotWidth, double dotHeight, int start, int end, int row)
+    {
+        double left = Math.Round(x + (start * dotWidth));
+        double right = Math.Max(left + 1, Math.Round(x + (end * dotWidth)));
+        double top = Math.Round(y + (row * dotHeight));
+        double bottom = Math.Max(top + 1, Math.Round(y + ((row + 1) * dotHeight)));
+        drawingContext.FillRectangle(brush, new Rect(left, top, right - left, bottom - top));
     }
 
     /// <summary>
@@ -849,7 +897,7 @@ public class SystemFontRenderer : IFontRenderer
                     column++;
                 }
 
-                drawingContext.FillRectangle(brush, new Rect(x + (start * dotWidth), y + (row * dotHeight), (column - start) * dotWidth, dotHeight));
+                FillDots(drawingContext, brush, x, y, dotWidth, dotHeight, start, column, row);
             }
         }
     }

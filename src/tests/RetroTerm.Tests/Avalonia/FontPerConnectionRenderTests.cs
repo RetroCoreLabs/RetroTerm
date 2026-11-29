@@ -200,6 +200,65 @@ namespace RetroTerm.Tests.Avalonia
             Assert.True(shot.CellHasInk(1, 0), "nothing drawn at row 1: " + shot.SavedPath);
         }
 
+        [AvaloniaFact]
+        public void Line25InTrueTypeKeepsEveryDotOfTheBoxed4AndTheA()
+        {
+            // In TrueType the cell is narrower than the ROM's 9 dots, so a dot is a fraction of a
+            // pixel wide. Until 29 November 2026 such dots were drawn with fractional edges and
+            // some lit no pixel: the boxed 4 lost its upright and the A its sides. Now every lit
+            // ROM dot must light the pixel in the middle of its whole-pixel rectangle.
+            var emulator = new Ibm3270Emulator(2);
+            emulator.ConnectionStatusChanged(RetroTerm.Core.Protocols.ConnectionStatus.Connected);
+            emulator.FontName = TerminalFontChoices.TrueType;
+            emulator.Refresh();
+            using RenderedScreenshot shot = RenderedScreenshot.Capture(emulator, "font-3270-truetype-line25-dots");
+            Assert.True(shot.CellWidth < Ibm3191Glyphs.CellWidth, "the TrueType cell is not narrower than 9 dots, this test checks nothing: " + shot.CellWidth);
+
+            OiaPicture[] pictures = { OiaPicture.Ready4, OiaPicture.OnlineA };
+            for (int p = 0; p < pictures.Length; p++)
+            {
+                int column = -1;
+                for (int c = 0; c < 80; c++)
+                {
+                    if (OiaPictures.FromCharacterSet(emulator.Buffer.GetCell(emulator.StatusRow, c).CharacterSet) == pictures[p])
+                    {
+                        column = c;
+                        break;
+                    }
+                }
+
+                Assert.True(column >= 0, pictures[p] + " is not on line 25: [" + emulator.DrawnStatusLine + "]");
+                Ibm3191Glyph glyph = Ibm3191Glyphs.ByCode((byte)Ibm3191Glyphs.PictureCode(pictures[p]))!;
+                double dotWidth = shot.CellWidth / Ibm3191Glyphs.CellWidth;
+                double dotHeight = shot.CellHeight / Ibm3191Glyphs.CellHeight;
+                double x = column * shot.CellWidth;
+                double y = emulator.StatusRow * shot.CellHeight;
+                var missing = new StringBuilder();
+                for (int r = 1; r < Ibm3191Glyphs.CellHeight; r++)
+                {
+                    for (int c = 0; c < Ibm3191Glyphs.CellWidth; c++)
+                    {
+                        if (!glyph.IsLit(r, c))
+                        {
+                            continue;
+                        }
+
+                        double left = Math.Round(x + (c * dotWidth));
+                        double right = Math.Max(left + 1, Math.Round(x + ((c + 1) * dotWidth)));
+                        double top = Math.Round(y + (r * dotHeight));
+                        double bottom = Math.Max(top + 1, Math.Round(y + ((r + 1) * dotHeight)));
+                        SKColor pixel = shot.PixelAt((int)((left + right) / 2), (int)((top + bottom) / 2));
+                        if (Math.Max(pixel.Red, Math.Max(pixel.Green, pixel.Blue)) <= 80)
+                        {
+                            missing.Append(' ').Append(c).Append(',').Append(r);
+                        }
+                    }
+                }
+
+                Assert.True(missing.Length == 0, pictures[p] + " at column " + column + " lost dots" + missing + " (" + shot.SavedPath + ")");
+            }
+        }
+
         // EBCDIC text at a buffer address: SBA, then each character in code page 037.
         private static void AddText(System.Collections.Generic.List<byte> data, int address, string text)
         {
