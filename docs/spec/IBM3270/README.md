@@ -19,6 +19,8 @@ All downloaded from bitsavers.org on 22 November 2026 and checked to start with 
 | `GA23-0059-4_3270_Data_Stream_Programmers_Reference_Dec88.pdf` | **THE specification.** Commands, WCC, orders, field and extended attributes, structured fields, Query Reply, AIDs, 12/14/16-bit addressing (appendix D). Chapter 4 is orders and attributes. |
 | `GA27-2837-9_3270_Character_Set_Reference_Apr87.pdf` | **EBCDIC.** Every national code page, the I/O interface code tables, control character assignments (Fig. 9-1, page 9-2). |
 | `GA23-0061-2_3274_Control_Unit_Description_and_Programmers_Guide_Mar85.pdf` | The control unit: command codes, sense/status, keyboard and operator-information-area behaviour. **Not in git** (63 MB; Ronny's decision, 22 November 2026). Download it into this folder from <https://bitsavers.org/pdf/ibm/3274/GA23-0061-2_3274_Control_Unit_Description_and_Programmers_Guide_Mar85.pdf> |
+| `GA27-2749-1_IBM_3270_Information_Display_System_Component_Description_Jun72.pdf` | The 1972 3277/3271/3272 component description. Pages 70-71: when the 3277 SYSTEM AVAILABLE and INPUT INHIBITED indicators go on and off. Downloaded 29 November 2026. |
+| `SY27-2512-6_3274_Model_1_21_31_41_Maintenance_Concepts_Dec83.pdf` | 3274 maintenance concepts: the operator information area (status line) symbols, figures 2-4 to 2-7. Downloaded 29 November 2026. |
 | `GA27-2739-22_3270_Information_Display_System_Introduction_Oct88.pdf` | The model family, screen sizes, keyboards offered. |
 | `GA33-3056-0_..._Color_and_Programmed_Symbols_3278_3279_3287_Sep1979.pdf` | 3279 colours, extended highlighting, programmed symbol sets. |
 
