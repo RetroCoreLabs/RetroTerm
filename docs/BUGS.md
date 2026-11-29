@@ -24,43 +24,21 @@ equalled another protocol's default, so an SSH connection on 3270 opened as 22).
 port that is not plugged in now is kept in the port list instead of being blanked. Tests:
 `ConnSave3270WindowTests` (every protocol, an old file, and IsDirty after each CONNSAVE round trip).
 
-## B30 - 3270 line 25: some symbols seem to go out for a few milliseconds; not reproduced, one candidate
+## B30 - 3270 line 25 "blink" after Enter: measured, it is what the host sends (closed, not a defect)
 
-Reported 29 November 2026 by Ronny, by eye, on a 3270 tab: some line-25 symbols turn off for a few
-milliseconds around Enter and the host's reply.
+Reported 29 November 2026 by Ronny, by eye: some line-25 symbols go out for a few milliseconds around
+Enter. Measured the same day against the TK5 test container (s3270 with its trace on, plain TN3270;
+the host refused TN3270E): an Enter on a TSO command line is answered by TWO records, a Write with WCC
+X'C1' (no keyboard restore) and, 1 to 30 ms later, a Write with WCC X'C3' (restore). After the logon
+password the gap is about 1.3 seconds. Between them line 25 shows "X SYSTEM" instead of X and the
+clock, which is the flash.
 
-Checked, 29 November 2026 (`src\tests\RetroTerm.Tests\Ibm3270\Line25PublishedStatesTests.cs`, which
-records line 25 of every published frame, one per Invalidated):
-
-- A host record, an Enter, a connection change and a TN3270E change each publish exactly ONE frame
-  (`Ibm3270Emulator.ProcessData`, `Refresh`, `Tn3270EHostMessageReceived` all paint inside one
-  batch; `TerminalEmulatorBase.PublishFrame` runs only at the batch end). No frame shows line 25
-  half built, and the boxed 4 and the A/B are in every frame of Enter, a Write without restore, a
-  Write with restore, an Erase/Write and a TN3270E change. Enter then a Write with restore is exactly
-  two frames: X and the clock, then the cleared line. Both are tests now and pass.
-- So the blink was NOT reproduced headless. A real TK5 session could not be traced: the retroterm
-  MCP server was not running in this session.
-
-The one candidate found, and why it is not changed:
-
-- Enter, then a host Write WITHOUT keyboard restore, then a Write WITH restore, publishes three
-  states: X and the clock, then "X SYSTEM" (System Lock), then nothing. If TK5 answers an Enter with
-  two records like that, the clock goes out and "X SYSTEM" shows for the milliseconds between them.
-- Whether a real 3278 shows "X SYSTEM" there is not settled by the manuals held. GA23-0059-4 p. 3-21:
-  "With one exception, System Lock is cleared by any Read Acknowledgment that changes the Retry Enter
-  state back to the Normal Read state" (the exception is SNA Change Direction, which a TN3270 host
-  never sends), and the Chapter 10 (locally attached non-SNA) indicator table gives "No indicator or
-  System Lock" for Normal read. p. 2-9 instead lists only a write with keyboard restore, Reset and an
-  SNA end bracket as removing System Lock. RetroIO (`Display3270.cs`, the KeyboardLock.SystemLock
-  remarks and the WCC handling at "Done:") follows x3270 (`ctlr.c`, `status_syswait`) and the p. 2-9
-  reading. The 1972 3277 guide GA27-2749-1 pp. 70-71 (when INPUT INHIBITED and SYSTEM AVAILABLE go on
-  and off) and SY27-2512-6 were asked for as sources and are NOT in `docs\spec\IBM3270`, so they were
-  not read.
-- The rule lives in RetroIO, where another session is changing line 25 now. Not fixed.
-
-To settle: a byte trace of TK5's reply to one Enter (one record or two), and the 3277/3278 manual
-pages above. If the hardware clears System Lock on the acknowledging Write, the fix is in RetroIO's
-WCC handling, and a test of the Write-without-restore case goes red first.
+x3270 does exactly the same (`Common/ctlr.c`, end of `ctlr_write`: a Write without restore while
+waiting clears the wait and calls `vstatus_syswait`; the s3270 trace logged
+`OIA_TWAIT OIA_LOCKED -OIA_TWAIT -> OIA_LOCKED`), and so does RetroIO. GA23-0059-4 p. 2-9 agrees
+(only a write with restore, Reset or an SNA end bracket removes System Lock). Headless,
+`Line25PublishedStatesTests` shows no half-built frame. So RetroTerm shows what the host asks for;
+nothing to change. Decoded trace kept outside the repository.
 ## B29 - MCP terminal_send after IBM.CLEAR on a 3270 tab did not return; cause not found
 
 Reported 29 November 2026 by a session driving Ronny's TK5 over the retroterm MCP tools (build
@@ -80,6 +58,8 @@ Checked, 29 November 2026:
   call (WAITFOR READY, SENDKEY IBM.CLEAR, SEND); every step returns within milliseconds.
 - Found on the way, and fixed: the `terminal_waitfor` before it timed out because the
   tail of a 3270 tab was always line 25 (fixed the same day, `Ibm3270WaitForTailTests`).
+
+Measured 29 November 2026 against the TK5 test container with s3270: CLEAR on the ISPF primary menu got NO reply from the host for over four minutes (x3270's clock stayed on). So a silent host after CLEAR is real TK5 behaviour, and a SEND that waits for the keyboard to unlock would wait that long. Whether RetroTerm's SEND waits for the unlock, and why the MCP connection then closed, is still open.
 
 Not yet checked: the desktop app's own path (the Avalonia window, the MCP HTTP server and its
 transport), which the headless tests do not run. Needs the same steps on the published RetroTerm
