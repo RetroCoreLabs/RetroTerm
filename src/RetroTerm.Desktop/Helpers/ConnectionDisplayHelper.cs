@@ -17,7 +17,7 @@ namespace RetroTerm.Desktop.Helpers;
 public static class ConnectionDisplayHelper
 {
     /// <summary>
-    /// Returns a short protocol badge label (TEL, SSH, SER, GW, SIM).
+    /// Returns a short protocol badge label (TEL, SSH, SER, GW, SIM, 3270, LPR).
     /// </summary>
     public static string GetProtocolBadge(string protocol)
     {
@@ -28,6 +28,7 @@ public static class ConnectionDisplayHelper
             ConnectionFactory.ProtocolType.Gateway => "GW",
             ConnectionFactory.ProtocolType.OpcomSimulator => "SIM",
             ConnectionFactory.ProtocolType.TN3270 => "3270",
+            ConnectionFactory.ProtocolType.LinePrinter => "LPR",
             _ => "TEL"
         };
     }

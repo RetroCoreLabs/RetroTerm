@@ -81,16 +81,19 @@ public class WelcomeScreenTests
     public void Every3270ModelAndThePrinterAreNamedAfterTheTektronix()
     {
         var text = MainWindow.WelcomeText();
-        var models = RetroTerm.Core.Protocols.ConnectionFactory.Ibm3278Models;
-        int row = text.IndexOf("IBM 3278 models", System.StringComparison.Ordinal);
-        Assert.True(row > text.IndexOf("Tektronix 4014", System.StringComparison.Ordinal), "the 3270 line comes after the Tektronix 4014");
-        string line = text.Substring(row, text.IndexOf('\n', row) - row);
-        for (int i = 0; i < models.Length; i++)
+        var families = RetroTerm.Core.Protocols.ConnectionFactory.Ibm3270DisplayFamilies;
+        int row = text.IndexOf("IBM 3278 and 3279 models", System.StringComparison.Ordinal);
+        Assert.True(row > text.IndexOf("Tektronix 4014", System.StringComparison.Ordinal), "the 3270 lines come after the Tektronix 4014");
+        int end = text.IndexOf(" Protocols:", row, System.StringComparison.Ordinal);
+        string lines = text.Substring(row, end - row);
+        for (int i = 0; i < families.Length; i++)
         {
-            // IBM-3278-2 is shown as model 2.
-            Assert.Contains(models[i][^1].ToString(), line);
+            // IBM-3279 is shown as 3279.
+            Assert.Contains(families[i].Substring(4), lines);
         }
 
-        Assert.Contains("IBM 3287 printer", line);
+        Assert.Contains("2, 3, 4 and 5", lines);
+        Assert.Contains("IBM 3287 printer", lines);
+        Assert.Contains("1403 line printer", lines);
     }
 }

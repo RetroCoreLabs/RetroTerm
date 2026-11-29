@@ -105,17 +105,17 @@ Checked in the source, read only: `src/RetroTerm.Core.Protocols/ConnectionFactor
 
 | Hercules device / name | RetroTerm |
 |---|---|
-| `IBM-3278-2` .. `-5` with `-E` | **Yes.** The four models offered (`Ibm3278Models`) |
+| `IBM-3278-2` .. `-5` with `-E` | **Yes.** Offered in the connection dialog (`ConnectionFactory.Ibm3270Displays`) |
 | `IBM-DYNAMIC` | **Yes.** Sent when the screen is larger than the model (`Ibm3270Emulator.DynamicTerminalType`) |
 | `IBM-3287-1` | **Yes.** `Ibm3287PrinterEmulator`, output to text, PDF or printer; tested on TK5 |
 | `@` device number or group | **Yes.** `Tn3270Protocol` sends the whole type with the `@` part on plain TN3270 |
 | VTAM displays `00C0`-`00C6`, TCAM `03C0`-`03C7` | **Yes**, TCAM only if model 4 is picked (see 1.4) |
-| 3279 colour | **Yes** in behaviour (base and extended colour, x3270's colours), but the name sent is always `IBM-3278-n-E`. Hercules treats `3278-n-E` and `3279-n-E` alike [HS], so nothing is lost on Hercules |
-| Programmed Symbols (Load PS) | **Partly, in the source:** `Ibm3270Emulator` keeps a `DotSymbolStore` and draws symbol sets the host loads. Whether the Character Sets query reply announces loadable sets, and whether any TK5 program uses them: UNVERIFIED |
+| 3279 colour | **Yes.** Since 29 November 2026 `IBM-3279-2` .. `-5` are offered and sent as `IBM-3279-n-E`, with the 3279's 9 x 12 matrix in the Query Reply (GA33-3056-0 p. 6-1). Hercules treats `3278-n-E` and `3279-n-E` alike [HS] |
+| Programmed Symbols (Load PS) | **Yes**: RetroIO loads the sets, the Character Sets query reply announces six loadable sets (`Ibm3270QueryReplyTests`), RetroTerm draws them dot by dot (`DotSymbolStore`), and since 29 November 2026 the slot is the model's own matrix (9 x 16 on models 2-3, 9 x 12 on model 4, GA33-3056-0 p. 6-1). Open (PLAN.md): per-set plane form, dot distances, model 5 matrix. Whether any TK5 program uses PS: UNVERIFIED |
 | Partitions (3290-style Create Partition, Jump) | **Being built** at the time of writing: the emulator has `Partition3270`, a JUMP key, and an uncommitted `Ibm3270PartitionKeyTests.cs`. Its state is not judged here |
-| `IBM-3277-2`, `IBM-3179-2`, `IBM-3180-2`, `IBM-3279-*` names | Not offered as names (only 3278) |
+| `IBM-3277-2`, `IBM-3179-2`, `IBM-3180-2` | **Yes**, since 29 November 2026: offered and sent as Hercules spells them (no `-E`, as in Hercules' table); a larger screen is refused for them, because only an `-E` terminal is asked for its size. The 3277 draws its three lights and shows upper case only (2.2). Whether TK5's TSO logs on to these names without `-E`: UNVERIFIED (measured for a plain 3278-2 only, IKT00405I) |
 | 1052/3215 line console | Not a 3270 thing. A plain telnet connection gets one if Hercules defines such a console on the network; TK5 as configured here has its 3215 internal only, so **not reachable** on this TK5 |
-| 1403/3211 line printers | No. On TK5 they write files; Hercules could make them a socket (`sockdev`) |
+| 1403/3211 line printers | **Yes**, as a "Line printer" connection, once the Hercules printer line says `sockdev` (`LINE-PRINTER.md`). Measured on a TK5 container, not on a TK5 that writes files |
 | 3505 card reader | Yes, SUBMIT (`IBM3270-INTRODUCTION.md`) |
 
 ---
@@ -145,6 +145,12 @@ Checked in the source, read only: `src/RetroTerm.Core.Protocols/ConnectionFactor
 - **Work: Small to Medium (ESTIMATE)** - a terminal type name, refusing extended attributes,
   and drawing three lamps in place of the OIA (a new picture, not new data handling). The
   12x40 model 1 cannot be had from Hercules.
+- **Done 29 November 2026:** `IBM-3277-2` is offered. The three lights are drawn on the bottom
+  row (lit = reverse video, off = dim), not beside the screen; lower-case letters show as
+  capitals (GA23-0061-2 p. 2-18); when each light is on follows appendix C (p. C-5 Insert Mode,
+  p. C-7 an attention key lights Input Inhibited and puts out System Available). Still open
+  (PLAN.md): the 3277's own way of showing the NL, EM, FF, DUP and FM codes, and accented
+  lower case.
 
 ### 2.3 3279 model S3G and Programmed Symbols graphics
 
@@ -246,17 +252,15 @@ Checked in the source, read only: `src/RetroTerm.Core.Protocols/ConnectionFactor
 ### 2.9 1403 / 3211 line printers over a socket (found while researching)
 
 - **What it is:** Hercules can make a line printer a TCP listener (`sockdev`); a print spooler
-  connects and receives the printed text, with carriage control as CR/LF/FF (`crlf` option)
-  [HS printer.c]. On TK5 these printers carry the JES2 job output (SYSOUT) and the hardcopy log.
+  connects and receives the printed text, with carriage control as LF, CR (overprint) and FF
+  [HS printer.c]. (The `crlf` option is refused together with `sockdev`.) On TK5 these printers carry the JES2 job output (SYSOUT) and the hardcopy log.
 - **Software:** every batch job on TK5 prints there. Today the user opens `prt/prt00e.txt` by
   hand.
 - **Value:** **real.** "Run a job with SUBMIT, see its listing in RetroTerm" would close the
   loop that the card-reader SUBMIT opened. It needs a one-line change in the user's Hercules
-  configuration (`000E 1403 <port> sockdev`), which the user must make (UNVERIFIED exact syntax:
-  read from the source, not tried).
-- **Work: Medium (ESTIMATE)** - a new connection kind (raw TCP client, receive only), reuse the
-  3287's text/PDF output, page breaks on Form Feed, end of job on the JES2 separator page or a
-  quiet time (as on the 3287).
+  configuration (`000E 1403 <port> sockdev`, without `${TK5CRLF}`), which the user must make.
+- **Done, 29 November 2026:** the "Line printer" connection. How to set it up, what Hercules
+  sends and what was measured on a TK5 container: `LINE-PRINTER.md`.
 
 ### 2.10 1052 / 3215 printer-keyboard console
 
@@ -313,12 +317,10 @@ Checked in the source, read only: `src/RetroTerm.Core.Protocols/ConnectionFactor
 
 ## 3. Ranked: what would be most worth doing
 
-1. **Line printer over a socket (2.9)** - every TK5 batch job's listing straight into RetroTerm;
-   reuses the 3287 output path. Medium.
+1. (Done: line printer over a socket, 2.9, `LINE-PRINTER.md`.)
 2. **Finish Programmed Symbols (2.3)** - mostly built; lets users draw on TK5 with their own
    programs and makes RetroTerm right for GDDM users on licensed systems. Small to Medium.
-3. **Offer the other Hercules names (1.2)** - `IBM-3279-n-E` as the name for colour, and a
-   3277-2 "1971 mode" with lamps (2.2). Small; looks and correctness of the name only.
+3. (Done: the other Hercules names, 1.2, and the 3277-2 with lights, 2.2.)
 4. **3191/3192 looks (2.6)** - font and phosphor themes; the 3191 font is already under way.
    Small.
 5. **APL character set and keyboard (2.13)** - only if an APL on TK5 is confirmed. Medium.

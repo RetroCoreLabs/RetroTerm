@@ -19,14 +19,21 @@ namespace RetroTerm.Tests.Configuration
     public class TerminalChoiceTrackerTests
     {
         [Fact]
-        public void Tn3270OffersTheFour3278Models()
+        public void Tn3270OffersEveryDisplayOfHerculesTable()
         {
             var tracker = new TerminalChoiceTracker();
 
             tracker.Update(ConnectionFactory.ProtocolType.TN3270, "VT220", out string[]? choices, out string? select);
 
+            // Hercules' display names (SDL Hyperion console.c, tttab; VARIANTS.md 1.2). Until 29
+            // November 2026 only the four 3278 models were offered.
             Assert.NotNull(choices);
-            Assert.Equal(new[] { "IBM-3278-2", "IBM-3278-3", "IBM-3278-4", "IBM-3278-5" }, choices);
+            Assert.Equal(new[]
+            {
+                "IBM-3278-2", "IBM-3278-3", "IBM-3278-4", "IBM-3278-5",
+                "IBM-3279-2", "IBM-3279-3", "IBM-3279-4", "IBM-3279-5",
+                "IBM-3277-2", "IBM-3179-2", "IBM-3180-2",
+            }, choices);
             Assert.Equal("IBM-3278-2", select);
         }
 

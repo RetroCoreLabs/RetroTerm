@@ -280,7 +280,10 @@ public partial class TerminalSession
 
         string haystack = options.Where switch
         {
-            ScreenMatchWhere.ScreenTail => ScreenReader.GetTailText(buffer, options.TailRows),
+            // The tail is the host's screen only: a status line drawn inside the buffer (the 3270's
+            // line 25) is never blank and would always be the last row (IStatusLineTerminal.StatusRow).
+            ScreenMatchWhere.ScreenTail => ScreenReader.GetTailText(buffer, options.TailRows,
+                Emulator is RetroTerm.Core.Terminal.Input.IStatusLineTerminal status ? status.StatusRow : buffer.Height),
             _ => ScreenReader.GetScreenText(buffer, stripTrailingBlanks: true)
         };
 

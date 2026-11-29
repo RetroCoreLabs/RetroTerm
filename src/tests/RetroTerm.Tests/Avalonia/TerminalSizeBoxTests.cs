@@ -41,7 +41,19 @@ public class TerminalSizeBoxTests
 
         Assert.Equal(new[] { "80x24 (model 2)", "80x32 (model 3)", "80x43 (model 4)", "132x27 (model 5)" }, TerminalSizeChoices.For("IBM-3278-4"));
         Assert.False(TerminalSizeChoices.AllowsAnySize("IBM-3278-2"));
-        Assert.Equal("IBM-3278-5", TerminalSizeChoices.ModelFor("132x27 (model 5)"));
+        Assert.Equal("IBM-3278-5", TerminalSizeChoices.ModelFor("132x27 (model 5)", "IBM-3278"));
+        Assert.Equal("IBM-3279-5", TerminalSizeChoices.ModelFor("132x27 (model 5)", "IBM-3279-2"));
+
+        // The other families of Hercules' table: each its own models only.
+        Assert.Equal(new[] { "80x24 (model 2)" }, TerminalSizeChoices.For("IBM-3277"));
+        Assert.Equal(new[] { "80x24 (model 2)" }, TerminalSizeChoices.For("IBM-3179-2"));
+        Assert.Equal(new[] { "132x27 (model 2)" }, TerminalSizeChoices.For("IBM-3180"));
+        Assert.Null(TerminalSizeChoices.ModelFor("132x27 (model 5)", "IBM-3277"));
+        Assert.Equal((132, 27), EmulatorFactory.GetRecommendedSize("IBM-3180-2"));
+
+        // Only the -E displays take a larger screen typed in.
+        Assert.True(TerminalSizeChoices.AcceptsTypedSize("IBM-3279-2"));
+        Assert.False(TerminalSizeChoices.AcceptsTypedSize("IBM-3277-2"));
         Assert.Equal((132, 27), EmulatorFactory.GetRecommendedSize("IBM-3278-5"));
     }
 
@@ -61,11 +73,12 @@ public class TerminalSizeBoxTests
     [AvaloniaFact]
     public void TheModelTableMatchesTheScreenTheEmulatorBuilds()
     {
-        for (int i = 0; i < ConnectionFactory.Ibm3278Models.Length; i++)
+        for (int i = 0; i < ConnectionFactory.Ibm3270Displays.Length; i++)
         {
-            int model = ConnectionFactory.Ibm3278Models[i][^1] - '0';
-            // The model's size is its alternate screen; every model starts at 24 x 80.
-            Assert.Equal(ConnectionFactory.Ibm3278ModelSizes[i], Ibm3270Emulator.AlternateScreenSize(model));
+            // The display's size is its alternate screen; every display starts at 24 x 80.
+            var emulator = new Ibm3270Emulator(ConnectionFactory.Ibm3270Displays[i]);
+            Assert.Equal(ConnectionFactory.Ibm3270DisplaySizes[i], TerminalSizeChoices.Format(emulator.AlternateScreenColumns, emulator.AlternateScreenRows));
+            Assert.False(emulator.IsOversize);
         }
     }
 
@@ -90,6 +103,46 @@ public class TerminalSizeBoxTests
             Assert.Equal("IBM-3278-4", window.ProfileForTesting.EmulatorType);
             Assert.Equal("IBM-3278-4", window.ProfileForTesting.ToHostConfiguration().EmulatorType);
             Assert.Equal("80x43", window.ProfileForTesting.Size);
+        });
+    }
+
+    [AvaloniaFact]
+    public void EveryHerculesDisplayFamilyIsOfferedAndPickingOneKeepsTheModelNumber()
+    {
+        WithWindow(window =>
+        {
+            window.LoadProfileForTesting(new HostConfiguration { Name = "tk5", Protocol = "TN3270", Host = "localhost", Port = 3270, EmulatorType = "IBM-3279-4", Width = 80, Height = 43 });
+            ComboBox terminal = Find(window, "EmulatorCombo");
+            ComboBox size = Find(window, "SizeCombo");
+
+            // The families of Hercules' table (VARIANTS.md 1.2), then the printer.
+            var offered = new List<object>();
+            foreach (object item in (System.Collections.IEnumerable)terminal.ItemsSource!)
+            {
+                offered.Add(item);
+            }
+
+            Assert.Equal(new object[] { "IBM-3278", "IBM-3279", "IBM-3277", "IBM-3179", "IBM-3180", "IBM-3287-1" }, offered);
+
+            // A saved 3279 opens as itself, not as a 3278, and unchanged.
+            Assert.Equal("IBM-3279", terminal.SelectedItem);
+            Assert.Equal("80x43 (model 4)", size.SelectedItem);
+            Assert.Equal("IBM-3279-4", window.ProfileForTesting.EmulatorType);
+            Assert.True(!window.ProfileForTesting.IsDirty, ConnSave3270WindowTests.ChangedFields(window.ProfileForTesting));
+
+            // The same model number in another family that has it.
+            terminal.SelectedItem = "IBM-3278";
+            Assert.Equal("IBM-3278-4", window.ProfileForTesting.EmulatorType);
+
+            // The 3180 has one model, with Hercules' 27 x 132, and no larger screen.
+            terminal.SelectedItem = "IBM-3180";
+            Assert.Equal("IBM-3180-2", window.ProfileForTesting.EmulatorType);
+            Assert.Equal(new[] { "132x27 (model 2)" }, size.ItemsSource);
+            Assert.False(size.IsEditable);
+
+            terminal.SelectedItem = "IBM-3277";
+            Assert.Equal("IBM-3277-2", window.ProfileForTesting.ToHostConfiguration().EmulatorType);
+            using var shot = RenderedScreenshot.CaptureWindow(window, "manage-connections-3277");
         });
     }
 

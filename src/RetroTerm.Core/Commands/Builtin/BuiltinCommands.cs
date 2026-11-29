@@ -184,7 +184,7 @@ public sealed class WaitForCommand : ISessionCommand
         new CommandParameter("regex", CommandParameterType.Bool, required: false, defaultValue: "false",
             "Interpret pattern as a .NET regular expression"),
         new CommandParameter("where", CommandParameterType.String, required: false, defaultValue: "tail",
-            "Where to look: tail (last non-blank rows), screen (whole screen), scrollback (screen then scrollback)"),
+            "Where to look: tail (last non-blank rows of the host's screen; a 3270's line 25 is not part of it), screen (whole screen), scrollback (screen then scrollback)"),
         new CommandParameter("timeout", CommandParameterType.Int, required: false, defaultValue: "30000",
             "Give up after this many milliseconds — the result still returns the screen"),
         new CommandParameter("tailrows", CommandParameterType.Int, required: false, defaultValue: "1",

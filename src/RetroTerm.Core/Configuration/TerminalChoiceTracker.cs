@@ -15,15 +15,18 @@ namespace RetroTerm.Core.Configuration
     /// code, as little as possible in the UI).
     /// </summary>
     /// <remarks>
-    /// TN3270 carries 3270 records, so its only terminals are the IBM 3278 models 2 to 5
-    /// (<see cref="ConnectionFactory.Ibm3278Models"/>): the form offers those, model 2 first. Every
+    /// TN3270 carries 3270 records, so its only terminals are the 3270 displays
+    /// (<see cref="ConnectionFactory.Ibm3270Displays"/>): the form offers those, the 3278 model 2 first. Every
     /// other protocol offers every stream terminal. Leaving TN3270 puts back the terminal that was
     /// chosen before it, so a quick look at TN3270 does not lose the person's choice.
+    /// A line printer connection (a Hercules printer socket) is the same kind of fixed choice: its
+    /// one terminal is the line printer (<see cref="ConnectionFactory.LinePrinterTerminal"/>).
     /// </remarks>
     public sealed class TerminalChoiceTracker
     {
-        // True while the box offers the 3278 models (the protocol is TN3270).
-        private bool _on3270;
+        // The protocol whose fixed list the box shows (TN3270 or LinePrinter), or null while it
+        // offers every stream terminal.
+        private ConnectionFactory.ProtocolType? _fixedFor;
 
         // The stream terminal chosen before TN3270, to put back when the protocol changes again.
         private string? _before3270;
@@ -45,23 +48,46 @@ namespace RetroTerm.Core.Configuration
         /// </param>
         public void Update(ConnectionFactory.ProtocolType protocol, string? currentChoice, out string[]? choices, out string? select)
         {
-            bool on3270 = protocol == ConnectionFactory.ProtocolType.TN3270;
+            string[]? fixedList = FixedList(protocol);
             choices = null;
             select = null;
 
-            if (on3270 && !_on3270)
+            if (fixedList != null && _fixedFor != protocol)
             {
-                _before3270 = currentChoice;
-                choices = ConnectionFactory.Ibm3278Models;
+                // Remember the stream terminal only when leaving the stream list, not when going
+                // from one fixed list to the other.
+                if (_fixedFor == null)
+                {
+                    _before3270 = currentChoice;
+                }
+
+                choices = fixedList;
                 select = ConnectionFactory.EmulatorTypeFor(protocol, currentChoice);
             }
-            else if (!on3270 && _on3270)
+            else if (fixedList == null && _fixedFor != null)
             {
                 choices = EmulatorFactory.AvailableEmulators;
                 select = _before3270 ?? ConnectionFactory.EmulatorTypeFor(protocol, null);
             }
 
-            _on3270 = on3270;
+            _fixedFor = fixedList != null ? protocol : null;
+        }
+
+        // The terminals a protocol is fixed to, or null for a protocol that takes any stream
+        // terminal.
+        private static string[]? FixedList(ConnectionFactory.ProtocolType protocol)
+        {
+            if (protocol == ConnectionFactory.ProtocolType.TN3270)
+            {
+                return ConnectionFactory.Ibm3270Displays;
+            }
+
+            if (protocol == ConnectionFactory.ProtocolType.LinePrinter)
+            {
+                return new[] { ConnectionFactory.LinePrinterTerminal };
+            }
+
+            return null;
         }
     }
 }

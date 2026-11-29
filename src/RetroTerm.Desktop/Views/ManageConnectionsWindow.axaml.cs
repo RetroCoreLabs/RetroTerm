@@ -75,6 +75,7 @@ public partial class ManageConnectionsWindow : Window
     private RadioButton? _gatewayRadio;
     private RadioButton? _opcomSimRadio;
     private RadioButton? _tn3270Radio;
+    private RadioButton? _linePrinterRadio;
 
     // The protocol's terminal rule, and the choice made before TN3270 (Core, shared).
     private readonly TerminalChoiceTracker _terminalChoice = new();
@@ -264,12 +265,16 @@ public partial class ManageConnectionsWindow : Window
         var protocolPanel = new StackPanel { Spacing = 4 };
         protocolPanel.Children.Add(protocolLabel);
 
-        var radioPanel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
+        // A wrapping row: with the Line printer button (29 November 2026) the seven buttons no
+        // longer fit one line of the dialog, and a plain row cut "OPCOM Sim" off at the edge (seen
+        // in the rendered manage-connections-line-printer-general.png). Each button carries its
+        // own gap, since the panel has no spacing of its own.
+        var radioPanel = new WrapPanel { Name = "ProtocolRadioPanel", Orientation = Orientation.Horizontal };
         _telnetRadio = new RadioButton { Content = "Telnet", GroupName = "Protocol", Foreground = TextPrimary, FontSize = 13, IsChecked = true };
         _sshRadio = new RadioButton { Content = "SSH", GroupName = "Protocol", Foreground = TextPrimary, FontSize = 13 };
         _serialRadio = new RadioButton { Content = "Serial", GroupName = "Protocol", Foreground = TextPrimary, FontSize = 13 };
         _gatewayRadio = new RadioButton { Content = "Gateway", GroupName = "Protocol", Foreground = TextPrimary, FontSize = 13 };
-        _opcomSimRadio = new RadioButton { Content = "OPCOM Sim", GroupName = "Protocol", Foreground = TextPrimary, FontSize = 13 };
+        _opcomSimRadio = new RadioButton { Name = "OpcomSimRadio", Content = "OPCOM Sim", GroupName = "Protocol", Foreground = TextPrimary, FontSize = 13 };
 
         // TN3270 (Ronny, 22 November 2026: "in the Manage connections there is no 3270 support").
         // Host and port like telnet; the terminal is always the IBM 3278 model 2.
@@ -277,9 +282,18 @@ public partial class ManageConnectionsWindow : Window
         radioPanel.Children.Add(_telnetRadio);
         radioPanel.Children.Add(_sshRadio);
         radioPanel.Children.Add(_tn3270Radio);
+
+        // A Hercules 1403/3211 line printer whose output is a socket (docs\spec\IBM3270\LINE-PRINTER.md).
+        _linePrinterRadio = new RadioButton { Name = "LinePrinterRadio", Content = "Line printer", GroupName = "Protocol", Foreground = TextPrimary, FontSize = 13 };
+        radioPanel.Children.Add(_linePrinterRadio);
         radioPanel.Children.Add(_serialRadio);
         radioPanel.Children.Add(_gatewayRadio);
         radioPanel.Children.Add(_opcomSimRadio);
+        for (int i = 0; i < radioPanel.Children.Count; i++)
+        {
+            radioPanel.Children[i].Margin = new Thickness(0, 0, 16, 4);
+        }
+
         protocolPanel.Children.Add(radioPanel);
         _generalPanel.Children.Add(protocolPanel);
 
@@ -296,6 +310,7 @@ public partial class ManageConnectionsWindow : Window
         _gatewayRadio.IsCheckedChanged += (_, _) => { if (_gatewayRadio.IsChecked == true) OnProtocolRadioChanged(ConnectionFactory.ProtocolName(ConnectionFactory.ProtocolType.Gateway)); };
         _opcomSimRadio.IsCheckedChanged += (_, _) => { if (_opcomSimRadio.IsChecked == true) OnProtocolRadioChanged(ConnectionFactory.ProtocolName(ConnectionFactory.ProtocolType.OpcomSimulator)); };
         _tn3270Radio.IsCheckedChanged += (_, _) => { if (_tn3270Radio.IsChecked == true) OnProtocolRadioChanged(ConnectionFactory.ProtocolName(ConnectionFactory.ProtocolType.TN3270)); };
+        _linePrinterRadio.IsCheckedChanged += (_, _) => { if (_linePrinterRadio.IsChecked == true) OnProtocolRadioChanged(ConnectionFactory.ProtocolName(ConnectionFactory.ProtocolType.LinePrinter)); };
 
         // Protocol tab
         _protocolPanel = new StackPanel { Spacing = 16 };
@@ -401,9 +416,25 @@ public partial class ManageConnectionsWindow : Window
         {
             _emulatorCombo.SelectionChanged += (_, _) =>
             {
-                // IBM-3278 is the family; the size box picks the model and writes it.
-                if (_emulatorCombo.SelectedItem is string emu && emu != TerminalSizeChoices.Ibm3278)
+                // A 3270 display family (IBM-3278, IBM-3279, ...): the size box picks the model.
+                // Picking a family keeps the model number where the family has it
+                // (TerminalSizeChoices.DisplayForFamily), so a load that selects the saved
+                // display's family writes back the same display.
+                if (_emulatorCombo.SelectedItem is string emu)
                 {
+                    string? family = ConnectionFactory.Ibm3270FamilyOf(emu);
+                    if (family != null && family == emu)
+                    {
+                        string display = TerminalSizeChoices.DisplayForFamily(family, _viewModel.CurrentProfile.EmulatorType);
+                        if (!string.Equals(display, _viewModel.CurrentProfile.EmulatorType, StringComparison.Ordinal))
+                        {
+                            _viewModel.CurrentProfile.EmulatorType = display;
+                        }
+
+                        RefreshSizeBox();
+                        return;
+                    }
+
                     _viewModel.CurrentProfile.EmulatorType = emu;
                     RefreshSizeBox();
                 }
@@ -414,7 +445,7 @@ public partial class ManageConnectionsWindow : Window
             _sizeCombo.SelectionChanged += (_, _) =>
             {
                 if (_refreshingSizeBox || _sizeCombo.SelectedItem is not string size) return;
-                string? model = TerminalSizeChoices.ModelFor(size);
+                string? model = TerminalSizeChoices.ModelFor(size, _viewModel.CurrentProfile.EmulatorType ?? string.Empty);
                 if (model != null)
                     _viewModel.CurrentProfile.EmulatorType = model;
                 else if (TerminalSizeChoices.TryParse(size, out int columns, out int rows))
@@ -430,7 +461,7 @@ public partial class ManageConnectionsWindow : Window
             {
                 if (e.Property != ComboBox.TextProperty || _refreshingSizeBox || !_sizeCombo.IsEditable) return;
                 var profile = _viewModel.CurrentProfile;
-                if (TerminalSizeChoices.Is3278(profile.EmulatorType))
+                if (TerminalSizeChoices.Is3270Display(profile.EmulatorType))
                 {
                     string? problem = TerminalSizeChoices.Read3278Size(_sizeCombo.Text, profile.EmulatorType, out string model, out string? screen);
                     ShowSizeProblem(problem);
@@ -748,7 +779,8 @@ public partial class ManageConnectionsWindow : Window
 
         _printerPanel.Children.Add(new TextBlock
         {
-            Text = "For an IBM 3287 printer connection (TN3270, terminal type " + ConnectionFactory.Ibm3287 + "). " +
+            Text = "For an IBM 3287 printer connection (TN3270, terminal type " + ConnectionFactory.Ibm3287 + ") " +
+                   "and a Hercules line printer connection (protocol Line printer). " +
                    "Each print job becomes one file in the output folder.",
             Foreground = TextSecondary,
             FontSize = 13,
@@ -910,7 +942,8 @@ public partial class ManageConnectionsWindow : Window
 
         _printerPanel.Children.Add(new TextBlock
         {
-            Text = "A job also ends when the host sends telnet Abort Output or the connection closes. " +
+            Text = "A job also ends when the connection closes, and on a 3287 when the host sends telnet Abort Output " +
+                   "or TN3270E PRINT-EOJ. " +
                    "Printer output makes the PDF and hands it to the system's print command " +
                    "(the default printer on Windows, lp on Linux and macOS).",
             Foreground = TextSecondary,
@@ -1608,9 +1641,39 @@ public partial class ManageConnectionsWindow : Window
                 if (int.TryParse(telPort.Text, out var p)) _viewModel.CurrentProfile.Port = p;
             };
 
-            AddCardReaderBoxes();
+            if (string.Equals(protocol, "LinePrinter", StringComparison.OrdinalIgnoreCase))
+            {
+                // A line printer has no card reader; what it needs is one line in Hercules'
+                // configuration, which the person makes. The port in that line goes in Port above.
+                _protocolPanel.Children.Add(new TextBlock
+                {
+                    Name = "LinePrinterHelp",
+                    Text = LinePrinterHelpText,
+                    Foreground = TextSecondary,
+                    FontSize = 12,
+                    TextWrapping = TextWrapping.Wrap
+                });
+            }
+            else
+            {
+                AddCardReaderBoxes();
+            }
         }
     }
+
+    /// <summary>
+    /// What the line printer protocol panel says: what to put in the Hercules configuration.
+    /// </summary>
+    /// <remarks>
+    /// From the Hercules source (printer.c): the "file name" of a sockdev printer is the port to
+    /// listen on, and crlf may not be given with sockdev. TK5's line has ${TK5CRLF} after the
+    /// file name, which must go. Full text in docs\spec\IBM3270\LINE-PRINTER.md.
+    /// </remarks>
+    public const string LinePrinterHelpText =
+        "Receives what a Hercules 1403 or 3211 line printer prints. In the Hercules configuration, make the "
+        + "printer a socket: for example change \"000E 1403 prt/prt00e.txt ${TK5CRLF}\" in TK5's conf\\tk5.cnf to "
+        + "\"000E 1403 1403 sockdev\" (1403 is the port; put the same number in Port above). Do not keep crlf: "
+        + "Hercules refuses crlf with sockdev. Restart Hercules after the change. Where the jobs go is on the Printer tab.";
 
     /// <summary>
     /// The label above the card reader port box.
@@ -1705,10 +1768,15 @@ public partial class ManageConnectionsWindow : Window
 
         // The terminal box follows the protocol through SetProtocolRadio above (its change event
         // applies ApplyTerminalRuleForProtocol), so a saved TN3270 connection shows the 3278 models.
-        if (TerminalSizeChoices.Is3278(savedTerminal))
+        if (TerminalSizeChoices.Is3270Display(savedTerminal))
         {
-            // The box shows IBM-3278; the saved model goes back into the profile and the size box.
+            // The box shows the family (IBM-3279); the saved model goes back into the profile and
+            // the size box. Selecting the family keeps the saved model (DisplayForFamily).
             profile.EmulatorType = savedTerminal;
+            if (_emulatorCombo != null)
+            {
+                _emulatorCombo.SelectedItem = ConnectionFactory.Ibm3270FamilyOf(savedTerminal);
+            }
         }
         else if (_emulatorCombo != null)
         {
@@ -1831,22 +1899,32 @@ public partial class ManageConnectionsWindow : Window
         {
             TerminalChoiceBox.Apply(_emulatorCombo, _terminalChoice, ConnectionFactory.ParseProtocolType(protocol));
 
-            // On TN3270 the box shows the 3278 family and the 3287 printer; a 3278 model it picked
-            // moves to the size box.
-            if (_emulatorCombo.SelectedItem is string chosen && TerminalSizeChoices.Is3278(chosen))
+            // On TN3270 the box shows the display families (IBM-3278, IBM-3279, IBM-3277,
+            // IBM-3179, IBM-3180) and the 3287 printer; a display model it picked moves to the
+            // size box.
+            if (_emulatorCombo.SelectedItem is string chosen && TerminalSizeChoices.Is3270Display(chosen))
             {
                 _viewModel.CurrentProfile.EmulatorType = chosen;
-                _emulatorCombo.ItemsSource = new[] { TerminalSizeChoices.Ibm3278, ConnectionFactory.Ibm3287 };
-                _emulatorCombo.SelectedItem = TerminalSizeChoices.Ibm3278;
+                _emulatorCombo.ItemsSource = Tn3270TerminalBoxItems();
+                _emulatorCombo.SelectedItem = ConnectionFactory.Ibm3270FamilyOf(chosen);
             }
             else if (_emulatorCombo.SelectedItem is string printer && string.Equals(printer, ConnectionFactory.Ibm3287, StringComparison.OrdinalIgnoreCase))
             {
-                _emulatorCombo.ItemsSource = new[] { TerminalSizeChoices.Ibm3278, ConnectionFactory.Ibm3287 };
+                _emulatorCombo.ItemsSource = Tn3270TerminalBoxItems();
                 _emulatorCombo.SelectedItem = ConnectionFactory.Ibm3287;
             }
 
             RefreshSizeBox();
         }
+    }
+
+    // The terminal box on TN3270: every display family, then the 3287 printer.
+    private static string[] Tn3270TerminalBoxItems()
+    {
+        string[] items = new string[ConnectionFactory.Ibm3270DisplayFamilies.Length + 1];
+        ConnectionFactory.Ibm3270DisplayFamilies.CopyTo(items, 0);
+        items[items.Length - 1] = ConnectionFactory.Ibm3287;
+        return items;
     }
 
     // True while RefreshAutoResizeBox sets the checkbox, so that setting is not taken as a click.
@@ -1891,11 +1969,11 @@ public partial class ManageConnectionsWindow : Window
             _sizeCombo.ItemsSource = items;
             // A 3278 lists its four models and also takes a larger screen typed in.
             _sizeCombo.IsEditable = TerminalSizeChoices.AcceptsTypedSize(terminal);
-            ToolTip.SetTip(_sizeCombo, TerminalSizeChoices.Is3278(terminal)
+            ToolTip.SetTip(_sizeCombo, TerminalSizeChoices.AcceptsTypedSize(terminal) && TerminalSizeChoices.Is3270Display(terminal)
                 ? "Pick a model, or type a larger screen such as 100x50 (the host is then told IBM-DYNAMIC)"
                 : null);
             ShowSizeProblem(null);
-            string wanted = (TerminalSizeChoices.Is3278(terminal) ? _viewModel.CurrentProfile.Ibm3270ScreenSize : null)
+            string wanted = (TerminalSizeChoices.Is3270Display(terminal) ? _viewModel.CurrentProfile.Ibm3270ScreenSize : null)
                 ?? TerminalSizeChoices.LabelFor3278(terminal) ?? _viewModel.CurrentProfile.Size;
             _sizeCombo.SelectedItem = System.Array.IndexOf(items, wanted) >= 0 ? wanted : null;
             if (_sizeCombo.IsEditable)
@@ -1936,6 +2014,8 @@ public partial class ManageConnectionsWindow : Window
             _opcomSimRadio!.IsChecked = true;
         else if (string.Equals(protocol, "TN3270", StringComparison.OrdinalIgnoreCase))
             _tn3270Radio!.IsChecked = true;
+        else if (string.Equals(protocol, "LinePrinter", StringComparison.OrdinalIgnoreCase))
+            _linePrinterRadio!.IsChecked = true;
         else
             _telnetRadio.IsChecked = true;
     }

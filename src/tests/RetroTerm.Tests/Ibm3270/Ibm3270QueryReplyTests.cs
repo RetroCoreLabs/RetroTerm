@@ -64,10 +64,29 @@ public class Ibm3270QueryReplyTests
             0x01,                                   // UNITS millimetres (p. 6-87)
             0x00, 0x0A, 0x02, 0xE5,                 // Xr 10/741 mm (must be known with Load PS, p. 6-89)
             0x00, 0x02, 0x00, 0x6F,                 // Yr 2/111 mm
-            0x09, 0x10,                             // AW x AH, the 9 x 16 cell
+            0x09, (byte)Ibm3270Emulator.SymbolMatrixHeight(model), // AW x AH, the model's cell
             0x00, 0x00,                             // BUFFSZ 0, partitions are supported (p. 6-90)
         };
         Assert.Equal(expected, reply);
+    }
+
+    [Theory]
+    [InlineData(2, 16)]
+    [InlineData(3, 16)]
+    [InlineData(4, 12)]
+    public void TheCellIsTheModelsOwnMatrix(int model, int points)
+    {
+        // GA33-3056-0 p. 6-1: "3278 Models 2 and 3 have matrices of 9 points horizontally by 16
+        // points vertically; 3278 Model 4 and all 3279 models have matrices of 9 points
+        // horizontally by 12 points vertically." Until 29 November 2026 every model said 9 x 16,
+        // so a model 4 told the host a slot four rows taller than its own.
+        byte[] usable = ReplyFor(model, 0x81);
+        Assert.Equal(0x09, usable[19]);
+        Assert.Equal(points, usable[20]);
+
+        byte[] sets = ReplyFor(model, 0x85);
+        Assert.Equal(0x09, sets[6]);
+        Assert.Equal(points, sets[7]);
     }
 
     [Theory]

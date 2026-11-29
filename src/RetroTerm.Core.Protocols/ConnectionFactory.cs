@@ -25,7 +25,13 @@ public static class ConnectionFactory
         TN3270,
         Serial,
         Gateway,
-        OpcomSimulator
+        OpcomSimulator,
+
+        /// <summary>
+        /// A Hercules line printer (1403, 3211, 3203) whose output is a TCP socket ("sockdev"):
+        /// plain TCP, receive only. Its terminal is always <see cref="LinePrinterTerminal"/>.
+        /// </summary>
+        LinePrinter
     }
 
     /// <summary>
@@ -276,6 +282,7 @@ public static class ConnectionFactory
             ProtocolType.Serial => $"{PortName ?? "?"} @ {BaudRate}bps",
             ProtocolType.OpcomSimulator => "OPCOM Simulator",
             ProtocolType.Gateway => "Gateway",
+            ProtocolType.LinePrinter => $"{Host}:{Port} (line printer)",
             _ => $"{Host}:{Port}"
         };
     }
@@ -290,7 +297,7 @@ public static class ConnectionFactory
     /// misspelling is refused by name instead of falling through to Telnet (BUGS.md B20).
     /// </remarks>
     public static readonly IReadOnlyList<string> ProtocolNames =
-        new[] { "telnet", "ssh", "tn3270", "serial", "gateway", "opcomsimulator" };
+        new[] { "telnet", "ssh", "tn3270", "serial", "gateway", "opcomsimulator", "lineprinter" };
 
     /// <summary>
     /// The protocol words an ad-hoc open (MCP terminal_open, the script CONNECT) can use:
@@ -301,10 +308,11 @@ public static class ConnectionFactory
     /// <see cref="CreateConnection"/>, which throws for Gateway ("created directly via
     /// GatewayConnection"); only the window's own connect path (MainWindow.ConnectGatewayAsync)
     /// opens one. Accepting the word would only trade a clear refusal for that internal error.
-    /// opcomsimulator needs no host: it is the built-in OPCOM simulator.
+    /// opcomsimulator needs no host: it is the built-in OPCOM simulator. lineprinter is the
+    /// receive-only socket of a Hercules 1403/3211 printer.
     /// </remarks>
     public static readonly IReadOnlyList<string> OpenableProtocolNames =
-        new[] { "telnet", "ssh", "tn3270", "serial", "opcomsimulator" };
+        new[] { "telnet", "ssh", "tn3270", "serial", "opcomsimulator", "lineprinter" };
 
     /// <summary>
     /// The one spelling a stored connection carries for a protocol: "Telnet", "SSH", "TN3270",
@@ -329,6 +337,7 @@ public static class ConnectionFactory
             case ProtocolType.Serial: return "Serial";
             case ProtocolType.Gateway: return "Gateway";
             case ProtocolType.OpcomSimulator: return "OpcomSimulator";
+            case ProtocolType.LinePrinter: return "LinePrinter";
             default: return "Telnet";
         }
     }
@@ -363,6 +372,8 @@ public static class ConnectionFactory
             return ProtocolType.OpcomSimulator;
         if (string.Equals(protocol, "TN3270", StringComparison.OrdinalIgnoreCase))
             return ProtocolType.TN3270;
+        if (string.Equals(protocol, "LinePrinter", StringComparison.OrdinalIgnoreCase))
+            return ProtocolType.LinePrinter;
         return ProtocolType.Telnet;
     }
 
@@ -617,6 +628,11 @@ public static class ConnectionFactory
             // 3270, not the RFC 1576 port 23 (Ronny, 22 November 2026): the 3270 hosts this is
             // used with (Hercules, TK5) listen on 3270.
             case ProtocolType.TN3270: return 3270;
+
+            // Our choice, not Hercules': a sockdev printer has no standard port, and its device
+            // statement names one (000E 1403 1403 sockdev). 1403 is the docs' example, the
+            // printer's own number, so it is easy to remember; type whatever the statement says.
+            case ProtocolType.LinePrinter: return 1403;
             default: return 23;
         }
     }
@@ -665,7 +681,8 @@ public static class ConnectionFactory
         bool isADefault = current.Length == 0
             || current == DefaultPortFor(ProtocolType.Telnet).ToString(System.Globalization.CultureInfo.InvariantCulture)
             || current == DefaultPortFor(ProtocolType.SSH).ToString(System.Globalization.CultureInfo.InvariantCulture)
-            || current == DefaultPortFor(ProtocolType.TN3270).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            || current == DefaultPortFor(ProtocolType.TN3270).ToString(System.Globalization.CultureInfo.InvariantCulture)
+            || current == DefaultPortFor(ProtocolType.LinePrinter).ToString(System.Globalization.CultureInfo.InvariantCulture);
         return isADefault ? DefaultPortFor(protocol).ToString(System.Globalization.CultureInfo.InvariantCulture) : current;
     }
 
@@ -715,15 +732,117 @@ public static class ConnectionFactory
             ProtocolType.Serial => CreateSerialConnection(parameters),
             ProtocolType.Gateway => throw new InvalidOperationException("Gateway connections are created directly via GatewayConnection, not through the factory."),
             ProtocolType.OpcomSimulator => CreateOpcomSimulatorConnection(),
+            ProtocolType.LinePrinter => CreateLinePrinterConnection(parameters.Host, parameters.Port),
             _ => throw new ArgumentException($"Unknown protocol type: {parameters.Protocol}", nameof(parameters))
         };
     }
 
     /// <summary>
-    /// The terminals a TN3270 connection can use: the IBM 3278 models 2 to 5 (24 x 80, 32 x 80,
-    /// 43 x 80 and 27 x 132; RFC 1576 section 4).
+    /// The display terminals a TN3270 connection can be: every display name in Hercules' table of
+    /// terminal types (SDL Hyperion console.c, tttab; docs\spec\IBM3270\VARIANTS.md section 1.2).
+    /// The 3278 and 3279 models 2 to 5 (24 x 80, 32 x 80, 43 x 80 and 27 x 132; RFC 1576 section 4),
+    /// the 3277 model 2 and the 3179 model 2 (24 x 80), and the 3180 model 2, which Hercules gives
+    /// 27 x 132 ("Yes, '5' !!" in its source).
     /// </summary>
-    public static readonly string[] Ibm3278Models = { "IBM-3278-2", "IBM-3278-3", "IBM-3278-4", "IBM-3278-5" };
+    /// <remarks>
+    /// The first is the default. The 3278 and 3279 announce themselves with "-E" (extended data
+    /// stream); Hercules' table has no "-E" form of the 3277, 3179 and 3180 names and refuses any
+    /// IBM- name it does not list, so those go on the wire as they are (Ibm3270Emulator.TerminalTypeFor).
+    /// </remarks>
+    public static readonly string[] Ibm3270Displays =
+    {
+        "IBM-3278-2", "IBM-3278-3", "IBM-3278-4", "IBM-3278-5",
+        "IBM-3279-2", "IBM-3279-3", "IBM-3279-4", "IBM-3279-5",
+        "IBM-3277-2", "IBM-3179-2", "IBM-3180-2",
+    };
+
+    /// <summary>
+    /// The 3270 display families, as the connection form's terminal box shows them: each name of
+    /// <see cref="Ibm3270Displays"/> without its model number. The size box then picks the model.
+    /// </summary>
+    public static readonly string[] Ibm3270DisplayFamilies = { "IBM-3278", "IBM-3279", "IBM-3277", "IBM-3179", "IBM-3180" };
+
+    /// <summary>
+    /// The family of a display name: "IBM-3279" for "IBM-3279-4".
+    /// </summary>
+    /// <param name="name">
+    /// A display name, a family, or anything else.
+    /// </param>
+    /// <returns>
+    /// The family, or null when the name is neither a display nor a family.
+    /// </returns>
+    public static string? Ibm3270FamilyOf(string? name)
+    {
+        if (name == null)
+        {
+            return null;
+        }
+
+        for (int i = 0; i < Ibm3270DisplayFamilies.Length; i++)
+        {
+            string family = Ibm3270DisplayFamilies[i];
+            if (string.Equals(name, family, StringComparison.OrdinalIgnoreCase))
+            {
+                return family;
+            }
+        }
+
+        for (int i = 0; i < Ibm3270Displays.Length; i++)
+        {
+            if (string.Equals(name, Ibm3270Displays[i], StringComparison.OrdinalIgnoreCase))
+            {
+                return Ibm3270Displays[i].Substring(0, Ibm3270Displays[i].Length - 2);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The 3278 model whose screen a display has (2 to 5): what the screen size rules
+    /// (Ibm3270Emulator.CheckScreenSize) are written in. The 3180 model 2 has model 5's 27 x 132.
+    /// </summary>
+    /// <param name="display">
+    /// One of <see cref="Ibm3270Displays"/>.
+    /// </param>
+    /// <returns>
+    /// 2 to 5.
+    /// </returns>
+    public static int Ibm3270ScreenModel(string display)
+    {
+        int index = IndexOfDisplay(display);
+        if (index < 0)
+        {
+            throw new ArgumentException("'" + display + "' is not a 3270 display name", nameof(display));
+        }
+
+        string size = Ibm3270DisplaySizes[index];
+        for (int i = 0; i < Ibm3278ScreenSizes.Length; i++)
+        {
+            if (Ibm3278ScreenSizes[i] == size)
+            {
+                return i + 2;
+            }
+        }
+
+        throw new InvalidOperationException("no 3278 model has the screen " + size);
+    }
+
+    // The 3278 models 2 to 5's screens, in order (RFC 1576 section 4).
+    private static readonly string[] Ibm3278ScreenSizes = { "80x24", "80x32", "80x43", "132x27" };
+
+    private static int IndexOfDisplay(string? display)
+    {
+        for (int i = 0; i < Ibm3270Displays.Length; i++)
+        {
+            if (string.Equals(display, Ibm3270Displays[i], StringComparison.OrdinalIgnoreCase))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
 
     private static IReadOnlyList<string>? s_ibm3270CodePageNumbers;
 
@@ -857,21 +976,36 @@ public static class ConnectionFactory
     public const string Ibm3287 = "IBM-3287-1";
 
     /// <summary>
-    /// The screen of each entry of <see cref="Ibm3278Models"/>, in the same order, as columns x
-    /// rows: 24 x 80, 32 x 80, 43 x 80 and 27 x 132 (RFC 1576 section 4; x3270 include\3270ds.h,
-    /// MODEL_n_ROWS and MODEL_n_COLS).
+    /// The terminal of a <see cref="ProtocolType.LinePrinter"/> connection: a Hercules 1403, 3211
+    /// or 3203 line printer on a socket. All three send the same plain text over the socket
+    /// (hyperion printer.c), so one name stands for them. It is never sent: a socket printer has no
+    /// telnet and no terminal type.
+    /// </summary>
+    public const string LinePrinterTerminal = "IBM-1403";
+
+    /// <summary>
+    /// The screen of each entry of <see cref="Ibm3270Displays"/>, in the same order, as columns x
+    /// rows: models 2 to 5 are 24 x 80, 32 x 80, 43 x 80 and 27 x 132 (RFC 1576 section 4; x3270
+    /// include\3270ds.h, MODEL_n_ROWS and MODEL_n_COLS); the 3277-2 and 3179-2 24 x 80, the 3180-2
+    /// 27 x 132 (Hercules console.c, tttab).
     /// </summary>
     /// <remarks>
     /// The emulator builds its screen from its own copy of these numbers (Ibm3270Emulator,
     /// AlternateRows and AlternateColumns); a test builds every model and compares, so the two
     /// cannot drift apart.
     /// </remarks>
-    public static readonly string[] Ibm3278ModelSizes = { "80x24", "80x32", "80x43", "132x27" };
+    public static readonly string[] Ibm3270DisplaySizes =
+    {
+        "80x24", "80x32", "80x43", "132x27",
+        "80x24", "80x32", "80x43", "132x27",
+        "80x24", "80x24", "132x27",
+    };
 
     /// <summary>
     /// The terminal a connection must use, whatever was picked. TN3270 carries 3270 records,
-    /// not a character stream, so only an IBM 3278 or the 3287 printer can sit on it: the one
-    /// picked, or the 3278 model 2 when anything else was picked. Every other protocol keeps the choice. ONE rule for the
+    /// not a character stream, so only a 3270 display (<see cref="Ibm3270Displays"/>) or the 3287
+    /// printer can sit on it: the one picked, the first model of a family picked alone, or the
+    /// 3278 model 2 when anything else was picked. Every other protocol keeps the choice. ONE rule for the
     /// connect dialog and for MCP (the two-surface trap in CLAUDE.md): both entry points call
     /// this before they pick a tab.
     /// </summary>
@@ -886,6 +1020,12 @@ public static class ConnectionFactory
     /// </returns>
     public static string EmulatorTypeFor(ProtocolType protocol, string? chosen)
     {
+        // A line printer socket carries printed text, so its one terminal is the line printer.
+        if (protocol == ProtocolType.LinePrinter)
+        {
+            return LinePrinterTerminal;
+        }
+
         if (protocol == ProtocolType.TN3270)
         {
             if (string.Equals(chosen, Ibm3287, StringComparison.OrdinalIgnoreCase))
@@ -893,15 +1033,21 @@ public static class ConnectionFactory
                 return Ibm3287;
             }
 
-            for (int i = 0; i < Ibm3278Models.Length; i++)
+            int index = IndexOfDisplay(chosen);
+            if (index < 0)
             {
-                if (string.Equals(chosen, Ibm3278Models[i], StringComparison.OrdinalIgnoreCase))
+                // A family alone (the connection form's terminal box) is its first model.
+                string? family = Ibm3270FamilyOf(chosen);
+                for (int i = 0; family != null && i < Ibm3270Displays.Length; i++)
                 {
-                    return Ibm3278Models[i];
+                    if (Ibm3270FamilyOf(Ibm3270Displays[i]) == family)
+                    {
+                        return Ibm3270Displays[i];
+                    }
                 }
             }
 
-            return Ibm3278Models[0];
+            return Ibm3270Displays[index < 0 ? 0 : index];
         }
 
         return string.IsNullOrEmpty(chosen) ? "VT100" : chosen!;
@@ -935,22 +1081,21 @@ public static class ConnectionFactory
         // how the -E fix of 22 November 2026 first failed to reach the wire. A screen larger than
         // the model's goes through the same method (its three-number form), which answers
         // IBM-DYNAMIC: the name the emulator built for that size announces as its TerminalType.
-        int model = emulatorType[emulatorType.Length - 1] - '0';
         string terminalType;
         if (screenSize != null)
         {
-            string? problem = CheckIbm3270ScreenSize(model, screenSize, out int columns, out int rows);
+            string? problem = CheckIbm3270ScreenSize(emulatorType, screenSize, out int columns, out int rows);
             if (problem != null)
             {
                 throw new ArgumentException("screen size " + screenSize + ": " + problem, nameof(screenSize));
             }
 
-            terminalType = (string)emulator.GetMethod("TerminalTypeFor", new[] { typeof(int), typeof(int), typeof(int) })!
-                .Invoke(null, new object[] { model, columns, rows })!;
+            terminalType = (string)emulator.GetMethod("TerminalTypeFor", new[] { typeof(string), typeof(int), typeof(int) })!
+                .Invoke(null, new object[] { emulatorType, columns, rows })!;
         }
         else
         {
-            terminalType = (string)emulator.GetMethod("TerminalTypeFor", new[] { typeof(int) })!.Invoke(null, new object[] { model })!;
+            terminalType = (string)emulator.GetMethod("TerminalTypeFor", new[] { typeof(string) })!.Invoke(null, new object[] { emulatorType })!;
         }
 
         return Activator.CreateInstance(type, host, port, terminalType) as IConnection
@@ -996,13 +1141,14 @@ public static class ConnectionFactory
     }
 
     /// <summary>
-    /// Checks a 3278 screen size against the emulator's own limits, Ibm3270Emulator.CheckScreenSize
-    /// (each dimension at least the model's, at most 16383 cells), read by type name for the same
+    /// Checks a 3270 display's screen size against the emulator's own limits,
+    /// Ibm3270Emulator.CheckScreenSize (each dimension at least the model's, at most 16383 cells,
+    /// and only a display that announces "-E" may be larger than its model), read by type name for the same
     /// reason as <see cref="CreateTn3270Connection"/>. The one rule for terminal_open, CONNECT,
     /// CONNSAVE, the Manage Connections size box and the connection itself.
     /// </summary>
-    /// <param name="model">
-    /// The model: 2, 3, 4 or 5.
+    /// <param name="display">
+    /// The display, one of <see cref="Ibm3270Displays"/>.
     /// </param>
     /// <param name="text">
     /// The size as columns x rows.
@@ -1016,7 +1162,7 @@ public static class ConnectionFactory
     /// <returns>
     /// Null when the emulator can build that screen, else what is wrong.
     /// </returns>
-    public static string? CheckIbm3270ScreenSize(int model, string? text, out int columns, out int rows)
+    public static string? CheckIbm3270ScreenSize(string display, string? text, out int columns, out int rows)
     {
         if (!TryReadScreenSize(text, out columns, out rows))
         {
@@ -1024,14 +1170,14 @@ public static class ConnectionFactory
         }
 
         var emulator = Type.GetType("RetroTerm.Ibm3270.Ibm3270Emulator, RetroTerm.Ibm3270");
-        var check = emulator?.GetMethod("CheckScreenSize");
+        var check = emulator?.GetMethod("CheckScreenSize", new[] { typeof(string), typeof(int), typeof(int) });
         if (check == null)
         {
             // Without the emulator there is no rule to check by, so nothing is accepted unchecked.
             return "the 3270 terminal (RetroTerm.Ibm3270) is not loaded, so no screen size can be checked";
         }
 
-        return (string?)check.Invoke(null, new object[] { model, columns, rows });
+        return (string?)check.Invoke(null, new object[] { display, columns, rows });
     }
 
     private static IConnection CreateTelnetConnection(string host, int port, string emulatorType = "VT100")
@@ -1181,6 +1327,16 @@ public static class ConnectionFactory
     /// </param>
     public static void SetOptionalIntForTesting(Type type, object instance, string name, int value)
         => SetOptionalInt(type, instance, name, value);
+
+    // The receive-only TCP client for a Hercules socket printer. By type name, like the others:
+    // the class lives in RetroTerm.Core.Protocols.Net.
+    private static IConnection CreateLinePrinterConnection(string host, int port)
+    {
+        var type = Type.GetType("RetroTerm.Core.Protocols.Net.LinePrinterConnection, RetroTerm.Core.Protocols.Net")
+            ?? throw new InvalidOperationException("LinePrinterConnection type not found. Ensure RetroTerm.Core.Protocols.Net is loaded.");
+        return Activator.CreateInstance(type, host, port) as IConnection
+            ?? throw new InvalidOperationException("Failed to create LinePrinterConnection instance");
+    }
 
     private static IConnection CreateOpcomSimulatorConnection()
     {

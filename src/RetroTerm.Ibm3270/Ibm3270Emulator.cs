@@ -175,13 +175,47 @@ namespace RetroTerm.Ibm3270
         /// Rows of the alternate screen, at least the model's.
         /// </param>
         public Ibm3270Emulator(int model, int alternateColumns, int alternateRows)
-            : base(CheckedColumns(model, alternateColumns, alternateRows), alternateRows + 1, maxScrollback: 0)
+            : this(Ibm3278Name(model), alternateColumns, alternateRows)
         {
+        }
+
+        /// <summary>
+        /// Creates a display by its name, one of ConnectionFactory.Ibm3270Displays (such as
+        /// "IBM-3279-2" or "IBM-3277-2"), on its own screen.
+        /// </summary>
+        /// <param name="display">
+        /// The display name.
+        /// </param>
+        public Ibm3270Emulator(string display)
+            : this(display, ScreenColumnsOf(display), ScreenRowsOf(display))
+        {
+        }
+
+        /// <summary>
+        /// Creates a display by its name with an alternate screen that may be larger than its
+        /// model's (see the three-number constructor); only a display that announces "-E" may
+        /// (<see cref="CheckScreenSize(string, int, int)"/>).
+        /// </summary>
+        /// <param name="display">
+        /// The display name, one of ConnectionFactory.Ibm3270Displays.
+        /// </param>
+        /// <param name="alternateColumns">
+        /// Columns of the alternate screen, at least the model's.
+        /// </param>
+        /// <param name="alternateRows">
+        /// Rows of the alternate screen, at least the model's.
+        /// </param>
+        public Ibm3270Emulator(string display, int alternateColumns, int alternateRows)
+            : base(CheckedColumns(display, alternateColumns, alternateRows), alternateRows + 1, maxScrollback: 0)
+        {
+            DisplayName = CanonicalDisplay(display);
+            Family = ConnectionFactory.Ibm3270FamilyOf(DisplayName)!;
+            int model = ConnectionFactory.Ibm3270ScreenModel(DisplayName);
             Model = model;
             _alternateColumns = alternateColumns;
             _alternateRows = alternateRows;
             _statusRow = alternateRows;
-            TerminalType = TerminalTypeFor(model, alternateColumns, alternateRows);
+            TerminalType = TerminalTypeFor(DisplayName, alternateColumns, alternateRows);
             _profile = new TerminalProfile(
                 name: TerminalType,
                 primaryDeviceAttributes: Array.Empty<byte>(),
@@ -313,11 +347,68 @@ namespace RetroTerm.Ibm3270
                 : DynamicTerminalType;
         }
 
+        /// <summary>
+        /// The points across one character matrix, the same on every 3278 and 3279: 9.
+        /// </summary>
+        /// <remarks>
+        /// GA33-3056-0 (Color and Programmed Symbols, 1979) p. 6-1: "3278 Models 2 and 3 have
+        /// matrices of 9 points horizontally by 16 points vertically; 3278 Model 4 and all 3279
+        /// models have matrices of 9 points horizontally by 12 points vertically."
+        /// </remarks>
+        public const int SymbolMatrixWidth = 9;
+
+        /// <summary>
+        /// The points down one character matrix of a 3278 model: 16 on models 2 and 3, 12 on
+        /// model 4 (GA33-3056-0 p. 6-1, see <see cref="SymbolMatrixWidth"/>). For a display by name
+        /// see <see cref="SymbolMatrixHeight(string)"/>.
+        /// </summary>
+        /// <remarks>
+        /// Model 5 is not in that sentence, and the programmed symbol features are offered on
+        /// models 2, 3 and 4 only (the same page). No held manual gives the model 5 matrix, so it
+        /// keeps 16, the value RetroTerm sent for every model before 29 November 2026; this is NOT
+        /// verified (docs\PLAN.md).
+        /// </remarks>
+        /// <param name="model">
+        /// The model, 2 to 5.
+        /// </param>
+        /// <returns>
+        /// The points down.
+        /// </returns>
+        public static int SymbolMatrixHeight(int model) => model == 4 ? 12 : 16;
+
+        /// <summary>
+        /// The points down one character matrix of a display: every 3279 has 12 (GA33-3056-0 p.
+        /// 6-1, "3278 Model 4 and all 3279 models have matrices of 9 points horizontally by 12
+        /// points vertically"); a 3278 by its model (<see cref="SymbolMatrixHeight(int)"/>).
+        /// </summary>
+        /// <remarks>
+        /// No held manual gives the matrix of the 3277, 3179 or 3180, so they keep 16, NOT
+        /// verified (docs\PLAN.md). The value reaches a host only in the Query Reply, which a host
+        /// sends only to a "-E" terminal, and none of the three announces "-E".
+        /// </remarks>
+        /// <param name="display">
+        /// The display name, one of ConnectionFactory.Ibm3270Displays.
+        /// </param>
+        /// <returns>
+        /// The points down.
+        /// </returns>
+        public static int SymbolMatrixHeight(string display)
+        {
+            string name = CanonicalDisplay(display);
+            string? family = ConnectionFactory.Ibm3270FamilyOf(name);
+            if (family == "IBM-3279")
+            {
+                return 12;
+            }
+
+            return family == "IBM-3278" ? SymbolMatrixHeight(ConnectionFactory.Ibm3270ScreenModel(name)) : 16;
+        }
+
         // Refuses a size outside x3270's limits (CheckScreenSize), naming the limit, and gives
         // back the columns for the base constructor.
-        private static int CheckedColumns(int model, int columns, int rows)
+        private static int CheckedColumns(string display, int columns, int rows)
         {
-            string? problem = CheckScreenSize(model, columns, rows);
+            string? problem = CheckScreenSize(display, columns, rows);
             if (problem != null)
             {
                 throw new ArgumentOutOfRangeException(nameof(columns), columns + "x" + rows, problem);
@@ -339,6 +430,17 @@ namespace RetroTerm.Ibm3270
             // pick DFT mode (docs/spec/IBM3270/IND-FILE-TRANSFER.md sections 1.3 and 5; TK5 uses
             // DFT, measured 22 November 2026). 16384 is the default size of section 9 item 1.
             display.FileTransferLimit = FileTransferBufferSize;
+
+            // The character cell, which the Usable Area query reply gives as AW x AH and the
+            // Character Sets reply as the programmed symbol slot SDW x SDH (GA23-0059-4 p. 6-87,
+            // 6-22): the display's own (SymbolMatrixHeight).
+            display.CellWidth = SymbolMatrixWidth;
+            display.CellHeight = SymbolMatrixHeight(DisplayName);
+
+            // The 3277 is a one-colour display (docs\spec\IBM3270\MODELS.md, "Mono" [I71]): every
+            // colour value is shown as the default (RetroIO Display3270.Color). Every other display
+            // keeps the colour RetroTerm has always shown (x3270's behaviour, VARIANTS.md 1.5).
+            display.Color = !Is3277;
             var transfer = new IndFileTransfer(display);
             transfer.Finished += OnTransferFinished;
             transfer.Progress += OnTransferProgress;
@@ -433,6 +535,12 @@ namespace RetroTerm.Ibm3270
         public Display3270 Display => _display;
 
         /// <summary>
+        /// Gets the buffer row line 25 is drawn on, under the alternate screen
+        /// (IStatusLineTerminal.StatusRow).
+        /// </summary>
+        public int StatusRow => _statusRow;
+
+        /// <summary>
         /// Gets why the keyboard is locked, or null when it is not (IStatusLineTerminal).
         /// </summary>
         /// <remarks>
@@ -477,6 +585,11 @@ namespace RetroTerm.Ibm3270
         {
             get
             {
+                if (Is3277)
+                {
+                    return LitLights3277();
+                }
+
                 Span<char> line = stackalloc char[_alternateColumns];
                 StatusLine3270.Build(_display, _connection, _luName, _inTn3270E, line);
                 return new string(line);
@@ -1357,9 +1470,157 @@ namespace RetroTerm.Ibm3270
         /// </returns>
         public static string TerminalTypeFor(int model)
         {
-            AlternateRows(model);
-            return "IBM-3278-" + model.ToString(System.Globalization.CultureInfo.InvariantCulture) + "-E";
+            return TerminalTypeFor(Ibm3278Name(model));
         }
+
+        /// <summary>
+        /// The TERMINAL-TYPE a display announces on its own screen: its name, with "-E" for the
+        /// 3278 and 3279 (the extended data stream: Query, colour, highlighting).
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Hercules' table of terminal types (SDL Hyperion console.c, tttab; VARIANTS.md section
+        /// 1.2) has "-E" forms for the 3278 and 3279 only. The 3277-2, 3179-2 and 3180-2 are listed
+        /// without one, and Hercules refuses an IBM- name it does not list, so those three go on
+        /// the wire as they are. A real 3277 had no extended attributes at all (GA23-0061-2 p.
+        /// 2-18: three indicator lights, upper case only).
+        /// </para>
+        /// <para>
+        /// Without the "-E" TK5's TSO sends no Query, and it answers the first Enter at the logon
+        /// panel with IKT00405I SCREEN ERASURE CAUSED BY ERROR RECOVERY PROCEDURE (measured on TK5
+        /// with a plain IBM-3278-2, 22 November 2026, Tn3270Protocol.DefaultTerminalType). That
+        /// the same happens with these three names is NOT measured.
+        /// </para>
+        /// </remarks>
+        /// <param name="display">
+        /// The display name, one of ConnectionFactory.Ibm3270Displays.
+        /// </param>
+        /// <returns>
+        /// Such as "IBM-3279-2-E" or "IBM-3277-2".
+        /// </returns>
+        public static string TerminalTypeFor(string display)
+        {
+            string name = CanonicalDisplay(display);
+            return AnnouncesExtendedDataStream(name) ? name + "-E" : name;
+        }
+
+        /// <summary>
+        /// The TERMINAL-TYPE a display with this alternate screen announces: the display's own
+        /// (<see cref="TerminalTypeFor(string)"/>) when the screen is its own, else
+        /// <see cref="DynamicTerminalType"/>.
+        /// </summary>
+        /// <param name="display">
+        /// The display name, one of ConnectionFactory.Ibm3270Displays.
+        /// </param>
+        /// <param name="columns">
+        /// Columns of the alternate screen.
+        /// </param>
+        /// <param name="rows">
+        /// Rows of the alternate screen.
+        /// </param>
+        /// <returns>
+        /// Such as "IBM-3279-2-E" or "IBM-DYNAMIC".
+        /// </returns>
+        public static string TerminalTypeFor(string display, int columns, int rows)
+        {
+            return columns == ScreenColumnsOf(display) && rows == ScreenRowsOf(display)
+                ? TerminalTypeFor(display)
+                : DynamicTerminalType;
+        }
+
+        /// <summary>
+        /// Checks a display's alternate screen size: the 3278 rules of
+        /// <see cref="CheckScreenSize(int, int, int)"/> on the model whose screen the display has,
+        /// and no larger screen at all for a display that does not announce "-E".
+        /// </summary>
+        /// <remarks>
+        /// A larger screen is announced as IBM-DYNAMIC, whose size "will be passed from the client
+        /// to host applications as part of the Query Reply" (RFC 2355 section 7.1). A host only
+        /// sends the Query to a terminal that says "-E", so a 3277, 3179 or 3180 can have only its
+        /// own screen.
+        /// </remarks>
+        /// <param name="display">
+        /// The display name, one of ConnectionFactory.Ibm3270Displays.
+        /// </param>
+        /// <param name="columns">
+        /// Columns of the alternate screen.
+        /// </param>
+        /// <param name="rows">
+        /// Rows of the alternate screen.
+        /// </param>
+        /// <returns>
+        /// Null when the size can be built, else what is wrong.
+        /// </returns>
+        public static string? CheckScreenSize(string display, int columns, int rows)
+        {
+            if (ConnectionFactory.Ibm3270FamilyOf(display) == null || display.Length < 3 || display[display.Length - 2] != '-')
+            {
+                return "'" + display + "' is not a 3270 display; the displays are " + string.Join(", ", ConnectionFactory.Ibm3270Displays);
+            }
+
+            string name = CanonicalDisplay(display);
+            if (!AnnouncesExtendedDataStream(name) && (columns != ScreenColumnsOf(name) || rows != ScreenRowsOf(name)))
+            {
+                return "a " + name + " has only its own " + ScreenColumnsOf(name) + "x" + ScreenRowsOf(name)
+                    + " screen: a larger one is announced as IBM-DYNAMIC and told to the host in the Query Reply, and a host sends the Query only to a terminal that announces -E, which a " + name + " does not";
+            }
+
+            return CheckScreenSize(ConnectionFactory.Ibm3270ScreenModel(name), columns, rows);
+        }
+
+        /// <summary>
+        /// Gets the display this terminal is, one of ConnectionFactory.Ibm3270Displays, such as
+        /// "IBM-3279-2".
+        /// </summary>
+        public string DisplayName { get; }
+
+        /// <summary>
+        /// Gets the display's family, one of ConnectionFactory.Ibm3270DisplayFamilies, such as
+        /// "IBM-3279".
+        /// </summary>
+        public string Family { get; }
+
+        /// <summary>
+        /// Gets whether this is the 1971 IBM 3277: three indicator lights instead of the operator
+        /// information area, upper case only, one colour (GA23-0061-2 p. 2-18).
+        /// </summary>
+        public bool Is3277 => Family == Ibm3277Family;
+
+        // The family name of the 3277.
+        private const string Ibm3277Family = "IBM-3277";
+
+        // Whether a display announces "-E" (see TerminalTypeFor(string)).
+        private static bool AnnouncesExtendedDataStream(string display)
+        {
+            string? family = ConnectionFactory.Ibm3270FamilyOf(display);
+            return family == "IBM-3278" || family == "IBM-3279";
+        }
+
+        // The program's spelling of a display name, or an exception naming the displays.
+        private static string CanonicalDisplay(string display)
+        {
+            for (int i = 0; i < ConnectionFactory.Ibm3270Displays.Length; i++)
+            {
+                if (string.Equals(display, ConnectionFactory.Ibm3270Displays[i], StringComparison.OrdinalIgnoreCase))
+                {
+                    return ConnectionFactory.Ibm3270Displays[i];
+                }
+            }
+
+            throw new ArgumentException("'" + display + "' is not a 3270 display; the displays are " + string.Join(", ", ConnectionFactory.Ibm3270Displays), nameof(display));
+        }
+
+        // The 3278 name of a model, refusing a model that is not 2 to 5.
+        private static string Ibm3278Name(int model)
+        {
+            AlternateRows(model);
+            return "IBM-3278-" + model.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        // A display's own screen.
+        private static int ScreenColumnsOf(string display) => AlternateColumns(ConnectionFactory.Ibm3270ScreenModel(CanonicalDisplay(display)));
+
+        private static int ScreenRowsOf(string display) => AlternateRows(ConnectionFactory.Ibm3270ScreenModel(CanonicalDisplay(display)));
 
         /// <summary>
         /// A model's alternate screen, the one an Erase/Write Alternate switches to, as columns x
@@ -1823,6 +2084,14 @@ namespace RetroTerm.Ibm3270
                         && partition != null)
                     {
                         cell = CellFor(partition, address);
+
+                        // "The 3277 displays uppercase alphabetic characters" (GA23-0061-2 p.
+                        // 2-18): a lower-case code is shown as its capital. Only a to z: what a
+                        // 3277 showed for an accented lower-case code is not in a held manual.
+                        if (Is3277 && cell.CharacterSet == 0 && cell.Codepoint >= 'a' && cell.Codepoint <= 'z')
+                        {
+                            cell.Codepoint -= 'a' - 'A';
+                        }
                     }
 
                     Buffer.SetCell(row, column, cell);
@@ -1873,6 +2142,12 @@ namespace RetroTerm.Ibm3270
                 return;
             }
 
+            if (Is3277)
+            {
+                PaintLights3277(columns);
+                return;
+            }
+
             Span<char> line = stackalloc char[columns];
             StatusLine3270.Build(_display, _connection, _luName, _inTn3270E, line);
 
@@ -1906,6 +2181,85 @@ namespace RetroTerm.Ibm3270
                 CharacterAttributes flags = column == StatusLine3270.BoxColumn ? CharacterAttributes.Reverse : CharacterAttributes.None;
                 Buffer.SetCell(_statusRow, column, new TerminalCell(line[column], flags, NeutralWhite, NeutralBlack));
             }
+        }
+
+        // The 3277's three indicator lights, by their names in GA23-0061-2 (p. 2-18: "The 3277
+        // has three operator indicator lights, located on the right side of the display tube"),
+        // in the order and at the columns they are drawn. RetroTerm draws them on the row under
+        // the screen, where line 25 is on the later displays, not beside the screen: the buffer
+        // has no columns to the right of the host's screen (docs\spec\IBM3270\VARIANTS.md 2.2).
+        internal const string SystemAvailableLight = "SYSTEM AVAILABLE";
+        internal const string InputInhibitedLight = "INPUT INHIBITED";
+        internal const string InsertModeLight = "INSERT MODE";
+        private const int SystemAvailableColumn = 1;
+        private const int InputInhibitedColumn = 21;
+        private const int InsertModeColumn = 40;
+
+        // When each light is on, from GA23-0061-2 appendix C:
+        //  - INPUT INHIBITED: the keyboard is disabled. "Operation of any program attention key
+        //    disables the keyboard, lights the INPUT INHIBITED indicator, and extinguishes the
+        //    SYSTEM AVAILABLE indicator" (p. C-7); "Keyboard Disabled (INPUT INHIBITED Indicator
+        //    Is On)" is the heading for every keyboard lock (p. C-17). So it is on for any lock.
+        //  - SYSTEM AVAILABLE: on while the terminal is connected and not waiting for the host;
+        //    off from a program attention key until the host answers ("Wait for the SYSTEM
+        //    AVAILABLE light to turn back on. This indicates that the 3274 has received a positive
+        //    response", "System Logon (3277 Attached to 3274)", p. 5-37 to 5-38). Off while not connected ("If the SYSTEM AVAILABLE light still
+        //    does not turn on, the terminal is not connected to the system", the same page).
+        //  - INSERT MODE: on in insert mode ("INSERT MODE is indicated on 3277 displays", p. C-5).
+        private bool SystemAvailableLit => _connection == StatusLineConnection.Connected
+            && _display.Lock != KeyboardLock.WaitingForHost && _display.Lock != KeyboardLock.QueryReplySent;
+
+        private bool InputInhibitedLit => _display.Lock != KeyboardLock.None;
+
+        private bool InsertModeLit => _display.InsertMode;
+
+        // The 3277's status row: each light's name; a light that is on in reverse video, one that
+        // is off in dim grey, so all three can always be seen, as the lamps could.
+        private void PaintLights3277(int columns)
+        {
+            var off = TerminalColor.FromRgb(0x50, 0x50, 0x50);
+            var blank = new TerminalCell(' ', CharacterAttributes.None, NeutralWhite, NeutralBlack);
+            for (int column = 0; column < columns; column++)
+            {
+                Buffer.SetCell(_statusRow, column, blank);
+            }
+
+            PaintLight(SystemAvailableLight, SystemAvailableColumn, SystemAvailableLit, columns, off);
+            PaintLight(InputInhibitedLight, InputInhibitedColumn, InputInhibitedLit, columns, off);
+            PaintLight(InsertModeLight, InsertModeColumn, InsertModeLit, columns, off);
+        }
+
+        private void PaintLight(string name, int at, bool lit, int columns, TerminalColor off)
+        {
+            for (int i = 0; i < name.Length && at + i < columns; i++)
+            {
+                Buffer.SetCell(_statusRow, at + i, lit
+                    ? new TerminalCell(name[i], CharacterAttributes.Reverse, NeutralWhite, NeutralBlack)
+                    : new TerminalCell(name[i], CharacterAttributes.None, off, NeutralBlack));
+            }
+        }
+
+        // The lights that are on, by name, for scripts and MCP (DrawnStatusLine): the state, since
+        // the words of every light are always on the row.
+        private string LitLights3277()
+        {
+            string lit = string.Empty;
+            if (SystemAvailableLit)
+            {
+                lit = SystemAvailableLight;
+            }
+
+            if (InputInhibitedLit)
+            {
+                lit = lit.Length == 0 ? InputInhibitedLight : lit + " " + InputInhibitedLight;
+            }
+
+            if (InsertModeLit)
+            {
+                lit = lit.Length == 0 ? InsertModeLight : lit + " " + InsertModeLight;
+            }
+
+            return lit;
         }
 
         // Which IBM picture each column of line 25 shows. Decided from the STATE (connection and

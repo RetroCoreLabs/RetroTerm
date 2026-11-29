@@ -27,5 +27,17 @@ namespace RetroTerm.Core.Terminal.Input
         /// Gets the status line as drawn (the 3270's line 25).
         /// </summary>
         string DrawnStatusLine { get; }
+
+        /// <summary>
+        /// Gets the buffer row the status line is drawn on (the 3270's line 25 is row 24 on a
+        /// model 2). It and every row below it belong to the terminal, not to the host's screen.
+        /// </summary>
+        /// <remarks>
+        /// WAITFOR where=tail looks for the last non-blank row ABOVE this one. Until 29 November
+        /// 2026 it looked at the whole buffer, and line 25 is never blank, so the tail of a 3270
+        /// tab was always line 25 and a wait for TSO's READY on row 1 timed out (reported by a
+        /// session driving TK5 over MCP).
+        /// </remarks>
+        int StatusRow { get; }
     }
 }

@@ -91,7 +91,10 @@ Checked in the source (read only), November 2026:
 - **Keyboards** (`src/RetroTerm.Ibm3270/Ibm3270Keyboards.cs`): the 3278 87-key Typewriter
   keyboard, the 3278 Data Entry keyboard, the 3278 Data Entry Keypunch keyboard, and the 122-key
   "KB 3270 Plus" keyboard in the style of the 3270 PC.
-- **Not emulated:** every other model in this file - no 3277 lamps, no 3279 programmed-symbol
+- **Other displays of Hercules' table** (since 29 November 2026): `IBM-3279-2` .. `-5`,
+  `IBM-3277-2` (its three lights on the bottom row, upper case only), `IBM-3179-2` and
+  `IBM-3180-2` (`ConnectionFactory.Ibm3270Displays`).
+- **Not emulated:** every other model in this file - no 3277 model 1, no 3279 programmed-symbol
   graphics, no 3290 panel, no 3179 G / 3192 G graphics, and none of the ASCII or 5250 31xx
   terminals as such (RetroTerm's VT emulators are a separate thing).
 

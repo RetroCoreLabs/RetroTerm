@@ -48,6 +48,9 @@ public partial class QuickConnectWindow : Window
         ConnectionFactory.ProtocolType.SSH,
         ConnectionFactory.ProtocolType.Serial,
         ConnectionFactory.ProtocolType.TN3270,
+
+        // A Hercules line printer socket (1403/3211): host and port like TN3270.
+        ConnectionFactory.ProtocolType.LinePrinter,
         ConnectionFactory.ProtocolType.Gateway,
         ConnectionFactory.ProtocolType.OpcomSimulator,
     };
@@ -183,7 +186,7 @@ public partial class QuickConnectWindow : Window
 
         // A 3278 model is not in the stream list above, so the box could not select it there;
         // OnProtocolChanged has now put the models in, and the remembered one goes back.
-        if (emulatorBox != null && System.Array.IndexOf(ConnectionFactory.Ibm3278Models, _lastEmulator) >= 0)
+        if (emulatorBox != null && System.Array.IndexOf(ConnectionFactory.Ibm3270Displays, _lastEmulator) >= 0)
         {
             emulatorBox.SelectedItem = _lastEmulator;
         }

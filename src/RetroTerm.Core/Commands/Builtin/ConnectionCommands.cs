@@ -92,7 +92,7 @@ public sealed class ConnectCommand : ISessionCommand
         // The allowed words are declared here (BUGS.md B20): a misspelled protocol is refused
         // by name on both surfaces instead of quietly becoming telnet.
         new CommandParameter("protocol", CommandParameterType.String, required: false, defaultValue: "telnet",
-            "telnet, ssh, tn3270, serial or opcomsimulator (the built-in OPCOM simulator, no host)",
+            "telnet, ssh, tn3270, serial, opcomsimulator (the built-in OPCOM simulator, no host) or lineprinter (a Hercules 1403/3211 printer socket, receive only)",
             allowedValues: ConnectionFactory.OpenableProtocolNames),
         new CommandParameter("username", CommandParameterType.String, required: false, defaultValue: null,
             "SSH user name"),
@@ -381,6 +381,22 @@ public sealed class ConnectCommand : ISessionCommand
     // Returns null when the name is set, else why the connection is refused.
     private static string? TellHostTheTabsTerminal(TerminalSession session, ConnectionFactory.ConnectionParameters parameters, string? storedName)
     {
+        // A line printer socket carries printed text that only the line printer tab turns into
+        // print jobs; on any other tab it would show as screen text and no job would be written.
+        // Nothing is told to Hercules, so the rule is only that the tab is a line printer.
+        if (parameters.Protocol == ConnectionFactory.ProtocolType.LinePrinter)
+        {
+            if (string.Equals(session.Emulator.GetTerminalType(), ConnectionFactory.LinePrinterTerminal, StringComparison.Ordinal))
+            {
+                parameters.EmulatorType = ConnectionFactory.LinePrinterTerminal;
+                return null;
+            }
+
+            return "this tab's terminal is " + session.Emulator.Profile.Name
+                + ", which is not a line printer; CONNECT keeps the tab's terminal - open a line printer with terminal_open "
+                + (storedName != null ? "name=" + storedName : "protocol=lineprinter");
+        }
+
         if (parameters.Protocol != ConnectionFactory.ProtocolType.TN3270)
         {
             return null;
@@ -590,7 +606,7 @@ public sealed class ConnSaveCommand : ISessionCommand
         // Every protocol a stored connection can hold, gateway included (the window opens those);
         // a misspelling is refused by name rather than stored and later read as telnet (BUGS.md B20).
         new CommandParameter("protocol", CommandParameterType.String, required: false, defaultValue: "Telnet",
-            "telnet, ssh, tn3270, serial, gateway or opcomsimulator",
+            "telnet, ssh, tn3270, serial, gateway, opcomsimulator or lineprinter",
             allowedValues: ConnectionFactory.ProtocolNames),
         new CommandParameter("port_name", CommandParameterType.String, required: false, defaultValue: null,
             "Serial port name, e.g. COM11 (required when creating a Serial connection)"),
@@ -677,7 +693,7 @@ public sealed class ConnSaveCommand : ISessionCommand
         // the one already stored. A TN3270 one is what the protocol allows (EmulatorTypeFor),
         // which is what decides whether the printer settings apply.
         string? effectiveTerminal = modelGiven ? terminal3270 : args.GetString("emulator") ?? existing?.EmulatorType;
-        if (effectiveProtocol == ConnectionFactory.ProtocolType.TN3270)
+        if (effectiveProtocol == ConnectionFactory.ProtocolType.TN3270 || effectiveProtocol == ConnectionFactory.ProtocolType.LinePrinter)
         {
             effectiveTerminal = ConnectionFactory.EmulatorTypeFor(effectiveProtocol, effectiveTerminal);
         }
@@ -717,7 +733,7 @@ public sealed class ConnSaveCommand : ISessionCommand
             // the window and the connect paths use), so the stored type is the model it opens.
             // Stored in the program's own spelling, as the window writes it (BUGS.md B25).
             var newEmulator = modelGiven ? terminal3270! : EmulatorFactory.CanonicalName(args.GetString("emulator", "VT100"))!;
-            if (effectiveProtocol == ConnectionFactory.ProtocolType.TN3270)
+            if (effectiveProtocol == ConnectionFactory.ProtocolType.TN3270 || effectiveProtocol == ConnectionFactory.ProtocolType.LinePrinter)
             {
                 newEmulator = ConnectionFactory.EmulatorTypeFor(effectiveProtocol, newEmulator);
             }
@@ -797,6 +813,16 @@ public sealed class ConnSaveCommand : ISessionCommand
             (existing.Width, existing.Height) = EmulatorFactory.GetRecommendedSize(existing.EmulatorType);
         }
         if (codePage != null) existing.CodePage = codePage;
+
+        // A line printer connection has one terminal, whatever it had before (a stored TN3270
+        // display moved to protocol=lineprinter must open as the printer, not as a 3278).
+        if (effectiveProtocol == ConnectionFactory.ProtocolType.LinePrinter
+            && !string.Equals(existing.EmulatorType, ConnectionFactory.LinePrinterTerminal, StringComparison.Ordinal))
+        {
+            existing.EmulatorType = ConnectionFactory.LinePrinterTerminal;
+            (existing.Width, existing.Height) = EmulatorFactory.GetRecommendedSize(existing.EmulatorType);
+            existing.Ibm3270ScreenSize = null;
+        }
 
         // A larger screen belongs to the model it was given for: a new model or terminal without
         // a screen_size goes back to its own screen, as the window's size box does. Kept, a

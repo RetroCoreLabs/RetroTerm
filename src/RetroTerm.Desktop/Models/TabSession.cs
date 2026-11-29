@@ -83,18 +83,28 @@ public sealed class TabSession : IDisposable
                 RetroTerm.Ibm3270.IPrintJobOutput output = Printing.PrinterJobOutputFactory.Create(value);
                 int? quietSeconds = value.PrinterQuietSeconds;
                 _ = Session.RunOnSessionThreadAsync(() => printer.Configure(output, quietSeconds));
-                StartQuietTimeCheck(printer);
+                StartQuietTimeCheck(printer.RetryWhenNotReady, printer.CheckQuietTime);
+            }
+
+            // A Hercules line printer on a socket: the same Printer tab settings, the same rule.
+            if (value != null && Session.Emulator is RetroTerm.Ibm3270.LinePrinterEmulator linePrinter)
+            {
+                RetroTerm.Ibm3270.IPrintJobOutput output = Printing.PrinterJobOutputFactory.Create(value);
+                int? quietSeconds = value.PrinterQuietSeconds;
+                _ = Session.RunOnSessionThreadAsync(() => linePrinter.Configure(output, quietSeconds));
+                StartQuietTimeCheck(linePrinter.RetryWhenNotReady, linePrinter.CheckQuietTime);
             }
         }
     }
 
     private ConnectionFactory.ConnectionParameters? _lastConnectionParameters;
 
-    // Ticks once a second while this tab is a 3287 printer, so a print job ends after the quiet
-    // time. A thread-pool timer: it only posts the check to the session thread, which does the work.
+    // Ticks once a second while this tab is a printer (3287 or line printer), so a print job ends
+    // after the quiet time. A thread-pool timer: it only posts the check to the session thread,
+    // which does the work.
     private System.Threading.Timer? _quietTimeTimer;
 
-    private void StartQuietTimeCheck(RetroTerm.Ibm3270.Ibm3287PrinterEmulator printer)
+    private void StartQuietTimeCheck(Func<DateTime, bool> retryWhenNotReady, Func<DateTime, bool> checkQuietTime)
     {
         if (_quietTimeTimer != null)
         {
@@ -106,8 +116,8 @@ public sealed class TabSession : IDisposable
             {
                 // A not-ready printer tries its waiting jobs again first, so a job the quiet time
                 // ends now goes behind them.
-                printer.RetryWhenNotReady(DateTime.UtcNow);
-                printer.CheckQuietTime(DateTime.UtcNow);
+                retryWhenNotReady(DateTime.UtcNow);
+                checkQuietTime(DateTime.UtcNow);
             }),
             null,
             TimeSpan.FromSeconds(1),

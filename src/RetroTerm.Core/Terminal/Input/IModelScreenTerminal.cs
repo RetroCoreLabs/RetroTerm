@@ -16,9 +16,14 @@ namespace RetroTerm.Core.Terminal.Input
     public interface IModelScreenTerminal
     {
         /// <summary>
-        /// The model: 2, 3, 4 or 5.
+        /// The model whose screen the terminal has: 2, 3, 4 or 5 (a 3180-2 has model 5's).
         /// </summary>
         int Model { get; }
+
+        /// <summary>
+        /// The display, one of ConnectionFactory.Ibm3270Displays, such as "IBM-3279-2".
+        /// </summary>
+        string DisplayName { get; }
 
         /// <summary>
         /// Columns of the alternate screen, the one Erase/Write Alternate switches to.

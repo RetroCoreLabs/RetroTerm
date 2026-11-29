@@ -1,0 +1,133 @@
+                        LL            PPPPPPPPPPP   RRRRRRRRRRR   TTTTTTTTTTTT  EEEEEEEEEEEE   SSSSSSSSSS   TTTTTTTTTTTT
+                       LL            PPPPPPPPPPPP  RRRRRRRRRRRR  TTTTTTTTTTTT  EEEEEEEEEEEE  SSSSSSSSSSSS  TTTTTTTTTTTT
+                      LL            PP        PP  RR        RR       TT       EE            SS        SS       TT
+                     LL            PP        PP  RR        RR       TT       EE            SS                 TT
+                    LL            PP        PP  RR        RR       TT       EE            SSS                TT
+                   LL            PPPPPPPPPPPP  RRRRRRRRRRRR       TT       EEEEEEEE       SSSSSSSSS         TT
+                  LL            PPPPPPPPPPP   RRRRRRRRRRR        TT       EEEEEEEE        SSSSSSSSS        TT
+                 LL            PP            RR    RR           TT       EE                     SSS       TT
+                LL            PP            RR     RR          TT       EE                      SS       TT
+               LL            PP            RR      RR         TT       EE            SS        SS       TT
+              LLLLLLLLLLLL  PP            RR       RR        TT       EEEEEEEEEEEE  SSSSSSSSSSSS       TT
+             LLLLLLLLLLLL  PP            RR        RR       TT       EEEEEEEEEEEE   SSSSSSSSSS        TT
+
+
+
+                    JJJJJJJJJJ        444      3333333333                                              AAAAAAAAAA
+                    JJJJJJJJJJ       4444     333333333333                                            AAAAAAAAAAAA
+                        JJ          44 44     33        33                                            AA        AA
+                        JJ         44  44               33                                            AA        AA
+                        JJ        44   44               33                                            AA        AA
+                        JJ       44444444444         3333                                             AAAAAAAAAAAA
+                        JJ      444444444444         3333                                             AAAAAAAAAAAA
+                        JJ             44               33                                            AA        AA
+                  JJ    JJ             44               33                                            AA        AA
+                  JJ    JJ             44     33        33                                            AA        AA
+                  JJJJJJJJ             44     333333333333                                            AA        AA
+                   JJJJJJ              44      3333333333                                             AA        AA
+
+
+****A  START  JOB   43  LPRTEST   LINE PRINTER          ROOM       11.23.18 AM 29 NOV 26  PRINTER1  SYS TK5R  JOB   43  START  A****
+****A  START  JOB   43  LPRTEST   LINE PRINTER          ROOM       11.23.18 AM 29 NOV 26  PRINTER1  SYS TK5R  JOB   43  START  A****
+****A  START  JOB   43  LPRTEST   LINE PRINTER          ROOM       11.23.18 AM 29 NOV 26  PRINTER1  SYS TK5R  JOB   43  START  A****
+****A  START  JOB   43  LPRTEST   LINE PRINTER          ROOM       11.23.18 AM 29 NOV 26  PRINTER1  SYS TK5R  JOB   43  START  A****
+                                                J E S 2   J O B   L O G
+
+
+11.23.18 JOB   43  $HASP373 LPRTEST  STARTED - INIT  1 - CLASS A - SYS TK5R
+11.23.18 JOB   43  IEF403I LPRTEST - STARTED - TIME=11.23.18
+11.23.18 JOB   43  IEFACTRT - Stepname  Procstep  Program   Retcode
+11.23.18 JOB   43  LPRTEST    PRINT               IEBGENER  RC= 0000
+11.23.18 JOB   43  IEF404I LPRTEST - ENDED - TIME=11.23.18
+11.23.18 JOB   43  $HASP395 LPRTEST  ENDED
+
+
+------ JES2 JOB STATISTICS ------
+
+
+ 29 NOV 26 JOB EXECUTION DATE
+
+
+        10 CARDS READ
+
+
+        46 SYSOUT PRINT RECORDS
+
+
+         0 SYSOUT PUNCH RECORDS
+
+
+      0.00 MINUTES EXECUTION TIME
+    1     //LPRTEST  JOB (1),'LINE PRINTER',CLASS=A,MSGCLASS=A,MSGLEVEL=(1,1)     JOB   43
+    2     //PRINT    EXEC PGM=IEBGENER
+    3     //SYSPRINT DD SYSOUT=A
+    4     //SYSIN    DD DUMMY
+    5     //SYSUT2   DD SYSOUT=A
+    6     //SYSUT1   DD *
+          //
+IEF236I ALLOC. FOR LPRTEST PRINT
+IEF237I JES2 ALLOCATED TO SYSPRINT
+IEF237I DMY  ALLOCATED TO SYSIN
+IEF237I JES2 ALLOCATED TO SYSUT2
+IEF237I JES2 ALLOCATED TO SYSUT1
+IEF142I LPRTEST PRINT - STEP WAS EXECUTED - COND CODE 0000
+IEF285I   JES2.JOB00043.SO0102                         SYSOUT
+IEF285I   JES2.JOB00043.SO0103                         SYSOUT
+IEF285I   JES2.JOB00043.SI0101                         SYSIN
+IEF373I STEP /PRINT   / START 26333.1123
+IEF374I STEP /PRINT   / STOP  26333.1123 CPU    0MIN 00.01SEC SRB    0MIN 00.00SEC VIRT    36K SYS   192K
+************************************************************************************************************************************
+*     1. Jobstep of job: LPRTEST     Stepname: PRINT       Program name: IEBGENER   Executed on 29.11.26 from 11.23.18 to 11.23.18 *
+*         elapsed time  00:00:00,01                      CPU-Identifier:  TK5R           Page-in:      0                           *
+*             CPU time  00:00:00,01               Virtual Storage used:     36K         Page-out:      0                           *
+*           corr. CPU:  00:00:00,01   CPU time has been corrected by  1 / 1,0  multiplier                                          *
+*                                                                                                                                  *
+*     I/O Operation                                                                                                                *
+*     Number of records read via DD * or DD DATA:      2                                                                           *
+*     DMY.......0 DMY.......0 DMY.......0 DMY.......0                                                                              *
+*                                                                                                                                  *
+*                                          Charge for step (w/o SYSOUT):          0,01                                             *
+************************************************************************************************************************************
+IEF375I  JOB /LPRTEST / START 26333.1123
+IEF376I  JOB /LPRTEST / STOP  26333.1123 CPU    0MIN 00.01SEC SRB    0MIN 00.00SEC
+DATA SET UTILITY - GENERATE                                                                       PAGE 0001
+
+
+IEB352I WARNING : OUTPUT RECFM/LRECL/BLKSIZE COPIED FROM INPUT
+
+PROCESSING ENDED AT EODFIRST LINE OF THE TEST PRINTOUT
+SECOND LINE, ABC 123
+                        LL            PPPPPPPPPPP   RRRRRRRRRRR   TTTTTTTTTTTT  EEEEEEEEEEEE   SSSSSSSSSS   TTTTTTTTTTTT
+                       LL            PPPPPPPPPPPP  RRRRRRRRRRRR  TTTTTTTTTTTT  EEEEEEEEEEEE  SSSSSSSSSSSS  TTTTTTTTTTTT
+                      LL            PP        PP  RR        RR       TT       EE            SS        SS       TT
+                     LL            PP        PP  RR        RR       TT       EE            SS                 TT
+                    LL            PP        PP  RR        RR       TT       EE            SSS                TT
+                   LL            PPPPPPPPPPPP  RRRRRRRRRRRR       TT       EEEEEEEE       SSSSSSSSS         TT
+                  LL            PPPPPPPPPPP   RRRRRRRRRRR        TT       EEEEEEEE        SSSSSSSSS        TT
+                 LL            PP            RR    RR           TT       EE                     SSS       TT
+                LL            PP            RR     RR          TT       EE                      SS       TT
+               LL            PP            RR      RR         TT       EE            SS        SS       TT
+              LLLLLLLLLLLL  PP            RR       RR        TT       EEEEEEEEEEEE  SSSSSSSSSSSS       TT
+             LLLLLLLLLLLL  PP            RR        RR       TT       EEEEEEEEEEEE   SSSSSSSSSS        TT
+
+
+
+                    JJJJJJJJJJ        444      3333333333                                              AAAAAAAAAA
+                    JJJJJJJJJJ       4444     333333333333                                            AAAAAAAAAAAA
+                        JJ          44 44     33        33                                            AA        AA
+                        JJ         44  44               33                                            AA        AA
+                        JJ        44   44               33                                            AA        AA
+                        JJ       44444444444         3333                                             AAAAAAAAAAAA
+                        JJ      444444444444         3333                                             AAAAAAAAAAAA
+                        JJ             44               33                                            AA        AA
+                  JJ    JJ             44               33                                            AA        AA
+                  JJ    JJ             44     33        33                                            AA        AA
+                  JJJJJJJJ             44     333333333333                                            AA        AA
+                   JJJJJJ              44      3333333333                                             AA        AA
+
+
+****A   END   JOB   43  LPRTEST   LINE PRINTER          ROOM       11.23.18 AM 29 NOV 26  PRINTER1  SYS TK5R  JOB   43   END   A****
+****A   END   JOB   43  LPRTEST   LINE PRINTER          ROOM       11.23.18 AM 29 NOV 26  PRINTER1  SYS TK5R  JOB   43   END   A****
+****A   END   JOB   43  LPRTEST   LINE PRINTER          ROOM       11.23.18 AM 29 NOV 26  PRINTER1  SYS TK5R  JOB   43   END   A****
+****A   END   JOB   43  LPRTEST   LINE PRINTER          ROOM       11.23.18 AM 29 NOV 26  PRINTER1  SYS TK5R  JOB   43   END   A****
+

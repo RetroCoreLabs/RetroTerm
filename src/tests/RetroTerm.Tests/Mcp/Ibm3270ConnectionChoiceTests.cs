@@ -111,7 +111,7 @@ public sealed class Ibm3270ConnectionChoiceTests : IDisposable
     {
         // The model words are the size box's models; the code page words are RetroIO's
         // CodePage.All, which fills the code page box - the same order, nothing added.
-        Assert.Equal(ConnectionFactory.Ibm3278Models, Declared("model").AllowedValues);
+        Assert.Equal(ConnectionFactory.Ibm3270Displays, Declared("model").AllowedValues);
         IReadOnlyList<CodePage> all = CodePage.All;
         IReadOnlyList<string> words = Declared("codepage").AllowedValues!;
         Assert.Equal(all.Count, words.Count);

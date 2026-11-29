@@ -122,7 +122,7 @@ namespace RetroTerm.Ibm3270
         /// choice, not from any manual: often enough that a fixed folder is noticed soon, seldom
         /// enough that a failing print command is not started every second.
         /// </summary>
-        public const int NotReadyRetrySeconds = 10;
+        public const int NotReadyRetrySeconds = PrintJobQueue.NotReadyRetrySeconds;
 
         private const int ScreenColumns = 80;
         private const int ScreenRows = 24;
@@ -137,14 +137,14 @@ namespace RetroTerm.Ibm3270
         private readonly TerminalProfile _profile;
         private readonly Printer3287 _printer = new Printer3287();
         private readonly Func<DateTime> _utcNow;
-        private readonly List<PrintedJob> _jobs = new List<PrintedJob>();
 
-        private IPrintJobOutput _output = new TextPrintJobOutput(null);
+        // The finished jobs, where they go, and the not-ready hold: shared with the line printer.
+        private readonly PrintJobQueue _queue;
+
         private int _quietSeconds = DefaultQuietSeconds;
         private ConnectionStatus _connection = ConnectionStatus.Disconnected;
         private DateTime _lastDataUtc;
         private string? _lastProblem;
-        private int _jobNumber;
 
         // True while the connection runs TN3270E, and the printer LU the server gave.
         private bool _inTn3270E;
@@ -153,11 +153,6 @@ namespace RetroTerm.Ibm3270
         // True while TN3270E runs with RESPONSES: only then can a refusal reach the host.
         private bool _responses;
 
-        // Not ready: the jobs that could not be written yet, oldest first, each with its index in
-        // _jobs (where it is listed as FAILED until it is written). Empty means ready.
-        private readonly List<HeldJob> _held = new List<HeldJob>();
-        private DateTime _nextRetryUtc;
-        private string? _notReadyReason;
 
         // True when the record being applied was refused because the printer is not ready.
         private bool _refusedNotReady;
@@ -185,6 +180,9 @@ namespace RetroTerm.Ibm3270
         {
             ArgumentNullException.ThrowIfNull(utcNow);
             _utcNow = utcNow;
+            _queue = new PrintJobQueue(utcNow);
+            _queue.WriteFailed += OnProtocolError;
+            _queue.ReadyAgain += OnReadyAgain;
             _profile = new TerminalProfile(
                 name: TerminalType,
                 primaryDeviceAttributes: Array.Empty<byte>(),
@@ -208,7 +206,7 @@ namespace RetroTerm.Ibm3270
         /// <summary>
         /// Gets the jobs printed in this session, oldest first.
         /// </summary>
-        public IReadOnlyList<PrintedJob> Jobs => _jobs;
+        public IReadOnlyList<PrintedJob> Jobs => _queue.Jobs;
 
         /// <summary>
         /// Gets the printer model, for tests and tools.
@@ -223,7 +221,7 @@ namespace RetroTerm.Ibm3270
         /// <summary>
         /// Gets the output the jobs go to.
         /// </summary>
-        public IPrintJobOutput Output => _output;
+        public IPrintJobOutput Output => _queue.Output;
 
         /// <summary>
         /// Gets the last thing that went wrong (a rejected record, a file that could not be
@@ -243,7 +241,7 @@ namespace RetroTerm.Ibm3270
         public void Configure(IPrintJobOutput output, int? quietSeconds)
         {
             ArgumentNullException.ThrowIfNull(output);
-            _output = output;
+            _queue.Output = output;
             _quietSeconds = quietSeconds is int seconds && seconds >= 0 ? seconds : DefaultQuietSeconds;
             Repaint();
         }
@@ -287,12 +285,12 @@ namespace RetroTerm.Ibm3270
         /// <summary>
         /// Gets a value indicating whether the printer is ready: no job is waiting to be written.
         /// </summary>
-        public bool IsReady => _held.Count == 0;
+        public bool IsReady => _queue.IsReady;
 
         /// <summary>
         /// Gets why the printer is not ready (the last write failure), or null when it is ready.
         /// </summary>
-        public string? NotReadyReason => _notReadyReason;
+        public string? NotReadyReason => _queue.NotReadyReason;
 
         // Called first for every record: refuses it, unprinted, when the printer is not ready and
         // the host will be told (see the class remarks). True when refused. The record's flag is
@@ -302,7 +300,7 @@ namespace RetroTerm.Ibm3270
             HostRecordResponseRequest request = _request;
             _request = HostRecordResponseRequest.NoResponse;
             _refusedNotReady = false;
-            if (_held.Count == 0 || !_inTn3270E || !_responses || request == HostRecordResponseRequest.NoResponse)
+            if (_queue.IsReady || !_inTn3270E || !_responses || request == HostRecordResponseRequest.NoResponse)
             {
                 return false;
             }
@@ -444,20 +442,7 @@ namespace RetroTerm.Ibm3270
                 return;
             }
 
-            _jobNumber++;
-            DateTime local = _utcNow().ToLocalTime();
-            _jobs.Add(new PrintedJob(_jobNumber, local, job.PageCount, "waiting", false, endedBy));
-            _held.Add(new HeldJob(job, _jobs.Count - 1));
-
-            // A job that ends while others wait goes behind them, so the files keep their order.
-            if (_held.Count == 1)
-            {
-                WriteHeldJobs();
-            }
-            else
-            {
-                _jobs[_jobs.Count - 1] = _jobs[_jobs.Count - 1] with { Result = "waiting: the printer is not ready", Failed = true };
-            }
+            _queue.Add(job, endedBy);
         }
 
         /// <summary>
@@ -474,64 +459,29 @@ namespace RetroTerm.Ibm3270
         /// </returns>
         public bool RetryWhenNotReady(DateTime utcNow)
         {
-            if (_held.Count == 0 || utcNow < _nextRetryUtc)
+            if (_queue.IsReady)
             {
                 return false;
             }
 
-            bool ready = WriteHeldJobs();
+            bool ready = _queue.RetryWhenNotReady(utcNow);
             Repaint();
             return ready;
         }
 
-        // Writes the waiting jobs in order and stops at the first that fails; that failure makes
-        // (or keeps) the printer not ready. True when the printer is ready afterwards.
-        private bool WriteHeldJobs()
+        // Every waiting job is written after a failure: the problem is gone, and the host hears
+        // about it if it was told Intervention Required.
+        private void OnReadyAgain()
         {
-            bool wasNotReady = _notReadyReason != null;
-            while (_held.Count > 0)
+            _lastProblem = null;
+            ApplicationLogger.Log(LogCategory.Network, LogLevel.Info, "Ibm3287Printer", "printer ready again: every waiting job is written");
+            if (_inTn3270E && _responses)
             {
-                HeldJob held = _held[0];
-                PrintedJob listed = _jobs[held.ListIndex];
-                try
-                {
-                    string result = _output.Write(held.Job, listed.Number, listed.LocalTime);
-                    _jobs[held.ListIndex] = listed with { Result = result, Failed = false };
-                    _held.RemoveAt(0);
-                }
-                catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException
-                    || ex is InvalidOperationException || ex is System.ComponentModel.Win32Exception || ex is ArgumentException)
-                {
-                    // Not swallowed: the job is listed as failed with the reason, the reason is
-                    // the screen's "last problem", it goes to the log, and the printer is not
-                    // ready until the job is written.
-                    _jobs[held.ListIndex] = listed with { Result = ex.Message, Failed = true };
-                    _notReadyReason = "job " + listed.Number.ToString(CultureInfo.InvariantCulture) + " was not written: " + ex.Message;
-                    _nextRetryUtc = _utcNow() + TimeSpan.FromSeconds(NotReadyRetrySeconds);
-                    OnProtocolError(_notReadyReason + " (printer not ready; tried again every "
-                        + NotReadyRetrySeconds.ToString(CultureInfo.InvariantCulture) + " s)");
-                    return false;
-                }
+                // The connection sends REQUEST ERR-COND-CLEARED if it told the host
+                // Intervention Required (RFC 2355 10.4.1).
+                Tn3270EKeyPressed?.Invoke(Tn3270EKey.ErrorConditionCleared);
             }
-
-            _notReadyReason = null;
-            if (wasNotReady)
-            {
-                _lastProblem = null;
-                ApplicationLogger.Log(LogCategory.Network, LogLevel.Info, "Ibm3287Printer", "printer ready again: every waiting job is written");
-                if (_inTn3270E && _responses)
-                {
-                    // The connection sends REQUEST ERR-COND-CLEARED if it told the host
-                    // Intervention Required (RFC 2355 10.4.1).
-                    Tn3270EKeyPressed?.Invoke(Tn3270EKey.ErrorConditionCleared);
-                }
-            }
-
-            return true;
         }
-
-        // A job not written yet, and where it is listed in _jobs.
-        private readonly record struct HeldJob(PrintJob Job, int ListIndex);
 
         private void OnProtocolError(string message)
         {
@@ -565,33 +515,30 @@ namespace RetroTerm.Ibm3270
                 : ", plain TN3270"));
             PutLine(2, "Connection: " + ConnectionText(_connection));
             PutLine(3, "State:      " + StateText());
-            PutLine(4, "Output:     " + KeepEnd(_output.Description, ScreenColumns - 12));
+            PutLine(4, "Output:     " + PrintJobQueue.KeepEnd(_queue.Output.Description, ScreenColumns - 12));
             PutLine(5, "Job end:    " + (_inTn3270E ? "PRINT-EOJ" : "telnet Abort Output") + ", the connection closing" + (_quietSeconds > 0
                 ? ", or " + _quietSeconds.ToString(CultureInfo.InvariantCulture) + " s with no data"
                 : " (no quiet time)"));
             PutLine(7, "Problem:    " + (_lastProblem ?? "none"));
-            PutLine(9, "Jobs printed: " + _jobs.Count.ToString(CultureInfo.InvariantCulture));
+            IReadOnlyList<PrintedJob> jobs = _queue.Jobs;
+            PutLine(9, "Jobs printed: " + jobs.Count.ToString(CultureInfo.InvariantCulture));
 
             // The newest jobs that fit, oldest of them at the top.
             int room = ScreenRows - JobListRow;
-            int first = _jobs.Count > room ? _jobs.Count - room : 0;
-            for (int i = first; i < _jobs.Count; i++)
+            int first = jobs.Count > room ? jobs.Count - room : 0;
+            for (int i = first; i < jobs.Count; i++)
             {
-                PrintedJob job = _jobs[i];
-                string head = job.Number.ToString(CultureInfo.InvariantCulture).PadLeft(4) + "  "
-                    + job.LocalTime.ToString("HH:mm:ss", CultureInfo.InvariantCulture) + "  "
-                    + job.Pages.ToString(CultureInfo.InvariantCulture).PadLeft(3) + (job.Pages == 1 ? " page   " : " pages  ")
-                    + (job.Failed ? "FAILED: " : string.Empty);
-                PutLine(JobListRow + i - first, head + KeepEnd(job.Result, ScreenColumns - head.Length));
+                PutLine(JobListRow + i - first, PrintJobQueue.ListLine(jobs[i], ScreenColumns));
             }
         }
 
         private string StateText()
         {
-            if (_held.Count > 0)
+            int held = _queue.HeldCount;
+            if (held > 0)
             {
                 // Before the connection: a job waits to be written whether or not the host is there.
-                return "NOT READY, " + _held.Count.ToString(CultureInfo.InvariantCulture) + (_held.Count == 1 ? " job" : " jobs")
+                return "NOT READY, " + held.ToString(CultureInfo.InvariantCulture) + (held == 1 ? " job" : " jobs")
                     + " waiting; tried again every " + NotReadyRetrySeconds.ToString(CultureInfo.InvariantCulture) + " s";
             }
 
@@ -620,17 +567,6 @@ namespace RetroTerm.Ibm3270
             ConnectionStatus.Error => "failed",
             _ => "not connected",
         };
-
-        // A long path keeps its end (the file name), with "..." in front.
-        private static string KeepEnd(string text, int width)
-        {
-            if (width <= 3 || text.Length <= width)
-            {
-                return text;
-            }
-
-            return "..." + text.Substring(text.Length - (width - 3));
-        }
 
         private void PutLine(int row, string text)
         {

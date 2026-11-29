@@ -86,12 +86,18 @@ public static class ScreenReader
     /// currently END with X-C:" — without being fooled by a prompt echoed earlier
     /// in a listing. maxRows = 1 gives just the last non-blank row.
     /// </summary>
-    public static string GetTailText(TerminalBuffer buffer, int maxRows = 1)
+    /// <param name="buffer">The buffer.</param>
+    /// <param name="maxRows">How many trailing rows.</param>
+    /// <param name="rowLimit">
+    /// Rows from this one down are not looked at: a status line the terminal draws inside the
+    /// buffer (IStatusLineTerminal.StatusRow). Defaults to the whole buffer.
+    /// </param>
+    public static string GetTailText(TerminalBuffer buffer, int maxRows = 1, int rowLimit = int.MaxValue)
     {
         if (buffer == null) throw new ArgumentNullException(nameof(buffer));
         if (maxRows < 1) throw new ArgumentOutOfRangeException(nameof(maxRows));
 
-        int lastRow = FindLastNonBlankRow(buffer);
+        int lastRow = FindLastNonBlankRow(buffer, rowLimit);
         if (lastRow < 0)
         {
             return string.Empty;
@@ -149,11 +155,14 @@ public static class ScreenReader
     /// <summary>
     /// Index of the last row containing any non-blank character, or -1 for a blank screen.
     /// </summary>
-    public static int FindLastNonBlankRow(TerminalBuffer buffer)
+    /// <param name="buffer">The buffer.</param>
+    /// <param name="rowLimit">Rows from this one down are not looked at.</param>
+    public static int FindLastNonBlankRow(TerminalBuffer buffer, int rowLimit = int.MaxValue)
     {
         if (buffer == null) throw new ArgumentNullException(nameof(buffer));
 
-        for (int row = buffer.Height - 1; row >= 0; row--)
+        int below = rowLimit < buffer.Height ? rowLimit : buffer.Height;
+        for (int row = below - 1; row >= 0; row--)
         {
             for (int col = 0; col < buffer.Width; col++)
             {

@@ -22,7 +22,7 @@ namespace RetroTerm.Core.Configuration
     /// </summary>
     /// <remarks>
     /// The allowed words come from the tables the Manage Connections window uses:
-    /// ConnectionFactory.Ibm3278Models (the size box's models) and
+    /// ConnectionFactory.Ibm3270Displays (the terminal and size boxes' displays) and
     /// ConnectionFactory.Ibm3270CodePageNumbers (RetroIO's CodePage.All, the code page box).
     /// The screen size of a 3278 is its model (RFC 1576 section 4), so the model is also the
     /// screen-size choice; width and height do not apply to one. A screen LARGER than the model's
@@ -42,7 +42,7 @@ namespace RetroTerm.Core.Configuration
         public const string CodePageArgument = "codepage";
 
         /// <summary>
-        /// The model argument, with the four 3278 models as its words.
+        /// The model argument, with every 3270 display as its words (ConnectionFactory.Ibm3270Displays).
         /// </summary>
         /// <returns>
         /// A new parameter description.
@@ -50,9 +50,12 @@ namespace RetroTerm.Core.Configuration
         public static CommandParameter ModelParameter()
         {
             return new CommandParameter(ModelArgument, CommandParameterType.String, required: false, defaultValue: null,
-                "TN3270 only: the IBM 3278 model, which also fixes the screen - IBM-3278-2 (80x24), "
-                + "IBM-3278-3 (80x32), IBM-3278-4 (80x43) or IBM-3278-5 (132x27); the default is IBM-3278-2",
-                allowedValues: ConnectionFactory.Ibm3278Models);
+                "TN3270 only: the IBM 3270 display, which also fixes the screen - IBM-3278-2 or IBM-3279-2 (80x24), "
+                + "IBM-3278-3 or IBM-3279-3 (80x32), IBM-3278-4 or IBM-3279-4 (80x43), IBM-3278-5 or IBM-3279-5 (132x27), "
+                + "IBM-3277-2 (80x24, the 1971 display with three indicator lights and upper case only), IBM-3179-2 (80x24) "
+                + "or IBM-3180-2 (132x27). The 3278 and 3279 tell the host their name with -E (the extended data stream); "
+                + "the 3277, 3179 and 3180 cannot, and TK5's TSO is known to misbehave without -E. The default is IBM-3278-2",
+                allowedValues: ConnectionFactory.Ibm3270Displays);
         }
 
         /// <summary>
@@ -139,8 +142,7 @@ namespace RetroTerm.Core.Configuration
             }
 
             string model = ConnectionFactory.EmulatorTypeFor(ConnectionFactory.ProtocolType.TN3270, terminal);
-            int modelNumber = model[model.Length - 1] - '0';
-            string? problem = ConnectionFactory.CheckIbm3270ScreenSize(modelNumber, text, out int columns, out int rows);
+            string? problem = ConnectionFactory.CheckIbm3270ScreenSize(model, text, out int columns, out int rows);
             if (problem != null)
             {
                 return "'" + ScreenSizeArgument + "' " + text.Trim() + " for " + model + ": " + problem;
@@ -168,7 +170,7 @@ namespace RetroTerm.Core.Configuration
         public static void Describe(IModelScreenTerminal terminal, out string model, out string? screenSize)
         {
             if (terminal == null) throw new ArgumentNullException(nameof(terminal));
-            model = "IBM-3278-" + terminal.Model.ToString(CultureInfo.InvariantCulture);
+            model = terminal.DisplayName;
             screenSize = terminal.IsOversize ? TerminalSizeChoices.Format(terminal.AlternateScreenColumns, terminal.AlternateScreenRows) : null;
         }
 
@@ -192,8 +194,8 @@ namespace RetroTerm.Core.Configuration
         // A 3278 model's own screen, columns x rows, from the model table.
         private static string ModelScreen(string model)
         {
-            int index = Array.IndexOf(ConnectionFactory.Ibm3278Models, model);
-            return index < 0 ? string.Empty : ConnectionFactory.Ibm3278ModelSizes[index];
+            int index = Array.IndexOf(ConnectionFactory.Ibm3270Displays, model);
+            return index < 0 ? string.Empty : ConnectionFactory.Ibm3270DisplaySizes[index];
         }
 
         /// <summary>
@@ -457,25 +459,25 @@ namespace RetroTerm.Core.Configuration
             return new[]
             {
                 new CommandParameter(PrinterOutputArgument, CommandParameterType.String, required: false, defaultValue: null,
-                    "IBM-3287-1 printer only: where each print job goes - Text (a text file, the default), PDF, "
+                    "Printer only (IBM-3287-1 or a line printer): where each print job goes - Text (a text file, the default), PDF, "
                     + "or Printer (a PDF handed to the system's print command)",
                     allowedValues: ConnectionFactory.PrinterOutputs.Choices),
                 new CommandParameter(PrinterFolderArgument, CommandParameterType.String, required: false, defaultValue: null,
-                    "IBM-3287-1 printer only: the folder for the job files; empty means Documents\\RetroTerm\\Printer (the default)"),
+                    "Printer only (IBM-3287-1 or a line printer): the folder for the job files; empty means Documents\\RetroTerm\\Printer (the default)"),
                 new CommandParameter(PrinterDeletePdfArgument, CommandParameterType.Bool, required: false, defaultValue: null,
-                    "IBM-3287-1 printer only, with printer_output=Printer: true deletes the PDF once it has been "
+                    "Printer only (IBM-3287-1 or a line printer), with printer_output=Printer: true deletes the PDF once it has been "
                     + "handed to the printer; false keeps it (the default)"),
                 new CommandParameter(PrinterQuietSecondsArgument, CommandParameterType.Int, required: false, defaultValue: null,
-                    "IBM-3287-1 printer only: seconds with no data from the host that end a print job, 0 for never; "
+                    "Printer only (IBM-3287-1 or a line printer): seconds with no data from the host that end a print job, 0 for never; "
                     + "the default is 5"),
                 new CommandParameter(PrinterLinesPerPageArgument, CommandParameterType.Int, required: false, defaultValue: null,
-                    "IBM-3287-1 printer only, PDF: start a new sheet after this many lines as well as on a form feed "
+                    "Printer only (IBM-3287-1 or a line printer), PDF: start a new sheet after this many lines as well as on a form feed "
                     + "(TK5 needs 56); 0 means a new sheet only on a form feed (the default)"),
                 new CommandParameter(PrinterTractorArgument, CommandParameterType.Bool, required: false, defaultValue: null,
-                    "IBM-3287-1 printer only, PDF: true draws each sheet as tractor feed paper (bands and sprocket holes); "
+                    "Printer only (IBM-3287-1 or a line printer), PDF: true draws each sheet as tractor feed paper (bands and sprocket holes); "
                     + "false is plain paper (the default)"),
                 new CommandParameter(PrinterBandColourArgument, CommandParameterType.String, required: false, defaultValue: null,
-                    "IBM-3287-1 printer only, PDF with printer_tractor: the colour of the bands - Blue (the default) or Green",
+                    "Printer only (IBM-3287-1 or a line printer), PDF with printer_tractor: the colour of the bands - Blue (the default) or Green",
                     allowedValues: ConnectionFactory.TractorPaperColours.Choices),
                 new CommandParameter(PrinterAssociateArgument, CommandParameterType.String, required: false, defaultValue: null,
                     "IBM-3287-1 printer only, TN3270E: the LU name of a display (the name the server gave that display, "
@@ -552,6 +554,7 @@ namespace RetroTerm.Core.Configuration
             if (args == null) throw new ArgumentNullException(nameof(args));
             choices = new Ibm3270Choices();
             bool isTn3270 = protocol == ConnectionFactory.ProtocolType.TN3270;
+            bool isLinePrinter = protocol == ConnectionFactory.ProtocolType.LinePrinter;
             bool isPrinter = isTn3270 && string.Equals(terminal, ConnectionFactory.Ibm3287, StringComparison.OrdinalIgnoreCase);
 
             if (args.Contains(DoubleClickArgument))
@@ -609,9 +612,21 @@ namespace RetroTerm.Core.Configuration
                 {
                     continue;
                 }
+                // A line printer takes every printer setting but the TN3270E partner display:
+                // it has no TN3270E (it is a plain socket) and so nothing to ASSOCIATE with.
+                if (isLinePrinter)
+                {
+                    if (PrinterArgumentNames[i] == PrinterAssociateArgument)
+                    {
+                        return "'" + PrinterAssociateArgument + "' is for the " + ConnectionFactory.Ibm3287
+                            + " printer on TN3270E, not a line printer (a line printer socket has no TN3270E)";
+                    }
+
+                    continue;
+                }
                 if (!isTn3270)
                 {
-                    return "'" + PrinterArgumentNames[i] + "' only applies with protocol=tn3270";
+                    return "'" + PrinterArgumentNames[i] + "' only applies with protocol=tn3270 or protocol=lineprinter";
                 }
                 if (!isPrinter)
                 {
@@ -742,7 +757,9 @@ namespace RetroTerm.Core.Configuration
             if (sb == null) throw new ArgumentNullException(nameof(sb));
             var protocol = ConnectionFactory.ParseProtocolType(config.Protocol);
             bool isTn3270 = protocol == ConnectionFactory.ProtocolType.TN3270;
-            bool isPrinter = isTn3270 && string.Equals(config.EmulatorType, ConnectionFactory.Ibm3287, StringComparison.OrdinalIgnoreCase);
+            bool isLinePrinter = protocol == ConnectionFactory.ProtocolType.LinePrinter;
+            bool isPrinter = (isTn3270 && string.Equals(config.EmulatorType, ConnectionFactory.Ibm3287, StringComparison.OrdinalIgnoreCase))
+                || isLinePrinter;
 
             if (isTn3270 && !isPrinter)
             {
@@ -789,7 +806,10 @@ namespace RetroTerm.Core.Configuration
                   .Append(config.PrinterLinesPerPage?.ToString(CultureInfo.InvariantCulture) ?? "none (a new sheet only on a form feed)").Append('\n');
                 sb.Append("tractor paper: ").Append(config.PrinterTractorPaper == true ? "yes" : "no").Append('\n');
                 sb.Append("band colour: ").Append(ConnectionFactory.TractorPaperColours.Normalise(config.PrinterTractorColour)).Append('\n');
-                sb.Append("TN3270E partner printer of display: ").Append(config.PrinterAssociate ?? "none (any printer)").Append('\n');
+                if (!isLinePrinter)
+                {
+                    sb.Append("TN3270E partner printer of display: ").Append(config.PrinterAssociate ?? "none (any printer)").Append('\n');
+                }
             }
         }
     }

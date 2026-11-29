@@ -21,8 +21,9 @@ namespace RetroTerm.Core.Configuration
     /// </summary>
     /// <remarks>
     /// Three kinds of terminal:
-    ///  - The IBM 3278: the four models, each with its own fixed screen. The form shows the
-    ///    terminal as IBM-3278 and picks the model with the size.
+    ///  - The IBM 3270 displays (3278, 3279, 3277, 3179, 3180): each model with its own fixed
+    ///    screen. The form shows the terminal as its family (IBM-3278) and picks the model with
+    ///    the size.
     ///  - A terminal that may follow the window (the profile has TerminalFeatures.HostResize, as
     ///    the VT100, the VT220 and the xterms do): any width and height may be typed in, held to
     ///    the same 1 to 512 limits a host's own resize request is held to (Ronny: "some terminals
@@ -47,17 +48,19 @@ namespace RetroTerm.Core.Configuration
         public const string Ibm3278 = "IBM-3278";
 
         /// <summary>
-        /// Whether a terminal type is one of the IBM 3278 models, or the plain IBM-3278.
+        /// Whether a terminal type is a 3270 display (ConnectionFactory.Ibm3270Displays) or a
+        /// display family (ConnectionFactory.Ibm3270DisplayFamilies).
         /// </summary>
         /// <param name="emulatorType">
         /// The terminal type, as a connection stores it.
         /// </param>
         /// <returns>
-        /// True for IBM-3278 and IBM-3278-2 to IBM-3278-5, in any case.
+        /// True for IBM-3278 and IBM-3278-2 to IBM-3278-5, the same for the 3279, and IBM-3277,
+        /// IBM-3277-2, IBM-3179, IBM-3179-2, IBM-3180 and IBM-3180-2, in any case.
         /// </returns>
-        public static bool Is3278(string? emulatorType)
+        public static bool Is3270Display(string? emulatorType)
         {
-            return emulatorType != null && emulatorType.StartsWith(Ibm3278, StringComparison.OrdinalIgnoreCase);
+            return ConnectionFactory.Ibm3270FamilyOf(emulatorType) != null;
         }
 
         /// <summary>
@@ -73,12 +76,26 @@ namespace RetroTerm.Core.Configuration
         /// </returns>
         public static string[] For(string emulatorType)
         {
-            if (Is3278(emulatorType))
+            string? family = ConnectionFactory.Ibm3270FamilyOf(emulatorType);
+            if (family != null)
             {
-                string[] labels = new string[ConnectionFactory.Ibm3278Models.Length];
-                for (int i = 0; i < labels.Length; i++)
+                int models = 0;
+                for (int i = 0; i < ConnectionFactory.Ibm3270Displays.Length; i++)
                 {
-                    labels[i] = ModelLabel(i);
+                    if (InFamily(i, family))
+                    {
+                        models++;
+                    }
+                }
+
+                string[] labels = new string[models];
+                int at = 0;
+                for (int i = 0; i < ConnectionFactory.Ibm3270Displays.Length; i++)
+                {
+                    if (InFamily(i, family))
+                    {
+                        labels[at++] = ModelLabel(i);
+                    }
                 }
 
                 return labels;
@@ -127,7 +144,7 @@ namespace RetroTerm.Core.Configuration
         /// </returns>
         public static bool AllowsAnySize(string emulatorType)
         {
-            if (Is3278(emulatorType))
+            if (Is3270Display(emulatorType))
             {
                 return false;
             }
@@ -144,9 +161,10 @@ namespace RetroTerm.Core.Configuration
 
         /// <summary>
         /// Whether a size may be typed into the size box for a terminal type: any terminal that
-        /// takes any size (<see cref="AllowsAnySize"/>), and a 3278, whose screen may be made
-        /// larger than its model's (Ibm3270Emulator's three-argument constructor). For a 3278
-        /// the list is still the four models; a typed size is read by <see cref="Read3278Size"/>.
+        /// takes any size (<see cref="AllowsAnySize"/>), and a 3278 or 3279, whose screen may be
+        /// made larger than its model's (Ibm3270Emulator's three-argument constructor; the 3277,
+        /// 3179 and 3180 may not, Ibm3270Emulator.CheckScreenSize). For a display the list is
+        /// still its models; a typed size is read by <see cref="Read3278Size"/>.
         /// </summary>
         /// <param name="emulatorType">
         /// The terminal type, as a connection stores it.
@@ -156,7 +174,8 @@ namespace RetroTerm.Core.Configuration
         /// </returns>
         public static bool AcceptsTypedSize(string emulatorType)
         {
-            return AllowsAnySize(emulatorType) || Is3278(emulatorType);
+            string? family = ConnectionFactory.Ibm3270FamilyOf(emulatorType);
+            return AllowsAnySize(emulatorType) || family == "IBM-3278" || family == "IBM-3279";
         }
 
         /// <summary>
@@ -169,7 +188,8 @@ namespace RetroTerm.Core.Configuration
         /// The text in the box.
         /// </param>
         /// <param name="currentModel">
-        /// The model the connection has now, IBM-3278-2 to IBM-3278-5; a larger screen keeps it.
+        /// The display the connection has now, one of ConnectionFactory.Ibm3270Displays; a larger
+        /// screen keeps it, and only a model of its family is picked.
         /// </param>
         /// <param name="model">
         /// The model to store.
@@ -185,7 +205,8 @@ namespace RetroTerm.Core.Configuration
             model = ConnectionFactory.EmulatorTypeFor(ConnectionFactory.ProtocolType.TN3270, currentModel);
             screenSize = null;
 
-            string? picked = ModelFor(text);
+            string family = ConnectionFactory.Ibm3270FamilyOf(model)!;
+            string? picked = ModelFor(text, family);
             if (picked != null)
             {
                 model = picked;
@@ -198,17 +219,16 @@ namespace RetroTerm.Core.Configuration
             }
 
             string typed = Format(columns, rows);
-            for (int i = 0; i < ConnectionFactory.Ibm3278ModelSizes.Length; i++)
+            for (int i = 0; i < ConnectionFactory.Ibm3270Displays.Length; i++)
             {
-                if (ConnectionFactory.Ibm3278ModelSizes[i] == typed)
+                if (InFamily(i, family) && ConnectionFactory.Ibm3270DisplaySizes[i] == typed)
                 {
-                    model = ConnectionFactory.Ibm3278Models[i];
+                    model = ConnectionFactory.Ibm3270Displays[i];
                     return null;
                 }
             }
 
-            int modelNumber = model[model.Length - 1] - '0';
-            string? problem = ConnectionFactory.CheckIbm3270ScreenSize(modelNumber, typed, out _, out _);
+            string? problem = ConnectionFactory.CheckIbm3270ScreenSize(model, typed, out _, out _);
             if (problem != null)
             {
                 return problem;
@@ -219,19 +239,19 @@ namespace RetroTerm.Core.Configuration
         }
 
         /// <summary>
-        /// The size-box entry for a 3278 model.
+        /// The size-box entry for a 3270 display.
         /// </summary>
         /// <param name="emulatorType">
-        /// IBM-3278-2 to IBM-3278-5.
+        /// One of ConnectionFactory.Ibm3270Displays.
         /// </param>
         /// <returns>
-        /// Such as "132x27 (model 5)", or null when the type is not one of the four models.
+        /// Such as "132x27 (model 5)", or null when the type is not a display.
         /// </returns>
         public static string? LabelFor3278(string emulatorType)
         {
-            for (int i = 0; i < ConnectionFactory.Ibm3278Models.Length; i++)
+            for (int i = 0; i < ConnectionFactory.Ibm3270Displays.Length; i++)
             {
-                if (string.Equals(emulatorType, ConnectionFactory.Ibm3278Models[i], StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(emulatorType, ConnectionFactory.Ibm3270Displays[i], StringComparison.OrdinalIgnoreCase))
                 {
                     return ModelLabel(i);
                 }
@@ -241,25 +261,82 @@ namespace RetroTerm.Core.Configuration
         }
 
         /// <summary>
-        /// The 3278 model a size-box entry picks.
+        /// The display a size-box entry picks within a family.
         /// </summary>
         /// <param name="label">
-        /// An entry from <see cref="For"/> for a 3278.
+        /// An entry from <see cref="For"/> for a display.
+        /// </param>
+        /// <param name="familyOrDisplay">
+        /// The family the box shows (such as IBM-3279), or a display of it.
         /// </param>
         /// <returns>
-        /// IBM-3278-2 to IBM-3278-5, or null when the entry is not a model.
+        /// The display, such as IBM-3279-5, or null when the entry is not a model of that family.
         /// </returns>
-        public static string? ModelFor(string? label)
+        public static string? ModelFor(string? label, string familyOrDisplay)
         {
-            for (int i = 0; i < ConnectionFactory.Ibm3278Models.Length; i++)
+            string? family = ConnectionFactory.Ibm3270FamilyOf(familyOrDisplay);
+            if (family == null)
             {
-                if (label == ModelLabel(i))
+                return null;
+            }
+
+            for (int i = 0; i < ConnectionFactory.Ibm3270Displays.Length; i++)
+            {
+                if (InFamily(i, family) && label == ModelLabel(i))
                 {
-                    return ConnectionFactory.Ibm3278Models[i];
+                    return ConnectionFactory.Ibm3270Displays[i];
                 }
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// The display a connection gets when a family is picked in the terminal box: the current
+        /// display when it is of that family already, else the family's display with the same model
+        /// number (a 3278-4 becomes a 3279-4), else the family's first.
+        /// </summary>
+        /// <param name="family">
+        /// The family picked, one of ConnectionFactory.Ibm3270DisplayFamilies.
+        /// </param>
+        /// <param name="current">
+        /// The display the connection has now, or anything else.
+        /// </param>
+        /// <returns>
+        /// One of ConnectionFactory.Ibm3270Displays.
+        /// </returns>
+        public static string DisplayForFamily(string family, string? current)
+        {
+            string? wanted = ConnectionFactory.Ibm3270FamilyOf(family);
+            if (wanted == null)
+            {
+                throw new ArgumentException("'" + family + "' is not a 3270 display family", nameof(family));
+            }
+
+            if (current != null && ConnectionFactory.Ibm3270FamilyOf(current) == wanted && current.Length > wanted.Length)
+            {
+                return ConnectionFactory.EmulatorTypeFor(ConnectionFactory.ProtocolType.TN3270, current);
+            }
+
+            if (current != null && ConnectionFactory.Ibm3270FamilyOf(current) != null && current.Length > 2 && current[current.Length - 2] == '-')
+            {
+                string sameModel = wanted + current.Substring(current.Length - 2);
+                for (int i = 0; i < ConnectionFactory.Ibm3270Displays.Length; i++)
+                {
+                    if (string.Equals(ConnectionFactory.Ibm3270Displays[i], sameModel, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return ConnectionFactory.Ibm3270Displays[i];
+                    }
+                }
+            }
+
+            return ConnectionFactory.EmulatorTypeFor(ConnectionFactory.ProtocolType.TN3270, wanted);
+        }
+
+        // Whether display i of ConnectionFactory.Ibm3270Displays is of a family.
+        private static bool InFamily(int i, string family)
+        {
+            return ConnectionFactory.Ibm3270FamilyOf(ConnectionFactory.Ibm3270Displays[i]) == family;
         }
 
         /// <summary>
@@ -309,8 +386,9 @@ namespace RetroTerm.Core.Configuration
 
         private static string ModelLabel(int index)
         {
-            string model = ConnectionFactory.Ibm3278Models[index].Substring(Ibm3278.Length + 1);
-            return ConnectionFactory.Ibm3278ModelSizes[index] + " (model " + model + ")";
+            string display = ConnectionFactory.Ibm3270Displays[index];
+            string model = display.Substring(display.Length - 1);
+            return ConnectionFactory.Ibm3270DisplaySizes[index] + " (model " + model + ")";
         }
 
         /// <summary>

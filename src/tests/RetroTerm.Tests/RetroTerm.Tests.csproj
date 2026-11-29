@@ -62,6 +62,10 @@
     <!-- TN3270 sessions recorded from TK5 for the offline s3270 oracle (Oracle\HostStreamOracleTests).
          Our own recordings, not fetched corpora; no password in them (HostRecording.AssertHolds). -->
     <Content Include="Oracle\Recordings\*.txt" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Bytes a Hercules 1403 sockdev printer sent for one JES2 job, recorded from the TK5 test
+         container on 29 November 2026 (docs\spec\IBM3270\LINE-PRINTER.md section 8). Our own
+         recording, plain printed text. -->
+    <Content Include="Ibm3270\Recordings\*.bin" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

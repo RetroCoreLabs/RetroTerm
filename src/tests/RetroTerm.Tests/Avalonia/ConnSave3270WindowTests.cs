@@ -42,7 +42,7 @@ public class ConnSave3270WindowTests
 
     // Every field of the profile that differs from its snapshot, as "name: now vs snapshot", so a
     // failing IsDirty says WHICH field the window changed rather than only that one did.
-    private static string ChangedFields(RetroTerm.Desktop.ViewModels.ConnectionProfileViewModel profile)
+    internal static string ChangedFields(RetroTerm.Desktop.ViewModels.ConnectionProfileViewModel profile)
     {
         var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
         var fields = typeof(RetroTerm.Desktop.ViewModels.ConnectionProfileViewModel).GetFields(flags);

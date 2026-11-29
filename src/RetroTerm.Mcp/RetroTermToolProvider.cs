@@ -104,7 +104,7 @@ public sealed class RetroTermToolProvider
             // The allowed words are declared on the argument (BUGS.md B20), so a misspelled
             // protocol is refused by name instead of quietly opening a telnet connection.
             new CommandParameter("protocol", CommandParameterType.String, false, null,
-                "telnet (default), ssh, tn3270, serial or opcomsimulator (the built-in OPCOM simulator, no host)",
+                "telnet (default), ssh, tn3270, serial, opcomsimulator (the built-in OPCOM simulator, no host) or lineprinter (a Hercules 1403/3211 printer socket, receive only; the tab is a line printer)",
                 allowedValues: ConnectionFactory.OpenableProtocolNames),
             Text("host", false, "Host name or IP address (telnet/ssh; serial uses port_name)"),
             Number("port", "TCP port (RetroCore terminal ports are plain telnet)"),

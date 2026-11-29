@@ -24,6 +24,29 @@ equalled another protocol's default, so an SSH connection on 3270 opened as 22).
 port that is not plugged in now is kept in the port list instead of being blanked. Tests:
 `ConnSave3270WindowTests` (every protocol, an old file, and IsDirty after each CONNSAVE round trip).
 
+## B29 - MCP terminal_send after IBM.CLEAR on a 3270 tab did not return; cause not found
+
+Reported 29 November 2026 by a session driving Ronny's TK5 over the retroterm MCP tools (build
+1.10.26.11 from 697ccdf with uncommitted changes), at about 11:32: `terminal_sendkey IBM.CLEAR`,
+then `terminal_send "LISTC LVL(HERC02)\r"`, which did not return within 120 seconds; the MCP server
+connection then closed. Whether RetroTerm crashed is not known.
+
+Checked, 29 November 2026:
+
+- RetroTerm writes no log file for that time: `%LOCALAPPDATA%\RetroTerm\Logs` (where
+  `Logger.cs` writes) does not exist on this PC, and `%USERPROFILE%\.retroterm` holds only the TK5
+  test settings file. The Windows Application event log has no RetroTerm entry between 11:00 and
+  12:30, so there is no .NET crash report for it. No RetroTerm process is running now.
+- Not reproduced headless. `src\tests\RetroTerm.Tests\Ibm3270\Ibm3270SendAfterClearTests.cs` runs
+  CLEAR and then the SEND on a 3270 session over an in-memory connection, with the host silent and
+  with TSO's blank-screen answer, and the same steps through the `CommandRegistry` the MCP tools
+  call (WAITFOR READY, SENDKEY IBM.CLEAR, SEND); every step returns within milliseconds.
+- Found on the way, and fixed: the `terminal_waitfor` before it timed out because the
+  tail of a 3270 tab was always line 25 (fixed the same day, `Ibm3270WaitForTailTests`).
+
+Not yet checked: the desktop app's own path (the Avalonia window, the MCP HTTP server and its
+transport), which the headless tests do not run. Needs the same steps on the published RetroTerm
+against the TK5 test container (never Ronny's TK5), with the MCP traffic log open.
 ## B3 - Rectangle functions: what the manual leaves open
 
 `src\RetroTerm.Core\Terminal\Emulators\TDV\TDVEmulatorBase.cs`, `TryReadRectangle` and

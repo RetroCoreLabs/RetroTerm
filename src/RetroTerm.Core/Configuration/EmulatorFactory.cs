@@ -109,14 +109,19 @@ public static class EmulatorFactory
             // 32 x 80, 43 x 80, 27 x 132) unless the connection has a larger screen of its own
             // (Ibm3270ScreenSize, which then announces IBM-DYNAMIC), and it needs a TN3270 connection, which hands over whole
             // records.
-            "IBM-3278-2" => Create3278(2, configuration.Ibm3270ScreenSize),
-            "IBM-3278-3" => Create3278(3, configuration.Ibm3270ScreenSize),
-            "IBM-3278-4" => Create3278(4, configuration.Ibm3270ScreenSize),
-            "IBM-3278-5" => Create3278(5, configuration.Ibm3270ScreenSize),
+            // The other 3270 displays of Hercules' table (ConnectionFactory.Ibm3270Displays): the
+            // 3279 models 2 to 5, the 3277-2, the 3179-2 and the 3180-2, the same class by name.
+            "IBM-3278-2" or "IBM-3278-3" or "IBM-3278-4" or "IBM-3278-5"
+                or "IBM-3279-2" or "IBM-3279-3" or "IBM-3279-4" or "IBM-3279-5"
+                or "IBM-3277-2" or "IBM-3179-2" or "IBM-3180-2" => Create3270Display(configuration.EmulatorType.ToUpperInvariant(), configuration.Ibm3270ScreenSize),
 
             // The IBM 3287 printer: a TN3270 connection that answers IBM-3287-1 and prints what the
             // host writes; its tab shows the printer's state, not a host screen.
             "IBM-3287-1" => CreateByTypeName("RetroTerm.Ibm3270.Ibm3287PrinterEmulator, RetroTerm.Ibm3270"),
+
+            // A Hercules 1403/3211 line printer on a socket (ConnectionFactory.LinePrinterTerminal):
+            // a line printer connection's tab, showing the printer's state and the jobs printed.
+            "IBM-1403" => CreateByTypeName("RetroTerm.Ibm3270.LinePrinterEmulator, RetroTerm.Ibm3270"),
             _ => throw new NotSupportedException($"Emulator type '{configuration.EmulatorType}' is not supported")
         };
     }
@@ -333,10 +338,10 @@ public static class EmulatorFactory
         // A 3278 model has no profile here (its class is in RetroTerm.Ibm3270); its screen comes
         // from the model table. Until 23 November 2026 every model answered 80 x 24, so a saved
         // model 5 connection stored a size it never had.
-        for (int i = 0; i < RetroTerm.Core.Protocols.ConnectionFactory.Ibm3278Models.Length; i++)
+        for (int i = 0; i < RetroTerm.Core.Protocols.ConnectionFactory.Ibm3270Displays.Length; i++)
         {
-            if (string.Equals(emulatorType, RetroTerm.Core.Protocols.ConnectionFactory.Ibm3278Models[i], StringComparison.OrdinalIgnoreCase)
-                && TerminalSizeChoices.TryParse(RetroTerm.Core.Protocols.ConnectionFactory.Ibm3278ModelSizes[i], out int columns, out int rows))
+            if (string.Equals(emulatorType, RetroTerm.Core.Protocols.ConnectionFactory.Ibm3270Displays[i], StringComparison.OrdinalIgnoreCase)
+                && TerminalSizeChoices.TryParse(RetroTerm.Core.Protocols.ConnectionFactory.Ibm3270DisplaySizes[i], out int columns, out int rows))
             {
                 return (columns, rows);
             }
@@ -392,7 +397,7 @@ public static class EmulatorFactory
 
     /// <summary>
     /// A terminal name in any case written the one way the program spells it: the entry in
-    /// <see cref="AvailableEmulators"/>, or a 3270 name from ConnectionFactory (Ibm3278Models,
+    /// <see cref="AvailableEmulators"/>, or a 3270 name from ConnectionFactory (Ibm3270Displays,
     /// Ibm3287). CONNSAVE stores this and the Manage Connections window reads it, so "vt220" typed
     /// to a command is the "VT220" the window's terminal box selects (BUGS.md B25).
     /// </summary>
@@ -411,7 +416,7 @@ public static class EmulatorFactory
             if (string.Equals(AvailableEmulators[i], emulatorType, StringComparison.OrdinalIgnoreCase))
                 return AvailableEmulators[i];
         }
-        var models = RetroTerm.Core.Protocols.ConnectionFactory.Ibm3278Models;
+        var models = RetroTerm.Core.Protocols.ConnectionFactory.Ibm3270Displays;
         for (int i = 0; i < models.Length; i++)
         {
             if (string.Equals(models[i], emulatorType, StringComparison.OrdinalIgnoreCase))
@@ -419,6 +424,8 @@ public static class EmulatorFactory
         }
         if (string.Equals(RetroTerm.Core.Protocols.ConnectionFactory.Ibm3287, emulatorType, StringComparison.OrdinalIgnoreCase))
             return RetroTerm.Core.Protocols.ConnectionFactory.Ibm3287;
+        if (string.Equals(RetroTerm.Core.Protocols.ConnectionFactory.LinePrinterTerminal, emulatorType, StringComparison.OrdinalIgnoreCase))
+            return RetroTerm.Core.Protocols.ConnectionFactory.LinePrinterTerminal;
         return emulatorType;
     }
 
@@ -440,34 +447,28 @@ public static class EmulatorFactory
             ?? throw new InvalidOperationException($"'{assemblyQualifiedName}' is not a TerminalEmulatorBase.");
     }
 
-    // A 3278 of a model: the model's own screen, or a larger one, held to the emulator's own
-    // limits (ConnectionFactory.CheckIbm3270ScreenSize) and refused by name before the
-    // constructor is reached, so the reason is not buried in a TargetInvocationException.
-    private static TerminalEmulatorBase Create3278(int model, string? screenSize)
+    // A 3270 display by name (ConnectionFactory.Ibm3270Displays): its own screen, or a larger one,
+    // held to the emulator's own limits (ConnectionFactory.CheckIbm3270ScreenSize) and refused by
+    // name before the constructor is reached, so the reason is not buried in a
+    // TargetInvocationException.
+    private static TerminalEmulatorBase Create3270Display(string display, string? screenSize)
     {
         const string name = "RetroTerm.Ibm3270.Ibm3270Emulator, RetroTerm.Ibm3270";
+        var type = Type.GetType(name)
+            ?? throw new InvalidOperationException($"Emulator type '{name}' not found. Is its assembly shipped with the app?");
         if (string.IsNullOrWhiteSpace(screenSize))
         {
-            return CreateByTypeName(name, model);
+            return Activator.CreateInstance(type, display) as TerminalEmulatorBase
+                ?? throw new InvalidOperationException($"'{name}' is not a TerminalEmulatorBase.");
         }
 
-        string? problem = RetroTerm.Core.Protocols.ConnectionFactory.CheckIbm3270ScreenSize(model, screenSize, out int columns, out int rows);
+        string? problem = RetroTerm.Core.Protocols.ConnectionFactory.CheckIbm3270ScreenSize(display, screenSize, out int columns, out int rows);
         if (problem != null)
         {
             throw new ArgumentException("screen size " + screenSize + ": " + problem, nameof(screenSize));
         }
 
-        var type = Type.GetType(name)
-            ?? throw new InvalidOperationException($"Emulator type '{name}' not found. Is its assembly shipped with the app?");
-        return Activator.CreateInstance(type, model, columns, rows) as TerminalEmulatorBase
+        return Activator.CreateInstance(type, display, columns, rows) as TerminalEmulatorBase
             ?? throw new InvalidOperationException($"'{name}' is not a TerminalEmulatorBase.");
-    }
-
-    private static TerminalEmulatorBase CreateByTypeName(string assemblyQualifiedName, int model)
-    {
-        var type = Type.GetType(assemblyQualifiedName)
-            ?? throw new InvalidOperationException($"Emulator type '{assemblyQualifiedName}' not found. Is its assembly shipped with the app?");
-        return Activator.CreateInstance(type, model) as TerminalEmulatorBase
-            ?? throw new InvalidOperationException($"'{assemblyQualifiedName}' is not a TerminalEmulatorBase.");
     }
 }

@@ -281,7 +281,7 @@ public sealed class Ibm3270TabAndPrinterChoiceTests : IDisposable
     [InlineData("ssh", "VT100", "reader_port", "3505", "'reader_port' only applies with protocol=telnet or tn3270")]
     [InlineData("tn3270", "IBM-3278-2", "reader_port", "65536", "'reader_port' must be 1 to 65535, or 0 for no card reader, got 65536")]
     [InlineData("tn3270", "IBM-3278-2", "reader_port", "-1", "'reader_port' must be 1 to 65535, or 0 for no card reader, got -1")]
-    [InlineData("telnet", "VT100", "printer_output", "PDF", "'printer_output' only applies with protocol=tn3270")]
+    [InlineData("telnet", "VT100", "printer_output", "PDF", "'printer_output' only applies with protocol=tn3270 or protocol=lineprinter")]
     [InlineData("tn3270", "IBM-3278-2", "printer_tractor", "true", "'printer_tractor' is for the IBM-3287-1 printer, and this connection's terminal is IBM-3278-2 - give emulator=IBM-3287-1")]
     [InlineData("tn3270", "IBM-3287-1", "printer_quiet_seconds", "-1", "'printer_quiet_seconds' must be 0 (never) or more seconds, got -1")]
     [InlineData("tn3270", "IBM-3287-1", "printer_lines_per_page", "-5", "'printer_lines_per_page' must be 1 or more lines, or 0 for a new sheet only on a form feed, got -5")]
