@@ -1035,6 +1035,19 @@ public partial class TerminalCanvas : Control
         // like the setting did nothing. What is off the edge is reachable - see PanToShowCursor.
         _scale = fitScale * (_zoomPercent / 100.0);
 
+        // A DOT FONT IS SCALED BY WHOLE SCREEN PIXELS (Ronny, 29 November 2026). The IBM 3191 font
+        // draws each ROM dot as a rectangle; at a fractional scale such as 2.4 some dots came out
+        // 2 screen pixels wide and others 3, so the letters looked unevenly scaled in the app while
+        // the test pictures (scale 1, enlarged by whole pixels) looked perfect. The scale is
+        // rounded DOWN to a whole number of device pixels per dot (never below one), and the
+        // picture is placed on a whole device pixel; the rest of the window is border.
+        double deviceScaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1.0;
+        bool wholePixels = _renderer.FontRenderer is SystemFontRenderer dots && dots.DrawsIbm3191;
+        if (wholePixels)
+        {
+            _scale = Math.Max(1.0, Math.Floor((_scale * deviceScaling) + 1e-9)) / deviceScaling;
+        }
+
         // CENTRE ONLY WHAT FITS. An axis with room to spare is centred, which is the letterboxing
         // that has always been here. An axis that does NOT fit is panned instead, so the part you
         // are working in stays on screen and the rest is clipped off the far edge.
@@ -1053,6 +1066,11 @@ public partial class TerminalCanvas : Control
 
         _offsetX = scaledWidth <= bounds.Width ? (bounds.Width - scaledWidth) / 2.0 : _panX;
         _offsetY = scaledHeight <= bounds.Height ? (bounds.Height - scaledHeight) / 2.0 : _panY;
+        if (wholePixels)
+        {
+            _offsetX = Math.Round(_offsetX * deviceScaling) / deviceScaling;
+            _offsetY = Math.Round(_offsetY * deviceScaling) / deviceScaling;
+        }
 
         // Fill letterbox areas with background
         context.FillRectangle(LetterboxBrush, new Rect(0, 0, bounds.Width, bounds.Height));

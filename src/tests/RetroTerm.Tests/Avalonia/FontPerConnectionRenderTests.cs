@@ -259,6 +259,36 @@ namespace RetroTerm.Tests.Avalonia
             }
         }
 
+        [AvaloniaFact]
+        public void TheIbm3191FontIsScaledByWholePixelsAndTrueTypeFillsTheWindow()
+        {
+            // Ronny, 29 November 2026: in the app the IBM dots looked unevenly scaled, because a
+            // window 1700 by 1000 fitted the 720 by 400 screen at 2.36, making some dots 2 pixels
+            // wide and others 3. The dot font now takes the largest whole number that fits (2);
+            // TrueType still fills the window.
+            Assert.Equal(2.0, ScaleIn(TerminalFontChoices.Ibm3191, 1700, 1000));
+            double trueType = ScaleIn(TerminalFontChoices.TrueType, 1700, 1000);
+            Assert.NotEqual(Math.Floor(trueType), trueType);
+
+            // A window smaller than the screen still draws it, one pixel per dot.
+            Assert.Equal(1.0, ScaleIn(TerminalFontChoices.Ibm3191, 500, 300));
+        }
+
+        private static double ScaleIn(string font, double width, double height)
+        {
+            var emulator = new Ibm3270Emulator(2);
+            emulator.FontName = font;
+            var canvas = new TerminalCanvas();
+            canvas.SetEmulator(emulator);
+            var size = new global::Avalonia.Size(width, height);
+            canvas.Measure(size);
+            canvas.Arrange(new global::Avalonia.Rect(size));
+            using var target = new global::Avalonia.Media.Imaging.RenderTargetBitmap(new global::Avalonia.PixelSize((int)width, (int)height), new global::Avalonia.Vector(96, 96));
+            target.Render(canvas);
+            var field = typeof(TerminalCanvas).GetField("_scale", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+            return (double)field.GetValue(canvas)!;
+        }
+
         // EBCDIC text at a buffer address: SBA, then each character in code page 037.
         private static void AddText(System.Collections.Generic.List<byte> data, int address, string text)
         {
