@@ -145,8 +145,13 @@ Checked in the source, read only: `src/RetroTerm.Core.Protocols/ConnectionFactor
 - **Work: Small to Medium (ESTIMATE)** - a terminal type name, refusing extended attributes,
   and drawing three lamps in place of the OIA (a new picture, not new data handling). The
   12x40 model 1 cannot be had from Hercules.
-- **Done 29 November 2026:** `IBM-3277-2` is offered. The three lights are drawn on the bottom
-  row (lit = reverse video, off = dim), not beside the screen; lower-case letters show as
+- **Done 29 November 2026:** `IBM-3277-2` is offered. The three indicators are drawn as IBM
+  shows them in SY27-2314-5 (3277 Troubleshooting Guide, July 1975) section 6.2.1 and Diagram
+  6-1: small boxes ("blips") on the tube at its right edge, top to bottom SYSTEM AVAILABLE,
+  INSERT MODE and INPUT INHIBITED, level with character rows 10, 12 and 14 of a Model 2, each
+  labelled on the bezel beside it; a lamp that is off is not drawn. Line 25 is empty on a 3277;
+  its row holds the lit lamps' names, drawn as nothing, so READSCREEN and STATUSLINE read the
+  state. Lower-case letters show as
   capitals (GA23-0061-2 p. 2-18); when each light is on follows appendix C (p. C-5 Insert Mode,
   p. C-7 an attention key lights Input Inhibited and puts out System Available). Still open
   (PLAN.md): the 3277's own way of showing the NL, EM, FF, DUP and FM codes, and accented

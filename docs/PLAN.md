@@ -8,6 +8,30 @@ else needs Ronny or a machine. The open code defects are in `BUGS.md` at the rep
 all about the TDV rectangle, Origin Mode and SGR details the manuals leave open; B1 and B2 from the
 September audit were fixed on 8 October 2026).
 
+## Font per connection (Ronny, 29 November 2026; being built)
+
+- [ ] A "Font" setting on every connection, saved with it, offered in Manage Connections and Quick
+  Connect, taken by the connect commands (scripts and MCP) through one rule in Core
+  (`TerminalFontChoices`: the names a terminal type offers, its default, and refusing a name it does
+  not offer, by name). Changing it on an open tab swaps the tab's font renderer at once.
+  - Names: "TrueType" (the system-font renderer, as a 3270 tab drew before commit 0889669: the
+    font with RetroTerm's own line-25 drawings switched off in favour of IBM's line-25 dots, see
+    below), "IBM 3191" (the ROM dots, `Ibm3191Glyphs`), "TDV 2200 ROM" and "TDV 2215 ROM" (the
+    bitmap fonts the TDV tabs use today, `FontTDV2200`, `FontTDV2215`). Room for more: a new name is
+    one row in `TerminalFontChoices` and one arm in `CreateFontRenderer`.
+  - What each terminal type offers today: 3270 displays: TrueType, IBM 3191. TDV2200: TDV 2200 ROM,
+    TrueType. TDV2215: TDV 2215 ROM, TrueType. Every other type: TrueType only (no other font exists
+    in the code for them).
+  - Default for a new connection, and for a saved one with no font: TrueType - except the TDV2200
+    and TDV2215, which keep their ROM fonts, because switching them would change every existing TDV
+    connection's look without anyone asking. Ronny to confirm this exception.
+  - Line 25 of a 3270 is IBM's dots in both fonts (Ronny).
+  - Host-loaded shapes are the emulator's, not the renderer's: VT soft fonts (DECDLD,
+    `emulator.SoftFont`) and 3270 programmed symbols (`emulator.DotSymbols`) are handed to every new
+    renderer by reference, so a font switch neither loses nor changes them. A test loads symbols,
+    switches the font both ways and checks the cells still draw the loaded dots.
+  - Comparison page with a PNG of each terminal type in each of its fonts, in the session scratchpad.
+
 **What this program is, in one line:** a Windows desktop terminal emulator (C#, Avalonia) that
 speaks VT100/VT220/xterm, the DEC VT240/VT340 graphics terminals with Sixel and ReGIS, Tektronix
 4010/4014 vectors, and the Norwegian Tandberg TDV1200/2115/2200/2215 used with Norsk Data ND-100
@@ -198,7 +222,6 @@ From now on every picture question goes to him WITH IBM's own figure beside ours
   - [ ] The acknowledgment rule for TN3270 is RetroIO's own reading (every non-read host record acknowledges; no SNA Change Direction to read): check it against a real host or a 3174 trace
 - [ ] RetroTerm, 3270 skip suppression (Load PS SKIP, p. 5-21; `Display3270.RowSuppressesSkip(row)`): NOT drawn. RetroTerm's cell has no separate skip: the programmed symbol slot (9 x 16) is scaled to the whole cell, so symbols on two rows already touch, and the manual gives no size for the skip of this display. Drawing rows "closer" would need a skip height nobody has given; needs a source for it (or Ronny's call) before it is built
 - [ ] RetroTerm, 3270 programmed symbols (the cell size is the model's since 29 November 2026: 9 x 16 on models 2 and 3, 9 x 12 on model 4, GA33-3056-0 p. 6-1; `Ibm3270Emulator.SymbolMatrixHeight`): the model 5 matrix is in no held manual and stays 9 x 16; `DotDistanceX`/`DotDistanceY` are still x3270's canned 3279-2 numbers (no held manual gives points per millimetre); and the plane form of a set: GA33-3056-0 p. 6-1 gives a 3279 with PS-2 and PS-4 two single-plane sets, then one single-plane and three triple-plane sets, and a 3278 only single-plane sets, while RetroIO reports all six as triple-plane whenever `Display3270.Color` is on (RetroIO's `ProgrammedSymbolStore` has no per-set plane form; a RetroIO change, owned by the retroio session)
-- [ ] RetroTerm, 3277 lights (offered since 29 November 2026): they are drawn on the bottom row of the screen, not beside the tube as on the real 3277 (GA23-0061-2 p. 2-18) - Ronny to judge whether that placement is right
 - [ ] RetroTerm, 3277: show the NL, EM and FF codes as 5, 9 and < and the DUP and FM codes as the 3277's special symbols (GA23-0061-2 p. 2-18); today they are drawn as on a 3278
 - [ ] RetroTerm, 3277: accented lower-case letters (code page letters outside a-z) are still drawn in lower case; only a-z are shown as capitals
 - [ ] RetroTerm, 3179-2 and 3180-2: colour (on) and character matrix (9 x 16) are not from any held manual - find a source
@@ -247,7 +270,7 @@ From now on every picture question goes to him WITH IBM's own figure beside ours
 **Settled without asking, because the rule is to do what the hardware did** (KEYBOARD.md section 9): a typing error locks the keyboard (IBM), keys pressed while locked are refused (IBM), Backspace erases left (wc3270; overruled by Ronny on 23 November 2026, the one place RetroTerm follows wc3270 rather than IBM), insert room is "one less than the blanks left in the field" (IBM), numeric-only checking follows the 3274 manual figure 6-2.
 
 - [ ] 3270 font from the IBM 3191 ROM (done 29 November 2026, `docs\spec\IBM3270\ROM-3191.md`), what is left: the 9th column is drawn as a copy of stored dot 8 on the LEFT, read from the boxes, not from a document; confirm against a photograph of a real 3191 screen
-- [ ] 3191 ROM: the 11 code page 037 characters the ROM lacks (® © ¼ ¾ × ¹ ² ³ ÷ and the two blanks) are drawn from the system font; and the ROM's unidentified glyphs X'4B', X'9E', X'9F' (perhaps Field Mark and DUP) are not used
+- [ ] 3191 ROM: the 11 code page 037 characters the ROM lacks (® © ¼ ¾ × ¹ ² ³ ÷ and the two blanks) are drawn from the system font; and the ROM's Field Mark and DUP glyphs (X'9E', X'9F', named 29 November 2026 from x3270's table, ROM-3191.md) are not drawn for those two control characters
 - [ ] 3191 ROM: a 3278 model 4 has a 9 x 12 cell, the ROM's glyphs are 16 rows; every model is drawn 9 x 16 today. Find what a 3191 does for model 4
 - [ ] 3191 ROM: character set 1 (base) and set 2 (Katakana) are not used; only set 3 (international). Decide whether a code page should pick the set
 

@@ -139,11 +139,39 @@ namespace RetroTerm.Tests.Ibm3270
             await session.FlushAsync();
             Assert.Equal("INPUT INHIBITED", await session.RunOnSessionThreadAsync(() => emulator.DrawnStatusLine));
 
-            // The status row shows all three names, so a lamp that is off can still be seen.
+            // READSCREEN reads the lit lamps from the status row (drawn beside the screen, but the
+            // row's text is what a script reads), and the renderer reads the same frame.
             string lights = await session.RunOnSessionThreadAsync(() => Core.Terminal.Buffer.ScreenReader.GetRowText(emulator.GetBuffer(), emulator.StatusRow));
-            Assert.Contains("SYSTEM AVAILABLE", lights, StringComparison.Ordinal);
-            Assert.Contains("INPUT INHIBITED", lights, StringComparison.Ordinal);
-            Assert.Contains("INSERT MODE", lights, StringComparison.Ordinal);
+            Assert.StartsWith("INPUT INHIBITED", lights, StringComparison.Ordinal);
+            Assert.DoesNotContain("SYSTEM AVAILABLE", lights, StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public async Task A3277HasItsLampsBesideTheScreenAtIbmsRows()
+        {
+            // SY27-2314-5 section 6.2.1 and Diagram 6-1: top to bottom SYSTEM AVAILABLE (character
+            // row 10 on a Model 2), INSERT MODE (row 12), INPUT INHIBITED (row 14).
+            var (session, _, emulator) = await Open3277();
+            Assert.Equal(3, emulator.LampCount);
+            Assert.Equal(new[] { "SYSTEM AVAILABLE", "INSERT MODE", "INPUT INHIBITED" },
+                new[] { emulator.GetLampLabel(0), emulator.GetLampLabel(1), emulator.GetLampLabel(2) });
+            Assert.Equal(new[] { 9, 11, 13 }, new[] { emulator.GetLampRow(0), emulator.GetLampRow(1), emulator.GetLampRow(2) });
+
+            // Lit or not comes from the published frame, which the renderer draws.
+            Assert.Equal(NamedKeyResult.Pressed, emulator.PressNamedKey("INSERT", out _));
+            await session.FlushAsync();
+            var frame = await session.RunOnSessionThreadAsync(() =>
+            {
+                emulator.PublishFrame();
+                return emulator.LatestFrame!;
+            });
+            Assert.True(emulator.IsLampLit(frame, 0));
+            Assert.True(emulator.IsLampLit(frame, 1));
+            Assert.False(emulator.IsLampLit(frame, 2));
+
+            // No line 25 on a 3277, so no rule above it; a 3278 has no lamps.
+            Assert.Equal(-1, emulator.RuleAboveRow);
+            Assert.Equal(0, new Ibm3270Emulator("IBM-3278-2").LampCount);
         }
 
         [Fact]

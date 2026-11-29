@@ -24,8 +24,8 @@ namespace RetroTerm.Tests.Fonts
     /// </summary>
     public class Ibm3191GlyphsTests
     {
-        // What the extraction printed on 29 November 2026 (ROM-3191.md, "Extraction").
-        private const string ExtractedSha256 = "cd4fed78090bc41254c3df20dee73db467632e1d42d5ab3ef30783f2681d93ef";
+        // What the extraction printed on 29 November 2026 (ROM-3191.md, "Extraction"), re-run the same day when X'4B' became the dotless i and the status pictures were named from the manuals.
+        private const string ExtractedSha256 = "84da2340eee1cdcb26f578db08d29dc6ccfa806dc981d56b80fa28994b75c064";
 
         [Fact]
         public void TheTableIsTheOneTheExtractionProduced()

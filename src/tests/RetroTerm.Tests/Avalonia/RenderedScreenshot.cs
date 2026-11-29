@@ -228,7 +228,12 @@ public sealed class RenderedScreenshot : IDisposable
         cellHeight *= sizeMultiplier;
 
         var buffer = emulator.GetBuffer();
-        int pixelWidth = (int)Math.Round(cellWidth * buffer.Width);
+        // A terminal with indicator lamps (the 3277) is drawn with a panel beside its screen, and the
+        // canvas fits the WHOLE natural size, panel included, so the picture is that much wider.
+        int lampColumns = emulator is RetroTerm.Core.Terminal.Emulators.IIndicatorLampTerminal lamps && lamps.LampCount > 0
+            ? TerminalRenderer.LampPanelWidthInCells
+            : 0;
+        int pixelWidth = (int)Math.Round(cellWidth * (buffer.Width + lampColumns));
         int pixelHeight = (int)Math.Round(cellHeight * buffer.Height);
         // Arrange at exactly sizeMultiplier times the natural size. TerminalCanvas.Render derives
         // its scale from Bounds vs natural size, so a multiplier of 1 pins scale to 1.0 and offset

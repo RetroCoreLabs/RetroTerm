@@ -393,6 +393,7 @@ public class TerminalRenderer
             if (TryRenderFromCache(context, availableSize, scrollOffset, scale))
             {
                 DrawRowRule(context, scrollOffset, scale);
+                DrawIndicatorLamps(context, scale);
                 return;
             }
 
@@ -402,6 +403,7 @@ public class TerminalRenderer
             }
 
             DrawRowRule(context, scrollOffset, scale);
+            DrawIndicatorLamps(context, scale);
             return;
         }
 
@@ -421,6 +423,7 @@ public class TerminalRenderer
 
             DrawRowAboveTop(context, scale);
             DrawRowRule(context, scrollOffset, scale);
+            DrawIndicatorLamps(context, scale);
         }
     }
 
@@ -470,6 +473,119 @@ public class TerminalRenderer
             context.DrawLine(pen, new Point(0, y), new Point(frame.Width * _charWidth, y));
         }
     }
+    /// <summary>
+    /// How many cells wide the lamp panel beside the screen is.
+    /// </summary>
+    /// <returns>
+    /// The width in cells, or 0 for a terminal with no indicator lamps.
+    /// </returns>
+    /// <remarks>
+    /// One cell of tube beside the last column, where the blips are (they are "at the right edge
+    /// of the CRT", SY27-2314-5 section 6.2.1), then the bezel with the labels. The panel's width
+    /// is RetroTerm's choice; no manual gives it.
+    /// </remarks>
+    private int LampPanelColumns()
+    {
+        return _emulator is IIndicatorLampTerminal lamps && lamps.LampCount > 0 ? LampPanelWidthInCells : 0;
+    }
+
+    /// <summary>
+    /// The lamp panel's width in cells: one cell of tube for the blips, then the bezel.
+    /// </summary>
+    public const int LampPanelWidthInCells = 8;
+
+    /// <summary>
+    /// Draws a terminal's indicator lamps beside its screen (IIndicatorLampTerminal: the 3277's
+    /// SYSTEM AVAILABLE, INSERT MODE and INPUT INHIBITED).
+    /// </summary>
+    /// <param name="context">
+    /// Where to draw.
+    /// </param>
+    /// <param name="scale">
+    /// The magnification the rest of the screen is drawn at.
+    /// </param>
+    /// <remarks>
+    /// <para>
+    /// SY27-2314-5 section 6.2.1 and Diagram 6-1: each indicator is a small box (a "blip") drawn on
+    /// the tube at its right edge, level with a character row, and its name is printed on the bezel
+    /// beside it. A lamp that is off is simply not drawn, as on the tube; the labels are always
+    /// there, as on the bezel.
+    /// </para>
+    /// <para>
+    /// Drawn after the screen and outside the row cache, like the rule. Whether a lamp is lit comes
+    /// from the published frame only (IIndicatorLampTerminal.IsLampLit), never from the emulator's
+    /// live state, which belongs to the session thread.
+    /// </para>
+    /// </remarks>
+    private void DrawIndicatorLamps(DrawingContext context, double scale)
+    {
+        if (_emulator is not IIndicatorLampTerminal lamps || lamps.LampCount == 0)
+        {
+            return;
+        }
+
+        ScreenFrame? frame = _emulator.LatestFrame;
+        if (frame == null)
+        {
+            return;
+        }
+
+        using (context.PushTransform(Matrix.CreateScale(scale, scale)))
+        {
+            double tubeRight = frame.Width * _charWidth;
+
+            // The strip of tube beside the last column, in the screen's own background, so the blips sit
+            // on the same glass as the text.
+            context.FillRectangle(GetCellBackground(frame[0, frame.Width - 1]), new Rect(tubeRight, 0, _charWidth, frame.Height * _charHeight));
+
+            // The bezel: a plain grey band from one cell past the screen to the panel's edge.
+            double bezelLeft = tubeRight + _charWidth;
+            double bezelWidth = (LampPanelWidthInCells - 1) * _charWidth;
+            context.FillRectangle(LampBezelBrush, new Rect(bezelLeft, 0, bezelWidth, frame.Height * _charHeight));
+
+            double labelSize = Math.Max(7.0, _charHeight * 0.45);
+            var typeface = new Typeface(SystemFontRenderer.DefaultFontFamily);
+            for (int i = 0; i < lamps.LampCount; i++)
+            {
+                int row = lamps.GetLampRow(i);
+                if (row < 0 || row >= frame.Height)
+                {
+                    continue;
+                }
+
+                double top = row * _charHeight;
+
+                // The blip: a small solid box on the tube, in the screen's own text colour.
+                if (lamps.IsLampLit(frame, i))
+                {
+                    double w = _charWidth * 0.6;
+                    double h = _charHeight * 0.45;
+                    context.FillRectangle(
+                        GetCellForeground(frame[row, frame.Width - 1]),
+                        new Rect(tubeRight + ((_charWidth - w) / 2), top + ((_charHeight - h) / 2), w, h));
+                }
+
+                // The label on the bezel, in two lines as printed ("SYSTEM" over "AVAILABLE").
+                string label = lamps.GetLampLabel(i);
+                int space = label.IndexOf(' ');
+                string first = space < 0 ? label : label.Substring(0, space);
+                string second = space < 0 ? string.Empty : label.Substring(space + 1);
+                var line1 = new FormattedText(first, System.Globalization.CultureInfo.InvariantCulture,
+                    FlowDirection.LeftToRight, typeface, labelSize, LampLabelBrush);
+                var line2 = new FormattedText(second, System.Globalization.CultureInfo.InvariantCulture,
+                    FlowDirection.LeftToRight, typeface, labelSize, LampLabelBrush);
+                double textTop = top + (_charHeight / 2) - line1.Height;
+                context.DrawText(line1, new Point(bezelLeft + (_charWidth * 0.4), textTop));
+                context.DrawText(line2, new Point(bezelLeft + (_charWidth * 0.4), textTop + line1.Height));
+            }
+        }
+    }
+
+    // The 3277's bezel and the white print on it. Hardware colours, not theme colours: the bezel
+    // is part of the machine, like the LEDs and key legends that are never themed.
+    private static readonly IBrush LampBezelBrush = new ImmutableSolidColorBrush(Color.FromRgb(0x3A, 0x3A, 0x3A));
+    private static readonly IBrush LampLabelBrush = new ImmutableSolidColorBrush(Color.FromRgb(0xD8, 0xD8, 0xD8));
+
     /// <summary>
     /// Draws the line that has just scrolled off, in the gap a sliding screen leaves at the top.
     /// </summary>
@@ -1720,7 +1836,7 @@ public class TerminalRenderer
     /// </summary>
     public Size CalculateSize(int cols, int rows)
     {
-        return new Size(cols * _charWidth, rows * _charHeight);
+        return new Size((cols + LampPanelColumns()) * _charWidth, rows * _charHeight);
     }
 
     /// <summary>

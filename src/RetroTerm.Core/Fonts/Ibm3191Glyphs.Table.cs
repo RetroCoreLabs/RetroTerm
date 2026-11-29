@@ -22,7 +22,7 @@ namespace RetroTerm.Core.Fonts
         /// SHA-256 of the table, as the extraction computed it: for each entry in order its code
         /// byte, its character as UTF-16 little-endian and its 16 rows as ASCII.
         /// </summary>
-        public const string TableSha256 = "cd4fed78090bc41254c3df20dee73db467632e1d42d5ab3ef30783f2681d93ef";
+        public const string TableSha256 = "84da2340eee1cdcb26f578db08d29dc6ccfa806dc981d56b80fa28994b75c064";
 
         private static readonly Ibm3191Glyph[] Table =
         {
@@ -1366,8 +1366,8 @@ namespace RetroTerm.Core.Fonts
                 "........",
                 "........",
             }),
-            // X'4B' not identified
-            new Ibm3191Glyph(0x4B, '\0', "not identified", new[]
+            // X'4B' LATIN SMALL LETTER DOTLESS I
+            new Ibm3191Glyph(0x4B, '\u0131', "LATIN SMALL LETTER DOTLESS I", new[]
             {
                 "........",
                 "........",
@@ -3026,8 +3026,8 @@ namespace RetroTerm.Core.Fonts
                 "........",
                 "........",
             }),
-            // X'9E' not identified
-            new Ibm3191Glyph(0x9E, '\0', "not identified", new[]
+            // X'9E' FIELD MARK (x3270 CG_fm)
+            new Ibm3191Glyph(0x9E, '\0', "FIELD MARK (x3270 CG_fm)", new[]
             {
                 "........",
                 "........",
@@ -3046,8 +3046,8 @@ namespace RetroTerm.Core.Fonts
                 "........",
                 "........",
             }),
-            // X'9F' not identified
-            new Ibm3191Glyph(0x9F, '\0', "not identified", new[]
+            // X'9F' DUP (x3270 CG_dup)
+            new Ibm3191Glyph(0x9F, '\0', "DUP (x3270 CG_dup)", new[]
             {
                 "........",
                 "........",
@@ -3706,8 +3706,8 @@ namespace RetroTerm.Core.Fonts
                 "........",
                 "........",
             }),
-            // X'D0' status line: P
-            new Ibm3191Glyph(0xD0, '\0', "status line: P", new[]
+            // X'D0' status line: P of the programmed-symbols indicator PSA-PSF (SY27-2512-6 fig. 2-9, matched by shape)
+            new Ibm3191Glyph(0xD0, '\0', "status line: P of the programmed-symbols indicator PSA-PSF (SY27-2512-6 fig. 2-9, matched by shape)", new[]
             {
                 "........",
                 "........",
@@ -3726,8 +3726,8 @@ namespace RetroTerm.Core.Fonts
                 "........",
                 "........",
             }),
-            // X'D1' status line: S
-            new Ibm3191Glyph(0xD1, '\0', "status line: S", new[]
+            // X'D1' status line: S of the programmed-symbols indicator PSA-PSF (SY27-2512-6 fig. 2-9, matched by shape)
+            new Ibm3191Glyph(0xD1, '\0', "status line: S of the programmed-symbols indicator PSA-PSF (SY27-2512-6 fig. 2-9, matched by shape)", new[]
             {
                 "........",
                 "........",
@@ -3746,8 +3746,8 @@ namespace RetroTerm.Core.Fonts
                 "........",
                 "........",
             }),
-            // X'D2' status line: A over an open box
-            new Ibm3191Glyph(0xD2, '\0', "status line: A over an open box", new[]
+            // X'D2' status line: A over an open box (x3270 CG_boxA; meaning not known)
+            new Ibm3191Glyph(0xD2, '\0', "status line: A over an open box (x3270 CG_boxA; meaning not known)", new[]
             {
                 "........",
                 "........",
@@ -3786,8 +3786,8 @@ namespace RetroTerm.Core.Fonts
                 "........",
                 "........",
             }),
-            // X'D4' status line: B over an open box
-            new Ibm3191Glyph(0xD4, '\0', "status line: B over an open box", new[]
+            // X'D4' status line: B over an open box (x3270 CG_boxB; meaning not known)
+            new Ibm3191Glyph(0xD4, '\0', "status line: B over an open box (x3270 CG_boxB; meaning not known)", new[]
             {
                 "........",
                 "........",
@@ -3806,8 +3806,8 @@ namespace RetroTerm.Core.Fonts
                 "........",
                 "........",
             }),
-            // X'D5' status line: 6 in a box
-            new Ibm3191Glyph(0xD5, '\0', "status line: 6 in a box", new[]
+            // X'D5' status line: 6 in a box, a system indicator (GA18-2455-1 p. 13; x3270 CG_box6)
+            new Ibm3191Glyph(0xD5, '\0', "status line: 6 in a box, a system indicator (GA18-2455-1 p. 13; x3270 CG_box6)", new[]
             {
                 "........",
                 "........",
@@ -3826,8 +3826,8 @@ namespace RetroTerm.Core.Fonts
                 "........",
                 "........",
             }),
-            // X'D6' status line: solid triangle pointing right
-            new Ibm3191Glyph(0xD6, '\0', "status line: solid triangle pointing right", new[]
+            // X'D6' status line: solid triangle, X.25 extension key or response time monitor (SY27-2512-6 fig. 2-10, matched by shape)
+            new Ibm3191Glyph(0xD6, '\0', "status line: solid triangle, X.25 extension key or response time monitor (SY27-2512-6 fig. 2-10, matched by shape)", new[]
             {
                 "........",
                 "........",
@@ -3846,8 +3846,8 @@ namespace RetroTerm.Core.Fonts
                 "........",
                 "........",
             }),
-            // X'D7' status line: open box end
-            new Ibm3191Glyph(0xD7, '\0', "status line: open box end", new[]
+            // X'D7' status line: printer box (SY27-2512-6 figs. 2-7 and 2-12, matched by shape only)
+            new Ibm3191Glyph(0xD7, '\0', "status line: printer box (SY27-2512-6 figs. 2-7 and 2-12, matched by shape only)", new[]
             {
                 "........",
                 "........",
@@ -3886,8 +3886,8 @@ namespace RetroTerm.Core.Fonts
                 "........",
                 "........",
             }),
-            // X'D9' status line: struck-through arrow
-            new Ibm3191Glyph(0xD9, '\0', "status line: struck-through arrow", new[]
+            // X'D9' status line: machine check, struck-through arrow (SY27-2512-6 fig. 2-7, matched by shape only)
+            new Ibm3191Glyph(0xD9, '\0', "status line: machine check, struck-through arrow (SY27-2512-6 fig. 2-7, matched by shape only)", new[]
             {
                 "........",
                 "........",
@@ -4026,8 +4026,8 @@ namespace RetroTerm.Core.Fonts
                 "........",
                 "........",
             }),
-            // X'F0' status line: communication line part (struck through)
-            new Ibm3191Glyph(0xF0, '\0', "status line: communication line part (struck through)", new[]
+            // X'F0' status line: communication check, struck-through part (x3270 CG_badcommhi; SY27-2512-6 figs. 2-7 and 2-8)
+            new Ibm3191Glyph(0xF0, '\0', "status line: communication check, struck-through part (x3270 CG_badcommhi; SY27-2512-6 figs. 2-7 and 2-8)", new[]
             {
                 "........",
                 "........",
@@ -4046,8 +4046,8 @@ namespace RetroTerm.Core.Fonts
                 "........",
                 "........",
             }),
-            // X'F1' status line: communication line part (line)
-            new Ibm3191Glyph(0xF1, '\0', "status line: communication line part (line)", new[]
+            // X'F1' status line: communication check, line part (x3270 CG_commhi; SY27-2512-6 figs. 2-7 and 2-8)
+            new Ibm3191Glyph(0xF1, '\0', "status line: communication check, line part (x3270 CG_commhi; SY27-2512-6 figs. 2-7 and 2-8)", new[]
             {
                 "........",
                 "........",
@@ -4066,8 +4066,8 @@ namespace RetroTerm.Core.Fonts
                 "........",
                 "........",
             }),
-            // X'F2' status line: communication line part (Z over a line)
-            new Ibm3191Glyph(0xF2, '\0', "status line: communication line part (Z over a line)", new[]
+            // X'F2' status line: communication check, Z over a line (x3270 CG_commjag; SY27-2512-6 figs. 2-7 and 2-8)
+            new Ibm3191Glyph(0xF2, '\0', "status line: communication check, Z over a line (x3270 CG_commjag; SY27-2512-6 figs. 2-7 and 2-8)", new[]
             {
                 "........",
                 "........",
@@ -4086,8 +4086,8 @@ namespace RetroTerm.Core.Fonts
                 "........",
                 "........",
             }),
-            // X'F3' status line: communication line part (low line)
-            new Ibm3191Glyph(0xF3, '\0', "status line: communication line part (low line)", new[]
+            // X'F3' status line: communication check, low line (x3270 CG_commlo; SY27-2512-6 figs. 2-7 and 2-8)
+            new Ibm3191Glyph(0xF3, '\0', "status line: communication check, low line (x3270 CG_commlo; SY27-2512-6 figs. 2-7 and 2-8)", new[]
             {
                 "........",
                 "........",
@@ -4166,8 +4166,8 @@ namespace RetroTerm.Core.Fonts
                 "........",
                 "........",
             }),
-            // X'F7' status line: solid bar
-            new Ibm3191Glyph(0xF7, '\0', "status line: solid bar", new[]
+            // X'F7' status line: printer printing, solid bar (SY27-2512-6 fig. 2-12, matched by shape only)
+            new Ibm3191Glyph(0xF7, '\0', "status line: printer printing, solid bar (SY27-2512-6 fig. 2-12, matched by shape only)", new[]
             {
                 "........",
                 "........",
@@ -4206,8 +4206,8 @@ namespace RetroTerm.Core.Fonts
                 "........",
                 "........",
             }),
-            // X'F9' status line: struck-through solid bar
-            new Ibm3191Glyph(0xF9, '\0', "status line: struck-through solid bar", new[]
+            // X'F9' status line: printer failure, solid bar struck through (SY27-2512-6 fig. 2-12, matched by shape only)
+            new Ibm3191Glyph(0xF9, '\0', "status line: printer failure, solid bar struck through (SY27-2512-6 fig. 2-12, matched by shape only)", new[]
             {
                 "........",
                 "........",
@@ -4306,8 +4306,8 @@ namespace RetroTerm.Core.Fonts
                 "........",
                 "........",
             }),
-            // X'FE' status line: three bars in a box end
-            new Ibm3191Glyph(0xFE, '\0', "status line: three bars in a box end", new[]
+            // X'FE' status line: magnetic stripe card (x3270 CG_magcard; SY27-2512-6 fig. 2-7)
+            new Ibm3191Glyph(0xFE, '\0', "status line: magnetic stripe card (x3270 CG_magcard; SY27-2512-6 fig. 2-7)", new[]
             {
                 "........",
                 "........",
