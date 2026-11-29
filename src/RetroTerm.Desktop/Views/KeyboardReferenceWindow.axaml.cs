@@ -516,7 +516,7 @@ public partial class KeyboardReferenceWindow : Window
     /// <summary>
     /// The 3270 page: every PC key that presses a 3270 key, read from the emulator's own mapping
     /// (Ibm3270Emulator.PcKeyToName) by trying every key Avalonia can report, alone, with Shift and
-    /// with Alt. So the page can only say what the keyboard really does, and a key added to the
+    /// with Alt, and with Ctrl+Shift. So the page can only say what the keyboard really does, and a key added to the
     /// mapping appears here the day it is added.
     /// </summary>
     private void Populate3270Keys()
@@ -570,22 +570,24 @@ public partial class KeyboardReferenceWindow : Window
         {
             for (int i = 0; i < pcKeys.Length; i++)
             {
-                for (int m = 0; m < 3; m++)
+                // Alone, Shift, Alt, and Ctrl+Shift (the partition keys).
+                for (int m = 0; m < 4; m++)
                 {
-                    bool shift = m == 1;
+                    bool control = m == 3;
+                    bool shift = m == 1 || control;
                     bool alt = m == 2;
-                    if (RetroTerm.Ibm3270.Ibm3270Emulator.PcKeyToName(pcKeys[i], shift, false, alt) != order[k])
+                    if (RetroTerm.Ibm3270.Ibm3270Emulator.PcKeyToName(pcKeys[i], shift, control, alt) != order[k])
                     {
                         continue;
                     }
 
                     // Shift that changes nothing (Shift+Enter is Enter) is not a key of its own.
-                    if (shift && RetroTerm.Ibm3270.Ibm3270Emulator.PcKeyToName(pcKeys[i], false, false, false) == order[k])
+                    if (shift && !control && RetroTerm.Ibm3270.Ibm3270Emulator.PcKeyToName(pcKeys[i], false, false, false) == order[k])
                     {
                         continue;
                     }
 
-                    string pc = (shift ? "Shift+" : alt ? "Alt+" : string.Empty) + PcKeyLabel(pcKeys[i]);
+                    string pc = (control ? "Ctrl+Shift+" : shift ? "Shift+" : alt ? "Alt+" : string.Empty) + PcKeyLabel(pcKeys[i]);
                     if (!seen.Add(pc))
                     {
                         continue;

@@ -58,8 +58,45 @@ public class SystemFontRenderer : IFontRenderer
         "Consolas, Cascadia Mono, Menlo, DejaVu Sans Mono, Liberation Mono, Noto Sans Mono, Courier New";
 
     public SystemFontRenderer(string fontFamily = DefaultFontFamily, double fontSize = 14)
+        : this(fontFamily, fontSize, ibm3191: false)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SystemFontRenderer"/> class, optionally
+    /// drawing with the IBM 3191's own character set.
+    /// </summary>
+    /// <param name="fontFamily">
+    /// The system font, for every character the 3191 character set does not have.
+    /// </param>
+    /// <param name="fontSize">
+    /// Its size.
+    /// </param>
+    /// <param name="ibm3191">
+    /// True on a 3270 tab: the cell is the 3191's 9 x 16 dots, every character the ROM has is
+    /// drawn from its dots (RetroTerm.Core.Fonts.Ibm3191Glyphs), and so are the line-25 pictures.
+    /// The system font is scaled to the 16-dot height for the characters the ROM lacks.
+    /// </param>
+    public SystemFontRenderer(string fontFamily, double fontSize, bool ibm3191)
     {
         _typeface = new Typeface(fontFamily, FontStyle.Normal, FontWeight.Normal);
+        _ibm3191 = ibm3191;
+        if (ibm3191)
+        {
+            // The fallback font is sized so its line is the 16 rows of the ROM's cell.
+            var probe = new FormattedText(
+                "M",
+                System.Globalization.CultureInfo.CurrentCulture,
+                FlowDirection.LeftToRight,
+                _typeface,
+                fontSize,
+                Brushes.White);
+            if (probe.Height > 0)
+            {
+                fontSize = fontSize * RetroTerm.Core.Fonts.Ibm3191Glyphs.CellHeight / probe.Height;
+            }
+        }
+
         _fontSize = fontSize;
 
         // Calculate character metrics
@@ -97,17 +134,59 @@ public class SystemFontRenderer : IFontRenderer
             _capitalTop = _charHeight * 0.25;
             _baseline = _charHeight * 0.78;
         }
+
+        if (ibm3191)
+        {
+            // The cell is the ROM's: 9 dots by 16 rows. A system-font character is centred in it.
+            _fallbackOffsetX = (RetroTerm.Core.Fonts.Ibm3191Glyphs.CellWidth - _charWidth) / 2;
+            _charWidth = RetroTerm.Core.Fonts.Ibm3191Glyphs.CellWidth;
+            _charHeight = RetroTerm.Core.Fonts.Ibm3191Glyphs.CellHeight;
+
+            // RetroTerm's own APL drawings are scaled to the capital letters beside them, so
+            // here to the ROM's H: its first lit row and the row under its last.
+            if (RetroTerm.Core.Fonts.Ibm3191Glyphs.TryGet('H', out RetroTerm.Core.Fonts.Ibm3191Glyph? h) && h != null)
+            {
+                int first = -1;
+                int last = -1;
+                for (int row = 0; row < h.Rows.Length; row++)
+                {
+                    if (h.Rows[row].IndexOf('#') >= 0)
+                    {
+                        if (first < 0)
+                        {
+                            first = row;
+                        }
+
+                        last = row;
+                    }
+                }
+
+                _capitalTop = first;
+                _baseline = last + 1;
+            }
+        }
     }
+
+    /// <summary>
+    /// True on a 3270 tab: the IBM 3191 character set draws what it has.
+    /// </summary>
+    private readonly bool _ibm3191;
+
+    /// <summary>
+    /// How far a system-font character is moved right to sit in the middle of a 3191 cell; 0
+    /// otherwise.
+    /// </summary>
+    private readonly double _fallbackOffsetX;
 
     /// <summary>
     /// The top of a capital letter, from the cell top, in pixels.
     /// </summary>
-    private readonly double _capitalTop;
+    private double _capitalTop;
 
     /// <summary>
     /// The baseline, from the cell top, in pixels.
     /// </summary>
-    private readonly double _baseline;
+    private double _baseline;
 
     /// <summary>
     /// The finished outlines of RetroTerm's own APL drawings, at the cell origin.
@@ -153,6 +232,10 @@ public class SystemFontRenderer : IFontRenderer
         // A 3270 edge-bar cell (code page 310 X'81' and X'82') has no font glyph at all: its shape
         // is lines on the cell edges, which no character in any font draws, so it is drawn here.
         Geometry? geometry;
+
+        // Only a character from the system font is moved to the middle of a 3191 cell; RetroTerm's
+        // own drawings (APL, soft font) are laid out for the cell already.
+        bool fromSystemFont = false;
         if (cell.CharacterSet == RetroTerm.Core.Fonts.DotSymbolStore.CharacterSet)
         {
             // A 3270 programmed symbol: dots the host loaded, each with its own colour.
@@ -187,23 +270,49 @@ public class SystemFontRenderer : IFontRenderer
                 DrawOiaPicture(drawingContext, RetroTerm.Core.Fonts.OiaPictures.FromCharacterSet(cell.CharacterSet), x, y, brush);
             }
         }
+        else if (cell.CharacterSet == AplGlyphCharacterSet && _ibm3191
+            && RetroTerm.Core.Fonts.IbmAplGlyphs.TryGet((char)cell.Codepoint, out RetroTerm.Core.Fonts.IbmAplGlyph? ibmApl)
+            && ibmApl != null)
+        {
+            // A 3270 tab: IBM's own APL dots from the 3274 firmware (29 November 2026,
+            // docs\spec\IBM3270\FIRMWARE-FONTS.md), for every character IBM's font has.
+            geometry = null;
+            using (drawingContext.PushRenderOptions(new RenderOptions { EdgeMode = EdgeMode.Aliased }))
+            {
+                DrawDotRows(drawingContext, ibmApl.Rows, x, y, brush);
+            }
+        }
         else if (cell.CharacterSet == AplGlyphCharacterSet)
         {
             // One of the 50 code page 310 characters the font lacks: RetroTerm's own drawing.
             geometry = GetAplGlyph((char)cell.Codepoint);
+        }
+        else if (_ibm3191 && cell.CharacterSet == 0 && cell.Codepoint > 0 && cell.Codepoint <= 0xFFFF
+            && RetroTerm.Core.Fonts.Ibm3191Glyphs.TryGet((char)cell.Codepoint, out RetroTerm.Core.Fonts.Ibm3191Glyph? romGlyph)
+            && romGlyph != null)
+        {
+            // A 3270 tab: the character from the IBM 3191's own dots (Ronny, 29 November 2026),
+            // whole dots with smoothing off, so every lit dot is the full foreground.
+            geometry = null;
+            using (drawingContext.PushRenderOptions(new RenderOptions { EdgeMode = EdgeMode.Aliased }))
+            {
+                DrawRomGlyph(drawingContext, romGlyph, x, y, brush);
+            }
         }
         else
         {
             geometry = cell.CharacterSet == SoftFontCharacterSet
                 ? GetSoftGlyph(cell.Codepoint)
                 : GetGlyph(cell.Codepoint, bold, italic);
+            fromSystemFont = cell.CharacterSet != SoftFontCharacterSet;
         }
 
         if (geometry != null)
         {
             // The outline is built at the origin, so the cell's position is a translation. This is
             // also what lets the double-size line transform in TerminalRenderer compose with it.
-            using (drawingContext.PushTransform(Matrix.CreateTranslation(x, y)))
+            // On a 3270 tab a system-font character is centred in the wider 3191 cell.
+            using (drawingContext.PushTransform(Matrix.CreateTranslation(fromSystemFont ? x + _fallbackOffsetX : x, y)))
             {
                 // DrawGeometry with an explicit brush, so the colour is applied rather than
                 // inherited from the FormattedText the outline came out of.
@@ -393,7 +502,8 @@ public class SystemFontRenderer : IFontRenderer
     /// The line width of RetroTerm's own APL drawings: about the stem of the screen font's
     /// letters, so a drawn character has the same weight as a font one beside it.
     /// </summary>
-    internal double AplLineWidth => Math.Max(1.0, _charWidth * 0.15);
+    // In the 3191 cell one dot, the width of every stroke in the ROM's own letters.
+    internal double AplLineWidth => _ibm3191 ? 1.0 : Math.Max(1.0, _charWidth * 0.15);
 
     /// <summary>
     /// Builds (once) the outline of one of RetroTerm's own APL drawings, scaled to this font.
@@ -424,6 +534,15 @@ public class SystemFontRenderer : IFontRenderer
 
         double left = _charWidth * 0.12;
         double width = _charWidth * 0.76;
+
+        // In the 3191's 9 x 16 cell the ROM's letters use displayed columns 1 to 7 and leave 0 and
+        // 8 dark; an APL drawing beside them takes the same columns, its strokes centred from 1.5
+        // to 7.5, so its ink stays inside the cell as the letters' does.
+        if (_ibm3191)
+        {
+            left = 1.5;
+            width = 6;
+        }
         double top = _capitalTop;
         double height = _baseline - _capitalTop;
         double line = AplLineWidth;
@@ -553,6 +672,20 @@ public class SystemFontRenderer : IFontRenderer
     /// </param>
     private void DrawOiaPicture(DrawingContext drawingContext, RetroTerm.Core.Fonts.OiaPicture picture, double x, double y, IBrush brush)
     {
+        // On a 3270 tab the picture is the IBM 3191's own glyph for it (29 November 2026,
+        // Ibm3191Glyphs.PictureCode), so line 25 is IBM's dots, aligned the way the ROM aligns them.
+        if (_ibm3191)
+        {
+            int code = RetroTerm.Core.Fonts.Ibm3191Glyphs.PictureCode(picture);
+            RetroTerm.Core.Fonts.Ibm3191Glyph? glyph = code >= 0 ? RetroTerm.Core.Fonts.Ibm3191Glyphs.ByCode((byte)code) : null;
+            if (glyph != null)
+            {
+                DrawRomGlyph(drawingContext, glyph, x, y, brush);
+            }
+
+            return;
+        }
+
         double left = Math.Round(x);
         double top = Math.Round(y);
         int width = (int)(Math.Round(x + _charWidth) - left);
@@ -588,6 +721,98 @@ public class SystemFontRenderer : IFontRenderer
             }
         }
     }
+    /// <summary>
+    /// Draws one IBM 3191 glyph: its 9 x 16 displayed dots, one dot per cell unit, each run of lit
+    /// dots in a row one rectangle. The 9th column follows the glyph's own rule
+    /// (<see cref="RetroTerm.Core.Fonts.Ibm3191Glyph.IsLit"/>).
+    /// </summary>
+    /// <param name="drawingContext">
+    /// Where to draw.
+    /// </param>
+    /// <param name="glyph">
+    /// The glyph.
+    /// </param>
+    /// <param name="x">
+    /// Left edge of the cell.
+    /// </param>
+    /// <param name="y">
+    /// Top edge of the cell.
+    /// </param>
+    /// <param name="brush">
+    /// The cell's foreground.
+    /// </param>
+    private void DrawRomGlyph(DrawingContext drawingContext, RetroTerm.Core.Fonts.Ibm3191Glyph glyph, double x, double y, IBrush brush)
+    {
+        double dotWidth = _charWidth / RetroTerm.Core.Fonts.Ibm3191Glyphs.CellWidth;
+        double dotHeight = _charHeight / RetroTerm.Core.Fonts.Ibm3191Glyphs.CellHeight;
+        for (int row = 0; row < RetroTerm.Core.Fonts.Ibm3191Glyphs.CellHeight; row++)
+        {
+            int column = 0;
+            while (column < RetroTerm.Core.Fonts.Ibm3191Glyphs.CellWidth)
+            {
+                if (!glyph.IsLit(row, column))
+                {
+                    column++;
+                    continue;
+                }
+
+                int start = column;
+                while (column < RetroTerm.Core.Fonts.Ibm3191Glyphs.CellWidth && glyph.IsLit(row, column))
+                {
+                    column++;
+                }
+
+                drawingContext.FillRectangle(brush, new Rect(x + (start * dotWidth), y + (row * dotHeight), (column - start) * dotWidth, dotHeight));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Draws 16 rows of 9 dots ('#' lit) in the 3191 cell, one dot per cell unit, each run of
+    /// lit dots in a row one rectangle.
+    /// </summary>
+    /// <param name="drawingContext">
+    /// Where to draw.
+    /// </param>
+    /// <param name="rows">
+    /// The rows.
+    /// </param>
+    /// <param name="x">
+    /// Left edge of the cell.
+    /// </param>
+    /// <param name="y">
+    /// Top edge of the cell.
+    /// </param>
+    /// <param name="brush">
+    /// The cell's foreground.
+    /// </param>
+    private void DrawDotRows(DrawingContext drawingContext, string[] rows, double x, double y, IBrush brush)
+    {
+        double dotWidth = _charWidth / RetroTerm.Core.Fonts.Ibm3191Glyphs.CellWidth;
+        double dotHeight = _charHeight / RetroTerm.Core.Fonts.Ibm3191Glyphs.CellHeight;
+        for (int row = 0; row < rows.Length; row++)
+        {
+            string r = rows[row];
+            int column = 0;
+            while (column < r.Length)
+            {
+                if (r[column] != '#')
+                {
+                    column++;
+                    continue;
+                }
+
+                int start = column;
+                while (column < r.Length && r[column] == '#')
+                {
+                    column++;
+                }
+
+                drawingContext.FillRectangle(brush, new Rect(x + (start * dotWidth), y + (row * dotHeight), (column - start) * dotWidth, dotHeight));
+            }
+        }
+    }
+
     /// <summary>
     /// Draws the lines of an edge-bar cell: U+2551 a line down the left and the right edge,
     /// U+2550 a line along the top and the bottom edge.

@@ -742,13 +742,16 @@ namespace RetroTerm.Ibm3270
         /// </returns>
         public bool HandleKey(string keyName, bool shift, bool control, bool alt)
         {
-            // Ctrl+Shift belongs to RetroTerm itself (copy, paste, find).
-            if (control && shift)
+            string? name = PcKeyToName(keyName, shift, control, alt);
+
+            // Ctrl+Shift belongs to RetroTerm itself (copy, paste, find, previous tab), except the
+            // three partition keys PcKeyToName gives a 3270 name (jump, scroll up, scroll down;
+            // Ronny, 29 November 2026). Any other Ctrl+Shift key is left untaken.
+            if (control && shift && name == null)
             {
                 return false;
             }
 
-            string? name = PcKeyToName(keyName, shift, control, alt);
             if (name == null)
             {
                 // Taken but unused: a Ctrl or Alt key left untaken would let the canvas turn it into
@@ -787,6 +790,22 @@ namespace RetroTerm.Ibm3270
         /// </returns>
         public static string? PcKeyToName(string keyName, bool shift, bool control, bool alt)
         {
+            // The partition keys (Ronny's choice, 29 November 2026). Ctrl+Shift, because every
+            // plain, Shift and Alt combination of these keys is taken already and Alt+Tab belongs
+            // to Windows. PgUp shows the rows above, as on a PC: that is IBM's Scroll Down key
+            // (the window moves up the presentation space, GA23-0059-4 p. 7-17), and PgDn shows
+            // the rows below, IBM's Scroll Up (p. 7-16, 7-17).
+            if (control && shift && !alt)
+            {
+                switch (keyName)
+                {
+                    case "Right": return "JUMP";
+                    case "PageUp": return "SCROLLDOWN";
+                    case "PageDown": return "SCROLLUP";
+                    default: return null;
+                }
+            }
+
             if (alt && !control)
             {
                 switch (keyName)
@@ -897,6 +916,10 @@ namespace RetroTerm.Ibm3270
                 "ENTER", "CLEAR", "PA1", "PA2", "PA3", "RESET", "TAB", "BACKTAB", "HOME", "LEFT",
                 "RIGHT", "UP", "DOWN", "NEWLINE", "BACKSPACE", "DELETE", "INSERT", "END", "ERASEEOF",
                 "ERASEINPUT", "DUP", "FIELDMARK", "ATTN", "SYSREQ", "CURSORSELECT",
+
+                // The partition keys: Jump (GA23-0059-4 p. 2-5) and the two scroll keys
+                // (p. 7-16, 7-17).
+                "JUMP", "SCROLLUP", "SCROLLDOWN",
             };
             var names = new string[fixedNames.Length + 24];
             for (int i = 0; i < fixedNames.Length; i++)
@@ -1009,6 +1032,14 @@ namespace RetroTerm.Ibm3270
 
                     return NamedKeyResult.Pressed;
                 case "CURSORSELECT": Local(() => _display.CursorSelect()); return NamedKeyResult.Pressed;
+
+                // The partition keys, all in RetroIO's Display3270, which holds the rules: Jump
+                // does nothing in implicit partition state or with a single partition (TWAIT,
+                // p. 3-20), and a scroll at the end of the presentation space does nothing with no
+                // indicator (p. 7-17).
+                case "JUMP": Local(() => _display.JumpPartition()); return NamedKeyResult.Pressed;
+                case "SCROLLUP": Local(() => _display.ScrollUp()); return NamedKeyResult.Pressed;
+                case "SCROLLDOWN": Local(() => _display.ScrollDown()); return NamedKeyResult.Pressed;
                 default: return NamedKeyResult.UnknownName;
             }
         }

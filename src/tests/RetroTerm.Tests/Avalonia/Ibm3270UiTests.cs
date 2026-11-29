@@ -431,8 +431,14 @@ namespace RetroTerm.Tests.Avalonia
             // background of column 7; the gap at 3..6 is empty (wc3270\screen.c, draw_oia). Looked
             // at 23 November 2026. Since 28 November 2026 the "?" is IBM's OUTLINED box with a ?
             // (p. 2-20), not reverse video; Ibm3270StatusLineLockTests checks its dots.
-            SKColor background = shot.DominantColorInCell(24, 7);
-            Assert.False(RenderedScreenshot.ApproximatelyEqual(shot.DominantColorInCell(24, 0), background, 40), "the 4 is not in reverse video");
+            //
+            // Since 29 November 2026 line 25 is drawn from the IBM 3191 ROM (Ibm3191Glyphs), whose
+            // 4 is an OUTLINED box (code X'FC'), not a lit one: its cell carries ink on the
+            // background like the A beside it. The background is read from the empty gap at
+            // column 4; column 7 is now the ROM's bold X, whose ink outweighs its background.
+            SKColor background = shot.DominantColorInCell(24, 4);
+            Assert.True(shot.CellHasInk(24, 0), "no boxed 4");
+            Assert.True(RenderedScreenshot.ApproximatelyEqual(shot.DominantColorInCell(24, 0), background, 40), "the 4 should be the ROM's outlined box, not reverse video");
             Assert.True(RenderedScreenshot.ApproximatelyEqual(shot.DominantColorInCell(24, 1), background, 40), "the A should not be in reverse video");
             Assert.True(shot.CellHasInk(24, 7));
 

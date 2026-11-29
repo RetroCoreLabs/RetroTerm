@@ -52,6 +52,11 @@ public class Ibm3270KeyReferenceTests
         Assert.Equal("BACKTAB", Find(rows, "Shift+Tab"));
         Assert.Equal("PF7", Find(rows, "PageUp"));
 
+        // The partition keys (Ronny, 29 November 2026): Ctrl+Shift, read from the same mapping.
+        Assert.Equal("JUMP", Find(rows, "Ctrl+Shift+Right"));
+        Assert.Equal("SCROLLDOWN", Find(rows, "Ctrl+Shift+PageUp"));
+        Assert.Equal("SCROLLUP", Find(rows, "Ctrl+Shift+PageDown"));
+
         // Every row is what the emulator does with that key, and the page says whether it goes to
         // the host.
         for (int i = 0; i < rows.Count; i++)

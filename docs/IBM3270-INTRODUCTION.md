@@ -58,12 +58,20 @@ double click select the word instead, as wc3270 does.
 
 PgUp and PgDn send PF7 and PF8, the page keys of most mainframe programs.
 
-**Jump partition and scroll up/down have no key yet.** A host that splits the screen into
-partitions (areas) expects keys to move between them and to scroll one. The keys asked for were
-Ctrl+Tab, PgUp and PgDn, but all three are already taken on a 3270 tab: Ctrl+Tab moves to the next
-RetroTerm tab, and PgUp and PgDn are PF7 and PF8 (checked 28 November 2026 in
-`MainWindow.OnWindowKeyDown` and `Ibm3270Emulator.PcKeyToName`). None was taken away from its
-present use; the keys stay unbound until other keys are chosen.
+**Jump partition and scroll: Ctrl+Shift+Right, Ctrl+Shift+PgUp, Ctrl+Shift+PgDn.** A host can
+split the screen into partitions (areas), each with its own cursor, and a partition can hold more
+rows than fit in its area on the screen. These keys only change your own screen; nothing is sent.
+
+| Key in RetroTerm | What it does | Name for scripts and MCP |
+|---|---|---|
+| Ctrl+Shift+Right | Jump: the next partition becomes the active one, and the cursor moves to it (GA23-0059-4 p. 2-5). With one partition, or no partitions, it does nothing (p. 3-20). | `IBM.JUMP` |
+| Ctrl+Shift+PgUp | Shows the rows above in the active partition. IBM calls this key Scroll Down, because the data moves down the area (p. 7-17). | `IBM.SCROLLDOWN` |
+| Ctrl+Shift+PgDn | Shows the rows below in the active partition. IBM's Scroll Up (p. 7-16, 7-17). | `IBM.SCROLLUP` |
+
+Ctrl+Shift was chosen (Ronny, 29 November 2026) because the plain keys are taken: Ctrl+Tab moves to
+the next RetroTerm tab, PgUp and PgDn are PF7 and PF8, and Alt+Tab belongs to Windows. At the top or
+bottom of the partition a scroll does nothing, with no message, as on the real terminal (p. 7-17).
+The other Ctrl+Shift keys (copy, paste, find) stay RetroTerm's own.
 
 ## 4. Keys that only change your own screen
 

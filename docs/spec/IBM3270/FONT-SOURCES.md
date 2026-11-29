@@ -1,5 +1,14 @@
 # IBM 3270 font sources
 
+**Update 29 November 2026:** a real IBM ROM was found and used: the IBM 3191 character ROM, part
+6456239, from bitsavers. By Ronny's decision its character DOTS are extracted into the source (one
+entry per character), and the ROM file itself is still not committed. Where everything in that ROM
+is, and how the extraction is done: `ROM-3191.md`. IBM's APL dots came the same way from the
+3274 terminal-firmware diskette ra513046: `FIRMWARE-FONTS.md`. This overrules the licence caution
+and the proposal further down ("never shipped", "draw our own"): Ronny decided on 29 November 2026
+that the extracted IBM dots go into the source ("i dont think IBM will care anymore"). The rule
+that stays: no raw ROM or diskette image is committed. The research below is from before that.
+
 Research only, 22 November 2026. Nothing was built and no ROM file was downloaded.
 Anything marked NOT VERIFIED was not read or checked by hand.
 

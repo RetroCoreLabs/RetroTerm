@@ -1,7 +1,7 @@
 # RetroTerm — what is left to do
 
 **Full path:** `docs\PLAN.md`
-**Updated:** 28 November 2026
+**Updated:** 29 November 2026
 **Next:** parked on 11 September 2026 at Ronny's call - "these are not very important right now".
 When it resumes, the TDV thread's next step is the GRM rendered test (Phase 4), and everything
 else needs Ronny or a machine. The open code defects are in `BUGS.md` at the repo root (B3 to B5,
@@ -148,8 +148,7 @@ From now on every picture question goes to him WITH IBM's own figure beside ours
 - [ ] Line 25 against oec (lowobservable/oec, drives a real 3278 over coax), differences found 28 November 2026 and not changed, because x3270 is the named layout oracle: oec puts the insert symbol in column 45 (counted from 1), RetroTerm in column 49 on an 80-column screen (wc3270's M-31); oec has a shift indicator in column 35, RetroTerm shows none. The message column (8 from 1), the two-cell clock and the X / arrow / operator / arrow and X / operator / > sequences agree. Ronny to say which layout line 25 follows
 - [ ] Line 25 symbols with no picture yet: "Not Connected" and "[TCP]" stay as x3270's words after the X (a 3278 has no such states); the padlock (GA27-2890-4 p. 2-25, Security Key) and NUM are not shown because RetroTerm has neither state
 - [ ] After each fix is approved beside IBM's picture: save our picture as the reference image and add a test that fails when a later change makes it look different
-- [ ] Jump partition / scroll keys on a 3270 tab: Ctrl+Tab, Page Up and Page Down are all taken (Ctrl+Tab moves to the next RetroTerm tab; Page Up and Page Down are PF7 and PF8), checked 28 November 2026 and written in `docs\IBM3270-INTRODUCTION.md` section 3. Ronny to choose other keys
-- [ ] Ronny to validate the 3270 keyboard and line-25 pictures again later (line 25 is drawn from shapes at the cell's real size since 28 November 2026, the 9 x 16 dots kept as the reference; comparison page in the session scratchpad, `line25-compare\index.html`)
+- [ ] Ronny to validate the 3270 keyboard and line-25 pictures again later (line 25 is drawn from the IBM 3191 ROM's own pictures since 29 November 2026, `docs\spec\IBM3270\ROM-3191.md`)
 
 **A. Read and document — no machine, no Ronny**
 - [ ] The open questions still left at the end of each spec file (data stream, EBCDIC, TN3270, keyboard, IND$FILE, 3270 PC keys) — the ones a held manual could answer were settled on 24 November 2026; the rest need a TK5 or z/OS trace, or a manual not held (named in each question)
@@ -197,7 +196,6 @@ From now on every picture question goes to him WITH IBM's own figure beside ours
   - [ ] Text partitions, protected partitions, presentation-space copy (refused out loud today)
   - [ ] The acknowledgment rule for TN3270 is RetroIO's own reading (every non-read host record acknowledges; no SNA Change Direction to read): check it against a real host or a 3174 trace
 - [ ] RetroTerm, 3270 skip suppression (Load PS SKIP, p. 5-21; `Display3270.RowSuppressesSkip(row)`): NOT drawn. RetroTerm's cell has no separate skip: the programmed symbol slot (9 x 16) is scaled to the whole cell, so symbols on two rows already touch, and the manual gives no size for the skip of this display. Drawing rows "closer" would need a skip height nobody has given; needs a source for it (or Ronny's call) before it is built
-- [ ] RetroTerm, 3270 keys for jump partition and scroll up/down: none. GA27-2890-4 (3278 operator guide) names no such keys - its index has no Jump, Scroll or Partition entry (checked 28 November 2026); the 3278 has no partitions. `Display3270.JumpPartition()`, `ScrollUp()`, `ScrollDown()` exist in RetroIO but no SENDKEY name or key binding reaches them. Needs a manual for a partition-capable display (3290, 3270 PC) that names the keys
 - [ ] RetroTerm, 3270 programmed symbols: set `Display3270.CellWidth`/`CellHeight` and `DotDistanceX`/`DotDistanceY` to what the renderer really draws (today RetroIO's 9 x 16 and x3270's canned 3279-2 distances, which RetroIO names as assumptions); and the plane form of a set is taken from `Display3270.Color` (always true here) because RetroIO's `ProgrammedSymbolSet` does not say which form it was loaded in - a RetroIO property for it would remove that link
 - [ ] RetroTerm, 3270 PS selection keys and per-dot field colour on a single-plane set: RetroIO has no PS keys yet (section 15); single-plane sets draw in the cell colour, never exercised because the colour screen is always on
 - [ ] APL / graphic-escape characters (code page 310). Measured on Windows 24 November 2026 (EBCDIC.md "What RetroTerm draws for code page 310"): the 3270 draws with Consolas, not Lucida Console; Consolas has 86 of the 136 characters (every box piece and block), the other 50 APL symbols were filled in from Segoe UI Symbol; since 28 November 2026 RetroTerm draws those 50 itself at the font's size (`RetroTerm.Core\Fonts\AplGlyphs.cs`), on every system. What is left:
@@ -241,7 +239,10 @@ From now on every picture question goes to him WITH IBM's own figure beside ours
 
 **Settled without asking, because the rule is to do what the hardware did** (KEYBOARD.md section 9): a typing error locks the keyboard (IBM), keys pressed while locked are refused (IBM), Backspace erases left (wc3270; overruled by Ronny on 23 November 2026, the one place RetroTerm follows wc3270 rather than IBM), insert room is "one less than the blanks left in the field" (IBM), numeric-only checking follows the 3274 manual figure 6-2.
 
-- [ ] Font: search for a dump of a real IBM 3278/3279/3179/3191 character generator ROM (MAME, bitsavers, vintage keyboard/terminal sites) and IBM's published glyph drawings (GA27-2837-9 draws every character); build the RetroTerm 3270 font from the ROM if one exists, else from the manual's drawings. Check the licence of anything used. Also look at rbanffy/3270font (a remake, licence to check) only as a cross-check
+- [ ] 3270 font from the IBM 3191 ROM (done 29 November 2026, `docs\spec\IBM3270\ROM-3191.md`), what is left: the 9th column is drawn as a copy of stored dot 8 on the LEFT, read from the boxes, not from a document; confirm against a photograph of a real 3191 screen
+- [ ] 3191 ROM: the 11 code page 037 characters the ROM lacks (® © ¼ ¾ × ¹ ² ³ ÷ and the two blanks) are drawn from the system font; and the ROM's unidentified glyphs X'4B', X'9E', X'9F' (perhaps Field Mark and DUP) are not used
+- [ ] 3191 ROM: a 3278 model 4 has a 9 x 12 cell, the ROM's glyphs are 16 rows; every model is drawn 9 x 16 today. Find what a 3191 does for model 4
+- [ ] 3191 ROM: character set 1 (base) and set 2 (Katakana) are not used; only set 3 (international). Decide whether a code page should pick the set
 
 **Next:** RECORDSTOP makes an MP4 through ffmpeg and BUGS.md B18-B21 (in progress 24 November 2026); then the 3270 items in section B that need no machine.
 

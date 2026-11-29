@@ -41,7 +41,9 @@ namespace RetroTerm.Tests.Avalonia
             emulator.ProcessData(Outbound(2, 0xC4, 0xC5, 0xC6));    // DEF
             using RenderedScreenshot shot = RenderedScreenshot.Capture(emulator, "ibm3270-partitions");
 
-            Assert.True(shot.CellHasInk(0, 0), shot.SavedPath);
+            // Column 1 (B): column 0 holds the block cursor, which since the 3191 cell (9 x 16,
+            // 29 November 2026) covers its cell exactly, so the cell has one colour and no ink.
+            Assert.True(shot.CellHasInk(0, 1), shot.SavedPath);
             Assert.True(shot.CellHasInk(10, 0), shot.SavedPath);
             Assert.False(shot.CellHasInk(5, 0), shot.SavedPath);
         }

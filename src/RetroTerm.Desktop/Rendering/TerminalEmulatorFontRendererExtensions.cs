@@ -28,6 +28,14 @@ public static class TerminalEmulatorFontRendererExtensions
         {
             TDV2200Emulator => new BitmapFontRenderer(new FontTDV2200()),
             TDV2215Emulator => new BitmapFontRenderer(new FontTDV2215()),
+
+            // The 3270: the IBM 3191's own character set and its 9 x 16 cell (Ronny, 29 November
+            // 2026), the system font only for what the ROM lacks. Programmed symbols as below.
+            RetroTerm.Ibm3270.Ibm3270Emulator => new SystemFontRenderer(SystemFontRenderer.DefaultFontFamily, 14, ibm3191: true)
+            {
+                SoftFont = emulator.SoftFont,
+                DotSymbols = emulator.DotSymbols,
+            },
             // Default for VT100, VT220, TDV1200 and the rest. The emulator's downloaded character
             // set is handed over rather than copied, so a set that arrives mid-session is drawn
             // without anything having to notice and pass it again.

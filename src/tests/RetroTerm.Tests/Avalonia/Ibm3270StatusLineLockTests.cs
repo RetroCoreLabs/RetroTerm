@@ -76,9 +76,8 @@ namespace RetroTerm.Tests.Avalonia
         }
 
         // Checks that a line-25 cell carries an IBM picture and that the rendered cell shows that
-        // picture and nothing else: each pixel must be lit exactly when the picture's shapes,
-        // drawn at the cell's size, light it.
-        // The top two pixel rows are skipped: the rule above line 25 runs along them.
+        // picture and nothing else: each dot must be lit exactly when the IBM 3191 ROM glyph for
+        // the picture lights it, so line 25 sits where the ROM puts it.
         private static void AssertPicture(Ibm3270Emulator emulator, RenderedScreenshot shot, int column, OiaPicture picture)
         {
             var cell = emulator.Buffer.GetCell(24, column);
@@ -87,37 +86,14 @@ namespace RetroTerm.Tests.Avalonia
                 : OiaPictures.CharacterSetOf(picture);
             Assert.True(expectedSet == cell.CharacterSet, "column " + column + " should be " + picture + ", its character set is " + cell.CharacterSet);
 
-            double left = Math.Round(column * shot.CellWidth);
-            double top = Math.Round(24 * shot.CellHeight);
-            int width = (int)(Math.Round((column + 1) * shot.CellWidth) - left);
-            int height = (int)(Math.Round(25 * shot.CellHeight) - top);
-            // The expected pixels: the picture's shapes drawn at this cell's size
-            // (OiaVectors, since 28 November 2026). That those shapes are the 9 x 16 dot pattern
-            // at 9 x 16 is checked on its own in OiaVectorsTests, so this checks that the screen
-            // shows the shapes, pixel for pixel, and nothing else.
-            bool[] shapes = OiaVectors.Pixels(picture, width, height);
-            var expected = new bool[height, width];
-            for (int py = 0; py < height; py++)
-            {
-                for (int px = 0; px < width; px++)
-                {
-                    expected[py, px] = shapes.Length != 0 && shapes[(py * width) + px];
-                }
-            }
-
-            var wrong = new StringBuilder();
-            for (int py = 2; py < height; py++)
-            {
-                for (int px = 0; px < width; px++)
-                {
-                    var p = shot.PixelAt((int)left + px, (int)top + py);
-                    bool lit = Math.Min(p.Red, Math.Min(p.Green, p.Blue)) >= 200;
-                    if (lit != expected[py, px])
-                    {
-                        wrong.Append(' ').Append(px).Append(',').Append(py).Append(lit ? "+" : "-");
-                    }
-                }
-            }
+            // The expected dots: the IBM 3191 ROM glyph for the picture (Ibm3191Glyphs.PictureCode,
+            // 29 November 2026), compared at each dot's centre. Dot row 0 is skipped: the rule above
+            // line 25 runs along it, and no ROM glyph lights it.
+            // A covered cell (under a two-cell picture's word) draws nothing: the ROM's blank, X'10'.
+            int code = picture == OiaPicture.Covered ? 0x10 : Ibm3191Glyphs.PictureCode(picture);
+            Assert.True(code >= 0, picture + " has no ROM glyph");
+            Ibm3191Glyph glyph = Ibm3191Glyphs.ByCode((byte)code)!;
+            string wrong = Ibm3191RenderTests.CompareCell(shot, 24, column, glyph, skipTopRow: true);
             Assert.True(wrong.Length == 0, picture + " at column " + column + " differs at" + wrong + " (" + shot.SavedPath + ")");
         }
 
@@ -216,6 +192,11 @@ namespace RetroTerm.Tests.Avalonia
 
             // Dot for dot the outline drawing (GA23-0061-2 p. B-2; Ronny's 9 x 16 pattern).
             AssertPicture(emulator, shot, StatusLine3270.BoxColumn, OiaPicture.SystemOperator);
+
+            // And the boxed 4 and the B beside it, in the same picture: all three from the ROM,
+            // each where the ROM puts its dots (29 November 2026).
+            AssertPicture(emulator, shot, StatusLine3270.ReadyColumn, OiaPicture.Ready4);
+            AssertPicture(emulator, shot, StatusLine3270.OnlineColumn, OiaPicture.OnlineB);
 
             // Ronny, 28 November 2026: the same white as the other line-25 symbols. Every lit
             // pixel of the symbol is full white - no grey edges from half-pixel or slanted lines.
