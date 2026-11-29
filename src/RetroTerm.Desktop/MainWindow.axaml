@@ -56,6 +56,11 @@
                           Click="OnZoomOutClick"/>
                 <MenuItem Header="Normal Size              Ctrl+0"
                           Click="OnZoomResetClick"/>
+                <!-- The font the tab in front of you is drawn in: the fonts its terminal offers,
+                     refilled each time the menu opens. Goes through the FONT command, the same
+                     one scripts and MCP use. See BuildFontSubmenu. -->
+                <MenuItem Header="Font"
+                          Name="FontMenuItem"/>
                 <Separator Background="{DynamicResource BorderBrush}" Margin="0,4"/>
                 <MenuItem Header="Log"
                           Click="OnLogClick"/>

@@ -183,6 +183,12 @@ public static class ConnectionFactory
         public bool? DoubleClickPressesEnter { get; set; }
 
         /// <summary>
+        /// The font the screen is drawn in (RetroTerm.Core.Configuration.TerminalFontChoices
+        /// names them), or null for the terminal's default.
+        /// </summary>
+        public string? Font { get; set; }
+
+        /// <summary>
         /// The host of the card reader SUBMIT sends to, or null for <see cref="Host"/>.
         /// </summary>
         public string? CardReaderHost { get; set; }

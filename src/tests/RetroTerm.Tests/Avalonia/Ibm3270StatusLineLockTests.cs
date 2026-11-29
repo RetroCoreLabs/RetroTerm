@@ -14,6 +14,7 @@ using RetroIO.Protocols.Tn3270;
 
 using RetroTerm.Core.Fonts;
 
+using RetroTerm.Core.Configuration;
 using RetroTerm.Ibm3270;
 
 using Xunit;
@@ -46,7 +47,10 @@ namespace RetroTerm.Tests.Avalonia
         // unprotected; protected stop at 20 (as RetroIO's FieldValidationTests).
         private static Ibm3270Emulator Screen(byte validation)
         {
-            var emulator = new Ibm3270Emulator();
+            // The IBM 3191 font: these tests compare line 25 dot for dot in the ROM's 9 x 16 cell.
+            // In TrueType the same dots are scaled to the system font's cell
+            // (FontPerConnectionRenderTests.Line25OfA3270IsIbmsDotsInBothFonts).
+            var emulator = new Ibm3270Emulator { FontName = TerminalFontChoices.Ibm3191 };
             emulator.ConnectionStatusChanged(RetroTerm.Core.Protocols.ConnectionStatus.Connected);
             emulator.ProcessData(new byte[]
             {
@@ -167,7 +171,7 @@ namespace RetroTerm.Tests.Avalonia
         public void NotConnectedShowsTheQuestionBoxAndTheX()
         {
             // p. 2-20: ? in an outlined box. "Not Connected" has no 3278 picture and stays text.
-            var emulator = new Ibm3270Emulator();
+            var emulator = new Ibm3270Emulator { FontName = TerminalFontChoices.Ibm3191 };
             using RenderedScreenshot shot = Shot(emulator, "not-connected");
             AssertPicture(emulator, shot, StatusLine3270.BoxColumn, OiaPicture.Unowned);
             AssertPicture(emulator, shot, 7, OiaPicture.DoNotEnter);

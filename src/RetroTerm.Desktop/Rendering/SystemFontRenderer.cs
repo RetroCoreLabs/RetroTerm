@@ -78,9 +78,34 @@ public class SystemFontRenderer : IFontRenderer
     /// The system font is scaled to the 16-dot height for the characters the ROM lacks.
     /// </param>
     public SystemFontRenderer(string fontFamily, double fontSize, bool ibm3191)
+        : this(fontFamily, fontSize, ibm3191, ibmLine25Dots: ibm3191)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SystemFontRenderer"/> class, choosing the
+    /// IBM 3191 character set and IBM's line-25 dots separately.
+    /// </summary>
+    /// <param name="fontFamily">
+    /// The system font, for every character the 3191 character set does not have.
+    /// </param>
+    /// <param name="fontSize">
+    /// Its size.
+    /// </param>
+    /// <param name="ibm3191">
+    /// True for the "IBM 3191" font: the 3191's 9 x 16 cell and its ROM dots for every character
+    /// it has.
+    /// </param>
+    /// <param name="ibmLine25Dots">
+    /// True on any 3270 tab: the line-25 pictures are IBM's own dots from the 3191 ROM, scaled to
+    /// the cell, in either font (Ronny, 29 November 2026: line 25 keeps IBM's symbols in the
+    /// TrueType font too). False draws them from RetroTerm's own shapes (OiaVectors).
+    /// </param>
+    public SystemFontRenderer(string fontFamily, double fontSize, bool ibm3191, bool ibmLine25Dots)
     {
         _typeface = new Typeface(fontFamily, FontStyle.Normal, FontWeight.Normal);
         _ibm3191 = ibm3191;
+        _ibmLine25Dots = ibmLine25Dots;
         if (ibm3191)
         {
             // The fallback font is sized so its line is the 16 rows of the ROM's cell.
@@ -171,6 +196,21 @@ public class SystemFontRenderer : IFontRenderer
     /// True on a 3270 tab: the IBM 3191 character set draws what it has.
     /// </summary>
     private readonly bool _ibm3191;
+
+    /// <summary>
+    /// True on a 3270 tab in either font: line 25's pictures are the 3191 ROM's dots.
+    /// </summary>
+    private readonly bool _ibmLine25Dots;
+
+    /// <summary>
+    /// Gets whether this renderer draws with the IBM 3191 character set (the "IBM 3191" font).
+    /// </summary>
+    internal bool DrawsIbm3191 => _ibm3191;
+
+    /// <summary>
+    /// Gets whether line 25's pictures are drawn from the IBM 3191 ROM's dots.
+    /// </summary>
+    internal bool DrawsIbmLine25Dots => _ibmLine25Dots;
 
     /// <summary>
     /// How far a system-font character is moved right to sit in the middle of a 3191 cell; 0
@@ -674,7 +714,8 @@ public class SystemFontRenderer : IFontRenderer
     {
         // On a 3270 tab the picture is the IBM 3191's own glyph for it (29 November 2026,
         // Ibm3191Glyphs.PictureCode), so line 25 is IBM's dots, aligned the way the ROM aligns them.
-        if (_ibm3191)
+        // In the TrueType font too (_ibmLine25Dots): the 9 x 16 dots are scaled to the cell.
+        if (_ibmLine25Dots)
         {
             int code = RetroTerm.Core.Fonts.Ibm3191Glyphs.PictureCode(picture);
             RetroTerm.Core.Fonts.Ibm3191Glyph? glyph = code >= 0 ? RetroTerm.Core.Fonts.Ibm3191Glyphs.ByCode((byte)code) : null;

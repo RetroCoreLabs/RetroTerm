@@ -443,7 +443,10 @@ namespace RetroTerm.Core.Configuration
                     "Telnet or TN3270: the TCP port of the host's card reader that SUBMIT sends a job to, 1 to 65535; "
                     + "0 means no card reader (the default)"),
                 new CommandParameter(ReaderHostArgument, CommandParameterType.String, required: false, defaultValue: null,
-                    "Telnet or TN3270: the card reader's host; empty means the connection's own host (the default)")
+                    "Telnet or TN3270: the card reader's host; empty means the connection's own host (the default)"),
+
+                // The font, for every terminal type: the one rule is TerminalFontChoices.
+                TerminalFontChoices.FontParameter()
             };
         }
 
@@ -606,6 +609,21 @@ namespace RetroTerm.Core.Configuration
                 choices.ReaderHost = string.IsNullOrWhiteSpace(host) ? null : host!.Trim();
             }
 
+            // The font: any terminal, held to the fonts that terminal offers (TerminalFontChoices).
+            // Stored in the program's spelling, so a CONNSAVE and the window's Font box write the
+            // same file.
+            if (args.Contains(TerminalFontChoices.FontArgument))
+            {
+                string? fontProblem = TerminalFontChoices.Check(terminal, args.GetString(TerminalFontChoices.FontArgument), out string? font);
+                if (fontProblem != null)
+                {
+                    return fontProblem;
+                }
+
+                choices.FontGiven = true;
+                choices.Font = font;
+            }
+
             for (int i = 0; i < PrinterArgumentNames.Length; i++)
             {
                 if (!args.Contains(PrinterArgumentNames[i]))
@@ -739,6 +757,11 @@ namespace RetroTerm.Core.Configuration
             {
                 pointer.DoubleClickPressesEnter = parameters?.DoubleClickPressesEnter ?? true;
             }
+
+            // The font, for every terminal: always set, so a connection that chose none draws in
+            // its terminal's default and not in the font the tab had before. An open tab redraws
+            // at once (TerminalEmulatorBase.FontChanged).
+            session.Emulator.FontName = parameters?.Font;
         }
 
         /// <summary>
@@ -779,6 +802,15 @@ namespace RetroTerm.Core.Configuration
                   .Append(config.DoubleClickPressesEnter == false ? DoubleClickSelect + " (select the word)" : DoubleClickEnter + " (move the cursor there and press Enter)")
                   .Append('\n');
             }
+
+            // The font, for every terminal (TerminalFontChoices).
+            sb.Append("font: ").Append(TerminalFontChoices.Resolve(config.EmulatorType, config.Font));
+            if (string.IsNullOrWhiteSpace(config.Font))
+            {
+                sb.Append(" (the terminal's default)");
+            }
+
+            sb.Append('\n');
 
             if (protocol == ConnectionFactory.ProtocolType.Telnet || isTn3270)
             {
@@ -831,6 +863,16 @@ namespace RetroTerm.Core.Configuration
         /// False for select the word; null for the default, press Enter.
         /// </summary>
         public bool? DoubleClickPressesEnter { get; set; }
+
+        /// <summary>
+        /// Whether font was given.
+        /// </summary>
+        public bool FontGiven { get; set; }
+
+        /// <summary>
+        /// The font, in the program's spelling (TerminalFontChoices).
+        /// </summary>
+        public string? Font { get; set; }
 
         /// <summary>
         /// Whether reader_port was given.
@@ -942,6 +984,7 @@ namespace RetroTerm.Core.Configuration
         {
             if (config == null) throw new ArgumentNullException(nameof(config));
             if (DoubleClickGiven) config.DoubleClickPressesEnter = DoubleClickPressesEnter;
+            if (FontGiven) config.Font = Font;
             if (ReaderPortGiven) config.CardReaderPort = ReaderPort;
             if (ReaderHostGiven) config.CardReaderHost = ReaderHost;
             if (PrinterOutputGiven) config.PrinterOutput = PrinterOutput;
@@ -965,6 +1008,7 @@ namespace RetroTerm.Core.Configuration
         {
             if (parameters == null) throw new ArgumentNullException(nameof(parameters));
             parameters.DoubleClickPressesEnter = DoubleClickPressesEnter;
+            parameters.Font = Font;
             parameters.CardReaderPort = ReaderPort;
             parameters.CardReaderHost = ReaderHost;
             parameters.PrinterOutput = PrinterOutput;

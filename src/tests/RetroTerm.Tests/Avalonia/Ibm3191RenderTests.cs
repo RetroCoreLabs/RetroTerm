@@ -14,6 +14,7 @@ using Avalonia.Headless.XUnit;
 using RetroIO.Protocols.Tn3270;
 
 using RetroTerm.Core.Fonts;
+using RetroTerm.Core.Configuration;
 using RetroTerm.Ibm3270;
 
 using Xunit;
@@ -43,7 +44,8 @@ namespace RetroTerm.Tests.Avalonia
         public void EveryCharacterGroupIsDrawnDotForDotFromTheRom()
         {
             // Each group on its own screen row, from column 1: column 0 of row 0 holds the cursor.
-            var emulator = new Ibm3270Emulator(2);
+            // The IBM 3191 font, chosen as a connection chooses it (TerminalFontChoices).
+            var emulator = new Ibm3270Emulator(2) { FontName = TerminalFontChoices.Ibm3191 };
             var data = new List<byte> { Command3270.EraseWrite, 0x02 };
             for (int g = 0; g < Groups.Length; g++)
             {

@@ -151,6 +151,9 @@ public partial class QuickConnectWindow : Window
             }
 
             emulatorBox.SelectedIndex = selected;
+
+            // The font box follows the emulator: the fonts it offers, its default selected.
+            emulatorBox.SelectionChanged += (_, _) => RefreshFontBox();
         }
 
         if (hostBox != null)
@@ -191,6 +194,7 @@ public partial class QuickConnectWindow : Window
             emulatorBox.SelectedItem = _lastEmulator;
         }
 
+        RefreshFontBox();
         UpdateConnectEnabled();
 
         // ENTER CONNECTS FROM ANYWHERE, which is most of what "quick" means here. Handled on the
@@ -309,6 +313,22 @@ public partial class QuickConnectWindow : Window
     }
 
     /// <summary>
+    /// Fills the font box with the fonts the chosen emulator offers (TerminalFontChoices, the
+    /// rule every surface uses) and selects its default. A new connection, so always the default.
+    /// </summary>
+    private void RefreshFontBox()
+    {
+        var fontBox = this.FindControl<ComboBox>("FontBox");
+        var emulatorBox = this.FindControl<ComboBox>("EmulatorBox");
+        if (fontBox == null) return;
+        string emulator = ConnectionFactory.EmulatorTypeFor(SelectedProtocol(), emulatorBox?.SelectedItem as string);
+        string[] offered = TerminalFontChoices.Offered(emulator);
+        fontBox.ItemsSource = offered;
+        fontBox.SelectedIndex = 0;
+        fontBox.IsEnabled = offered.Length > 1;
+    }
+
+    /// <summary>
     /// Greys the Connect button out until there is something to connect to.
     /// </summary>
     private void UpdateConnectEnabled()
@@ -396,6 +416,15 @@ public partial class QuickConnectWindow : Window
             Width = width,
             Height = height,
         };
+
+        // The font, checked by the same rule as every other surface; the default is no choice.
+        var fontBox = this.FindControl<ComboBox>("FontBox");
+        if (fontBox?.SelectedItem is string chosenFont
+            && TerminalFontChoices.Check(emulator, chosenFont, out string? font) == null
+            && !string.Equals(font, TerminalFontChoices.DefaultFor(emulator), StringComparison.Ordinal))
+        {
+            parameters.Font = font;
+        }
 
         if (protocol == ConnectionFactory.ProtocolType.Serial)
         {

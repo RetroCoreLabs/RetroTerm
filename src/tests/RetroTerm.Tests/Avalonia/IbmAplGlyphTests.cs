@@ -15,6 +15,7 @@ using Avalonia.Headless.XUnit;
 using RetroIO.Protocols.Tn3270;
 
 using RetroTerm.Core.Fonts;
+using RetroTerm.Core.Configuration;
 using RetroTerm.Ibm3270;
 
 using Xunit;
@@ -95,7 +96,9 @@ namespace RetroTerm.Tests.Avalonia
             for (int i = 0; i < IbmAplGlyphs.All.Count; i++)
             {
                 IbmAplGlyph g = IbmAplGlyphs.All[i];
-                var emulator = new Ibm3270Emulator();
+                // The IBM 3191 font: IBM's APL dots are drawn in the ROM's cell (TrueType draws
+                // RetroTerm's own APL shapes instead).
+                var emulator = new Ibm3270Emulator { FontName = TerminalFontChoices.Ibm3191 };
                 emulator.ProcessData(new byte[]
                 {
                     Command3270.EraseWrite, 0x02,

@@ -102,6 +102,16 @@ public class HostConfiguration
     public bool? DoubleClickPressesEnter { get; set; }
 
     /// <summary>
+    /// The font the screen is drawn in, by the name TerminalFontChoices gives it ("TrueType",
+    /// "IBM 3191", "TDV 2200 ROM", "TDV 2215 ROM"), or null for the terminal's default: TrueType,
+    /// except a TDV 2200 or 2215, which draws in its own ROM font. Ronny, 29 November 2026: a
+    /// setting per connection for every terminal type. A 3270 connection saved before the setting
+    /// existed is given "IBM 3191" once, by the settings migration to version 2, so it keeps the
+    /// look it had.
+    /// </summary>
+    public string? Font { get; set; }
+
+    /// <summary>
     /// The host of the card reader that SUBMIT sends a job to, or null for the connection's own
     /// host. Hercules has a card reader that listens on a TCP port (on TK5, device 00C, port
     /// 3505); the text that arrives there is read as a deck of cards and run by MVS as a job.
@@ -373,6 +383,7 @@ public class HostConfiguration
             CodePage = CodePage,
             Ibm3270ScreenSize = Ibm3270ScreenSize,
             DoubleClickPressesEnter = DoubleClickPressesEnter,
+            Font = string.IsNullOrWhiteSpace(Font) ? null : Font!.Trim(),
             CardReaderHost = CardReaderHost,
             CardReaderPort = CardReaderPort,
             PrinterOutput = PrinterOutput,
@@ -433,6 +444,7 @@ public class HostConfiguration
             CodePage = CodePage,
             Ibm3270ScreenSize = string.IsNullOrWhiteSpace(Ibm3270ScreenSize) ? null : Ibm3270ScreenSize.Trim(),
             DoubleClickPressesEnter = DoubleClickPressesEnter,
+            Font = string.IsNullOrWhiteSpace(Font) ? null : Font!.Trim(),
             CardReaderHost = string.IsNullOrWhiteSpace(CardReaderHost) ? null : CardReaderHost.Trim(),
             CardReaderPort = CardReaderPort,
             PrinterOutput = PrinterOutput,

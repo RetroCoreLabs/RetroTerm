@@ -102,9 +102,11 @@ public class TerminalRenderer
 
     // Font renderer (provided by emulator - NO TERMINAL TYPE CHECKS!)
     // Each terminal emulator provides its own font rendering strategy via IFontRenderer
-    private readonly IFontRenderer _fontRenderer;
-    private readonly double _charWidth;
-    private readonly double _charHeight;
+    // Not readonly since 29 November 2026: a tab's font is a setting that can change while the tab
+    // is open (ChangeFont), and the renderer then swaps its font renderer and cell size.
+    private IFontRenderer _fontRenderer;
+    private double _charWidth;
+    private double _charHeight;
 
     // Cached font variant to avoid syncing on every render
     private int _lastSyncedVariant = -1;
@@ -131,6 +133,36 @@ public class TerminalRenderer
         _cursorBlinkTimer = new System.Timers.Timer(500);
         _cursorBlinkTimer.Elapsed += OnCursorBlinkElapsed;
         _cursorBlinkTimer.Start();
+    }
+
+    /// <summary>
+    /// Gets the font renderer the screen is drawn with now.
+    /// </summary>
+    public IFontRenderer FontRenderer => _fontRenderer;
+
+    /// <summary>
+    /// Builds the font renderer again from the emulator's font choice
+    /// (<see cref="TerminalEmulatorBase.Font"/>) and takes its cell size. Call on the UI thread,
+    /// then measure and repaint: the cell size can change (the IBM 3191 cell is 9 x 16, the system
+    /// font's is not).
+    /// </summary>
+    /// <remarks>
+    /// The host-loaded shapes (VT soft fonts, 3270 programmed symbols) are the emulator's and the
+    /// new renderer is handed them by reference, so a switch keeps them. Theme, colours, selection
+    /// and search highlighting belong to this renderer and are untouched.
+    /// </remarks>
+    public void ChangeFont()
+    {
+        _fontRenderer = _emulator.CreateFontRenderer();
+        _charWidth = _fontRenderer.GetCharWidth();
+        _charHeight = _fontRenderer.GetCharHeight();
+
+        // The TDV bitmap font's variant is synced lazily on render; a new renderer starts unsynced.
+        _lastSyncedVariant = -1;
+
+        // Every cached row was drawn in the old font, and the cells did not change, so the row
+        // cache would keep showing the old shapes: the next frame redraws every row.
+        _cacheValid = false;
     }
 
     /// <summary>

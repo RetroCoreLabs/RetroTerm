@@ -154,6 +154,12 @@ public partial class ManageConnectionsWindow : Window
     }
     private ComboBox? _codePageCombo;
     private ComboBox? _doubleClickCombo;
+
+    // The font the screen is drawn in; its entries follow the terminal (TerminalFontChoices).
+    private ComboBox? _fontCombo;
+
+    // True while RefreshFontBox refills the font box, so that is not taken as a choice.
+    private bool _refreshingFontBox;
     private CheckBox? _deleteSendsDelCheck;
     private ComboBox? _newLineReceiveCombo;
     private ComboBox? _newLineTransmitCombo;
@@ -357,6 +363,28 @@ public partial class ManageConnectionsWindow : Window
         ToolTip.SetTip(_autoResizeCheck,
             "On: resizing the window changes the terminal's columns and rows and tells the host (telnet NAWS, SSH window-change). Off: the size above is kept.");
         _terminalPanel.Children.Add(_autoResizeCheck);
+
+        // The font (Ronny, 29 November 2026): the fonts the terminal offers, its default first
+        // (TerminalFontChoices, the rule CONNECT, CONNSAVE and terminal_open use too).
+        // RefreshFontBox fills it whenever the terminal changes.
+        _terminalPanel.Children.Add(CreateLabeledComboBox("Font", out _fontCombo, TerminalFontChoices.Offered(null)));
+        if (_fontCombo != null)
+        {
+            _fontCombo.Name = "FontCombo";
+            ToolTip.SetTip(_fontCombo, "The font the screen is drawn in. A 3270's line 25 keeps IBM's own symbols in either font.");
+            _fontCombo.SelectionChanged += (_, _) =>
+            {
+                if (_refreshingFontBox || _suppressSelectionChange || _fontCombo.SelectedItem is not string font) return;
+
+                // The terminal's default is stored as no choice (null), the way every other box
+                // stores its first entry, so a connection follows the default if it ever changes.
+                var profile = _viewModel.CurrentProfile;
+                profile.Font = string.Equals(font, TerminalFontChoices.DefaultFor(profile.EmulatorType), StringComparison.Ordinal)
+                    ? null
+                    : font;
+            };
+        }
+
         _terminalPanel.Children.Add(CreateLabeledComboBox("Language", out _languageCombo,
             RetroTerm.Core.Terminal.Emulators.TDV.TDVLanguageOptions.DisplayNames()));
 
@@ -1987,8 +2015,42 @@ public partial class ManageConnectionsWindow : Window
         }
 
         // The terminal decides the size box AND whether Auto resize is offered, so both follow
-        // a change of terminal from the same place.
+        // a change of terminal from the same place. The font box too.
         RefreshAutoResizeBox();
+        RefreshFontBox();
+    }
+
+    /// <summary>
+    /// Fills the font box with the fonts the profile's terminal offers and selects the profile's
+    /// font, or the terminal's default when it has none.
+    /// </summary>
+    /// <remarks>
+    /// A stored font the new terminal does not offer (the terminal was just changed from a 3270
+    /// to a VT100, say) is cleared from the profile, so the saved connection cannot hold a font
+    /// its terminal would refuse.
+    /// </remarks>
+    private void RefreshFontBox()
+    {
+        if (_fontCombo == null) return;
+        var profile = _viewModel.CurrentProfile;
+        string terminal = profile.EmulatorType;
+        string[] offered = TerminalFontChoices.Offered(terminal);
+        if (profile.Font != null && TerminalFontChoices.Check(terminal, profile.Font, out _) != null)
+        {
+            profile.Font = null;
+        }
+
+        _refreshingFontBox = true;
+        try
+        {
+            _fontCombo.ItemsSource = offered;
+            _fontCombo.SelectedItem = TerminalFontChoices.Resolve(terminal, profile.Font);
+            _fontCombo.IsEnabled = offered.Length > 1;
+        }
+        finally
+        {
+            _refreshingFontBox = false;
+        }
     }
 
     // Shows why a typed size was refused under the size box, or hides the line.

@@ -72,6 +72,21 @@
                       Padding="8,5"/>
         </StackPanel>
 
+        <!-- The font the screen is drawn in: the fonts the emulator offers, its default first
+             (TerminalFontChoices). Refilled whenever the emulator changes. -->
+        <StackPanel Spacing="4">
+            <TextBlock Text="Font"
+                       FontSize="12"
+                       Foreground="{DynamicResource SecondaryTextBrush}"/>
+            <ComboBox Name="FontBox"
+                      HorizontalAlignment="Stretch"
+                      FontSize="13"
+                      Background="{DynamicResource SecondaryButtonBrush}"
+                      Foreground="{DynamicResource PrimaryTextBrush}"
+                      BorderBrush="{DynamicResource SecondaryButtonBorderBrush}"
+                      Padding="8,5"/>
+        </StackPanel>
+
         <!-- Only shown for SSH, because only SSH cannot start without them. -->
         <Grid Name="CredentialsPanel" ColumnDefinitions="*,12,*" IsVisible="False">
             <StackPanel Grid.Column="0" Spacing="4">

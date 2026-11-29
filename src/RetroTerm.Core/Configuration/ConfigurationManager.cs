@@ -108,7 +108,7 @@ public class ConfigurationManager
     /// <remarks>
     /// See <see cref="HostConfiguration.SettingsVersion"/> for what each number means.
     /// </remarks>
-    public const int CurrentSettingsVersion = 1;
+    public const int CurrentSettingsVersion = 2;
 
     /// <summary>
     /// Marks every record as written under <see cref="CurrentSettingsVersion"/>.
@@ -146,8 +146,14 @@ public class ConfigurationManager
     /// the row count is touched and only that one case: columns are left alone, because a TDV at
     /// 132 columns is a documented way to ask for SINTRAN's wide mode.
     /// </para>
+    /// <para><b>Version 1 to 2, 29 November 2026</b></para>
+    /// The font setting (TerminalFontChoices). A 3270 display saved without a font is given
+    /// "IBM 3191", the font it was drawn in, because a new connection's default is TrueType and
+    /// Ronny decided that existing saved connections keep their look. No other record changes.
+    /// <para>
     /// The version is stamped on each record so this runs once per record, and a false written
     /// by the three-state checkbox after this date is an explicit choice that is never touched.
+    /// </para>
     /// </remarks>
     /// <param name="configurations">
     /// The records just read from the file. Changed in place.
@@ -162,6 +168,27 @@ public class ConfigurationManager
         {
             var config = configurations[i];
             if (config.SettingsVersion >= CurrentSettingsVersion) continue;
+
+            // Version 1 to 2, 29 November 2026: the font setting. A record written before it has
+            // no font, and a 3270 display then drew in the IBM 3191 font while the default for a
+            // NEW connection is TrueType. Ronny: existing saved connections keep their current
+            // look, so such a record is given the font it was drawn in. Every other terminal's
+            // look before the setting is its default already, so nothing is written for it.
+            if (config.SettingsVersion < 2 && string.IsNullOrWhiteSpace(config.Font))
+            {
+                string before = TerminalFontChoices.LookBeforeTheSetting(config.EmulatorType);
+                if (!string.Equals(before, TerminalFontChoices.DefaultFor(config.EmulatorType), StringComparison.Ordinal))
+                {
+                    config.Font = before;
+                }
+            }
+
+            if (config.SettingsVersion >= 1)
+            {
+                config.SettingsVersion = CurrentSettingsVersion;
+                changed = true;
+                continue;
+            }
 
             if (config.BackspaceSendsDel == false)
             {
@@ -185,7 +212,7 @@ public class ConfigurationManager
                 }
             }
 
-            config.SettingsVersion = 1;
+            config.SettingsVersion = CurrentSettingsVersion;
             changed = true;
         }
         return changed;
@@ -365,6 +392,13 @@ public class ConfigurationManager
         var importedConfigs = JsonSerializer.Deserialize<List<HostConfiguration>>(json, _jsonOptions);
 
         if (importedConfigs == null) return;
+
+        // An imported file can be older than this build, the same as the settings file itself,
+        // and the next save stamps every record current: so it is brought up to date here, or an
+        // old 3270 connection imported now would lose the font it was drawn in (version 2) and an
+        // old TDV its Backspace default (version 1). Until 29 November 2026 imports were not
+        // migrated at all.
+        MigrateSettings(importedConfigs);
 
         foreach (var config in importedConfigs)
         {

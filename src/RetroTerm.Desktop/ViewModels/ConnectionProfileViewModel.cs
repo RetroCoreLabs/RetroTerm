@@ -49,6 +49,8 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     private string? _ibm3270ScreenSize;
     private bool? _snapshotDoubleClickPressesEnter;
     private bool? _doubleClickPressesEnter;
+    private string? _snapshotFont;
+    private string? _font;
     private string? _snapshotCardReaderHost;
     private string? _cardReaderHost;
     private int? _snapshotCardReaderPort;
@@ -336,6 +338,16 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
+    /// The font the screen is drawn in (RetroTerm.Core.Configuration.TerminalFontChoices), or null
+    /// for the terminal's default.
+    /// </summary>
+    public string? Font
+    {
+        get => _font;
+        set { if (!string.Equals(_font, value, StringComparison.Ordinal)) { _font = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsDirty)); } }
+    }
+
+    /// <summary>
     /// The host of the card reader SUBMIT sends to; null is the connection's own host.
     /// </summary>
     public string? CardReaderHost
@@ -560,6 +572,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
                 || _codePage != _snapshotCodePage
                 || _ibm3270ScreenSize != _snapshotIbm3270ScreenSize
                 || _doubleClickPressesEnter != _snapshotDoubleClickPressesEnter
+                || !string.Equals(_font, _snapshotFont, StringComparison.Ordinal)
                 || _cardReaderHost != _snapshotCardReaderHost
                 || _cardReaderPort != _snapshotCardReaderPort
                 || _printerOutput != _snapshotPrinterOutput
@@ -625,6 +638,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _codePage = config.CodePage;
         _ibm3270ScreenSize = config.Ibm3270ScreenSize;
         _doubleClickPressesEnter = config.DoubleClickPressesEnter;
+        _font = config.Font;
         _cardReaderHost = config.CardReaderHost;
         _cardReaderPort = config.CardReaderPort;
         _printerOutput = config.PrinterOutput;
@@ -718,6 +732,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             CodePage = _codePage,
             Ibm3270ScreenSize = _ibm3270ScreenSize,
             DoubleClickPressesEnter = _doubleClickPressesEnter,
+            Font = string.IsNullOrWhiteSpace(_font) ? null : _font,
             CardReaderHost = string.IsNullOrWhiteSpace(_cardReaderHost) ? null : _cardReaderHost.Trim(),
             CardReaderPort = _cardReaderPort,
             PrinterOutput = _printerOutput,
@@ -773,6 +788,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             CodePage = _codePage,
             Ibm3270ScreenSize = _ibm3270ScreenSize,
             DoubleClickPressesEnter = _doubleClickPressesEnter,
+            Font = string.IsNullOrWhiteSpace(_font) ? null : _font,
             CardReaderHost = string.IsNullOrWhiteSpace(_cardReaderHost) ? null : _cardReaderHost.Trim(),
             CardReaderPort = _cardReaderPort,
             PrinterOutput = _printerOutput,
@@ -834,6 +850,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _snapshotCodePage = _codePage;
         _snapshotIbm3270ScreenSize = _ibm3270ScreenSize;
         _snapshotDoubleClickPressesEnter = _doubleClickPressesEnter;
+        _snapshotFont = _font;
         _snapshotCardReaderHost = _cardReaderHost;
         _snapshotCardReaderPort = _cardReaderPort;
         _snapshotPrinterOutput = _printerOutput;

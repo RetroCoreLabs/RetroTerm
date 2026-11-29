@@ -25,6 +25,7 @@ public static class TerminalControlCommands
     {
         if (registry == null) throw new ArgumentNullException(nameof(registry));
         registry.Register(new EmulationCommand());
+        registry.Register(new FontCommand());
         registry.Register(new ResetCommand());
         registry.Register(new ClearCommand());
         registry.Register(new EchoCommand());
@@ -90,6 +91,53 @@ public sealed class EmulationCommand : ISessionCommand
         }
 
         return CommandResult.Ok(message);
+    }
+}
+
+/// <summary>
+/// FONT — show or change the font this tab draws in, connected or not, redrawn at once.
+/// </summary>
+/// <remarks>
+/// The same rule as the font of CONNECT, CONNSAVE, terminal_open and the Manage Connections
+/// window (Configuration.TerminalFontChoices): the names the tab's terminal offers, refused by
+/// name otherwise. It changes this tab only; the saved connection keeps its own font until
+/// CONNSAVE font=... or the window changes it.
+/// </remarks>
+public sealed class FontCommand : ISessionCommand
+{
+    public string Name => "FONT";
+    public bool TypesIntoTheTab => false;
+    public string Summary => "Show the fonts this tab's terminal offers, or draw the tab in another one at once";
+    public string Example => "FONT name=\"IBM 3191\"";
+    public bool ProducesOutput => true;
+
+    public IReadOnlyList<CommandParameter> Parameters { get; } = new[]
+    {
+        new CommandParameter("name", CommandParameterType.String, required: false, defaultValue: null,
+            "The font: " + string.Join(", ", Configuration.TerminalFontChoices.AllNames)
+            + " (each terminal offers some of them; without a name the tab's choices are listed)",
+            allowedValues: Configuration.TerminalFontChoices.AllNames)
+    };
+
+    public Task<CommandResult> ExecuteAsync(TerminalSession session, CommandArgs args, CancellationToken cancellationToken)
+    {
+        string terminal = session.Emulator.Profile.Name;
+        string[] offered = Configuration.TerminalFontChoices.Offered(terminal);
+        if (!args.Contains("name"))
+        {
+            return Task.FromResult(CommandResult.Ok("font: " + session.Emulator.Font + " (" + terminal + " offers "
+                + string.Join(", ", offered) + "; the default is " + offered[0] + ")"));
+        }
+
+        // The tab's terminal decides; a font it does not offer is refused by name.
+        string? problem = Configuration.TerminalFontChoices.Check(terminal, args.GetString("name"), out string? font);
+        if (problem != null)
+        {
+            return Task.FromResult(CommandResult.Fail(problem));
+        }
+
+        session.Emulator.FontName = font;
+        return Task.FromResult(CommandResult.Ok("font is now " + font));
     }
 }
 

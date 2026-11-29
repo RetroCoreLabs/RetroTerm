@@ -7297,6 +7297,49 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator
     /// </summary>
     public virtual Fonts.DotSymbolStore? DotSymbols => null;
 
+    // The connection's font choice; see FontName.
+    private string? _fontName;
+
+    /// <summary>
+    /// The font this tab draws in, as the connection chose it (RetroTerm.Core.Configuration.TerminalFontChoices
+    /// names them), or null for the terminal's default. The desktop's font renderer is built from
+    /// <see cref="Font"/>, which resolves this against what the terminal offers.
+    /// </summary>
+    /// <remarks>
+    /// A drawing choice, not screen state: it is read on the UI thread when a renderer is built,
+    /// and the shapes a host loaded (<see cref="SoftFont"/>, <see cref="DotSymbols"/>) belong to
+    /// the emulator and are handed to every new renderer by reference, so a change of font never
+    /// loses them. Set directly, like the 3270 double-click choice, not posted to the session thread.
+    /// Setting a different value raises <see cref="FontChanged"/>.
+    /// </remarks>
+    public string? FontName
+    {
+        get => System.Threading.Volatile.Read(ref _fontName);
+        set
+        {
+            string? old = System.Threading.Volatile.Read(ref _fontName);
+            System.Threading.Volatile.Write(ref _fontName, value);
+            if (!string.Equals(RetroTerm.Core.Configuration.TerminalFontChoices.Resolve(Profile.Name, old),
+                    RetroTerm.Core.Configuration.TerminalFontChoices.Resolve(Profile.Name, value), StringComparison.Ordinal))
+            {
+                FontChanged?.Invoke();
+            }
+        }
+    }
+
+    /// <summary>
+    /// The font this tab draws in: <see cref="FontName"/> when this terminal offers it, else the
+    /// terminal's default (RetroTerm.Core.Configuration.TerminalFontChoices.Resolve).
+    /// </summary>
+    public string Font => RetroTerm.Core.Configuration.TerminalFontChoices.Resolve(Profile.Name, FontName);
+
+    /// <summary>
+    /// Raised when <see cref="Font"/> changes, on the thread that set <see cref="FontName"/>; the
+    /// desktop's canvas rebuilds its font renderer (on the UI thread) so the screen is redrawn in
+    /// the new font at once.
+    /// </summary>
+    public event Action? FontChanged;
+
     /// <summary>
     /// The name the Sixel plane is registered under.
     /// </summary>

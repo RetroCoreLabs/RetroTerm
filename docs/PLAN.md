@@ -8,29 +8,9 @@ else needs Ronny or a machine. The open code defects are in `BUGS.md` at the rep
 all about the TDV rectangle, Origin Mode and SGR details the manuals leave open; B1 and B2 from the
 September audit were fixed on 8 October 2026).
 
-## Font per connection (Ronny, 29 November 2026; being built)
+## Line-25 blink on 3270 tabs (Ronny, 29 November 2026)
 
-- [ ] A "Font" setting on every connection, saved with it, offered in Manage Connections and Quick
-  Connect, taken by the connect commands (scripts and MCP) through one rule in Core
-  (`TerminalFontChoices`: the names a terminal type offers, its default, and refusing a name it does
-  not offer, by name). Changing it on an open tab swaps the tab's font renderer at once.
-  - Names: "TrueType" (the system-font renderer, as a 3270 tab drew before commit 0889669: the
-    font with RetroTerm's own line-25 drawings switched off in favour of IBM's line-25 dots, see
-    below), "IBM 3191" (the ROM dots, `Ibm3191Glyphs`), "TDV 2200 ROM" and "TDV 2215 ROM" (the
-    bitmap fonts the TDV tabs use today, `FontTDV2200`, `FontTDV2215`). Room for more: a new name is
-    one row in `TerminalFontChoices` and one arm in `CreateFontRenderer`.
-  - What each terminal type offers today: 3270 displays: TrueType, IBM 3191. TDV2200: TDV 2200 ROM,
-    TrueType. TDV2215: TDV 2215 ROM, TrueType. Every other type: TrueType only (no other font exists
-    in the code for them).
-  - Default for a new connection, and for a saved one with no font: TrueType - except the TDV2200
-    and TDV2215, which keep their ROM fonts, because switching them would change every existing TDV
-    connection's look without anyone asking. Ronny to confirm this exception.
-  - Line 25 of a 3270 is IBM's dots in both fonts (Ronny).
-  - Host-loaded shapes are the emulator's, not the renderer's: VT soft fonts (DECDLD,
-    `emulator.SoftFont`) and 3270 programmed symbols (`emulator.DotSymbols`) are handed to every new
-    renderer by reference, so a font switch neither loses nor changes them. A test loads symbols,
-    switches the font both ways and checks the cells still draw the loaded dots.
-  - Comparison page with a PNG of each terminal type in each of its fonts, in the session scratchpad.
+- [ ] BUGS.md B30: not reproduced headless; needs a byte trace of TK5's reply to one Enter (needs the machine) and the 3277/3278 manual pages GA27-2749-1 pp. 70-71 and SY27-2512-6 (not in docs\spec). The candidate rule (`X SYSTEM` after a Write without restore) is in RetroIO.
 
 **What this program is, in one line:** a Windows desktop terminal emulator (C#, Avalonia) that
 speaks VT100/VT220/xterm, the DEC VT240/VT340 graphics terminals with Sixel and ReGIS, Tektronix

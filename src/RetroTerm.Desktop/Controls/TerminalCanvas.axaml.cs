@@ -579,6 +579,9 @@ public partial class TerminalCanvas : Control
             // subscription would go on driving an animation for a screen nobody is looking at.
             _emulator.SmoothScrollLineScrolled -= OnSmoothScrollLineScrolled;
 
+            // And the font choice: a replaced emulator must not rebuild this canvas's renderer.
+            _emulator.FontChanged -= OnEmulatorFontChanged;
+
             // And any slide already in flight ends here. Carrying the offset across would show the
             // NEW emulator's first screen permanently shifted down by part of a line, and carrying
             // a running timer across would repaint forever for a scroll that is now history.
@@ -588,6 +591,7 @@ public partial class TerminalCanvas : Control
         _emulator = emulator;
         _emulator.RegisInputModeChanged += OnRegisInputModeChanged;
         _emulator.SmoothScrollLineScrolled += OnSmoothScrollLineScrolled;
+        _emulator.FontChanged += OnEmulatorFontChanged;
         _renderer = new TerminalRenderer(_emulator);
         _renderer.BlinkStateChanged += OnBlinkStateChanged;
 
@@ -729,6 +733,40 @@ public partial class TerminalCanvas : Control
     /// See <see cref="_lastKnownGridWidth"/>.
     /// </summary>
     private int _lastKnownGridHeight;
+
+    /// <summary>
+    /// The tab's font changed (TerminalEmulatorBase.FontChanged): the renderer builds its font
+    /// renderer again and the screen is measured and redrawn in the new font at once. Run straight
+    /// away on the UI thread (the window's Font menu, a test), posted to it from any other (a
+    /// script or MCP command).
+    /// </summary>
+    private void OnEmulatorFontChanged()
+    {
+        if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+        {
+            ApplyFontChange();
+        }
+        else
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(ApplyFontChange);
+        }
+    }
+
+    /// <summary>
+    /// Rebuilds the renderer's font renderer for the emulator's new font, then measures and
+    /// redraws, since the cell size can change with the font. UI thread only.
+    /// </summary>
+    private void ApplyFontChange()
+    {
+        if (_renderer == null)
+        {
+            return;
+        }
+
+        _renderer.ChangeFont();
+        InvalidateMeasure();
+        InvalidateVisual();
+    }
 
     /// <summary>
     /// The cursor blink flag flipped, so the screen has to be redrawn for anyone to see it.

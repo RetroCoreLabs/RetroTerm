@@ -836,6 +836,15 @@ public sealed class ConnSaveCommand : ISessionCommand
             existing.Ibm3270ScreenSize = null;
         }
         choices.ApplyTo(existing);
+
+        // A font the terminal no longer offers (the terminal was just changed, from a 3270 to a
+        // VT100 say) goes back to the default, as the window's Font box does
+        // (TerminalFontChoices), so the stored connection never holds a pair CONNSAVE would refuse.
+        if (existing.Font != null && TerminalFontChoices.Check(existing.EmulatorType, existing.Font, out _) != null)
+        {
+            existing.Font = null;
+        }
+
         if (args.Contains("username")) existing.Username = args.GetString("username");
         if (args.Contains("width")) existing.Width = args.GetInt("width", existing.Width);
         if (args.Contains("height")) existing.Height = args.GetInt("height", existing.Height);

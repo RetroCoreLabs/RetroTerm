@@ -511,6 +511,7 @@ public partial class MainWindow : Window
 
         // And the same list again, this time changing the tab you are already looking at.
         BuildEmulationSubmenu();
+        BuildFontSubmenu();
 
         // Create initial tab
         // Sized by the terminal, not by a literal: the profile knows its own screen.
@@ -1819,6 +1820,84 @@ public partial class MainWindow : Window
                 UpdateStatusDisplay();
             }
         });
+    }
+
+    /// <summary>
+    /// Wires View → Font: each time it opens it lists the fonts the ACTIVE tab's terminal offers
+    /// (TerminalFontChoices), the one in use ticked. A click goes through the FONT command, the
+    /// same one scripts and MCP use, and the tab redraws in the new font at once.
+    /// </summary>
+    private void BuildFontSubmenu()
+    {
+        var parent = this.FindControl<MenuItem>("FontMenuItem");
+        if (parent == null)
+        {
+            return;
+        }
+
+        parent.SubmenuOpened += (_, _) => FillFontSubmenu(parent);
+        FillFontSubmenu(parent);
+    }
+
+    /// <summary>
+    /// Puts the active tab's fonts into View → Font.
+    /// </summary>
+    /// <param name="parent">
+    /// The Font menu item.
+    /// </param>
+    private void FillFontSubmenu(MenuItem parent)
+    {
+        var tab = _activeTab;
+        string terminal = tab?.Session.Emulator.Profile.Name ?? string.Empty;
+        string current = tab?.Session.Emulator.Font ?? TerminalFontChoices.TrueType;
+        string[] names = TerminalFontChoices.Offered(terminal);
+        var items = new List<MenuItem>();
+        for (int i = 0; i < names.Length; i++)
+        {
+            var name = names[i];      // captured per iteration, not shared across the loop
+            var item = new MenuItem
+            {
+                Header = name,
+                Padding = new Thickness(8, 6),
+                ToggleType = MenuItemToggleType.Radio,
+                IsChecked = string.Equals(name, current, StringComparison.Ordinal),
+            };
+            item.Click += (_, _) => _ = ChangeActiveTabFontAsync(name);
+            items.Add(item);
+        }
+
+        parent.ItemsSource = items;
+    }
+
+    /// <summary>
+    /// Draws the active tab in another font, through the FONT command.
+    /// </summary>
+    /// <param name="font">
+    /// The font name.
+    /// </param>
+    /// <returns>
+    /// A task that completes once the change is done and the status bar has been told.
+    /// </returns>
+    private async Task ChangeActiveTabFontAsync(string font)
+    {
+        var tab = _activeTab;
+        if (tab == null) return;
+
+        try
+        {
+            var args = new Core.Commands.CommandArgs();
+            args.Set("name", font);
+            var result = await GetOrCreateCommandRegistry()
+                .ExecuteAsync("FONT", tab.Session, args)
+                .ConfigureAwait(true);
+            UpdateStatus(result.Success
+                ? result.Output ?? $"font is now {font}"
+                : $"Could not change the font: {result.Error}");
+        }
+        catch (Exception ex)
+        {
+            UpdateStatus($"Could not change the font: {ex.Message}");
+        }
     }
 
     /// <summary>
