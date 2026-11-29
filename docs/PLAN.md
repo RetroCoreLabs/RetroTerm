@@ -10,7 +10,8 @@ September audit were fixed on 8 October 2026).
 
 ## Line-25 blink on 3270 tabs (Ronny, 29 November 2026)
 
-- [ ] BUGS.md B30: not reproduced headless; needs a byte trace of TK5's reply to one Enter (needs the machine) and the 3277/3278 manual pages GA27-2749-1 pp. 70-71 and SY27-2512-6 (not in docs\spec). The candidate rule (`X SYSTEM` after a Write without restore) is in RetroIO.
+- [ ] RetroTerm against s3270, screen for screen (Ronny's idea, 29 November 2026): play the 31 TK5 film key sequences from the video session (`film.psd1` files beside its `record.ps1`, on Ronny's PC, outside this repository; format: `type`, `key`, `waitfor`, `waitlong`, `enteruntil`, `cursorto`, `pause`, plus an `Expect` regex per beat) through RetroTerm and through s3270, and diff the screen text after every step. Covers Clear then typing (needs WAITUNLOCK now), an 8.5 MB IND$FILE binary upload, ISPF/RFE editing and KICKS forms. Against the TK5 test container, never Ronny's TK5 (needs a machine)
+- [ ] The retroterm MCP refused connections from about 15:50 on 29 November 2026 while the published RetroTerm.exe was running (reported by the video session); find why the MCP server stopped listening, likely the same cause as B29 (needs a machine)
 - [ ] BUGS.md B29, the part still open: the 120 s terminal_send and the closed MCP connection. SEND on a locked 3270 keyboard now fails at once in words (fixed 29 November 2026); what held the MCP call is not known. Needs the steps (SENDKEY IBM.CLEAR on the ISPF menu, then SEND) on the published app against the TK5 test container with the MCP log open (needs a machine)
 
 **What this program is, in one line:** a Windows desktop terminal emulator (C#, Avalonia) that
