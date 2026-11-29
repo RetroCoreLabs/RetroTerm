@@ -115,8 +115,11 @@ public sealed class SendCommand : ISessionCommand
     public async Task<CommandResult> ExecuteAsync(TerminalSession session, CommandArgs args, CancellationToken cancellationToken)
     {
         var text = args.GetString("text")!;
-        await session.SendInputAsync(text, cancellationToken).ConfigureAwait(false);
-        return CommandResult.Ok();
+        // A 3270 with a locked keyboard refuses typed keys; SendInputAsync stops there and says
+        // why, without waiting for the host (BUGS.md B29), so SEND fails in words instead of
+        // reporting success for text that went nowhere.
+        string? refused = await session.SendInputAsync(text, cancellationToken).ConfigureAwait(false);
+        return refused == null ? CommandResult.Ok() : CommandResult.Fail(refused);
     }
 }
 

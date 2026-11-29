@@ -170,6 +170,7 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
                 <TextBlock Name="StatusText"
@@ -200,9 +201,17 @@
                            Margin="0,0,20,0"
                            IsVisible="False"/>
 
-                <TextBlock Name="ConnectionInfo"
+                <!-- What the terminal shows outside its screen: on a 3270 tab, the LU name and
+                     the cursor row/column, which IBM's line 25 has no place for
+                     (IWindowStatusTerminal). Hidden for terminals with nothing to show. -->
+                <TextBlock Name="TerminalStatusInfo"
                            Foreground="{DynamicResource SecondaryTextBrush}"
                            Grid.Column="4"
+                           Margin="0,0,16,0"
+                           IsVisible="False"/>
+                <TextBlock Name="ConnectionInfo"
+                           Foreground="{DynamicResource SecondaryTextBrush}"
+                           Grid.Column="5"
                            IsVisible="False"/>
 
                 <!-- Gateway: shown only while the gateway is enabled in Preferences. The LED is
@@ -210,7 +219,7 @@
                      WebSocket traffic, like a modem's lights. -->
                 <StackPanel Name="GatewayStatus"
                             Orientation="Horizontal" Spacing="4"
-                            Grid.Column="5"
+                            Grid.Column="6"
                             Margin="12,0,0,0"
                             VerticalAlignment="Center"
                             IsVisible="False">
@@ -242,7 +251,7 @@
                      Ctrl+plus, Ctrl+minus and Ctrl+0 do the same thing from the keyboard, off the
                      same ladder. -->
                 <ComboBox Name="ZoomSelector"
-                          Grid.Column="6"
+                          Grid.Column="7"
                           Margin="12,0,0,0"
                           MinWidth="76"
                           ToolTip.Tip="Display size, as a percentage of the normal view. 100% follows the window; anything else keeps the current columns and rows and scales the picture. Ctrl+ / Ctrl- / Ctrl+0."/>

@@ -72,6 +72,13 @@ public partial class MainWindow : Window
     private TextBlock? _statusText;
     private TextBlock? _modeIndicator;
     private TextBlock? _connectionInfo;
+
+    // The active tab's terminal status (IWindowStatusTerminal: a 3270's LU name and cursor
+    // position), refreshed by _terminalStatusTimer because the cursor moves without any event the
+    // window hears. The text is a snapshot the emulator writes when it paints, so the tick reads
+    // no emulator state off the session thread.
+    private TextBlock? _terminalStatusInfo;
+    private DispatcherTimer? _terminalStatusTimer;
     private string? _savedStatusText;
     private readonly ConfigurationManager _configManager;
 
@@ -495,6 +502,10 @@ public partial class MainWindow : Window
         BuildZoomSelector();
         _modeIndicator = this.FindControl<TextBlock>("ModeIndicator");
         _connectionInfo = this.FindControl<TextBlock>("ConnectionInfo");
+        _terminalStatusInfo = this.FindControl<TextBlock>("TerminalStatusInfo");
+        _terminalStatusTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+        _terminalStatusTimer.Tick += (_, _) => UpdateTerminalStatusInfo();
+        _terminalStatusTimer.Start();
 
         // Apply style class to "+" button
         var newTabButton = this.FindControl<Button>("NewTabButton");
@@ -3555,8 +3566,33 @@ public partial class MainWindow : Window
         if (_statusText != null) _statusText.Text = message;
     }
 
+    // Shows the active tab's IWindowStatusTerminal text, or hides the field when the terminal has
+    // none (every terminal but the 3270).
+    private void UpdateTerminalStatusInfo()
+    {
+        if (_terminalStatusInfo == null)
+        {
+            return;
+        }
+
+        string? text = _activeTab?.Session.Emulator is RetroTerm.Core.Terminal.Input.IWindowStatusTerminal terminal
+            ? terminal.WindowStatusText
+            : null;
+        bool show = !string.IsNullOrEmpty(text);
+        if (show && _terminalStatusInfo.Text != text)
+        {
+            _terminalStatusInfo.Text = text;
+        }
+
+        if (_terminalStatusInfo.IsVisible != show)
+        {
+            _terminalStatusInfo.IsVisible = show;
+        }
+    }
+
     private void UpdateStatusDisplay()
     {
+        UpdateTerminalStatusInfo();
         if (_connectionInfo != null)
         {
             var host = _activeTab?.Host;

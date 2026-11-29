@@ -36,7 +36,20 @@ public sealed class StatusLineCommand : ISessionCommand
         }
 
         (string line, string? reason) = await session.RunOnSessionThreadAsync(() => (terminal.DrawnStatusLine, terminal.KeyboardLockReason)).ConfigureAwait(false);
-        return CommandResult.Ok(line.TrimEnd() + "\nkeyboard: " + (reason == null ? "unlocked" : "locked, " + reason));
+
+        // Line 25 is IBM's layout (RetroIO StatusLine3270, SY27-2512-6 figures 2-4 to 2-12): IBM's
+        // letters and one stand-in character per picture, which reads as symbols, not words. So
+        // the keyboard state is also named in words, from the emulator's state, never parsed back
+        // out of line 25; and the cursor (and LU name), which IBM's line 25 does not show, come
+        // from the window status bar text. MCP and scripts both run this command, so one rule.
+        // The keyboard line stays last: scripts look for "keyboard: unlocked" at the end.
+        string text = line.TrimEnd();
+        if (session.Emulator is IWindowStatusTerminal window && window.WindowStatusText is { Length: > 0 } status)
+        {
+            text += "\nstatus bar: " + status;
+        }
+
+        return CommandResult.Ok(text + "\nkeyboard: " + (reason == null ? "unlocked" : "locked, " + reason));
     }
 }
 
@@ -199,17 +212,18 @@ public sealed class WaitUnlockCommand : ISessionCommand
 public static class Ibm3270LockReasons
 {
     /// <summary>
-    /// The keyboard waits for the host after an attention key (X Wait).
+    /// The keyboard waits for the host after an attention key (X and the clock on line 25).
     /// </summary>
     public const string WaitingForHost = "waiting for the host";
 
     /// <summary>
-    /// The host wrote without restoring the keyboard (X SYSTEM).
+    /// The host wrote without restoring the keyboard (X SYSTEM on line 25).
     /// </summary>
     public const string SystemLock = "System Lock";
 
     /// <summary>
-    /// The operator did something not allowed (X Protected, X Overflow, ...); Reset clears it.
+    /// The operator did something not allowed (X, then the operator between two arrows on line 25,
+    /// Go Elsewhere); Reset clears it.
     /// </summary>
     public const string OperatorError = "operator error";
 

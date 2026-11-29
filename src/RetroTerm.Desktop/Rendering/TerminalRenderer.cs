@@ -1439,10 +1439,17 @@ public class TerminalRenderer
                 // that position is a character like any other. Skipping it would silently drop the
                 // first character of every downloaded set, which is exactly what happened the first
                 // time this was tried.
-                bool fromDownloadedSet =
-                    cell.CharacterSet == RetroTerm.Core.Terminal.Emulators.TerminalEmulatorBase.SoftFontCharacterSet;
+                //
+                // NOR IS A 3270 LINE-25 PICTURE. The picture is in the character set and the
+                // codepoint is only what a read of the screen gives; since RetroIO 0.1.0-alpha.5 the
+                // ? box while not connected and the clock's right half sit on blanks of line 25's
+                // text (StatusLine3270 writes one stand-in per picture), and skipping them as
+                // spaces left both undrawn (Ibm3270StatusLineLockTests, 29 November 2026).
+                bool drawEvenIfSpace =
+                    cell.CharacterSet == RetroTerm.Core.Terminal.Emulators.TerminalEmulatorBase.SoftFontCharacterSet
+                    || RetroTerm.Core.Fonts.OiaPictures.FromCharacterSet(cell.CharacterSet) != RetroTerm.Core.Fonts.OiaPicture.None;
 
-                if (cell.Codepoint != 0 && (cell.Codepoint != ' ' || fromDownloadedSet)
+                if (cell.Codepoint != 0 && (cell.Codepoint != ' ' || drawEvenIfSpace)
                     && !cell.Attributes.HasAttribute(CharacterAttributes.Hidden)
                     && (!blinks || IsBlinkedVisible(cell.Attributes)))
                 {

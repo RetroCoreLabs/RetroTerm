@@ -274,7 +274,7 @@ Required parameters are in **bold**. Defaults in brackets. Every one also takes 
 
 | Tool | Parameters | What it does |
 |------|-----------|--------------|
-| `terminal_statusline` | none | The status line: the 3270's line 25 with the keyboard lock and why; on a VT tab, the line the host writes. |
+| `terminal_statusline` | none | The status line: the 3270's line 25 with the keyboard lock and why; on a VT tab, the line the host writes. Line 25 is in IBM's columns and holds IBM's symbols, not words (see STATUSLINE in section 2), so read the `keyboard:` line for the meaning. |
 | `terminal_fields` | none | Every 3270 field, one line each: position, length, protected or input, numeric, hidden, bright, modified, colour and text. A hidden field never shows its text. |
 | `terminal_setfield` | **`field`**, **`text`** | Empties the input field with that FIELDS number (from 1) and types the text. Nothing is sent until an attention key such as `IBM.ENTER`. |
 | `terminal_cursor` | **`row`**, **`col`** | Moves the 3270 cursor (both counted from 1). |
@@ -421,7 +421,7 @@ same parameters and defaults; `IND$PUT` and `IND$GET` are script-only aliases of
 | `SENDFILE` | `SENDFILE "C:\\files\\data.bin"` — Kermit send (start the remote receive first); `;`-separated for several |
 | `RECEIVEFILE` | `RECEIVEFILE "C:\\incoming"` — Kermit receive into a directory |
 | `SENDKEY` | `SENDKEY HJELP`, `SENDKEY IBM.PF3`, `SENDKEY VT.PF1` — a named terminal key; `FAMILY.KEY` (TDV, IBM, VT) or a bare name looked up in the tab's own terminal. The key names are listed in section 1.2, "Key names for SENDKEY" |
-| `STATUSLINE` | `STATUSLINE` — the status line: a 3270's line 25 plus whether the keyboard is locked and why; on a VT tab, the line the host writes |
+| `STATUSLINE` | `STATUSLINE` — the status line: a 3270's line 25 plus whether the keyboard is locked and why; on a VT tab, the line the host writes. On a 3270 the answer is three lines: line 25 as drawn, `status bar: ` with the LU name and the cursor row/column (`LU TCP00042 \| 012/034`, or just `012/034` without TN3270E), and last `keyboard: unlocked` or `keyboard: locked, <reason>` (waiting for the host, System Lock, operator error, ...). Line 25 follows IBM's layout (SY27-2512-6 figures 2-4 to 2-12): `4` at position 1, `A` or `B` at 2 (only while connected), the Do Not Enter `X` at 9 and its reason from 11. A picture with no character code is one stand-in character in the text: `⌚` (U+231A) for the clock, `☺` (U+263A) for the operator figure, `←` `→` for the arrows, `^` for insert. So a wait reads `X ⌚`, not the old `X Wait`; the words are on the `keyboard:` line, which is what a script should test. READSCREEN gives the same stand-ins on line 25 |
 | `FIELDS` | `FIELDS` — every 3270 field, one line each: row and column of its first character, length, protected or input, numeric, hidden, bright, modified, colour and its text; a hidden field never shows its text |
 | `SETFIELD` | `SETFIELD 2 HERC01` — empty a 3270 input field (numbered as FIELDS numbers it) and type the text; nothing is sent until a key such as `SENDKEY IBM.ENTER` |
 | `CURSOR` | `CURSOR 10 20` — move the 3270 cursor to row 10, column 20 (counted from 1) |

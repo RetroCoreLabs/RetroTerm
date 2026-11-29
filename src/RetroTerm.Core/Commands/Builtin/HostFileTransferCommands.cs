@@ -358,7 +358,7 @@ public static class HostFileTransfer
         bool locked = lockReason != null;
 
         // The status line (the 3270's line 25) is in the buffer below the host's rows; it is not
-        // the host's, and its "X SYSTEM" or LU name must not count as a line of text.
+        // the host's, and its "X SYSTEM" or clock must not count as a line of text.
         string[] all = snapshot.Text.Split('\n');
         int count = statusRow >= 0 && statusRow < all.Length ? statusRow : all.Length;
         var rows = new List<string>(count);

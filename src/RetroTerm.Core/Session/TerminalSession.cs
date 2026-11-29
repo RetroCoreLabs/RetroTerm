@@ -872,7 +872,18 @@ public partial class TerminalSession : IDisposable
     /// <summary>
     /// Sends user input to the remote host
     /// </summary>
-    public Task SendInputAsync(string input, CancellationToken cancellationToken = default)
+    /// <param name="input">
+    /// The text; on a block-mode terminal CR is the Enter key and TAB the Tab key.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// Cancels a send that waits on the connection.
+    /// </param>
+    /// <returns>
+    /// Null when all of the input went out; else why the rest did not, in words. Only a block-mode
+    /// terminal whose keyboard the host locks (the 3270) gives a reason: see
+    /// <see cref="TypeIntoLocalKeyboardAsync"/>.
+    /// </returns>
+    public Task<string?> SendInputAsync(string input, CancellationToken cancellationToken = default)
     {
         // An IND$FILE transfer owns the tab: typing now would land in the middle of it.
         if (IsHostFileTransferRunning)
@@ -887,38 +898,126 @@ public partial class TerminalSession : IDisposable
         // key and TAB the Tab key; everything else is typed.
         if (Emulator is Terminal.Input.ILocalKeyboard localKeyboard)
         {
-            int start = 0;
-            for (int i = 0; i <= input.Length; i++)
-            {
-                bool end = i == input.Length;
-                char c = end ? '\0' : input[i];
-                if (!end && c != '\r' && c != '\t')
-                {
-                    continue;
-                }
-
-                if (i > start)
-                {
-                    localKeyboard.HandleText(input.Substring(start, i - start));
-                }
-
-                if (!end)
-                {
-                    localKeyboard.HandleKey(c == '\r' ? "Enter" : "Tab", false, false, false);
-                }
-
-                start = i + 1;
-            }
-
-            // The keys ran on the pump; wait for them, so a WAITFOR right after sees the result.
-            return FlushAsync();
+            return TypeIntoLocalKeyboardAsync(localKeyboard, input);
         }
 
+        // Still one send pipeline: encode, then go through the byte path (see below).
+        return SendBytesThenNoReasonAsync(input, cancellationToken);
+    }
+
+    private async Task<string?> SendBytesThenNoReasonAsync(string input, CancellationToken cancellationToken)
+    {
         // The TERMINAL decides how text becomes bytes, not this method. A TDV line is 8-bit and a
         // modern host behind an ANSI session speaks UTF-8; sending UTF-8 to both — which is what
         // this used to do — puts two bytes on an ND line for every character above 0x7F.
         // Still one send pipeline: encode, then go through the byte path.
-        return SendBytesAsync(Emulator.Profile.EncodeForTransport(input), cancellationToken);
+        await SendBytesAsync(Emulator.Profile.EncodeForTransport(input), cancellationToken).ConfigureAwait(false);
+        return null;
+    }
+
+    /// <summary>
+    /// Types text into a block-mode terminal's own keyboard (the IBM 3270): CR is the Enter key,
+    /// TAB the Tab key, everything else is typed, and the keys run on the pump.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A 3270 keyboard the host has locked refuses every typed key (GA23-0059-4 p. 3-3: after an
+    /// attention key the keyboard stays locked until the host restores it). Until 29 November 2026
+    /// SEND typed into a locked keyboard anyway: every character was refused, SEND said it had
+    /// worked, and the text was simply gone (BUGS.md B29: TK5 sent no answer to CLEAR on the ISPF
+    /// menu for over four minutes, so a SEND straight after it went nowhere).
+    /// </para>
+    /// <para>
+    /// So before each piece of text and each Enter or Tab the lock is read on the session thread.
+    /// That read waits for every key posted before it (the pump runs jobs in order), so it sees the
+    /// state the previous Enter left. When the keyboard is locked nothing more is typed and the
+    /// reason comes back in words. This never waits for the host: a host that stays silent cannot
+    /// keep SEND (or the MCP call running it) from returning. WAITUNLOCK is the command that waits.
+    /// </para>
+    /// </remarks>
+    /// <param name="localKeyboard">
+    /// The terminal's keyboard.
+    /// </param>
+    /// <param name="input">
+    /// The text.
+    /// </param>
+    /// <returns>
+    /// Null when everything was typed; else what was typed and why the rest was not.
+    /// </returns>
+    private async Task<string?> TypeIntoLocalKeyboardAsync(Terminal.Input.ILocalKeyboard localKeyboard, string input)
+    {
+        var lockable = Emulator as Terminal.Input.IStatusLineTerminal;
+        int start = 0;
+        for (int i = 0; i <= input.Length; i++)
+        {
+            bool end = i == input.Length;
+            char c = end ? '\0' : input[i];
+            if (!end && c != '\r' && c != '\t')
+            {
+                continue;
+            }
+
+            if (i > start)
+            {
+                string? reason = lockable == null ? null : await RunOnSessionThreadAsync(() => lockable.KeyboardLockReason).ConfigureAwait(false);
+                if (reason != null)
+                {
+                    return KeyboardLockedMessage(reason, start);
+                }
+
+                localKeyboard.HandleText(input.Substring(start, i - start));
+            }
+
+            if (!end)
+            {
+                // The Enter or Tab is not pressed on a locked keyboard either: SEND stops at the
+                // first key the lock would refuse. Reset and the other named keys go through
+                // SENDKEY, which this does not touch.
+                string? reason = lockable == null ? null : await RunOnSessionThreadAsync(() => lockable.KeyboardLockReason).ConfigureAwait(false);
+                if (reason != null)
+                {
+                    return KeyboardLockedMessage(reason, i);
+                }
+
+                localKeyboard.HandleKey(c == '\r' ? "Enter" : "Tab", false, false, false);
+            }
+
+            start = i + 1;
+        }
+
+        // The keys ran on the pump; wait for them, so a WAITFOR right after sees the result.
+        await FlushAsync().ConfigureAwait(false);
+
+        // A key typed where it may not go (a protected position, a full field) locks the keyboard
+        // itself and every key after it in the same piece of text was refused. Only Reset clears
+        // that, so it is reported rather than left for the next command to trip over. A lock the
+        // last Enter caused (waiting for the host) is the normal end of a SEND and is not.
+        string? after = lockable == null ? null : await RunOnSessionThreadAsync(() => lockable.KeyboardLockReason).ConfigureAwait(false);
+        if (Commands.Builtin.Ibm3270LockReasons.OnlyResetClears(after))
+        {
+            return "typing locked the 3270 keyboard (" + after + "), so keys after that were refused; SENDKEY IBM.RESET clears it";
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The words SEND gives when it stopped at a locked 3270 keyboard.
+    /// </summary>
+    /// <param name="reason">
+    /// The lock, as IStatusLineTerminal.KeyboardLockReason gives it.
+    /// </param>
+    /// <param name="typed">
+    /// How many characters of the input had gone in before it.
+    /// </param>
+    /// <returns>
+    /// The message.
+    /// </returns>
+    public static string KeyboardLockedMessage(string reason, int typed)
+    {
+        return "the 3270 keyboard is locked (" + reason + "), so "
+            + (typed == 0 ? "nothing was typed" : "only the first " + typed + " characters were typed")
+            + ": a locked keyboard refuses every key. WAITUNLOCK waits for the host to unlock it; SENDKEY IBM.RESET clears a lock the operator caused";
     }
 
     /// <summary>

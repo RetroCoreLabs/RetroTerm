@@ -39,12 +39,12 @@ namespace RetroTerm.Ibm3270
     /// </para>
     /// <para>
     /// The picture is 25 rows: the host's 24, and line 25, the operator information area, built
-    /// by RetroIO's <see cref="StatusLine3270"/> in the layout x3270's wc3270 draws (decided by
-    /// Ronny, 22 and 23 November 2026). The host never writes line 25; the model 2 is still 24 by
+    /// by RetroIO's <see cref="StatusLine3270"/> in IBM's columns (SY27-2512-6 figures 2-4 to 2-12;
+    /// Ronny chose them over x3270's on 29 November 2026). The host never writes line 25; the model 2 is still 24 by
     /// 80 to the host.
     /// </para>
     /// </remarks>
-    public sealed class Ibm3270Emulator : TerminalEmulatorBase, ILocalKeyboard, INamedKeyTerminal, IHasOnScreenKeyboards, IConnectionStatusAware, IBreakSource, IStatusLineTerminal, IPointerCursorTerminal, IFieldPaste, IFieldScreen, IHostFileTransfer, ICodePageTerminal, ITn3270EAware, IRuledRowTerminal, IHostRecordOutcomeTerminal, IModelScreenTerminal, IIndicatorLampTerminal, RetroTerm.Core.Logging.IHiddenInputRedaction
+    public sealed class Ibm3270Emulator : TerminalEmulatorBase, ILocalKeyboard, INamedKeyTerminal, IHasOnScreenKeyboards, IConnectionStatusAware, IBreakSource, IStatusLineTerminal, IPointerCursorTerminal, IFieldPaste, IFieldScreen, IHostFileTransfer, ICodePageTerminal, ITn3270EAware, IRuledRowTerminal, IHostRecordOutcomeTerminal, IModelScreenTerminal, IIndicatorLampTerminal, IWindowStatusTerminal, RetroTerm.Core.Logging.IHiddenInputRedaction
     {
         // The 3279 colours as x3270 draws them in RGB mode: Common\c3270\cscreen.c, rgbmap (the
         // table wc3270 also takes its blue from, remap_blue in wc3270\screen.c). Fixed RGB, not
@@ -95,8 +95,14 @@ namespace RetroTerm.Ibm3270
         // RESPONSES).
         private HostRecordOutcome _lastRecordOutcome = HostRecordOutcome.Applied;
 
-        // The LU name the TN3270E host gave, shown on line 25; null when there is none.
+        // The LU name the TN3270E host gave; null when there is none. IBM's line 25 has no place
+        // for it (SY27-2512-6 figures 2-4 and 2-5), so it is shown in RetroTerm's window status
+        // bar instead (WindowStatusText).
         private string? _luName;
+
+        // The window status bar text (IWindowStatusTerminal), written whole by Paint on the pump
+        // thread and read whole on the UI thread.
+        private volatile string? _windowStatusText;
 
         // The PC side of IND$FILE (IHostFileTransfer). Fed by the display's X'D0' fields.
         // Not readonly: built again with each new display (Reset).
@@ -595,7 +601,7 @@ namespace RetroTerm.Ibm3270
                 }
 
                 Span<char> line = stackalloc char[_alternateColumns];
-                StatusLine3270.Build(_display, _connection, _luName, _inTn3270E, line);
+                StatusLine3270.Build(_display, _connection, _inTn3270E, ExtendedDataStream, line);
                 return new string(line);
             }
         }
@@ -2104,7 +2110,30 @@ namespace RetroTerm.Ibm3270
 
             PaintStatusLine(width);
             PlaceCursor(width);
+            _windowStatusText = BuildWindowStatusText();
         }
+
+        /// <summary>
+        /// Gets the LU name and the cursor position for RetroTerm's window status bar
+        /// (IWindowStatusTerminal), such as "LU TCP00042 | 012/034". IBM's line 25 shows neither
+        /// (SY27-2512-6 p. 2-3), so RetroIO's StatusLine3270 no longer draws them there. Safe to
+        /// read on any thread: it is a snapshot written by the last paint.
+        /// </summary>
+        public string? WindowStatusText => _windowStatusText;
+
+        // Row and column from 1, three digits each, as x3270 wrote them on line 25 before
+        // 29 November 2026 (Display3270.CursorRow and CursorColumn).
+        private string BuildWindowStatusText()
+        {
+            string position = _display.CursorRow.ToString("D3", System.Globalization.CultureInfo.InvariantCulture)
+                + "/" + _display.CursorColumn.ToString("D3", System.Globalization.CultureInfo.InvariantCulture);
+            return string.IsNullOrEmpty(_luName) ? position : "LU " + _luName + " | " + position;
+        }
+
+        // Whether this display takes the extended data stream (it announces "-E", a 3278 or 3279):
+        // RetroIO's StatusLine3270 then puts insert mode at position 52 (SY27-2512-6 figure 2-5)
+        // instead of among the shifts and modes (figure 2-4).
+        private bool ExtendedDataStream => AnnouncesExtendedDataStream(DisplayName);
 
         // The cursor is shown at the active partition's cursor position (p. 2-5), which is drawn
         // at its viewport, row moved by the window origin (p. 2-3). With every window of zero
@@ -2153,12 +2182,14 @@ namespace RetroTerm.Ibm3270
             }
 
             Span<char> line = stackalloc char[columns];
-            StatusLine3270.Build(_display, _connection, _luName, _inTn3270E, line);
+            StatusLine3270.Build(_display, _connection, _inTn3270E, ExtendedDataStream, line);
 
-            // IBM's pictures for line 25 (GA27-2890-4 p. 2-19 to 2-27), one per column, drawn in
-            // place of x3270's words. The cells keep the words' letters, so DrawnStatusLine, a
-            // screen read and a copy still give "X Wait" and the rest (Ronny, 28 November 2026:
-            // pictures on screen, words for scripts and MCP).
+            // IBM's pictures for line 25 (GA27-2890-4 p. 2-19 to 2-27), one per column, drawn from
+            // the 3191 ROM glyphs (Ibm3191Glyphs.PictureCode). Since RetroIO 0.1.0-alpha.5 the
+            // text itself is IBM's layout (SY27-2512-6 figures 2-4 to 2-12) with one stand-in
+            // character per picture (StatusLine3270.OperatorSymbol, ClockSymbol), so a screen read
+            // and a copy give those stand-ins; STATUSLINE also names the lock in words
+            // (KeyboardLockReason), one rule for scripts and MCP.
             Span<OiaPicture> pictures = stackalloc OiaPicture[columns];
             PlaceStatusPictures(line, pictures);
 
@@ -2333,83 +2364,78 @@ namespace RetroTerm.Ibm3270
         }
 
         // Which IBM picture each column of line 25 shows. Decided from the STATE (connection and
-        // keyboard lock), not by reading the words back; the words are only checked to say how
-        // many letters a picture hides.
+        // keyboard lock), not by reading the text back.
         //
-        // What is drawn, all from GA27-2890-4: the boxed 4 and the A/B over a bar (p. 2-20); the ?
-        // in a box (p. 2-20) for "not in 3270 mode"; X for Do Not Enter (p. 2-21); X and the clock
-        // for Time (p. 2-21; the clock is TWO cells, codes F4 F5, in lowobservable/oec display.py,
-        // which drives a real 3278 over coax); X, arrow, operator, arrow for Go Elsewhere and X,
-        // operator, > for
-        // Too Much Data (p. 2-22); the caret for Insert (p. 2-27). Partition wait is X, then the
-        // clock between two arrows pointing outwards (GA23-0059-4 p. 3-20). SYSTEM and -f are
-        // IBM's own letters (p. 2-21, 2-23), so they stay text. Not Connected and [TCP] are x3270's
-        // words for states a 3278 has no picture for; they stay text after the X.
+        // The columns are RetroIO's StatusLine3270 (SY27-2512-6 p. 2-3, figures 2-4 to 2-12): the
+        // boxed 4 at position 1, A or B over a bar at 2 (only while connected: IBM turns it off
+        // without host communication, figure 2-6), the ? in a box at 3 while not connected, the
+        // Do Not Enter X at 9 and its reason from 11, insert at 52 (extended data stream) or 41.
+        //
+        // What is drawn, all from GA27-2890-4: X for Do Not Enter (p. 2-21); X and the clock for
+        // Time (p. 2-21; the clock is TWO cells, codes F4 F5, in lowobservable/oec display.py,
+        // which drives a real 3278 over coax; the text has one stand-in, U+231A, and a blank after
+        // it); X, arrow, operator, arrow for Go Elsewhere and X, operator, > for Too Much Data
+        // (p. 2-22; the operator is ROM X'DB', the text's stand-in U+263A); the caret for Insert
+        // (p. 2-27). Partition wait is X, then the clock between two arrows pointing outwards
+        // (GA23-0059-4 p. 3-20): four cells for a five-character text, the clock's right half on
+        // the text's right arrow and the right arrow on the blank after it. SYSTEM and -f are
+        // IBM's own letters (p. 2-21, 2-23), so they stay text.
         private void PlaceStatusPictures(ReadOnlySpan<char> line, Span<OiaPicture> pictures)
         {
             pictures.Clear();
             pictures[StatusLine3270.ReadyColumn] = OiaPicture.Ready4;
-            pictures[StatusLine3270.OnlineColumn] = _inTn3270E ? OiaPicture.OnlineB : OiaPicture.OnlineA;
-            if (_connection != StatusLineConnection.Connected)
+            bool connected = _connection == StatusLineConnection.Connected;
+            if (connected)
+            {
+                pictures[StatusLine3270.OnlineColumn] = _inTn3270E ? OiaPicture.OnlineB : OiaPicture.OnlineA;
+            }
+            else
             {
                 pictures[StatusLine3270.BoxColumn] = OiaPicture.Unowned;
             }
 
-            int m = StatusLine3270.MessageColumn;
-            string message = StatusLine3270.Message(_display, _connection);
-            if (message.Length > 0)
+            int x = StatusLine3270.InputInhibitedColumn;
+            if (line[x] == 'X')
             {
-                // Every message starts with the X.
-                pictures[m] = OiaPicture.DoNotEnter;
+                pictures[x] = OiaPicture.DoNotEnter;
             }
 
-            if (_connection == StatusLineConnection.Connected)
+            if (!connected)
             {
-                switch (_display.Lock)
-                {
-                    case KeyboardLock.WaitingForHost:
-                    case KeyboardLock.QueryReplySent:
-                        Cover(pictures, m + 2, message.Length - 2);
-                        pictures[m + 2] = OiaPicture.ClockLeft;
-                        pictures[m + 3] = OiaPicture.ClockRight;
-                        break;
-                    case KeyboardLock.PartitionWait:
-                        Cover(pictures, m + 2, message.Length - 2);
-                        pictures[m + 2] = OiaPicture.ArrowLeft;
-                        pictures[m + 3] = OiaPicture.ClockLeft;
-                        pictures[m + 4] = OiaPicture.ClockRight;
-                        pictures[m + 5] = OiaPicture.ArrowRight;
-                        break;
-                    case KeyboardLock.OperatorError:
-                        Cover(pictures, m + 2, message.Length - 2);
-                        pictures[m + 2] = OiaPicture.ArrowLeft;
-                        pictures[m + 3] = OiaPicture.Operator;
-                        pictures[m + 4] = OiaPicture.ArrowRight;
-                        break;
-                    case KeyboardLock.TooMuchData:
-                        Cover(pictures, m + 2, message.Length - 2);
-                        pictures[m + 2] = OiaPicture.Operator;
-                        pictures[m + 3] = OiaPicture.MoreThan;
-                        break;
-                }
+                return;
+            }
 
-                // Insert mode: StatusLine3270 puts its "I" at M-36+5 (wc3270's place).
-                int insert = line.Length - 1 - 36 + 5;
-                if (_display.InsertMode && line[insert] == 'I')
-                {
-                    pictures[insert] = OiaPicture.Insert;
-                }
+            int r = StatusLine3270.ReasonColumn;
+            switch (_display.Lock)
+            {
+                case KeyboardLock.WaitingForHost:
+                case KeyboardLock.QueryReplySent:
+                    pictures[r] = OiaPicture.ClockLeft;
+                    pictures[r + 1] = OiaPicture.ClockRight;
+                    break;
+                case KeyboardLock.PartitionWait:
+                    pictures[r] = OiaPicture.ArrowLeft;
+                    pictures[r + 1] = OiaPicture.ClockLeft;
+                    pictures[r + 2] = OiaPicture.ClockRight;
+                    pictures[r + 3] = OiaPicture.ArrowRight;
+                    break;
+                case KeyboardLock.OperatorError:
+                    pictures[r] = OiaPicture.ArrowLeft;
+                    pictures[r + 1] = OiaPicture.Operator;
+                    pictures[r + 2] = OiaPicture.ArrowRight;
+                    break;
+                case KeyboardLock.TooMuchData:
+                    pictures[r] = OiaPicture.Operator;
+                    pictures[r + 1] = OiaPicture.MoreThan;
+                    break;
+            }
+
+            int insert = ExtendedDataStream ? StatusLine3270.InsertColumnExtended : StatusLine3270.InsertColumnBasic;
+            if (line[insert] == StatusLine3270.InsertSymbol)
+            {
+                pictures[insert] = OiaPicture.Insert;
             }
         }
-
-        private static void Cover(Span<OiaPicture> pictures, int from, int count)
-        {
-            for (int i = 0; i < count && from + i < pictures.Length; i++)
-            {
-                pictures[from + i] = OiaPicture.Covered;
-            }
-        }
-
         private TerminalCell CellFor(Partition3270 partition, int address)
         {
             int fa = partition.GetFieldAttributeFor(address);

@@ -61,6 +61,16 @@ Checked, 29 November 2026:
 
 Measured 29 November 2026 against the TK5 test container with s3270: CLEAR on the ISPF primary menu got NO reply from the host for over four minutes (x3270's clock stayed on). So a silent host after CLEAR is real TK5 behaviour, and a SEND that waits for the keyboard to unlock would wait that long. Whether RetroTerm's SEND waits for the unlock, and why the MCP connection then closed, is still open.
 
+Checked in the code, 29 November 2026: SEND on a 3270 tab (`TerminalSession.SendInputAsync`) did NOT
+wait for the unlock. It typed straight into the locked keyboard, every key was refused, and SEND
+reported success for text that never went in. Fixed: before each piece of text and each Enter or Tab
+it reads the lock on the session thread, and on a locked keyboard it stops at once and fails with
+`the 3270 keyboard is locked (waiting for the host), so nothing was typed ...`, naming WAITUNLOCK and
+SENDKEY IBM.RESET. It never waits for the host, so a silent host cannot hold SEND or the MCP call
+(`Ibm3270SendAfterClearTests`, three new cases). This does not explain the 120 s hang or the closed
+MCP connection seen on 29 November: the old code returned within milliseconds headless too. That
+part stays open until the steps are run on the published app against the TK5 test container.
+
 Not yet checked: the desktop app's own path (the Avalonia window, the MCP HTTP server and its
 transport), which the headless tests do not run. Needs the same steps on the published RetroTerm
 against the TK5 test container (never Ronny's TK5), with the MCP traffic log open.

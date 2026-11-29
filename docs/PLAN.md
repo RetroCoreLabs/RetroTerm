@@ -11,6 +11,7 @@ September audit were fixed on 8 October 2026).
 ## Line-25 blink on 3270 tabs (Ronny, 29 November 2026)
 
 - [ ] BUGS.md B30: not reproduced headless; needs a byte trace of TK5's reply to one Enter (needs the machine) and the 3277/3278 manual pages GA27-2749-1 pp. 70-71 and SY27-2512-6 (not in docs\spec). The candidate rule (`X SYSTEM` after a Write without restore) is in RetroIO.
+- [ ] BUGS.md B29, the part still open: the 120 s terminal_send and the closed MCP connection. SEND on a locked 3270 keyboard now fails at once in words (fixed 29 November 2026); what held the MCP call is not known. Needs the steps (SENDKEY IBM.CLEAR on the ISPF menu, then SEND) on the published app against the TK5 test container with the MCP log open (needs a machine)
 
 **What this program is, in one line:** a Windows desktop terminal emulator (C#, Avalonia) that
 speaks VT100/VT220/xterm, the DEC VT240/VT340 graphics terminals with Sixel and ReGIS, Tektronix
@@ -149,8 +150,7 @@ From now on every picture question goes to him WITH IBM's own figure beside ours
 
 - [ ] Ronny to look at the comparison page of 28 November 2026 (3278 Typewriter, Data Entry and Keypunch keyboards; KB 3270 Plus slant, colours, symbols and lamps; System Operator symbol; the 50 APL characters RetroTerm now draws) and approve or name what is wrong
 - [ ] Ronny to look at the second comparison page of 28 November 2026 (the scratchpad compare.html: 3278 keys white and charcoal with blue only for the keypunch numbers and the double-speed arrows; KB 3270 Plus PF keys now grey as on the photo, which overrides his earlier "blue is acceptable"; the System Operator symbol from his 9 x 16 pattern; line 25 drawn with IBM's pictures) and approve or name what is wrong
-- [ ] Line 25 against oec (lowobservable/oec, drives a real 3278 over coax), differences found 28 November 2026 and not changed, because x3270 is the named layout oracle: oec puts the insert symbol in column 45 (counted from 1), RetroTerm in column 49 on an 80-column screen (wc3270's M-31); oec has a shift indicator in column 35, RetroTerm shows none. The message column (8 from 1), the two-cell clock and the X / arrow / operator / arrow and X / operator / > sequences agree. Ronny to say which layout line 25 follows
-- [ ] Line 25 symbols with no picture yet: "Not Connected" and "[TCP]" stay as x3270's words after the X (a 3278 has no such states); the padlock (GA27-2890-4 p. 2-25, Security Key) and NUM are not shown because RetroTerm has neither state
+- [ ] Line 25 symbols not shown: the padlock (GA27-2890-4 p. 2-25, Security Key) and NUM, because RetroTerm has neither state; the reminders, programmed-symbol, shift, highlight/colour-select and printer columns stay blank because RetroIO's Display3270 does not track them (StatusLine3270 remarks). Line 25 follows IBM's columns since RetroIO 0.1.0-alpha.5 (Ronny, 29 November 2026)
 - [ ] After each fix is approved beside IBM's picture: save our picture as the reference image and add a test that fails when a later change makes it look different
 - [ ] Ronny to validate the 3270 keyboard and line-25 pictures again later (line 25 is drawn from the IBM 3191 ROM's own pictures since 29 November 2026, `docs\spec\IBM3270\ROM-3191.md`)
 

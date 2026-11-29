@@ -83,35 +83,37 @@ namespace RetroTerm.Tests.Ibm3270
         }
 
         [Fact]
-        public async Task Line25ShowsTheConnectionTheLockAndTheCursorAsWc3270Does()
+        public async Task Line25ShowsTheConnectionAndTheLockInIbmsColumns()
         {
-            // wc3270\screen.c, draw_oia: "4" at 0, "A" at 1, the box at 2 (blank in 3270 mode, "?"
-            // otherwise), the message from 7, the cursor "%03d/%03d" at 72.
+            // RetroIO StatusLine3270, SY27-2512-6 p. 2-3 figures 2-4 to 2-12: "4" at position 1,
+            // "A" at 2 only while connected, the box at 3, the Do Not Enter X at 9 with its reason
+            // from 11. No cursor and no LU name: IBM's line 25 has neither (they are in RetroTerm's
+            // window status bar, IWindowStatusTerminal).
             var emulator = new Ibm3270Emulator();
             var session = new TerminalSession(emulator, "Test");
             var connection = new InMemoryConnection();
             await session.FlushAsync();
-            Assert.Equal(Line25("?", "X Not Connected", string.Empty), await RowAsync(session, 24));
+            Assert.Equal(Line25(false, "X"), await RowAsync(session, 24));
 
             await session.ConnectAsync(connection, TestContext.Current.CancellationToken);
             connection.SimulateReceive(Screen);
             await session.FlushAsync();
-            Assert.Equal(Line25(" ", string.Empty, "001/007"), await RowAsync(session, 24));
+            Assert.Equal(Line25(true, string.Empty), await RowAsync(session, 24));
 
             // Enter: waiting for the host. A Write without keyboard restore: System Lock.
             Assert.True(emulator.HandleKey("Enter", false, false, false));
             await session.FlushAsync();
-            Assert.Equal(Line25(" ", "X Wait", "001/007"), await RowAsync(session, 24));
+            Assert.Equal(Line25(true, "X " + StatusLine3270.ClockSymbol), await RowAsync(session, 24));
             connection.SimulateReceive(new byte[] { Command3270.Write, Wcc.ResetMdt });
             await session.FlushAsync();
-            Assert.Equal(Line25(" ", "X SYSTEM", "001/007"), await RowAsync(session, 24));
+            Assert.Equal(Line25(true, "X SYSTEM"), await RowAsync(session, 24));
 
             // The host still sees 24 rows: row 24 is the host's, untouched by line 25.
             Assert.Equal(new string(' ', 80), await RowAsync(session, 23));
 
             await session.DisconnectAsync();
             await session.FlushAsync();
-            Assert.Equal(Line25("?", "X Not Connected", string.Empty), await RowAsync(session, 24));
+            Assert.Equal(Line25(false, "X"), await RowAsync(session, 24));
         }
 
         [Fact]
@@ -187,7 +189,8 @@ namespace RetroTerm.Tests.Ibm3270
             Assert.True(emulator.InTn3270E);
             string line25 = await RowAsync(session, 24);
             Assert.Equal('B', line25[1]);
-            Assert.Equal("TCP00034", line25.Substring(54, 8));
+            Assert.DoesNotContain("TCP00034", line25, System.StringComparison.Ordinal);
+            Assert.StartsWith("LU TCP00034 | ", emulator.WindowStatusText, System.StringComparison.Ordinal);
             connection.ClearSentData();
 
             Assert.Equal(NamedKeyResult.Pressed, emulator.PressNamedKey("SYSREQ", out _));
@@ -391,14 +394,12 @@ namespace RetroTerm.Tests.Ibm3270
             }
         }
 
-        private static string Line25(string box, string message, string cursor)
+        private static string Line25(bool connected, string message)
         {
             char[] line = new string(' ', 80).ToCharArray();
-            line[0] = '4';
-            line[1] = 'A';
-            line[2] = box[0];
-            message.CopyTo(0, line, 7, message.Length);
-            cursor.CopyTo(0, line, 72, cursor.Length);
+            line[StatusLine3270.ReadyColumn] = '4';
+            line[StatusLine3270.OnlineColumn] = connected ? 'A' : ' ';
+            message.CopyTo(0, line, StatusLine3270.InputInhibitedColumn, message.Length);
             return new string(line);
         }
 

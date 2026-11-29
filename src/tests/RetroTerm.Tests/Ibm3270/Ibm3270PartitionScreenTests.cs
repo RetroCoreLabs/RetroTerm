@@ -114,7 +114,7 @@ public class Ibm3270PartitionScreenTests
         e.ProcessData(CreatePartition(1, h: 5, hv: 5, rv: 0));
         e.ProcessData(CreatePartition(2, h: 5, hv: 5, rv: 10));
 
-        // Connected, or line 25 shows "X Not Connected" before any keyboard lock.
+        // Connected, or line 25 shows the X of no connection before any keyboard lock.
         e.ConnectionStatusChanged(RetroTerm.Core.Protocols.ConnectionStatus.Connected);
         e.Display.Attention(Aid.Enter);
         e.Refresh();
@@ -122,7 +122,7 @@ public class Ibm3270PartitionScreenTests
         Assert.Equal(KeyboardLock.PartitionWait, e.Display.Lock);
         Assert.Equal(Ibm3270LockReasons.PartitionWait, e.KeyboardLockReason);
         Assert.False(Ibm3270LockReasons.OnlyResetClears(e.KeyboardLockReason));
-        Assert.True(e.DrawnStatusLine.Contains("X <-Wait->", StringComparison.Ordinal), e.DrawnStatusLine);
+        Assert.True(e.DrawnStatusLine.Contains("X ←" + StatusLine3270.ClockSymbol + "→", StringComparison.Ordinal), e.DrawnStatusLine);
     }
 
     [Fact]

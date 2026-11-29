@@ -7,16 +7,11 @@
 
 using System;
 using System.Text;
-
 using Avalonia.Headless.XUnit;
-
 using RetroIO.Protocols.Tn3270;
-
-using RetroTerm.Core.Fonts;
-
 using RetroTerm.Core.Configuration;
+using RetroTerm.Core.Fonts;
 using RetroTerm.Ibm3270;
-
 using Xunit;
 
 namespace RetroTerm.Tests.Avalonia
@@ -27,30 +22,37 @@ namespace RetroTerm.Tests.Avalonia
     /// </summary>
     /// <remarks>
     /// <para>
-    /// The words are wc3270's (x3270 source, wc3270\screen.c and Common\vstatus.c), the oracle
-    /// named for line 25: "X Wait", "X SYSTEM", "X Protected", "X Overflow", "X -f". The IBM
-    /// operator guide draws pictures for the same states (GA27-2890-4 p. 2-21 and 2-22: a clock
-    /// for Time, a figure between two arrows for Go Elsewhere, the figure and ">" for Too Much
-    /// Data), which x3270's own graphic front end draws with its 3270 font (x3270\status.c).
+    /// Since RetroIO 0.1.0-alpha.5 (29 November 2026) line 25 is in IBM's columns, not wc3270's:
+    /// SY27-2512-6 p. 2-3, figures 2-4 to 2-12. The Do Not Enter X is at position 9 (column 8 from
+    /// 0, <see cref="StatusLine3270.InputInhibitedColumn"/>) and its reason from position 11
+    /// (<see cref="StatusLine3270.ReasonColumn"/>). The text holds IBM's letters (X, SYSTEM, -f)
+    /// and one stand-in character per picture with no code (the clock
+    /// <see cref="StatusLine3270.ClockSymbol"/>, the operator
+    /// <see cref="StatusLine3270.OperatorSymbol"/>, arrows); the screen draws IBM's pictures from
+    /// the 3191 ROM (GA27-2890-4 p. 2-21 and 2-22: a clock for Time, a figure between two arrows
+    /// for Go Elsewhere, the figure and ">" for Too Much Data).
     /// </para>
     /// <para>
     /// Mandatory fill and mandatory entry: none of the manuals held (GA23-0059-4 p. 4-21, 4-22;
-    /// GA27-2890-4 p. 2-19 to 2-23; GA23-0061-2 Appendix B) names a symbol for them, and x3270 has
-    /// no such fields. Only the Do Not Enter "X" is shown; the tests for those two are named
+    /// GA27-2890-4 p. 2-19 to 2-23; GA23-0061-2 Appendix B; SY27-2512-6 figure 2-7) names a symbol
+    /// for them. Only the Do Not Enter "X" is shown; the tests for those two are named
     /// "IsNotImplementedYet" so they go red when the reason is added. docs\PLAN.md, line 25.
     /// </para>
     /// </remarks>
     [Collection("Avalonia")]
     public class Ibm3270StatusLineLockTests
     {
+        // The Do Not Enter field, positions 9 to 17 (columns 8 to 16).
+        private const int FieldWidth = StatusLine3270.ReasonColumn + StatusLine3270.ReasonWidth - StatusLine3270.InputInhibitedColumn;
+
         // EW restore; SFE at 0 unprotected with the given validation, cursor at 1; SF at 5
         // unprotected; protected stop at 20 (as RetroIO's FieldValidationTests).
-        private static Ibm3270Emulator Screen(byte validation)
+        private static Ibm3270Emulator Screen(byte validation, string display = "IBM-3278-2")
         {
             // The IBM 3191 font: these tests compare line 25 dot for dot in the ROM's 9 x 16 cell.
             // In TrueType the same dots are scaled to the system font's cell
             // (FontPerConnectionRenderTests.Line25OfA3270IsIbmsDotsInBothFonts).
-            var emulator = new Ibm3270Emulator { FontName = TerminalFontChoices.Ibm3191 };
+            var emulator = new Ibm3270Emulator(display) { FontName = TerminalFontChoices.Ibm3191 };
             emulator.ConnectionStatusChanged(RetroTerm.Core.Protocols.ConnectionStatus.Connected);
             emulator.ProcessData(new byte[]
             {
@@ -63,19 +65,19 @@ namespace RetroTerm.Tests.Avalonia
             return emulator;
         }
 
-        // The message area of line 25 (wc3270: column 7, 35 wide), trailing blanks cut, and the
-        // rendered line saved; the first message column must have ink.
+        // The Do Not Enter field of line 25 (positions 9 to 17), trailing blanks cut, and the
+        // rendered line saved; the X's column must have ink.
         private static string Message(Ibm3270Emulator emulator, string name)
         {
             emulator.Refresh();
             var text = new StringBuilder();
-            for (int column = StatusLine3270.MessageColumn; column < StatusLine3270.MessageColumn + StatusLine3270.MessageWidth; column++)
+            for (int column = StatusLine3270.InputInhibitedColumn; column < StatusLine3270.InputInhibitedColumn + FieldWidth; column++)
             {
                 text.Append(emulator.Buffer.GetCell(24, column).GetString());
             }
 
             using RenderedScreenshot shot = RenderedScreenshot.Capture(emulator, "ibm3270-line25-" + name);
-            Assert.True(shot.CellHasInk(24, StatusLine3270.MessageColumn), "no ink at line 25 column 7: " + shot.SavedPath);
+            Assert.True(shot.CellHasInk(24, StatusLine3270.InputInhibitedColumn), "no ink at line 25 position 9: " + shot.SavedPath);
             return text.ToString().TrimEnd();
         }
 
@@ -84,21 +86,28 @@ namespace RetroTerm.Tests.Avalonia
         // the picture lights it, so line 25 sits where the ROM puts it.
         private static void AssertPicture(Ibm3270Emulator emulator, RenderedScreenshot shot, int column, OiaPicture picture)
         {
-            var cell = emulator.Buffer.GetCell(24, column);
+            // Line 25 is the row under the host's rows: row 24 on a model 2, lower on a larger screen.
+            var cell = emulator.Buffer.GetCell(emulator.StatusRow, column);
             byte expectedSet = picture == OiaPicture.SystemOperator
                 ? RetroTerm.Core.Terminal.Emulators.TerminalEmulatorBase.SystemOperatorSymbolCharacterSet
                 : OiaPictures.CharacterSetOf(picture);
-            Assert.True(expectedSet == cell.CharacterSet, "column " + column + " should be " + picture + ", its character set is " + cell.CharacterSet);
+            Assert.True(expectedSet == cell.CharacterSet, "column " + column + " should be " + picture + ", its character set is " + cell.CharacterSet + "; line 25 reads [" + emulator.DrawnStatusLine + "]");
 
             // The expected dots: the IBM 3191 ROM glyph for the picture (Ibm3191Glyphs.PictureCode,
             // 29 November 2026), compared at each dot's centre. Dot row 0 is skipped: the rule above
             // line 25 runs along it, and no ROM glyph lights it.
-            // A covered cell (under a two-cell picture's word) draws nothing: the ROM's blank, X'10'.
             int code = picture == OiaPicture.Covered ? 0x10 : Ibm3191Glyphs.PictureCode(picture);
             Assert.True(code >= 0, picture + " has no ROM glyph");
             Ibm3191Glyph glyph = Ibm3191Glyphs.ByCode((byte)code)!;
-            string wrong = Ibm3191RenderTests.CompareCell(shot, 24, column, glyph, skipTopRow: true);
+            string wrong = Ibm3191RenderTests.CompareCell(shot, emulator.StatusRow, column, glyph, skipTopRow: true);
             Assert.True(wrong.Length == 0, picture + " at column " + column + " differs at" + wrong + " (" + shot.SavedPath + ")");
+        }
+
+        // Checks a cell draws nothing at all (dot for dot the ROM's blank, X'10').
+        private static void AssertBlank(Ibm3270Emulator emulator, RenderedScreenshot shot, int column)
+        {
+            string wrong = Ibm3191RenderTests.CompareCell(shot, emulator.StatusRow, column, Ibm3191Glyphs.ByCode(0x10)!, skipTopRow: true);
+            Assert.True(wrong.Length == 0, "column " + column + " should be blank, differs at" + wrong + " (" + shot.SavedPath + ")");
         }
 
         // Line 25 rendered and saved as ibm3270-line25-<name>.png.
@@ -109,42 +118,43 @@ namespace RetroTerm.Tests.Avalonia
         }
 
         [AvaloniaFact]
-        public void Line25DrawsIbmsPicturesForWaitWhileTheWordsStayReadable()
+        public void Line25DrawsIbmsPicturesForWaitInIbmsColumns()
         {
-            // GA27-2890-4 p. 2-20 and 2-21: the boxed 4, A over a bar, then X and the clock. The
-            // clock is two cells (oec, display.py: F4 F5). The words read back unchanged.
+            // GA27-2890-4 p. 2-20 and 2-21: the boxed 4 at position 1, A over a bar at 2, the X at
+            // 9 (SY27-2512-6 p. 2-4), the clock from 11. The clock is two cells (oec, display.py:
+            // F4 F5); the text holds one stand-in for it.
             Ibm3270Emulator emulator = Screen(0);
             emulator.Display.Attention(Aid.Enter);
-            Assert.Equal("X Wait", Message(emulator, "wait"));
-            Assert.Contains("X Wait", emulator.DrawnStatusLine, StringComparison.Ordinal);
+            Assert.Equal("X " + StatusLine3270.ClockSymbol, Message(emulator, "wait"));
+            Assert.Equal(StatusLine3270.InputInhibitedColumn, emulator.DrawnStatusLine.IndexOf('X'));
 
             using RenderedScreenshot shot = Shot(emulator, "wait");
             AssertPicture(emulator, shot, StatusLine3270.ReadyColumn, OiaPicture.Ready4);
             AssertPicture(emulator, shot, StatusLine3270.OnlineColumn, OiaPicture.OnlineA);
-            AssertPicture(emulator, shot, 7, OiaPicture.DoNotEnter);
-            AssertPicture(emulator, shot, 9, OiaPicture.ClockLeft);
-            AssertPicture(emulator, shot, 10, OiaPicture.ClockRight);
-            AssertPicture(emulator, shot, 11, OiaPicture.Covered);
+            AssertPicture(emulator, shot, StatusLine3270.InputInhibitedColumn, OiaPicture.DoNotEnter);
+            AssertPicture(emulator, shot, StatusLine3270.ReasonColumn, OiaPicture.ClockLeft);
+            AssertPicture(emulator, shot, StatusLine3270.ReasonColumn + 1, OiaPicture.ClockRight);
+            AssertBlank(emulator, shot, StatusLine3270.ReasonColumn + 2);
         }
 
         [AvaloniaFact]
         public void ProtectedIsXArrowOperatorArrow()
         {
-            // GA27-2890-4 p. 2-22, Go Elsewhere; oec: F6 00 F8 DB D8.
+            // GA27-2890-4 p. 2-22, Go Elsewhere; oec: F6 00 F8 DB D8. The operator is ROM X'DB'.
             Ibm3270Emulator emulator = Screen(0);
             emulator.Display.MoveCursor(20);
             Assert.False(emulator.Display.Type('x'));
 
             using RenderedScreenshot shot = Shot(emulator, "protected");
-            AssertPicture(emulator, shot, 7, OiaPicture.DoNotEnter);
-            AssertPicture(emulator, shot, 9, OiaPicture.ArrowLeft);
-            AssertPicture(emulator, shot, 10, OiaPicture.Operator);
-            AssertPicture(emulator, shot, 11, OiaPicture.ArrowRight);
-            Assert.Equal("X Protected", Message(emulator, "protected"));
+            AssertPicture(emulator, shot, StatusLine3270.InputInhibitedColumn, OiaPicture.DoNotEnter);
+            AssertPicture(emulator, shot, StatusLine3270.ReasonColumn, OiaPicture.ArrowLeft);
+            AssertPicture(emulator, shot, StatusLine3270.ReasonColumn + 1, OiaPicture.Operator);
+            AssertPicture(emulator, shot, StatusLine3270.ReasonColumn + 2, OiaPicture.ArrowRight);
+            Assert.Equal("X ←" + StatusLine3270.OperatorSymbol + "→", Message(emulator, "protected"));
         }
 
         [AvaloniaFact]
-        public void OverflowIsXOperatorMoreThan()
+        public void OverflowIsXOperatorMoreThanAndInsertIsTheCaretAtPosition52()
         {
             // GA27-2890-4 p. 2-22, Too Much Data; oec: F6 00 DB then >.
             Ibm3270Emulator emulator = Screen(0);
@@ -158,24 +168,44 @@ namespace RetroTerm.Tests.Avalonia
             Assert.False(emulator.Display.Type('B'));
 
             using RenderedScreenshot shot = Shot(emulator, "overflow");
-            AssertPicture(emulator, shot, 7, OiaPicture.DoNotEnter);
-            AssertPicture(emulator, shot, 9, OiaPicture.Operator);
-            AssertPicture(emulator, shot, 10, OiaPicture.MoreThan);
+            AssertPicture(emulator, shot, StatusLine3270.InputInhibitedColumn, OiaPicture.DoNotEnter);
+            AssertPicture(emulator, shot, StatusLine3270.ReasonColumn, OiaPicture.Operator);
+            AssertPicture(emulator, shot, StatusLine3270.ReasonColumn + 1, OiaPicture.MoreThan);
 
-            // Insert mode is on: the caret (p. 2-27) where StatusLine3270 puts its I.
-            AssertPicture(emulator, shot, 80 - 1 - 36 + 5, OiaPicture.Insert);
-            Assert.Equal("X Overflow", Message(emulator, "overflow"));
+            // Insert mode is on: the caret (p. 2-27) at position 52 on a 3278, which takes the
+            // extended data stream (SY27-2512-6 figure 2-5).
+            Assert.Equal(StatusLine3270.InsertSymbol, emulator.DrawnStatusLine[StatusLine3270.InsertColumnExtended]);
+            AssertPicture(emulator, shot, StatusLine3270.InsertColumnExtended, OiaPicture.Insert);
+            Assert.Equal("X " + StatusLine3270.OperatorSymbol + ">", Message(emulator, "overflow"));
         }
 
         [AvaloniaFact]
-        public void NotConnectedShowsTheQuestionBoxAndTheX()
+        public void WithoutTheExtendedDataStreamInsertIsAtPosition41()
         {
-            // p. 2-20: ? in an outlined box. "Not Connected" has no 3278 picture and stays text.
+            // A 3180 does not announce -E (Ibm3270Emulator.TerminalTypeFor): insert among the
+            // shifts and modes (SY27-2512-6 figure 2-4), position 41 in RetroIO's layout.
+            Ibm3270Emulator emulator = Screen(0, "IBM-3180-2");
+            emulator.Display.ToggleInsert();
+
+            using RenderedScreenshot shot = Shot(emulator, "insert-basic");
+            Assert.Equal(StatusLine3270.InsertSymbol, emulator.DrawnStatusLine[StatusLine3270.InsertColumnBasic]);
+            AssertPicture(emulator, shot, StatusLine3270.InsertColumnBasic, OiaPicture.Insert);
+            AssertBlank(emulator, shot, StatusLine3270.InsertColumnExtended);
+        }
+
+        [AvaloniaFact]
+        public void NotConnectedShowsTheQuestionBoxTheXAndNoOnlineLetter()
+        {
+            // p. 2-20: ? in an outlined box. IBM turns the A off when there is no host
+            // communication (SY27-2512-6 figure 2-6), so position 2 is blank; the X alone at 9.
             var emulator = new Ibm3270Emulator { FontName = TerminalFontChoices.Ibm3191 };
             using RenderedScreenshot shot = Shot(emulator, "not-connected");
+            AssertPicture(emulator, shot, StatusLine3270.ReadyColumn, OiaPicture.Ready4);
+            AssertBlank(emulator, shot, StatusLine3270.OnlineColumn);
+            Assert.Equal(OiaPicture.None, OiaPictures.FromCharacterSet(emulator.Buffer.GetCell(24, StatusLine3270.OnlineColumn).CharacterSet));
             AssertPicture(emulator, shot, StatusLine3270.BoxColumn, OiaPicture.Unowned);
-            AssertPicture(emulator, shot, 7, OiaPicture.DoNotEnter);
-            Assert.True(shot.CellHasInk(24, 9), "the words Not Connected are gone: " + shot.SavedPath);
+            AssertPicture(emulator, shot, StatusLine3270.InputInhibitedColumn, OiaPicture.DoNotEnter);
+            AssertBlank(emulator, shot, StatusLine3270.ReasonColumn);
         }
 
         [AvaloniaFact]
@@ -240,13 +270,33 @@ namespace RetroTerm.Tests.Avalonia
         }
 
         [AvaloniaFact]
-        public void EnterShowsXWait()
+        public void TheLuNameAndTheCursorAreNotOnLine25ButInTheWindowStatusText()
+        {
+            // IBM's line 25 has neither (SY27-2512-6 p. 2-3); RetroTerm's own status bar shows them
+            // (IWindowStatusTerminal). The cursor is at address 1: row 1, column 2, from 1.
+            Ibm3270Emulator emulator = Screen(0);
+            emulator.Tn3270EChanged(true, "TCP00034", bindImage: true, sysReq: true, responses: false);
+
+            Assert.DoesNotContain("TCP00034", emulator.DrawnStatusLine, StringComparison.Ordinal);
+            Assert.DoesNotContain("001/002", emulator.DrawnStatusLine, StringComparison.Ordinal);
+            Assert.Equal("LU TCP00034 | 001/002", emulator.WindowStatusText);
+
+            emulator.Display.MoveCursor(85);
+            emulator.Refresh();
+            Assert.Equal("LU TCP00034 | 002/006", emulator.WindowStatusText);
+
+            emulator.Tn3270EChanged(false, null, bindImage: false, sysReq: false, responses: false);
+            Assert.Equal("002/006", emulator.WindowStatusText);
+        }
+
+        [AvaloniaFact]
+        public void EnterShowsXAndTheClock()
         {
             Ibm3270Emulator emulator = Screen(0);
             emulator.Display.Attention(Aid.Enter);
 
             Assert.Equal(KeyboardLock.WaitingForHost, emulator.Display.Lock);
-            Assert.Equal("X Wait", Message(emulator, "wait"));
+            Assert.Equal("X " + StatusLine3270.ClockSymbol, Message(emulator, "wait"));
         }
 
         [AvaloniaFact]
@@ -261,18 +311,18 @@ namespace RetroTerm.Tests.Avalonia
         }
 
         [AvaloniaFact]
-        public void TypingOnAProtectedPositionShowsXProtected()
+        public void TypingOnAProtectedPositionShowsGoElsewhere()
         {
             Ibm3270Emulator emulator = Screen(0);
             emulator.Display.MoveCursor(20);
             Assert.False(emulator.Display.Type('x'));
 
             Assert.Equal(KeyboardLock.OperatorError, emulator.Display.Lock);
-            Assert.Equal("X Protected", Message(emulator, "protected"));
+            Assert.Equal("X ←" + StatusLine3270.OperatorSymbol + "→", Message(emulator, "protected"));
         }
 
         [AvaloniaFact]
-        public void InsertIntoAFullFieldShowsXOverflow()
+        public void InsertIntoAFullFieldShowsMoreThan()
         {
             Ibm3270Emulator emulator = Screen(0);
             for (int i = 0; i < 4; i++)
@@ -285,7 +335,7 @@ namespace RetroTerm.Tests.Avalonia
             Assert.False(emulator.Display.Type('B'));
 
             Assert.Equal(KeyboardLock.TooMuchData, emulator.Display.Lock);
-            Assert.Equal("X Overflow", Message(emulator, "overflow"));
+            Assert.Equal("X " + StatusLine3270.OperatorSymbol + ">", Message(emulator, "overflow"));
         }
 
         [AvaloniaFact]

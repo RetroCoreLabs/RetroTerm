@@ -58,13 +58,15 @@ namespace RetroTerm.Tests.Ibm3270
             CommandResult ready = await Run(new StatusLineCommand(), session, new CommandArgs());
             Assert.True(ready.Success);
             Assert.StartsWith("4A", ready.Output);
-            Assert.Contains("001/007", ready.Output);
+            Assert.Contains("\nstatus bar: 001/007\n", ready.Output);
             Assert.EndsWith("keyboard: unlocked", ready.Output);
 
             Assert.True(emulator.HandleKey("Enter", false, false, false));
             await session.FlushAsync();
             CommandResult waiting = await Run(new StatusLineCommand(), session, new CommandArgs());
-            Assert.Contains("X Wait", waiting.Output);
+            // Line 25 holds IBM's X and the clock stand-in at position 9 (SY27-2512-6 figure 2-7);
+            // the meaning is named in words on the keyboard line, the same for scripts and MCP.
+            Assert.StartsWith("4A      X " + RetroIO.Protocols.Tn3270.StatusLine3270.ClockSymbol + "\n", waiting.Output);
             Assert.EndsWith("keyboard: locked, waiting for the host", waiting.Output);
         }
 

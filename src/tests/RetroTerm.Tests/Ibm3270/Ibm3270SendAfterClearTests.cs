@@ -7,10 +7,8 @@
 
 using System;
 using System.Threading.Tasks;
-
-using RetroTerm.Core.Terminal.Input;
 using RetroTerm.Core.Session;
-
+using RetroTerm.Core.Terminal.Input;
 using Xunit;
 
 namespace RetroTerm.Tests.Ibm3270
@@ -27,16 +25,50 @@ namespace RetroTerm.Tests.Ibm3270
         private static readonly TimeSpan Deadline = TimeSpan.FromSeconds(10);
 
         [Fact]
-        public async Task SendAfterClearReturnsWhileTheHostHasNotAnswered()
+        public async Task SendAfterClearReturnsAtOnceNamingTheLockedKeyboardWhileTheHostIsSilent()
         {
-            var (session, _, emulator) = await HostFileTransferCommandTests.Open(HostFilesTests.Ready);
+            var (session, connection, emulator) = await HostFileTransferCommandTests.Open(HostFilesTests.Ready);
 
             Assert.Equal(NamedKeyResult.Pressed, emulator.PressNamedKey("CLEAR", out _));
             await Within(session.FlushAsync(), "the flush after CLEAR");
 
-            // The host has not answered the Clear: the keyboard waits for it, and the typed text
-            // is refused by the 3270 rules. SEND must still return.
-            await Within(session.SendInputAsync("LISTC LVL(HERC02)\r", TestContext.Current.CancellationToken), "SEND after CLEAR");
+            // The host has not answered the Clear (TK5 on the ISPF menu stays silent for minutes,
+            // BUGS.md B29): the keyboard waits for it and would refuse every typed key. SEND must
+            // return at once, say nothing was typed and name the lock, and put nothing on the line.
+            int sentBefore = connection.GetSentData().Count;
+            string? refused = await WithinResult(session.SendInputAsync("LISTC LVL(HERC02)\r", TestContext.Current.CancellationToken), "SEND after CLEAR");
+            Assert.NotNull(refused);
+            Assert.Contains("keyboard is locked (waiting for the host)", refused, StringComparison.Ordinal);
+            Assert.Contains("nothing was typed", refused, StringComparison.Ordinal);
+            Assert.Equal(sentBefore, connection.GetSentData().Count);
+        }
+
+        [Fact]
+        public async Task SendStopsAtTheLockItsOwnEnterCausedAndSaysHowMuchWentIn()
+        {
+            // "A\rB": the Enter sends A and locks the keyboard; B would be refused, so SEND stops
+            // there and says the first two characters went in.
+            var (session, connection, _) = await HostFileTransferCommandTests.Open(HostFilesTests.Ready);
+            int sentBefore = connection.GetSentData().Count;
+
+            string? refused = await WithinResult(session.SendInputAsync("A\rB", TestContext.Current.CancellationToken), "SEND A, Enter, B");
+            Assert.NotNull(refused);
+            Assert.Contains("only the first 2 characters were typed", refused, StringComparison.Ordinal);
+            Assert.Equal(sentBefore + 1, connection.GetSentData().Count);
+        }
+
+        [Fact]
+        public async Task SendThroughTheRegistryFailsInWordsOnALockedKeyboard()
+        {
+            // The same rule for MCP and scripts: both run SEND through the registry.
+            var (session, _, emulator) = await HostFileTransferCommandTests.Open(HostFilesTests.Ready);
+            var registry = new RetroTerm.Core.Commands.CommandRegistry();
+            RetroTerm.Core.Commands.Builtin.BuiltinCommands.RegisterAll(registry);
+            Assert.Equal(NamedKeyResult.Pressed, emulator.PressNamedKey("CLEAR", out _));
+
+            var send = await WithinResult(registry.ExecuteAsync("SEND", session, new RetroTerm.Core.Commands.CommandArgs().Set("text", "LISTC\r"), TestContext.Current.CancellationToken), "SEND");
+            Assert.False(send.Success);
+            Assert.Contains("3270 keyboard is locked", send.Error, StringComparison.Ordinal);
         }
 
         [Fact]
@@ -53,7 +85,8 @@ namespace RetroTerm.Tests.Ibm3270
             connection.SimulateReceive(HostFileTransferCommandTests.Hex("F5 C3 13"));
             await Within(session.FlushAsync(), "the flush after the host's blank screen");
 
-            await Within(session.SendInputAsync("LISTC LVL(HERC02)\r", TestContext.Current.CancellationToken), "SEND after CLEAR");
+            string? refused = await WithinResult(session.SendInputAsync("LISTC LVL(HERC02)\r", TestContext.Current.CancellationToken), "SEND after CLEAR");
+            Assert.Null(refused);
             Assert.True(connection.GetSentData().Count > sentBefore, "Enter sent nothing to the host");
         }
 
@@ -74,6 +107,10 @@ namespace RetroTerm.Tests.Ibm3270
 
             var send = await WithinResult(registry.ExecuteAsync("SEND", session, new RetroTerm.Core.Commands.CommandArgs().Set("text", "LISTC LVL(HERC02)\r"), TestContext.Current.CancellationToken), "SEND");
             Assert.NotNull(send);
+
+            // TK5 has not answered the Clear (HostFilesTests.Ready has no reply queued): the SEND
+            // fails in words instead of claiming text went in.
+            Assert.False(send.Success);
         }
 
         private static async Task<T> WithinResult<T>(Task<T> task, string what)

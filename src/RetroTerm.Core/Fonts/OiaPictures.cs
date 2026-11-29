@@ -108,8 +108,11 @@ namespace RetroTerm.Core.Fonts
     /// A cell of line 25 carries its picture in <c>TerminalCell.CharacterSet</c> as
     /// <see cref="CharacterSetBase"/> plus the <see cref="OiaPicture"/> value, and keeps its text
     /// character in the codepoint. The screen therefore shows IBM's picture while a read of the
-    /// screen (scripts, MCP readscreen, the clipboard) still reads x3270's words
-    /// ("X Wait", "X Protected", ...).
+    /// screen (scripts, MCP readscreen, the clipboard) reads RetroIO's text for line 25: IBM's
+    /// letters (X, SYSTEM, -f) and one stand-in character for each picture with no character
+    /// code (U+231A for the clock, U+263A for the operator, arrows for the arrows). Since RetroIO
+    /// 0.1.0-alpha.5 those are no longer x3270's words ("X Wait" and the rest are gone); the
+    /// STATUSLINE command names the lock in words instead.
     /// </para>
     /// <para>
     /// '#' is a lit dot, anything else dark. Each pattern is 9 dots wide and 16 high, the cell of
