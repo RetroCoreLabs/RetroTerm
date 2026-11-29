@@ -265,6 +265,57 @@ namespace RetroTerm.Ibm3270
         }
 
         /// <summary>
+        /// The Protocol Monitor reads a printer session with the 3270 record decoder (LU type 3,
+        /// on the printer's 132-column buffer) and its SCS-DATA records with the SCS decoder,
+        /// both in the printer's code page.
+        /// </summary>
+        /// <param name="direction">
+        /// Which way the bytes travel.
+        /// </param>
+        /// <param name="stream">
+        /// The 3270 stream or the SCS stream.
+        /// </param>
+        /// <param name="emit">
+        /// Called with every entry the decoder makes.
+        /// </param>
+        /// <returns>
+        /// A new decoder.
+        /// </returns>
+        public override IProtocolTraceDecoder CreateTraceDecoder(TraceDirection direction, TraceStreamKind stream, Action<ProtocolTraceEntry> emit)
+        {
+            if (stream == TraceStreamKind.ScsPrint)
+            {
+                return new ScsTraceDecoder(direction, emit, () => _printer.CodePage);
+            }
+
+            return new Ibm3270TraceDecoder(direction, emit, new PrinterTraceScreen(_printer));
+        }
+
+        // The printer's buffer is 27 rows of 132 whatever the host writes (Printer3287 remarks),
+        // so every address is decoded on 132 columns.
+        private sealed class PrinterTraceScreen : IIbm3270TraceScreen
+        {
+            private readonly Printer3287 _printer;
+
+            public PrinterTraceScreen(Printer3287 printer)
+            {
+                _printer = printer;
+            }
+
+            public int DefaultColumns => Printer3287.UnformattedLineLength;
+
+            public int AlternateColumns => Printer3287.UnformattedLineLength;
+
+            public int CurrentColumns => Printer3287.UnformattedLineLength;
+
+            public RetroIO.Protocols.Tn3270.CodePage CodePage => _printer.CodePage;
+
+            public bool NvtMode => false;
+
+            public bool SscpLuMode => false;
+        }
+
+        /// <summary>
         /// Gets how the last record went (3270 or SCS), for a TN3270E response: Intervention
         /// Required when it was refused because the printer is not ready.
         /// </summary>

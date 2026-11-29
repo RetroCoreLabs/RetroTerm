@@ -58,6 +58,14 @@
 
                 <Border Width="1" Background="{DynamicResource BorderBrush}" Margin="4,2"/>
 
+                <ComboBox Name="SessionFilterBox"
+                          MinWidth="150"
+                          VerticalAlignment="Center"
+                          SelectionChanged="OnSessionFilterChanged"
+                          ToolTip.Tip="Show one session (tab) only, or all of them"/>
+
+                <Border Width="1" Background="{DynamicResource BorderBrush}" Margin="4,2"/>
+
                 <CheckBox Name="ShowHexCheck" Content="Hex" IsChecked="True" Click="OnFilterChanged" Foreground="{DynamicResource PrimaryTextBrush}" ToolTip.Tip="Show the raw bytes column"/>
                 <CheckBox Name="FollowCheck" Content="Follow" IsChecked="True" Foreground="{DynamicResource PrimaryTextBrush}"/>
 

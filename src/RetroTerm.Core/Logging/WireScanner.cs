@@ -27,7 +27,7 @@ namespace RetroTerm.Core.Logging;
 /// pieces of garbage.
 /// </para>
 /// </remarks>
-public sealed class WireScanner
+public sealed class WireScanner : IProtocolTraceDecoder
 {
     private enum ScanState
     {
@@ -66,6 +66,12 @@ public sealed class WireScanner
 
     private readonly TraceDirection _direction;
     private readonly Action<ProtocolTraceEntry> _emit;
+
+    /// <summary>
+    /// True on a TDV session: DLE row col is a cursor address, and BS, VT, CAN, FS, GS and the
+    /// TDV private CSI finals carry their TDV meanings. False everywhere else.
+    /// </summary>
+    private readonly bool _tdvMeanings;
 
     // Bytes of the sequence currently being accumulated (including the leading ESC).
     private readonly byte[] _seq = new byte[MaxSequenceBytes];
@@ -109,13 +115,24 @@ public sealed class WireScanner
     /// Reads the current time. Supply one only in tests; live code leaves it null and gets the
     /// system clock.
     /// </param>
+    /// <param name="tdvMeanings">
+    /// True only for a TDV terminal's stream (TDVEmulatorBase asks for it). The TDV meanings of
+    /// the C0 codes and of DLE are wrong on any other terminal: a 3270 stream traced with them
+    /// showed CAN as "cursor right" and GS as "home" (29 November 2026).
+    /// </param>
     public WireScanner(TraceDirection direction, Action<ProtocolTraceEntry> emit,
-        Func<DateTime>? clock = null)
+        Func<DateTime>? clock = null, bool tdvMeanings = false)
     {
         _direction = direction;
         _emit = emit ?? throw new ArgumentNullException(nameof(emit));
         _clock = clock;
+        _tdvMeanings = tdvMeanings;
     }
+
+    /// <summary>
+    /// Gets whether this scanner shows the TDV meanings.
+    /// </summary>
+    public bool TdvMeanings => _tdvMeanings;
 
     /// <summary>
     /// Discards any partially accumulated sequence or text run.
@@ -259,10 +276,9 @@ public sealed class WireScanner
     /// encodings decode identically.
     /// </para>
     /// <para>
-    /// CAVEAT: the tracer has no terminal-type context, so 0x10 is decoded this way for every
-    /// session. In a non-TDV stream a bare DLE would be shown as a cursor address. That is
-    /// acceptable for a diagnostic view - DLE carries no other meaning in the terminals this
-    /// application emulates.
+    /// Only on a TDV session (the tdvMeanings constructor argument). Until 29 November 2026 the
+    /// tracer had no terminal-type context and decoded 0x10 this way for every session, so in a
+    /// non-TDV stream a bare DLE was shown as a cursor address and ate the two bytes after it.
     /// </para>
     /// </remarks>
     private void StepDle(byte b)
@@ -308,7 +324,7 @@ public sealed class WireScanner
 
         // DLE introduces a 3-byte TDV cursor address; the next two bytes are binary
         // coordinates and must not be decoded as controls or text.
-        if (b == 0x10)
+        if (b == 0x10 && _tdvMeanings)
         {
             FlushText();
             _state = ScanState.DleCoordinates;
@@ -320,7 +336,7 @@ public sealed class WireScanner
         if (b < 0x20 || b == 0x7F)
         {
             FlushText();
-            var decoded = EscapeSequenceDecoder.DecodeControl(b);
+            var decoded = EscapeSequenceDecoder.DecodeControl(b, _tdvMeanings);
             EmitDecoded(TraceKind.Control, decoded, new[] { b });
             return;
         }
@@ -415,7 +431,8 @@ public sealed class WireScanner
                 _privateMarker,
                 new ReadOnlySpan<byte>(_intermediates, 0, _intermediateCount),
                 new ReadOnlySpan<int>(_params, 0, _paramCount),
-                b);
+                b,
+                _tdvMeanings);
 
             EmitDecoded(TraceKind.Sequence, decoded, SequenceBytes());
             ReturnToGround();

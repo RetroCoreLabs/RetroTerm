@@ -64,7 +64,13 @@ public enum TraceKind
     /// <summary>
     /// A session marker such as connect/disconnect.
     /// </summary>
-    Marker = 6
+    Marker = 6,
+
+    /// <summary>
+    /// One whole record of a record-based data stream (an IBM 3270 or SCS record), with its
+    /// parts listed in <see cref="ProtocolTraceEntry.Details"/>.
+    /// </summary>
+    Record = 7
 }
 
 /// <summary>
@@ -126,6 +132,25 @@ public sealed class ProtocolTraceEntry
     public bool IsKnown { get; set; } = true;
 
     /// <summary>
+    /// The name of the session (the tab title) the item came from, or empty when it was traced
+    /// without a session.
+    /// </summary>
+    public string Source { get; set; } = string.Empty;
+
+    /// <summary>
+    /// A number that tells sessions apart even when two tabs have the same title. 0 when the
+    /// item was traced without a session.
+    /// </summary>
+    public long SessionId { get; set; }
+
+    /// <summary>
+    /// The parts of a <see cref="TraceKind.Record"/> entry, one line each, in the order they are
+    /// in the record: the command or AID, every order, every text run, every structured field.
+    /// A line that starts with spaces belongs to the line above it. Empty for every other kind.
+    /// </summary>
+    public string[] Details { get; set; } = Array.Empty<string>();
+
+    /// <summary>
     /// Arrow marker used in the log line.
     /// </summary>
     public string DirectionTag => Direction == TraceDirection.Rx ? "RX" : "TX";
@@ -166,6 +191,12 @@ public sealed class ProtocolTraceEntry
         sb.Append("  ");
         sb.Append(DirectionTag);
         sb.Append("  ");
+
+        // Which tab it came from, so two sessions traced at once can be told apart.
+        if (Source.Length != 0)
+        {
+            sb.Append('[').Append(Source).Append("]  ");
+        }
 
         if (includeHex)
         {

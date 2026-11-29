@@ -124,6 +124,13 @@ public sealed class TraceReadCommand : ISessionCommand
                 continue;
             }
             sb.Append('[').Append(e.Id).Append("] ").Append(e.Format(includeHex)).Append('\n');
+
+            // A record (3270, SCS) carries its parts as detail lines, indented under it.
+            for (int d = 0; d < e.Details.Length; d++)
+            {
+                sb.Append("        ").Append(e.Details[d]).Append('\n');
+            }
+
             lastId = e.Id;
             written++;
         }

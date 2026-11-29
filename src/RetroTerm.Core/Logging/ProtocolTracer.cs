@@ -6,6 +6,7 @@
 //
 
 using System;
+using System.Threading;
 
 namespace RetroTerm.Core.Logging;
 
@@ -21,6 +22,12 @@ namespace RetroTerm.Core.Logging;
 /// <para>
 /// That is what removes the 4x duplication the old log had: the transport, the session and the
 /// emulator each dumped the same payload. Now the payload is traced once, on the way past.
+/// </para>
+/// <para>
+/// Each session feeds its own <see cref="ProtocolTraceChannel"/>, with its own decoders chosen by
+/// its emulator; this class only holds the buffer every channel writes to. The static
+/// <see cref="TraceIncoming"/> and <see cref="TraceOutgoing"/> feed one channel that belongs to no
+/// session and decodes plain ASCII and ECMA-48 without any terminal's private meanings.
 /// </para>
 /// <para>
 /// Tracing is OFF by default. When off, <see cref="TraceIncoming"/> and
@@ -43,8 +50,13 @@ public static class ProtocolTracer
     // "since id >= N" polling from MCP never sees the same id twice.
     private static long _nextId = 1;
 
-    private static readonly WireScanner _rxScanner = new WireScanner(TraceDirection.Rx, Append);
-    private static readonly WireScanner _txScanner = new WireScanner(TraceDirection.Tx, Append);
+    // How many times the buffer was cleared. Every channel compares it with the count it last
+    // saw and drops its half-decoded state when it changed (ProtocolTraceChannel remarks).
+    private static long _clearCount;
+
+    // The feed for bytes traced without a session (the static TraceIncoming/TraceOutgoing).
+    private static readonly ProtocolTraceChannel _noSession =
+        new ProtocolTraceChannel(() => string.Empty, () => null);
 
     /// <summary>
     /// Master switch. While false the tracer does no work at all. The Protocol Monitor window
@@ -71,13 +83,7 @@ public static class ProtocolTracer
     /// </param>
     public static void TraceIncoming(ReadOnlySpan<byte> data)
     {
-        if (!Enabled || data.Length == 0)
-            return;
-
-        if (CaptureRawBlocks)
-            AppendRawBlock(TraceDirection.Rx, data);
-
-        _rxScanner.Feed(data);
+        _noSession.TraceIncoming(data);
     }
 
     /// <summary>
@@ -88,13 +94,7 @@ public static class ProtocolTracer
     /// </param>
     public static void TraceOutgoing(ReadOnlySpan<byte> data)
     {
-        if (!Enabled || data.Length == 0)
-            return;
-
-        if (CaptureRawBlocks)
-            AppendRawBlock(TraceDirection.Tx, data);
-
-        _txScanner.Feed(data);
+        _noSession.TraceOutgoing(data);
     }
 
     /// <summary>
@@ -125,7 +125,28 @@ public static class ProtocolTracer
         });
     }
 
-    private static void AppendRawBlock(TraceDirection direction, ReadOnlySpan<byte> data)
+    /// <summary>
+    /// How many times <see cref="Clear"/> has run. Channels watch it to know when to forget
+    /// what they had half decoded.
+    /// </summary>
+    internal static long ClearCount => Interlocked.Read(ref _clearCount);
+
+    /// <summary>
+    /// Records one whole network read or write for the raw pane.
+    /// </summary>
+    /// <param name="direction">
+    /// Which way the bytes went.
+    /// </param>
+    /// <param name="data">
+    /// The bytes.
+    /// </param>
+    /// <param name="source">
+    /// The session's name, or empty.
+    /// </param>
+    /// <param name="sessionId">
+    /// The session's number, or 0.
+    /// </param>
+    internal static void AppendRawBlock(TraceDirection direction, ReadOnlySpan<byte> data, string source, long sessionId)
     {
         var bytes = new byte[data.Length];
         data.CopyTo(bytes);
@@ -139,11 +160,19 @@ public static class ProtocolTracer
             Mnemonic = "BLOCK",
             Name = data.Length + " bytes",
             Rendered = string.Empty,
-            IsKnown = true
+            IsKnown = true,
+            Source = source,
+            SessionId = sessionId
         });
     }
 
-    private static void Append(ProtocolTraceEntry entry)
+    /// <summary>
+    /// Puts one entry into the buffer, gives it its id and tells the listeners.
+    /// </summary>
+    /// <param name="entry">
+    /// The entry.
+    /// </param>
+    internal static void Append(ProtocolTraceEntry entry)
     {
         lock (_lock)
         {
@@ -238,7 +267,7 @@ public static class ProtocolTracer
     }
 
     /// <summary>
-    /// Discards all buffered trace entries and resets both scanners.
+    /// Discards all buffered trace entries and resets every session's decoders.
     /// </summary>
     public static void Clear()
     {
@@ -252,8 +281,7 @@ public static class ProtocolTracer
             _count = 0;
         }
 
-        _rxScanner.Reset();
-        _txScanner.Reset();
+        Interlocked.Increment(ref _clearCount);
     }
 
     /// <summary>

@@ -29,8 +29,36 @@ namespace RetroTerm.Core.Terminal.Emulators;
 ///
 /// Derived classes can override specific behaviors for terminal-specific features.
 /// </summary>
-public abstract class TerminalEmulatorBase : ITerminalEmulator
+public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDecoderSource
 {
+    /// <summary>
+    /// Makes the decoder the Protocol Monitor reads this terminal's stream with.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The emulator decides, because it is the one that knows what its bytes mean (one behaviour,
+    /// one place). The default is the ASCII and ECMA-48 scanner with no terminal's private
+    /// meanings; TDVEmulatorBase asks for the TDV meanings, and the IBM 3270 and 3287 emulators
+    /// hand back their record decoders.
+    /// </para>
+    /// </remarks>
+    /// <param name="direction">
+    /// Which way the bytes travel.
+    /// </param>
+    /// <param name="stream">
+    /// Which stream of the session the bytes belong to.
+    /// </param>
+    /// <param name="emit">
+    /// Called with every entry the decoder makes.
+    /// </param>
+    /// <returns>
+    /// A new decoder, for this one direction and stream.
+    /// </returns>
+    public virtual IProtocolTraceDecoder CreateTraceDecoder(TraceDirection direction, TraceStreamKind stream, Action<ProtocolTraceEntry> emit)
+    {
+        return new WireScanner(direction, emit);
+    }
+
     public readonly TerminalBuffer Buffer;
     public readonly Cursor Cursor;
     protected readonly EscapeSequenceParser Parser;

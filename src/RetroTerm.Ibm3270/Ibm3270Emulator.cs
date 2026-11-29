@@ -1871,6 +1871,60 @@ namespace RetroTerm.Ibm3270
         }
 
         /// <summary>
+        /// The Protocol Monitor reads a 3270 session with the 3270 record decoder: commands,
+        /// orders, addresses on this screen, and text in this session's code page.
+        /// </summary>
+        /// <param name="direction">
+        /// Which way the bytes travel.
+        /// </param>
+        /// <param name="stream">
+        /// Which stream of the session the bytes belong to. A display has no SCS stream; one that
+        /// arrives anyway is still shown, with the SCS decoder.
+        /// </param>
+        /// <param name="emit">
+        /// Called with every entry the decoder makes.
+        /// </param>
+        /// <returns>
+        /// A new decoder.
+        /// </returns>
+        public override RetroTerm.Core.Logging.IProtocolTraceDecoder CreateTraceDecoder(
+            RetroTerm.Core.Logging.TraceDirection direction,
+            RetroTerm.Core.Logging.TraceStreamKind stream,
+            Action<RetroTerm.Core.Logging.ProtocolTraceEntry> emit)
+        {
+            if (stream == RetroTerm.Core.Logging.TraceStreamKind.ScsPrint)
+            {
+                return new ScsTraceDecoder(direction, emit, () => _display.CodePage);
+            }
+
+            return new Ibm3270TraceDecoder(direction, emit, new TraceScreen(this));
+        }
+
+        // Reads the display as it is when each record is decoded: _display is replaced when the
+        // screen size changes, so it is looked up every time rather than held.
+        private sealed class TraceScreen : IIbm3270TraceScreen
+        {
+            private readonly Ibm3270Emulator _owner;
+
+            public TraceScreen(Ibm3270Emulator owner)
+            {
+                _owner = owner;
+            }
+
+            public int DefaultColumns => _owner._display.DefaultColumns;
+
+            public int AlternateColumns => _owner._display.AlternateColumns;
+
+            public int CurrentColumns => _owner._display.Columns;
+
+            public CodePage CodePage => _owner._display.CodePage;
+
+            public bool NvtMode => _owner._display.NvtMode;
+
+            public bool SscpLuMode => _owner._display.SscpLuMode;
+        }
+
+        /// <summary>
         /// Gives the bytes to log for one outbound record, with every character the operator
         /// typed into a non-display field replaced by an asterisk (IHiddenInputRedaction).
         /// </summary>

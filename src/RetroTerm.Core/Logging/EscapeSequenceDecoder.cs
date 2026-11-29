@@ -57,6 +57,38 @@ public static class EscapeSequenceDecoder
         ReadOnlySpan<int> parameters,
         byte finalByte)
     {
+        return DecodeCsi(privateMarker, intermediates, parameters, finalByte, tdvMeanings: true);
+    }
+
+    /// <summary>
+    /// Decodes a CSI sequence, with or without the Tandberg TDV private finals.
+    /// </summary>
+    /// <param name="privateMarker">
+    /// Private parameter prefix byte such as '?' or '>', or 0 when absent.
+    /// </param>
+    /// <param name="intermediates">
+    /// Intermediate bytes in the 0x20-0x2F range, e.g. '$' or ' '.
+    /// </param>
+    /// <param name="parameters">
+    /// Numeric parameters as parsed, in order.
+    /// </param>
+    /// <param name="finalByte">
+    /// The final byte in the 0x40-0x7E range that selects the function.
+    /// </param>
+    /// <param name="tdvMeanings">
+    /// True on a TDV session. False leaves the TDV finals (z, {, |, }, ~, v, the less-than sign and _) unrecognised and
+    /// names CSI u as SCORC only, since those meanings belong to TDV terminals alone.
+    /// </param>
+    /// <returns>
+    /// A decoded description of the sequence.
+    /// </returns>
+    public static DecodedSequence DecodeCsi(
+        byte privateMarker,
+        ReadOnlySpan<byte> intermediates,
+        ReadOnlySpan<int> parameters,
+        byte finalByte,
+        bool tdvMeanings)
+    {
         var rendered = RenderCsi(privateMarker, intermediates, parameters, finalByte);
 
         // DEC private sequences (CSI ? ...) form their own namespace and must be checked first,
@@ -144,10 +176,25 @@ public static class EscapeSequenceDecoder
             case (byte)'s':
                 return Known("SCOSC", "Save Cursor Position", string.Empty, rendered);
             case (byte)'u':
+                if (!tdvMeanings)
+                {
+                    return Known("SCORC", "Restore Cursor Position", DescribeParams(parameters), rendered);
+                }
+
                 // Ambiguous: SCORC in ANSI, NDSREC (Save Rectangle) on TDV. Both are reported.
                 return Known("SCORC/NDSREC", "Restore Cursor / TDV Save Rectangle", DescribeParams(parameters), rendered);
             case (byte)'t':
                 return Known("XTWINOPS", "Window Manipulation", DescribeParams(parameters), rendered);
+        }
+
+        // The TDV private finals mean something only on a TDV terminal.
+        if (!tdvMeanings)
+        {
+            return Unknown($"CSI final 0x{finalByte:X2} ('{Printable(finalByte)}')", rendered);
+        }
+
+        switch (finalByte)
+        {
 
             // ---- Tandberg TDV private finals ----
             case (byte)'z':
@@ -257,6 +304,38 @@ public static class EscapeSequenceDecoder
     /// </returns>
     public static DecodedSequence DecodeControl(byte control)
     {
+        return DecodeControl(control, tdvMeanings: true);
+    }
+
+    /// <summary>
+    /// Decodes a C0 control character (0x00-0x1F) or DEL (0x7F), with or without the TDV
+    /// cursor meanings.
+    /// </summary>
+    /// <param name="control">
+    /// The control byte.
+    /// </param>
+    /// <param name="tdvMeanings">
+    /// True on a TDV session. False gives the plain ASCII name only.
+    /// </param>
+    /// <returns>
+    /// A decoded description of the control character.
+    /// </returns>
+    public static DecodedSequence DecodeControl(byte control, bool tdvMeanings)
+    {
+        if (!tdvMeanings)
+        {
+            // The same names as below, without the TDV meanings of BS, VT, DLE, CAN, FS, GS.
+            switch (control)
+            {
+                case 0x08: return Known("BS", "Backspace", string.Empty, "BS");
+                case 0x0B: return Known("VT", "Vertical Tab", string.Empty, "VT");
+                case 0x10: return Known("DLE", "Data Link Escape", string.Empty, "DLE");
+                case 0x18: return Known("CAN", "Cancel", string.Empty, "CAN");
+                case 0x1C: return Known("FS", "File Separator", string.Empty, "FS");
+                case 0x1D: return Known("GS", "Group Separator", string.Empty, "GS");
+            }
+        }
+
         // TDV note: several C0 codes are reused as cursor controls by the TDV keyboard
         // (UP=0x1C, DOWN=0x0B, LEFT=0x08, RIGHT=0x18, HOME=0x1D). Those meanings are shown
         // alongside the ASCII name because the log carries both directions.

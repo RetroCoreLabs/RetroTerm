@@ -24,7 +24,9 @@ public class WireScannerDleTests
 
     private WireScanner CreateScanner()
     {
-        return new WireScanner(TraceDirection.Rx, entry => _emitted.Add(entry));
+        // A TDV stream: since 29 November 2026 DLE is a cursor address only on a TDV session
+        // (WireScannerTerminalMeaningsTests pins the other side).
+        return new WireScanner(TraceDirection.Rx, entry => _emitted.Add(entry), clock: null, tdvMeanings: true);
     }
 
     private static byte[] Bytes(params int[] values)

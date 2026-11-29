@@ -193,6 +193,11 @@ namespace RetroTerm.Ibm3270
         }
 
         /// <summary>
+        /// Gets the EBCDIC code page the buffer and SCS text are read with.
+        /// </summary>
+        public CodePage CodePage => _codePage;
+
+        /// <summary>
         /// Applies one complete 3270 record from the host: command byte first, no telnet framing.
         /// </summary>
         /// <param name="record">

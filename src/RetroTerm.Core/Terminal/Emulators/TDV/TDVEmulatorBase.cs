@@ -28,6 +28,27 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV;
 /// </summary>
 public abstract class TDVEmulatorBase : TerminalEmulatorBase
 {
+    /// <summary>
+    /// A TDV stream is traced with the TDV meanings: DLE row col as a cursor address, the C0
+    /// cursor codes and the TDV private CSI finals. Only TDV sessions get them.
+    /// </summary>
+    /// <param name="direction">
+    /// Which way the bytes travel.
+    /// </param>
+    /// <param name="stream">
+    /// Which stream of the session the bytes belong to.
+    /// </param>
+    /// <param name="emit">
+    /// Called with every entry the decoder makes.
+    /// </param>
+    /// <returns>
+    /// A new TDV-aware scanner.
+    /// </returns>
+    public override IProtocolTraceDecoder CreateTraceDecoder(TraceDirection direction, TraceStreamKind stream, Action<ProtocolTraceEntry> emit)
+    {
+        return new WireScanner(direction, emit, clock: null, tdvMeanings: true);
+    }
+
     // TDV-specific modes and state
     // SmoothScrollMode used to be declared here. It moved up to TerminalEmulatorBase when DECSCLM
     // was built, because a TDV's smooth scroll and a VT's private mode 4 are the SAME behaviour and

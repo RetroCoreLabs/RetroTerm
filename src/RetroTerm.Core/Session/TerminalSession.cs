@@ -272,6 +272,11 @@ public partial class TerminalSession : IDisposable
     public string Title { get; set; }
 
     /// <summary>
+    /// This session's feed into the protocol trace (the Protocol Monitor, TRACEREAD).
+    /// </summary>
+    public ProtocolTraceChannel ProtocolTrace { get; }
+
+    /// <summary>
     /// Gets or sets the host of the card reader SUBMIT sends a job to, from the connection's
     /// settings (HostConfiguration.CardReaderHost, or the connection's own host when that is
     /// empty). Null when the connection has no card reader.
@@ -324,6 +329,10 @@ public partial class TerminalSession : IDisposable
     {
         Emulator = emulator ?? throw new ArgumentNullException(nameof(emulator));
         Title = title;
+
+        // This session's own protocol trace feed: its own decoders, made by whichever emulator
+        // is current, and its title on every entry (ProtocolTraceChannel remarks).
+        ProtocolTrace = new ProtocolTraceChannel(() => Title, () => Emulator);
 
         // THE THREADING RULE: the network thread produces, this pump's task is the only
         // code that mutates the emulator/buffer, UI and MCP consume events/snapshots.
@@ -566,7 +575,7 @@ public partial class TerminalSession : IDisposable
             dataLogger?.LogOutgoing(forLogs);
 
             // THE single TX feed point for the protocol trace (emulator reply path).
-            ProtocolTracer.TraceOutgoing(forLogs);
+            ProtocolTrace.TraceOutgoing(forLogs);
 
             if (debugLog)
             {
@@ -1041,7 +1050,7 @@ public partial class TerminalSession : IDisposable
         Volatile.Read(ref _dataLogger)?.LogOutgoing(data.Span);
 
         // THE single TX feed point for the protocol trace (user input path).
-        ProtocolTracer.TraceOutgoing(data.Span);
+        ProtocolTrace.TraceOutgoing(data.Span);
 
         Interlocked.Add(ref _bytesSent, data.Length);
 
@@ -1198,7 +1207,7 @@ public partial class TerminalSession : IDisposable
         // THE single RX feed point for the protocol trace. Bytes arrive here already
         // de-escaped by the transport, and have not yet been consumed by the emulator, so this
         // is the one place that sees the true host-to-terminal stream exactly once.
-        ProtocolTracer.TraceIncoming(data);
+        ProtocolTrace.TraceIncoming(data);
 
         // A connection that answers the host for each record (TN3270E RESPONSES, RFC 2355
         // section 10.4.1) is told when the record starts and how it went, here on the pump, so
@@ -1261,7 +1270,7 @@ public partial class TerminalSession : IDisposable
     /// </param>
     private void ProcessScsRecord(IHostRecordResponseConnection responder, ReadOnlySpan<byte> record)
     {
-        ProtocolTracer.TraceIncoming(record);
+        ProtocolTrace.TraceIncomingScs(record);
         HostRecordResponseRequest request = responder.HostRecordStarting();
         HostRecordOutcome? outcome = null;
         try

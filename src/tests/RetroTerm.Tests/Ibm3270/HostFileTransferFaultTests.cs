@@ -448,11 +448,30 @@ namespace RetroTerm.Tests.Ibm3270
                     Assert.Equal(connection.GetSentData()[0].Length, logger.Outgoing[0].Length);
                     RetroTerm.Core.Logging.ProtocolTraceEntry[] trace = RetroTerm.Core.Logging.ProtocolTracer.GetEntries();
                     Assert.NotEmpty(trace);
+                    bool decodedTheEnter = false;
                     for (int i = 0; i < trace.Length; i++)
                     {
                         Assert.False(Holds(trace[i].Bytes, secret), "the protocol trace holds the password: " + trace[i].Rendered);
                         Assert.DoesNotContain("SECRET1", trace[i].Rendered, StringComparison.Ordinal);
+
+                        // The 3270 decoder shows the text of every field as a detail line
+                        // (29 November 2026); it reads the same redacted copy, so the hidden
+                        // field shows as asterisks.
+                        Assert.DoesNotContain("SECRET1", trace[i].Arguments, StringComparison.Ordinal);
+                        for (int d = 0; d < trace[i].Details.Length; d++)
+                        {
+                            Assert.DoesNotContain("SECRET1", trace[i].Details[d], StringComparison.Ordinal);
+                            if (trace[i].Direction == RetroTerm.Core.Logging.TraceDirection.Tx
+                                && trace[i].Kind == RetroTerm.Core.Logging.TraceKind.Record
+                                && trace[i].Name == "Enter"
+                                && trace[i].Details[d] == "text \"*******\" (7 chars)")
+                            {
+                                decodedTheEnter = true;
+                            }
+                        }
                     }
+
+                    Assert.True(decodedTheEnter, "the Enter record was not decoded by the 3270 decoder with the field as asterisks");
 
                     lock (logged)
                     {
