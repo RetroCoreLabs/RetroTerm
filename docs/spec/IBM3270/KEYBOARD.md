@@ -358,7 +358,8 @@ Outside a selectable field: "Go Elsewhere" (page 2-22); x3270 rings the bell.
 | RESET | Unlocks the keyboard after an operator error, ends insert mode, cancels a dead key. It does **not** work while data goes to or comes from the host, nor on printer-busy messages. (page 3-40) |
 | DEV CNCL (ALT) | Cancels a print request. (page 3-40) |
 | Print | Prints the screen on the assigned printer. (page 3-37) |
-| IDENT, TEST, ALT CURSR, CURSR BLINK, Click | Printer assignment, test mode, cursor shape, cursor blink, key click. (pages 3-36 to 3-39) Local terminal features; no host meaning. |
+| IDENT, TEST, Click | Printer assignment, test mode, key click. (pages 3-38, 3-39) Local terminal features; no host meaning. |
+| CURSR BLINK, ALT CURSR (ALT) | One key. Alone: the cursor starts or stops blinking. With ALT: switches between the normal cursor, an underline, and the alternate cursor, "a reverse image of the character" (pages 2-15, 3-36). Local; nothing goes to the host. Built: a 3270 tab starts with a steady underline; key names `CURSORBLINK` and `ALTCURSOR`; PC keys Alt+B and Alt+Shift+B (decided 30 November 2026). x3270 starts with a block, the opposite of the manual. |
 | PA1, PA2, PA3 | Attention, AID only. On the 3278 Typewriter PA1/PA2 need ALT. (page 3-14) |
 | PF1-PF12 | Attention. On the 3278 Typewriter they need ALT (ALT + the top-row digit keys). (page 3-14) |
 
@@ -511,6 +512,7 @@ is clickable on the on-screen keyboard regardless of this table.
 | Ctrl+C, Ctrl+X, Ctrl+V | copy, cut (unprotected only, 6.2), paste (6.3) | wc3270 |
 | PgUp, PgDn | scroll old screens **or** PF7/PF8 | Open question 6 |
 | Alt+K | show/hide the on-screen keyboard | wc3270's keypad key |
+| Alt+B, Alt+Shift+B | CURSR BLINK, ALT CURSR | RetroTerm only (30 November 2026); neither oracle has a key. Shift stands for the 3278 ALT on this one key |
 
 ### 8.1 Every clash found
 

@@ -87,8 +87,9 @@ namespace RetroTerm.Tests.Ibm3270
         {
             // RetroIO StatusLine3270, SY27-2512-6 p. 2-3 figures 2-4 to 2-12: "4" at position 1,
             // "A" at 2 only while connected, the box at 3, the Do Not Enter X at 9 with its reason
-            // from 11. No cursor and no LU name: IBM's line 25 has neither (they are in RetroTerm's
-            // window status bar, IWindowStatusTerminal).
+            // from 11. No LU name: IBM's line 25 has none (it is in RetroTerm's window status bar,
+            // IWindowStatusTerminal). The cursor position is at the right end, as x3270 draws it
+            // (Ronny, 30 November 2026); the cursor stays at row 1, column 1 here.
             var emulator = new Ibm3270Emulator();
             var session = new TerminalSession(emulator, "Test");
             var connection = new InMemoryConnection();
@@ -98,22 +99,22 @@ namespace RetroTerm.Tests.Ibm3270
             await session.ConnectAsync(connection, TestContext.Current.CancellationToken);
             connection.SimulateReceive(Screen);
             await session.FlushAsync();
-            Assert.Equal(Line25(true, string.Empty), await RowAsync(session, 24));
+            Assert.Equal(Line25(true, string.Empty, "001/007"), await RowAsync(session, 24));
 
             // Enter: waiting for the host. A Write without keyboard restore: System Lock.
             Assert.True(emulator.HandleKey("Enter", false, false, false));
             await session.FlushAsync();
-            Assert.Equal(Line25(true, "X " + StatusLine3270.ClockSymbol), await RowAsync(session, 24));
+            Assert.Equal(Line25(true, "X " + StatusLine3270.ClockSymbol, "001/007"), await RowAsync(session, 24));
             connection.SimulateReceive(new byte[] { Command3270.Write, Wcc.ResetMdt });
             await session.FlushAsync();
-            Assert.Equal(Line25(true, "X SYSTEM"), await RowAsync(session, 24));
+            Assert.Equal(Line25(true, "X SYSTEM", "001/007"), await RowAsync(session, 24));
 
             // The host still sees 24 rows: row 24 is the host's, untouched by line 25.
             Assert.Equal(new string(' ', 80), await RowAsync(session, 23));
 
             await session.DisconnectAsync();
             await session.FlushAsync();
-            Assert.Equal(Line25(false, "X"), await RowAsync(session, 24));
+            Assert.Equal(Line25(false, "X", "001/007"), await RowAsync(session, 24));
         }
 
         [Fact]
@@ -394,12 +395,13 @@ namespace RetroTerm.Tests.Ibm3270
             }
         }
 
-        private static string Line25(bool connected, string message)
+        private static string Line25(bool connected, string message, string cursor = "001/001")
         {
             char[] line = new string(' ', 80).ToCharArray();
             line[StatusLine3270.ReadyColumn] = '4';
             line[StatusLine3270.OnlineColumn] = connected ? 'A' : ' ';
             message.CopyTo(0, line, StatusLine3270.InputInhibitedColumn, message.Length);
+            cursor.CopyTo(0, line, 80 - Ibm3270Emulator.CursorPositionWidth, Ibm3270Emulator.CursorPositionWidth);
             return new string(line);
         }
 

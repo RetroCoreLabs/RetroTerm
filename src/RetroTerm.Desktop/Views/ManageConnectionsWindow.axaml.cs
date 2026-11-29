@@ -2383,7 +2383,9 @@ public partial class ManageConnectionsWindow : Window
             return (profile.ForegroundColor, profile.BackgroundColor);
         }
 
-        var resolved = RetroTerm.Desktop.Themes.ThemeManager.Instance.ResolveTerminalColours();
+        // With the profile's terminal type, so a 3270 profile's picker opens on its black.
+        var resolved = RetroTerm.Desktop.Themes.ThemeManager.Instance.ResolveTerminalColours(
+            emulatorType: profile.EmulatorType);
         return (resolved.Foreground, resolved.Background);
     }
 

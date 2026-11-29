@@ -20,6 +20,11 @@ public enum TerminalColourSource
     /// <summary>The connection saved its own colours.</summary>
     Connection,
 
+    /// <summary>
+    /// The terminal type's own default (TerminalColourPresets.DefaultFor): black for a 3270.
+    /// </summary>
+    TerminalType,
+
     /// <summary>The default set in Preferences.</summary>
     PreferencesDefault,
 
@@ -42,6 +47,7 @@ public sealed record ResolvedTerminalColours(
 /// <list type="number">
 /// <item>this tab's own choice from the tab menu (applied by the caller, after this),</item>
 /// <item>the colours saved on the connection,</item>
+/// <item>the terminal type's own default, when it has one (a 3270 is black),</item>
 /// <item>the default set in Preferences,</item>
 /// <item>the pair that goes with the current window theme.</item>
 /// </list>
@@ -74,10 +80,16 @@ public static class TerminalColourResolver
     /// <param name="theme">
     /// The current window theme.
     /// </param>
+    /// <param name="emulatorType">
+    /// The connection's terminal type, or null when there is none (a tab with no connection, the
+    /// Preferences preview). A type with colours of its own (TerminalColourPresets.DefaultFor)
+    /// outranks the Preferences default and the theme: a 3270 screen is black unless its
+    /// connection chose other colours (Ronny, 30 November 2026).
+    /// </param>
     public static ResolvedTerminalColours Resolve(
         string? connectionForeground, string? connectionBackground, bool connectionSinglePhosphor,
         string? defaultForeground, string? defaultBackground, bool defaultSinglePhosphor,
-        ThemeDefinition theme)
+        ThemeDefinition theme, string? emulatorType = null)
     {
         // Both colours must be present AND valid. Half a pair, or a hand-edited value that is not
         // a colour, is treated as "not set" so the terminal never ends up half one scheme and
@@ -89,6 +101,16 @@ public static class TerminalColourResolver
                 TerminalColourMath.Normalise(connectionBackground!),
                 connectionSinglePhosphor,
                 TerminalColourSource.Connection);
+        }
+
+        TerminalColourPreset? typeDefault = TerminalColourPresets.DefaultFor(emulatorType);
+        if (typeDefault != null)
+        {
+            return new ResolvedTerminalColours(
+                TerminalColourMath.Normalise(typeDefault.Foreground),
+                TerminalColourMath.Normalise(typeDefault.Background),
+                false,
+                TerminalColourSource.TerminalType);
         }
 
         if (IsPair(defaultForeground, defaultBackground))

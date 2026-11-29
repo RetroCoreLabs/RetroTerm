@@ -270,15 +270,17 @@ namespace RetroTerm.Tests.Avalonia
         }
 
         [AvaloniaFact]
-        public void TheLuNameAndTheCursorAreNotOnLine25ButInTheWindowStatusText()
+        public void TheLuNameIsNotOnLine25TheCursorIsAtItsEndAndBothAreInTheWindowStatusText()
         {
-            // IBM's line 25 has neither (SY27-2512-6 p. 2-3); RetroTerm's own status bar shows them
-            // (IWindowStatusTerminal). The cursor is at address 1: row 1, column 2, from 1.
+            // IBM's line 25 has neither (SY27-2512-6 p. 2-3); RetroTerm's own status bar shows both
+            // (IWindowStatusTerminal). The cursor position is ALSO at the right end of line 25, as
+            // x3270 draws it (Ronny, 30 November 2026, for screenshots and films). The cursor is at
+            // address 1: row 1, column 2, from 1.
             Ibm3270Emulator emulator = Screen(0);
             emulator.Tn3270EChanged(true, "TCP00034", bindImage: true, sysReq: true, responses: false);
 
             Assert.DoesNotContain("TCP00034", emulator.DrawnStatusLine, StringComparison.Ordinal);
-            Assert.DoesNotContain("001/002", emulator.DrawnStatusLine, StringComparison.Ordinal);
+            Assert.EndsWith("001/002", emulator.DrawnStatusLine, StringComparison.Ordinal);
             Assert.Equal("LU TCP00034 | 001/002", emulator.WindowStatusText);
 
             emulator.Display.MoveCursor(85);

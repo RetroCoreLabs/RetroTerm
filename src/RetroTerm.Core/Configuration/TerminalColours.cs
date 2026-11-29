@@ -84,6 +84,38 @@ public static class TerminalColourPresets
     }
 
     /// <summary>
+    /// The colours a terminal type starts with when its connection chose none, or null when the
+    /// type has no colours of its own and takes the Preferences default or the window theme's pair.
+    /// THE one place a per-terminal-type default lives.
+    /// </summary>
+    /// <param name="emulatorType">
+    /// The terminal type, as a connection stores it (IBM-3278-2, VT100, ...), or null.
+    /// </param>
+    /// <returns>
+    /// For every 3270 display (IBM-3277, IBM-3278, IBM-3279, IBM-3179, IBM-3180, any model): the
+    /// White preset, white on BLACK. Ronny, 30 November 2026, after comparing with x3270: a 3270
+    /// screen is one background colour, cells and border alike, and black unless the connection
+    /// chose another. A 3270 draws its text in the fixed 3279 colours, so only the background and
+    /// the cursor take these. Null for every other type.
+    /// </returns>
+    public static TerminalColourPreset? DefaultFor(string? emulatorType)
+    {
+        if (TerminalSizeChoices.Is3270Display(emulatorType))
+        {
+            var builtIn = BuiltIn;
+            for (int i = 0; i < builtIn.Count; i++)
+            {
+                if (builtIn[i].Name == "White")
+                {
+                    return builtIn[i];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// The first preset (built-in first) whose two colours are these, ignoring case, or null.
     /// </summary>
     /// <param name="foreground">

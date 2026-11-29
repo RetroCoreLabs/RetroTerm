@@ -76,7 +76,7 @@ public class Ibm3270EmulatorTests
         // (Common\c3270\cscreen.c, rgbmap), on its neutral black.
         Assert.Equal(TerminalColor.FromRgb(0x1E, 0x90, 0xFF), e.Buffer.GetCell(0, 1).Foreground);
         Assert.Equal(TerminalColor.FromRgb(0x32, 0xCD, 0x32), e.Buffer.GetCell(0, 6).Foreground);
-        Assert.Equal(TerminalColor.FromRgb(0x10, 0x10, 0x10), e.Buffer.GetCell(0, 6).Background);
+        Assert.Equal(TerminalColor.Default, e.Buffer.GetCell(0, 6).Background); // the connection's own background (30 November 2026)
         Assert.Equal('x', (char)e.Buffer.GetCell(0, 6).Codepoint);
     }
 

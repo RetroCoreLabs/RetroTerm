@@ -164,8 +164,9 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Gives a tab its colours and remembers which they are. The order, first that applies wins:
-    /// the colours the user picked for this tab, the connection's saved colours, the default set in
-    /// Preferences, and last the pair that goes with the window theme.
+    /// the colours the user picked for this tab, the connection's saved colours, the terminal type's
+    /// own default (black for a 3270), the default set in Preferences, and last the pair that goes
+    /// with the window theme.
     /// </summary>
     /// <param name="tab">The tab to colour.</param>
     /// <param name="parameters">
@@ -176,7 +177,8 @@ public partial class MainWindow : Window
     {
         // A pair the user picked from this tab's own menu outranks everything saved elsewhere.
         var resolved = tab.TabColourOverride ?? Themes.ThemeManager.Instance.ResolveTerminalColours(
-            parameters?.ForegroundColor, parameters?.BackgroundColor, parameters?.SinglePhosphor ?? false);
+            parameters?.ForegroundColor, parameters?.BackgroundColor, parameters?.SinglePhosphor ?? false,
+            parameters?.EmulatorType ?? tab.EmulatorType);
 
         try
         {

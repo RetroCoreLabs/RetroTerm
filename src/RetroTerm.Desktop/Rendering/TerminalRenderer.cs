@@ -1464,10 +1464,28 @@ public class TerminalRenderer
                     // steady block cursor gains nothing from it.
                     var style = frame.CursorStyle;
                     System.Threading.Volatile.Write(ref _cursorIsBlinking,
-                        style == CursorStyle.BlinkingBlock || style == CursorStyle.BlinkingUnderline || style == CursorStyle.BlinkingBar);
+                        style == CursorStyle.BlinkingBlock || style == CursorStyle.BlinkingUnderline || style == CursorStyle.BlinkingBar
+                        || style == CursorStyle.BlinkingReverseImage);
 
-                    // The cursor is as wide as the cell it sits in, so it doubles with the line.
-                    DrawCursor(context, x, y, cellWidth, style);
+                    if (style == CursorStyle.ReverseImage
+                        || (style == CursorStyle.BlinkingReverseImage && System.Threading.Volatile.Read(ref _cursorVisible)))
+                    {
+                        // The IBM 3278 alternate cursor: "a reverse image of the character" at the
+                        // cursor (GA27-2890-4 p. 2-15). The cell takes the character's colour and
+                        // the character is drawn again on top in the cell's background colour, so
+                        // it stays readable - which a solid block does not allow.
+                        context.FillRectangle(fg, new Rect(x, y, cellWidth, _charHeight));
+                        if (cell.Codepoint != 0 && (cell.Codepoint != ' ' || drawEvenIfSpace)
+                            && !cell.Attributes.HasAttribute(CharacterAttributes.Hidden))
+                        {
+                            DrawCellGlyph(context, cell, x, y, bg);
+                        }
+                    }
+                    else
+                    {
+                        // The cursor is as wide as the cell it sits in, so it doubles with the line.
+                        DrawCursor(context, x, y, cellWidth, style);
+                    }
                 }
             }
         }
@@ -1654,6 +1672,11 @@ public class TerminalRenderer
                     DrawCursor(context, x, y, width, style == CursorStyle.BlinkingBlock ? CursorStyle.Block :
                                              style == CursorStyle.BlinkingUnderline ? CursorStyle.Underline : CursorStyle.Bar);
                 }
+                break;
+
+            // ReverseImage and BlinkingReverseImage need the cell's character and colours, so the
+            // row loop draws them itself and never calls this method for them.
+            default:
                 break;
         }
     }

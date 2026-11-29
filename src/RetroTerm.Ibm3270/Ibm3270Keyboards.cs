@@ -141,9 +141,10 @@ namespace RetroTerm.Ibm3270
             k.Add(Blank(0, 1, 1, string.Empty));
             k.Add(new KeyCap(1, 1, 1, string.Empty) { Role = KeyRole.Blank, FrontLegend = "ERASE INPUT", AltPress = "ERASEINPUT" });
 
-            // CURSR BLINK / ALT CURSR: real keys with no 3270 data-stream meaning in RetroTerm
-            // (the cursor style is the person's setting).
-            k.Add(new KeyCap(0, 2, 1, "CURSR BLINK") { Role = KeyRole.Blank, FrontLegend = "ALT CURSR" });
+            // CURSR BLINK / ALT CURSR (GA27-2890-4 p. 3-36): pressed alone it starts or stops the
+            // cursor blinking; with ALT held it switches between the normal (underline) and the
+            // alternate (reverse image) cursor. Local keys: nothing goes to the host.
+            k.Add(new KeyCap(0, 2, 1, "CURSR BLINK") { Role = KeyRole.Edit, Press = "CURSORBLINK", FrontLegend = "ALT CURSR", AltPress = "ALTCURSOR" });
             k.Add(Edit(1, 2, 1, "ERASE EOF", "ERASEEOF"));
 
             // The Print key and the Click key carry SYMBOLS, not words, in Figure 3-2 (Ronny,

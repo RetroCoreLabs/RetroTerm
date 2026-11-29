@@ -73,7 +73,21 @@ public partial class TerminalCanvas : Control
     private double _panStartX;
     private double _panStartY;
     private static readonly ImmutableSolidColorBrush LetterboxBrush =
-        new(Color.FromRgb(0, 25, 17)); // #001911 — matches terminal background
+        new(Color.FromRgb(0, 25, 17)); // #001911, only until a terminal is attached: then its own background
+
+    // The border brush, kept while the terminal's background stays the same colour.
+    private ImmutableSolidColorBrush? _borderBrush;
+
+    // A brush of the terminal's background colour for the border, made again only when it changed.
+    private ImmutableSolidColorBrush BorderBrush(Color background)
+    {
+        if (_borderBrush is null || _borderBrush.Color != background)
+        {
+            _borderBrush = new ImmutableSolidColorBrush(background);
+        }
+
+        return _borderBrush;
+    }
 
     // Tracks physically held keys to suppress repeat-press mirror events
     private readonly HashSet<Key> _heldKeys = new();
@@ -1072,8 +1086,11 @@ public partial class TerminalCanvas : Control
             _offsetY = Math.Round(_offsetY * deviceScaling) / deviceScaling;
         }
 
-        // Fill letterbox areas with background
-        context.FillRectangle(LetterboxBrush, new Rect(0, 0, bounds.Width, bounds.Height));
+        // Fill the letterbox, the border round the picture, with the terminal's OWN background, so
+        // the cells and the border are one colour (Ronny, 30 November 2026, on a 3270 tab whose
+        // green-tinted border stood round black cells). It was the fixed #001911 until then, which
+        // only matched the default theme.
+        context.FillRectangle(BorderBrush(_renderer.DefaultBackgroundColor), new Rect(0, 0, bounds.Width, bounds.Height));
 
         // Draw terminal content at natural coordinates, scaled & centered.
         //

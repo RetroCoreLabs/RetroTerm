@@ -174,12 +174,17 @@ public sealed class ThemeManager
     /// <param name="connectionSinglePhosphor">
     /// The connection's single-phosphor flag.
     /// </param>
+    /// <param name="emulatorType">
+    /// The connection's terminal type, or null. A 3270 type gets black when the connection chose
+    /// no colours (TerminalColourPresets.DefaultFor).
+    /// </param>
     public ResolvedTerminalColours ResolveTerminalColours(
-        string? connectionForeground = null, string? connectionBackground = null, bool connectionSinglePhosphor = false)
+        string? connectionForeground = null, string? connectionBackground = null, bool connectionSinglePhosphor = false,
+        string? emulatorType = null)
         => TerminalColourResolver.Resolve(
             connectionForeground, connectionBackground, connectionSinglePhosphor,
             DefaultTerminalForeground, DefaultTerminalBackground, DefaultTerminalSinglePhosphor,
-            _currentTheme);
+            _currentTheme, emulatorType);
 
     public event Action? ThemeChanged;
 

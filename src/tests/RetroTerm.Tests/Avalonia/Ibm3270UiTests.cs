@@ -361,16 +361,19 @@ namespace RetroTerm.Tests.Avalonia
                 RetroIO.Protocols.Tn3270.Order3270.SetBufferAddress, 0xF7, 0x6B, 0xC1,
             });
 
-            using var shot = RenderedScreenshot.Capture(emulator, "ibm3270-model5");
+            // The colours a 3270 connection with none chosen gets: black (TerminalColourPresets.DefaultFor).
+            var preset = RetroTerm.Core.Configuration.TerminalColourPresets.DefaultFor("IBM-3278-5")!;
+            using var shot = RenderedScreenshot.Capture(emulator, "ibm3270-model5",
+                configureCanvas: c => c.SetTheme(RetroTerm.Desktop.MainWindow.BuildTerminalTheme(preset.Foreground, preset.Background, false)));
 
             Assert.True(shot.CellHasInk(0, 1));
             Assert.True(shot.CellHasInk(26, 131));
             Assert.True(shot.CellHasInk(27, 0));
 
-            // BUGS.md B8: the empty middle of the screen is ONE colour, x3270's neutral black,
-            // across many cell edges both ways. One rectangle per cell left a darker line (0x0B
-            // against 0x10) at every edge, because cells sit at fractional pixel positions.
-            var black = new SkiaSharp.SKColor(0x10, 0x10, 0x10);
+            // BUGS.md B8: the empty middle of the screen is ONE colour, the connection's background
+            // (black here), across many cell edges both ways. One rectangle per cell left a darker
+            // line at every edge, because cells sit at fractional pixel positions.
+            var black = new SkiaSharp.SKColor(0, 0, 0);
             int y = (int)(10.5 * shot.CellHeight);
             for (int x = (int)(20 * shot.CellWidth); x < (int)(40 * shot.CellWidth); x++)
             {

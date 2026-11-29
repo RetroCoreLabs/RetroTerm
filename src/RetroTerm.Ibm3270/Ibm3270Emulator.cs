@@ -11,6 +11,7 @@ using RetroIO.Protocols.Tn3270;
 using RetroTerm.Core.Commands.Builtin;
 using RetroTerm.Core.Fonts;
 using RetroTerm.Core.Protocols;
+using RetroTerm.Core.Terminal;
 using RetroTerm.Core.Terminal.Buffer;
 using RetroTerm.Core.Terminal.Emulators;
 using RetroTerm.Core.Terminal.Input;
@@ -50,7 +51,14 @@ namespace RetroTerm.Ibm3270
         // table wc3270 also takes its blue from, remap_blue in wc3270\screen.c). Fixed RGB, not
         // the theme's palette: a 3279 has its own colours (Ronny, 22 November 2026: align the
         // colours with wc3270), and the theme's dark green background made the blue dim.
-        private static readonly TerminalColor NeutralBlack = TerminalColor.FromRgb(0x10, 0x10, 0x10);
+        //
+        // The BACKGROUND is not one of them. Every cell takes the connection's own background
+        // (TerminalColor.Default), so the cells and the border round them are one colour (Ronny,
+        // 30 November 2026, after comparing with x3270). x3270's neutral black 0x101010 was
+        // painted on every cell until then, while the border showed the theme's green-tinted
+        // ground. A 3270 connection with no colours chosen gets black (TerminalColourPresets
+        // .DefaultFor), which is where the dim-blue problem above is handled now.
+        private static readonly TerminalColor Background = TerminalColor.Default;
         private static readonly TerminalColor Blue = TerminalColor.FromRgb(0x1E, 0x90, 0xFF);
         private static readonly TerminalColor Red = TerminalColor.FromRgb(0xFF, 0x00, 0x00);
         private static readonly TerminalColor Pink = TerminalColor.FromRgb(0xFF, 0x00, 0xFF);
@@ -58,6 +66,13 @@ namespace RetroTerm.Ibm3270
         private static readonly TerminalColor Turquoise = TerminalColor.FromRgb(0x00, 0xFF, 0xFF);
         private static readonly TerminalColor Yellow = TerminalColor.FromRgb(0xFF, 0xFF, 0x00);
         private static readonly TerminalColor NeutralWhite = TerminalColor.FromRgb(0xFF, 0xFF, 0xFF);
+
+        // The 3278 cursor the operator chose: the normal underline (false) or the alternate,
+        // reverse-image cursor (true), switched by ALT CURSR; and whether it blinks, switched by
+        // CURSR BLINK (GA27-2890-4 p. 2-15 and p. 3-36). A 3278 starts with the normal cursor,
+        // steady. Local to the terminal: neither key sends anything to the host.
+        private bool _alternateCursor;
+        private bool _cursorBlinks;
 
         // The operator information area: the row under the model's largest screen (line 25 on a
         // model 2, line 44 on a model 4).
@@ -602,6 +617,7 @@ namespace RetroTerm.Ibm3270
 
                 Span<char> line = stackalloc char[_alternateColumns];
                 StatusLine3270.Build(_display, _connection, _inTn3270E, ExtendedDataStream, line);
+                WriteCursorPosition(line);
                 return new string(line);
             }
         }
@@ -939,6 +955,9 @@ namespace RetroTerm.Ibm3270
                     case "C": return "CLEAR";
                     case "R": return "RESET";
                     case "A": return "ATTN";
+                    // CURSR BLINK and, with Shift as the 3278's ALT, ALT CURSR: the two legends of
+                    // one key (GA27-2890-4 p. 3-36). No oracle has a key for either.
+                    case "B": return shift ? "ALTCURSOR" : "CURSORBLINK";
                     case "S": return "SYSREQ"; // KEYBOARD.md section 8: PC SysRq is Alt+PrintScreen, which Windows takes
                     case "D": return "DUP";
                     case "F": return "FIELDMARK";
@@ -1043,6 +1062,10 @@ namespace RetroTerm.Ibm3270
                 // The partition keys: Jump (GA23-0059-4 p. 2-5) and the two scroll keys
                 // (p. 7-16, 7-17).
                 "JUMP", "SCROLLUP", "SCROLLDOWN",
+
+                // The cursor keys of the 3278 (GA27-2890-4 p. 3-36): CURSR BLINK, and ALT CURSR
+                // (the same key with ALT held). Local only.
+                "CURSORBLINK", "ALTCURSOR",
             };
             var names = new string[fixedNames.Length + 24];
             for (int i = 0; i < fixedNames.Length; i++)
@@ -1163,6 +1186,13 @@ namespace RetroTerm.Ibm3270
                 case "JUMP": Local(() => _display.JumpPartition()); return NamedKeyResult.Pressed;
                 case "SCROLLUP": Local(() => _display.ScrollUp()); return NamedKeyResult.Pressed;
                 case "SCROLLDOWN": Local(() => _display.ScrollDown()); return NamedKeyResult.Pressed;
+
+                // GA27-2890-4 p. 3-36: CURSR BLINK starts or stops the blinking, ALT CURSR switches
+                // between the normal (underline) and the alternate (reverse image) cursor. Both
+                // work on either cursor and never reach the host. Through Local, so they are
+                // refused like any other key while a file transfer owns the screen.
+                case "CURSORBLINK": Local(() => _cursorBlinks = !_cursorBlinks); return NamedKeyResult.Pressed;
+                case "ALTCURSOR": Local(() => _alternateCursor = !_alternateCursor); return NamedKeyResult.Pressed;
                 default: return NamedKeyResult.UnknownName;
             }
         }
@@ -2134,7 +2164,7 @@ namespace RetroTerm.Ibm3270
             int width = _alternateColumns;
             int screenRows = _display.ScreenRows;
             int screenColumns = _display.ScreenColumns;
-            var blank = new TerminalCell(' ', CharacterAttributes.None, NeutralWhite, NeutralBlack);
+            var blank = new TerminalCell(' ', CharacterAttributes.None, NeutralWhite, Background);
             for (int row = 0; row < _statusRow; row++)
             {
                 for (int column = 0; column < width; column++)
@@ -2195,6 +2225,10 @@ namespace RetroTerm.Ibm3270
         // (p. 5-34, 5-14; RetroIO CursorOnIndicatorRow), which here is line 25.
         private void PlaceCursor(int width)
         {
+            // The shape is set on every paint, so nothing that resets the base cursor (which goes
+            // back to a block) can leave a 3270 tab with a shape the operator did not choose.
+            Cursor.Style = CursorStyleFor(_alternateCursor, _cursorBlinks);
+
             if (_display.CursorOnIndicatorRow)
             {
                 if (Buffer.Height > _statusRow)
@@ -2219,6 +2253,62 @@ namespace RetroTerm.Ibm3270
             Cursor.MoveTo(row, column);
         }
 
+        /// <summary>
+        /// The cursor shape a 3278 shows for the operator's two choices (GA27-2890-4 p. 2-15): the
+        /// normal cursor "appears on the screen as an underline", the alternate cursor "is a reverse
+        /// image of the character", and either may blink (p. 3-36).
+        /// </summary>
+        /// <param name="alternate">
+        /// True after ALT CURSR chose the alternate cursor.
+        /// </param>
+        /// <param name="blinks">
+        /// True after CURSR BLINK turned blinking on.
+        /// </param>
+        /// <returns>
+        /// Underline or reverse image, steady or blinking.
+        /// </returns>
+        public static CursorStyle CursorStyleFor(bool alternate, bool blinks)
+        {
+            if (alternate)
+            {
+                return blinks ? CursorStyle.BlinkingReverseImage : CursorStyle.ReverseImage;
+            }
+
+            return blinks ? CursorStyle.BlinkingUnderline : CursorStyle.Underline;
+        }
+
+        /// <summary>
+        /// The width of the cursor position at the right end of line 25: "002/015".
+        /// </summary>
+        public const int CursorPositionWidth = 7;
+
+        // The cursor position, row and column from 1, three digits each, at the right end of line
+        // 25, as x3270 draws it and as RetroTerm did before 29 November 2026. A real 3278 did not
+        // show it there (SY27-2512-6 p. 2-3); Ronny put it back on 30 November 2026 so screenshots
+        // and films of the terminal show it. The window status bar keeps its copy too. IBM's layout
+        // ends at position 64 (StatusLine3270.MinimumWidth, the printer status), so on an 80 or
+        // 132 column line the last seven columns are free; a line too narrow for both gets none.
+        // Painted on every Paint, which every local key runs through Local, so it follows every
+        // cursor move with or without host traffic.
+        private void WriteCursorPosition(Span<char> line)
+        {
+            int start = line.Length - CursorPositionWidth;
+            if (start <= StatusLine3270.MinimumWidth)
+            {
+                return;
+            }
+
+            int row = _display.CursorRow;
+            int column = _display.CursorColumn;
+            line[start] = (char)('0' + row / 100 % 10);
+            line[start + 1] = (char)('0' + row / 10 % 10);
+            line[start + 2] = (char)('0' + row % 10);
+            line[start + 3] = '/';
+            line[start + 4] = (char)('0' + column / 100 % 10);
+            line[start + 5] = (char)('0' + column / 10 % 10);
+            line[start + 6] = (char)('0' + column % 10);
+        }
+
         // Line 25. wc3270 draws the "4" and the box in reverse video and the "A" underlined
         // (wc3270\screen.c, draw_oia); the rest is plain. A buffer cut below 25 rows (a resize
         // from outside) has no line 25 to draw.
@@ -2237,6 +2327,7 @@ namespace RetroTerm.Ibm3270
 
             Span<char> line = stackalloc char[columns];
             StatusLine3270.Build(_display, _connection, _inTn3270E, ExtendedDataStream, line);
+            WriteCursorPosition(line);
 
             // IBM's pictures for line 25 (GA27-2890-4 p. 2-19 to 2-27), one per column, drawn from
             // the 3191 ROM glyphs (Ibm3191Glyphs.PictureCode). Since RetroIO 0.1.0-alpha.5 the
@@ -2254,21 +2345,21 @@ namespace RetroTerm.Ibm3270
                 // the renderer draws it (TerminalEmulatorBase.SystemOperatorSymbolCharacterSet).
                 if (column == StatusLine3270.BoxColumn && line[column] == StatusLine3270.SystemOperatorSymbol)
                 {
-                    Buffer.SetCell(_statusRow, column, new TerminalCell(line[column], CharacterAttributes.None, NeutralWhite, NeutralBlack,
+                    Buffer.SetCell(_statusRow, column, new TerminalCell(line[column], CharacterAttributes.None, NeutralWhite, Background,
                         TerminalEmulatorBase.SystemOperatorSymbolCharacterSet));
                     continue;
                 }
 
                 if (pictures[column] != OiaPicture.None)
                 {
-                    Buffer.SetCell(_statusRow, column, new TerminalCell(line[column], CharacterAttributes.None, NeutralWhite, NeutralBlack,
+                    Buffer.SetCell(_statusRow, column, new TerminalCell(line[column], CharacterAttributes.None, NeutralWhite, Background,
                         OiaPictures.CharacterSetOf(pictures[column])));
                     continue;
                 }
 
                 // My Job, the solid box (p. 2-20), stays a reverse-video blank: that IS a solid box.
                 CharacterAttributes flags = column == StatusLine3270.BoxColumn ? CharacterAttributes.Reverse : CharacterAttributes.None;
-                Buffer.SetCell(_statusRow, column, new TerminalCell(line[column], flags, NeutralWhite, NeutralBlack));
+                Buffer.SetCell(_statusRow, column, new TerminalCell(line[column], flags, NeutralWhite, Background));
             }
         }
 
@@ -2390,7 +2481,7 @@ namespace RetroTerm.Ibm3270
             for (int column = 0; column < columns; column++)
             {
                 char c = column < lit.Length ? lit[column] : ' ';
-                Buffer.SetCell(_statusRow, column, new TerminalCell(c, CharacterAttributes.None, NeutralWhite, NeutralBlack, covered));
+                Buffer.SetCell(_statusRow, column, new TerminalCell(c, CharacterAttributes.None, NeutralWhite, Background, covered));
             }
         }
 
@@ -2501,13 +2592,13 @@ namespace RetroTerm.Ibm3270
             // A field attribute position shows as a blank (GA23-0059-4 p. 4-13).
             if (partition.IsFieldAttribute(address))
             {
-                return new TerminalCell(' ', flags, foreground, NeutralBlack);
+                return new TerminalCell(' ', flags, foreground, Background);
             }
 
             // Nondisplay fields show nothing (p. 4-13) - a password field.
             if ((attribute & FieldAttribute.DisplayMask) == FieldAttribute.NonDisplay)
             {
-                return new TerminalCell(' ', flags, foreground, NeutralBlack);
+                return new TerminalCell(' ', flags, foreground, Background);
             }
 
             if ((attribute & FieldAttribute.DisplayMask) == FieldAttribute.Intensified)
@@ -2581,7 +2672,7 @@ namespace RetroTerm.Ibm3270
             // (docs\BUGS.md B24).
             if (alternate && (code == 0x81 || code == 0x82))
             {
-                return new TerminalCell(code == 0x81 ? '║' : '═', flags, foreground, NeutralBlack,
+                return new TerminalCell(code == 0x81 ? '║' : '═', flags, foreground, Background,
                     TerminalEmulatorBase.EdgeBarCharacterSet);
             }
 
@@ -2595,7 +2686,7 @@ namespace RetroTerm.Ibm3270
             // Before that Windows filled them in from Segoe UI Symbol at its own size.
             if (alternate && RetroTerm.Core.Fonts.AplGlyphs.Has(c))
             {
-                return new TerminalCell(c, flags, foreground, NeutralBlack, TerminalEmulatorBase.AplGlyphCharacterSet);
+                return new TerminalCell(c, flags, foreground, Background, TerminalEmulatorBase.AplGlyphCharacterSet);
             }
 
             // Code page 310's only capital letters are its underscored ones, X'41'-X'69' ("A Line
@@ -2609,7 +2700,7 @@ namespace RetroTerm.Ibm3270
                 flags |= CharacterAttributes.Underline;
             }
 
-            return new TerminalCell(c, flags, foreground, NeutralBlack);
+            return new TerminalCell(c, flags, foreground, Background);
         }
 
         // A cell from a loaded set: the renderer draws the slot's dots (SystemFontRenderer,
@@ -2624,11 +2715,11 @@ namespace RetroTerm.Ibm3270
             ProgrammedSymbolSet? set = _display.ProgrammedSymbols.Find(lcid);
             if (set == null || code <= ProgrammedSymbolSet.FirstCode || code > ProgrammedSymbolSet.LastCode)
             {
-                return new TerminalCell(' ', flags, foreground, NeutralBlack);
+                return new TerminalCell(' ', flags, foreground, Background);
             }
 
             int number = set.Rws - ProgrammedSymbolStore.FirstRws;
-            return new TerminalCell(DotSymbolStore.CodepointFor(number, code), flags, foreground, NeutralBlack, DotSymbolStore.CharacterSet);
+            return new TerminalCell(DotSymbolStore.CodepointFor(number, code), flags, foreground, Background, DotSymbolStore.CharacterSet);
         }
 
         // Copies every loadable set into _dotSymbols, for the renderer on the UI thread (see
