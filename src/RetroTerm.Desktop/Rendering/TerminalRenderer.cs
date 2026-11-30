@@ -1456,6 +1456,14 @@ public class TerminalRenderer
                     DrawCellGlyph(context, cell, x, y, fg);
                 }
 
+                // 3270 field outlining: lines on the cell's edges, which the emulator worked out
+                // from the field attributes (Ibm3270Emulator.OutlineEdgesOf). Drawn for hidden and
+                // blinked-off cells too: the outline belongs to the field, not to the character.
+                if (cell.OutlineEdges != 0)
+                {
+                    DrawOutlineEdges(context, cell.OutlineEdges, x, y, cellWidth);
+                }
+
                 // Draw cursor only when viewing live buffer (not scrolled back)
                 if (!isScrolledBack && frame.CursorRow == row && frame.CursorColumn == col && frame.CursorVisible)
                 {
@@ -1491,6 +1499,61 @@ public class TerminalRenderer
         }
 
         return sawBlinkingText;
+    }
+
+    /// <summary>
+    /// Draws the 3270 field outlining lines that sit on one cell's edges.
+    /// </summary>
+    /// <remarks>
+    /// GA23-0059-4 p. 4-20: "Field outlining is always displayed with normal intensity,
+    /// non-reversed, non-blinking, default fixed color", so the lines take the theme's default
+    /// foreground whatever the cell's own colour, reverse or blink. Each line is one pixel, as the
+    /// underline and the code page 310 double bars are, snapped to whole pixels so it is not
+    /// smeared over two dim pixel rows. The left line is on the cell's left edge (VPOS 0) and the
+    /// bottom line on its last pixel row (HPOS, the cell's last pel row); both are what the Field
+    /// Outlining query reply tells the host (Ibm3270Emulator.CreateDisplay).
+    /// </remarks>
+    /// <param name="context">
+    /// Where to draw.
+    /// </param>
+    /// <param name="edges">
+    /// The cell's TerminalCell.OutlineEdges.
+    /// </param>
+    /// <param name="x">
+    /// Left edge of the cell, in pixels.
+    /// </param>
+    /// <param name="y">
+    /// Top edge of the cell, in pixels.
+    /// </param>
+    /// <param name="cellWidth">
+    /// The cell's width, in pixels.
+    /// </param>
+    private void DrawOutlineEdges(DrawingContext context, byte edges, double x, double y, double cellWidth)
+    {
+        double left = Math.Round(x);
+        double right = Math.Round(x + cellWidth);
+        double top = Math.Round(y);
+        double bottom = Math.Round(y + _charHeight);
+        if ((edges & TerminalCell.OutlineLeftEdge) != 0)
+        {
+            // "The height of both vertical lines is from the overline to the underline" (p. 4-19),
+            // and the overline is on the last pixel row of the row above (HPOS). So the line starts
+            // one pixel above the cell; without that pixel the corner where a field's overline
+            // meets its right line had a one-pixel notch (seen in the rendered PNG, 30 November
+            // 2026). The rows are drawn top down, so the row above is already painted.
+            double lineTop = top > 0 ? top - 1 : top;
+            context.FillRectangle(_defaultForeground, new Rect(left, lineTop, 1, bottom - lineTop));
+        }
+
+        if ((edges & TerminalCell.OutlineTopEdge) != 0)
+        {
+            context.FillRectangle(_defaultForeground, new Rect(left, top, right - left, 1));
+        }
+
+        if ((edges & TerminalCell.OutlineBottomEdge) != 0)
+        {
+            context.FillRectangle(_defaultForeground, new Rect(left, bottom - 1, right - left, 1));
+        }
     }
 
     /// <summary>

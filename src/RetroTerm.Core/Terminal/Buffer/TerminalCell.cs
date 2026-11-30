@@ -167,6 +167,42 @@ public struct TerminalCell : IEquatable<TerminalCell>
             : (_graphicsFlags & ~TextOverGraphicsBit));
     }
 
+    // The 3270 field outlining lines (GA23-0059-4 p. 4-19, 4-20), in the same byte as the flag
+    // above: it had seven bits free, so the struct does not grow.
+    private const byte OutlineMask = OutlineLeftEdge | OutlineTopEdge | OutlineBottomEdge;
+
+    /// <summary>
+    /// A 3270 field outlining line down the cell's left edge.
+    /// </summary>
+    public const byte OutlineLeftEdge = 0x02;
+
+    /// <summary>
+    /// A 3270 field outlining line along the cell's top edge.
+    /// </summary>
+    public const byte OutlineTopEdge = 0x04;
+
+    /// <summary>
+    /// A 3270 field outlining line along the cell's bottom edge.
+    /// </summary>
+    public const byte OutlineBottomEdge = 0x08;
+
+    /// <summary>
+    /// Gets or sets the 3270 field outlining lines the renderer draws on this cell's edges: any
+    /// mix of <see cref="OutlineLeftEdge"/>, <see cref="OutlineTopEdge"/> and
+    /// <see cref="OutlineBottomEdge"/>, or 0 for none.
+    /// </summary>
+    /// <remarks>
+    /// The emulator works out which edges carry a line from the field outlining attribute (type
+    /// X'C2'); the cell only remembers the result, so the renderer needs to know nothing about
+    /// fields. There is no right-edge bit: the manual draws a field's right line in the NEXT field
+    /// attribute position, which is that cell's left edge.
+    /// </remarks>
+    public byte OutlineEdges
+    {
+        readonly get => (byte)(_graphicsFlags & OutlineMask);
+        set => _graphicsFlags = (byte)((_graphicsFlags & ~OutlineMask) | (value & OutlineMask));
+    }
+
     /// <summary>
     /// Foreground color
     /// </summary>

@@ -527,6 +527,13 @@ namespace RetroTerm.Ibm3270
             display.CellWidth = SymbolMatrixWidth;
             display.CellHeight = SymbolMatrixHeight(DisplayName);
 
+            // Where the field outlining lines are drawn in a cell, in those same cell units, for
+            // the Field Outlining query reply (GA23-0059-4 p. 6-49, 6-50): the vertical line on the
+            // cell's left edge (VPOS 0) and the under/overline on its last pel row (HPOS). That is
+            // where the renderer draws them (OutlineEdgesOf, TerminalRenderer.DrawOutlineEdges).
+            display.OutlineVerticalPosition = 0;
+            display.OutlineHorizontalPosition = display.CellHeight - 1;
+
             // The 3277 is a one-colour display (docs\spec\IBM3270\MODELS.md, "Mono" [I71]): every
             // colour value is shown as the default (RetroIO Display3270.Color). Every other display
             // keeps the colour RetroTerm has always shown (x3270's behaviour, VARIANTS.md 1.5).
@@ -2200,6 +2207,7 @@ namespace RetroTerm.Ibm3270
                         && partition != null)
                     {
                         cell = CellFor(partition, address);
+                        cell.OutlineEdges = OutlineEdgesFor(partition)[address];
 
                         // "The 3277 displays uppercase alphabetic characters" (GA23-0061-2 p.
                         // 2-18): a lower-case code is shown as its capital. Only a to z: what a
@@ -2214,9 +2222,145 @@ namespace RetroTerm.Ibm3270
                 }
             }
 
+            MoveOverlinesToTheRowAbove(width);
+            _outlinePartitionCount = 0;
             PaintStatusLine(width);
             PlaceCursor(width);
             _windowStatusText = BuildWindowStatusText();
+        }
+
+        // FIELD OUTLINING (type X'C2', GA23-0059-4 p. 4-19, 4-20). The manual's rules, and where
+        // each one lands in a cell:
+        //  - "The vertical line on the left edge of the field is drawn in the field attribute
+        //    position. The vertical line on the right edge of the field is drawn in the next field
+        //    attribute position." Both are drawn at VPOS across the cell; RetroTerm draws them on the
+        //    cell's left edge, so VPOS is 0 (set in CreateDisplay). A field's right line and the next
+        //    field's left line then land on the same pixels, which the manual asks for ("these two
+        //    vertical lines must be overlaid").
+        //  - "The length of both horizontal lines is from the left vertical line to the right
+        //    vertical line": from the left edge of the field attribute position to the left edge
+        //    of the next one, so every cell of the field including its attribute position.
+        //  - "The underline is drawn between the current row and the next row", "the overline ...
+        //    between the previous row and the current row", and the two must be overlaid. HPOS is
+        //    where the underline is drawn down a cell, and "when the overline is drawn above the
+        //    cell, the location of the underline, which is the same as the location of the overline
+        //    in the next row, is used" (p. 6-49). So an overline is the bottom line of the row
+        //    above (MoveOverlinesToTheRowAbove), and HPOS is the cell's last pel row.
+        // A field that runs on to the next row is underlined and overlined on every row it covers:
+        // the manual says only "from the left vertical line to the right vertical line" and draws
+        // no wrapped field. An unformatted screen has no fields and so no outlining.
+        private readonly Partition3270?[] _outlinePartitions = new Partition3270?[8];
+        private readonly byte[]?[] _outlineEdges = new byte[]?[8];
+        private int _outlinePartitionCount;
+
+        // The outline edges of every buffer address of a partition, worked out once per paint.
+        // Paint asks for each cell; the per-paint cache keeps that to one walk of the buffer per
+        // partition (there are at most a few partitions, p. 2-3).
+        private byte[] OutlineEdgesFor(Partition3270 partition)
+        {
+            for (int i = 0; i < _outlinePartitionCount; i++)
+            {
+                if (ReferenceEquals(_outlinePartitions[i], partition))
+                {
+                    return _outlineEdges[i]!;
+                }
+            }
+
+            byte[] edges = OutlineEdgesOf(partition);
+            if (_outlinePartitionCount < _outlinePartitions.Length)
+            {
+                _outlinePartitions[_outlinePartitionCount] = partition;
+                _outlineEdges[_outlinePartitionCount] = edges;
+                _outlinePartitionCount++;
+            }
+
+            return edges;
+        }
+
+        /// <summary>
+        /// Works out, for every buffer address of a partition, which cell edges carry a field
+        /// outlining line (GA23-0059-4 p. 4-19, 4-20), before overlines are moved to the row above.
+        /// </summary>
+        /// <param name="partition">
+        /// The partition.
+        /// </param>
+        /// <returns>
+        /// One <see cref="TerminalCell.OutlineEdges"/> value per buffer address.
+        /// </returns>
+        internal static byte[] OutlineEdgesOf(Partition3270 partition)
+        {
+            int size = partition.Size;
+            var edges = new byte[size];
+
+            // The last field attribute in the buffer: its field runs round the end of the buffer
+            // to the first one, which is where its right line is drawn.
+            int last = -1;
+            for (int a = size - 1; a >= 0; a--)
+            {
+                if (partition.IsFieldAttribute(a))
+                {
+                    last = a;
+                    break;
+                }
+            }
+
+            if (last < 0)
+            {
+                return edges;
+            }
+
+            byte current = partition.GetFieldOutlining(last);
+            int start = (last + 1) % size;
+            for (int k = 0; k < size; k++)
+            {
+                int a = (start + k) % size;
+                byte edge = 0;
+                if (partition.IsFieldAttribute(a))
+                {
+                    byte previous = current;
+                    current = partition.GetFieldOutlining(a);
+                    if ((current & FieldOutlining.Left) != 0 || (previous & FieldOutlining.Right) != 0)
+                    {
+                        edge |= TerminalCell.OutlineLeftEdge;
+                    }
+                }
+
+                if ((current & FieldOutlining.Underline) != 0)
+                {
+                    edge |= TerminalCell.OutlineBottomEdge;
+                }
+
+                if ((current & FieldOutlining.Overline) != 0)
+                {
+                    edge |= TerminalCell.OutlineTopEdge;
+                }
+
+                edges[a] = edge;
+            }
+
+            return edges;
+        }
+
+        // An overline is drawn where the row above draws its underline (p. 6-49, see above), so it
+        // becomes a bottom line of the cell above. On the top row there is no row above; the line
+        // stays on the cell's own top edge, the nearest place on the screen to the boundary the
+        // manual names.
+        private void MoveOverlinesToTheRowAbove(int width)
+        {
+            for (int row = 1; row < _statusRow; row++)
+            {
+                for (int column = 0; column < width; column++)
+                {
+                    ref TerminalCell cell = ref Buffer[row, column];
+                    byte edges = cell.OutlineEdges;
+                    if ((edges & TerminalCell.OutlineTopEdge) != 0)
+                    {
+                        cell.OutlineEdges = (byte)(edges & ~TerminalCell.OutlineTopEdge);
+                        ref TerminalCell above = ref Buffer[row - 1, column];
+                        above.OutlineEdges = (byte)(above.OutlineEdges | TerminalCell.OutlineBottomEdge);
+                    }
+                }
+            }
         }
 
         /// <summary>
