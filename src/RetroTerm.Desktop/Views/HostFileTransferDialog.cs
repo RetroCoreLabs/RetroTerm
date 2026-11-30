@@ -196,6 +196,9 @@ public sealed class HostFileTransferDialog : Window
             return;
         }
 
+        // The picker asks before overwriting (every save picker must: SaveFilePickerOverwritePromptTests,
+        // GTK on Linux). Saying yes there only lets the file be chosen; what then happens to it -
+        // Replace, Append or Cancel - is asked next, by RetroTerm's own question.
         var target = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { Title = "PC file to write", ShowOverwritePrompt = true }).ConfigureAwait(true);
         if (target != null)
         {

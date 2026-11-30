@@ -120,6 +120,7 @@ public sealed class HostFilesWindow : Window
         Closed += (_, _) => _running?.Cancel();
 
         ConfirmReplaceAsync = question => ConfirmReplaceDialog.AskAsync(this, question);
+        ChooseForExistingFileAsync = question => ConfirmReplaceDialog.AskExistingAsync(this, question);
     }
 
     /// <summary>
@@ -198,7 +199,7 @@ public sealed class HostFilesWindow : Window
     /// Download: receives the data set into a PC file.
     /// </summary>
     /// <param name="path">
-    /// The PC file, replaced only when the transfer is complete.
+    /// The PC file, replaced or added to only when the transfer is complete.
     /// </param>
     /// <returns>
     /// A task that ends with the action.
@@ -206,14 +207,41 @@ public sealed class HostFilesWindow : Window
     public async Task DownloadAsync(string path)
     {
         bool binary = _mode.SelectedIndex == 1;
-        string dataSet = (_dataSet.Text ?? string.Empty).Trim();
-        if (_running != null || !await AgreedToReplaceAsync(HostFileTransfer.WhatWouldBeReplaced(false, dataSet, path, string.Empty)).ConfigureAwait(true))
+        if (_running != null)
         {
             return;
         }
 
-        await RunAsync(token => HostFileTransfer.DownloadAsync(_session, _dataSet.Text, binary, path, true, HostFileTransfer.DefaultTimeoutMs, token)).ConfigureAwait(true);
+        // A PC file already there: Replace, Append or Cancel (Ronny, 30 November 2026), the
+        // window's side of HOSTRECEIVE's exists= (HostFileTransfer.ExistingPcFileChoice).
+        ExistingPcFile ifExists = ExistingPcFile.Replace;
+        if (System.IO.File.Exists(path))
+        {
+            string? notReady = await HostFileTransfer.CheckReadyAsync(_session).ConfigureAwait(true);
+            if (notReady != null)
+            {
+                _status.Text = notReady;
+                return;
+            }
+
+            string question = "The PC file " + path + " is already there. Replace it, or append the data set to its end?";
+            ifExists = await ChooseForExistingFileAsync(question).ConfigureAwait(true);
+            if (ifExists == ExistingPcFile.Refuse)
+            {
+                _status.Text = "Nothing was sent: the PC file " + path + " is already there.";
+                return;
+            }
+        }
+
+        await RunAsync(token => HostFileTransfer.DownloadAsync(_session, _dataSet.Text, binary, path, ifExists, HostFileTransfer.DefaultTimeoutMs, token)).ConfigureAwait(true);
     }
+
+    /// <summary>
+    /// Gets or sets how the window asks what to do with a PC file a download would land on: the
+    /// argument is the question, the answer Replace, Append or Refuse (Cancel). Shows
+    /// <see cref="ConfirmReplaceDialog"/> with Append unless a test sets its own.
+    /// </summary>
+    public Func<string, Task<ExistingPcFile>> ChooseForExistingFileAsync { get; set; }
 
     /// <summary>
     /// Gets or sets how the window asks before a transfer replaces something; the argument is
@@ -367,6 +395,9 @@ public sealed class HostFilesWindow : Window
             return;
         }
 
+        // The picker asks before overwriting (every save picker must: SaveFilePickerOverwritePromptTests,
+        // GTK on Linux). Saying yes there only lets the file be chosen; what then happens to it -
+        // Replace, Append or Cancel - is asked next, by RetroTerm's own question.
         IStorageFile? target = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { Title = "PC file to write", ShowOverwritePrompt = true }).ConfigureAwait(true);
         if (target != null)
         {

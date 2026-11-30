@@ -3386,10 +3386,28 @@ public partial class MainWindow : Window
             return;
         }
 
+        // A download over a PC file that is already there: Replace, Append or Cancel, passed on
+        // as exists= (HostFileTransfer.ExistingPcFileChoice, the one rule; Ronny, 30 November
+        // 2026). APPEND typed into the options already says append.
+        string pcPath = args.GetString("path") ?? string.Empty;
+        string options = (args.GetString("options") ?? string.Empty).Trim();
+        if (!upload && System.IO.File.Exists(pcPath) && !Core.Commands.Builtin.HostFileTransfer.HasAppend(options))
+        {
+            string question = "The PC file " + pcPath + " is already there. Replace it, or append the data set to its end?";
+            Core.Commands.Builtin.ExistingPcFile choice = await Views.ConfirmReplaceDialog.AskExistingAsync(this, question).ConfigureAwait(true);
+            if (choice == Core.Commands.Builtin.ExistingPcFile.Refuse)
+            {
+                UpdateStatus("Nothing was sent: the PC file " + pcPath + " is already there.");
+                return;
+            }
+
+            args.Set("exists", choice == Core.Commands.Builtin.ExistingPcFile.Append ? "append" : "replace");
+        }
+
         // Ask before a transfer replaces something; the command refuses without overwrite=yes,
         // and this is the person saying yes (HostFileTransfer.WhatWouldBeReplaced, the one rule).
-        string? replaced = Core.Commands.Builtin.HostFileTransfer.WhatWouldBeReplaced(upload,
-            args.GetString("dataset") ?? string.Empty, args.GetString("path") ?? string.Empty, (args.GetString("options") ?? string.Empty).Trim());
+        string? replaced = upload ? Core.Commands.Builtin.HostFileTransfer.WhatWouldBeReplaced(upload,
+            args.GetString("dataset") ?? string.Empty, pcPath, options) : null;
         if (replaced != null)
         {
             if (!await Views.ConfirmReplaceDialog.AskAsync(this, replaced).ConfigureAwait(true))

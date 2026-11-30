@@ -450,6 +450,152 @@ public static class HostFileTransfer
         return replaced + " Nothing was sent. Give overwrite=yes to go ahead.";
     }
 
+    /// <summary>
+    /// The words HOSTRECEIVE's exists argument takes: what to do with a PC file that is already
+    /// at the path.
+    /// </summary>
+    public static readonly IReadOnlyList<string> ExistsChoices = new[] { "replace", "append", "refuse" };
+
+    /// <summary>
+    /// The one rule, for script, MCP and window alike, for a download whose PC file may already be
+    /// there: replace it, append to it, or refuse (Ronny's decision of 30 November 2026).
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The choice comes from exists=replace, exists=append or exists=refuse. The older ways to say
+    /// it still mean the same: overwrite=yes is replace, and APPEND in the options is append (bug
+    /// B3 in docs\WEB3270-FILE-TRANSFER-OPTIONS.md: until 30 November 2026 APPEND went to the host
+    /// and the PC file was replaced anyway). Two ways that disagree are refused.
+    /// </para>
+    /// <para>
+    /// When the file is there and nothing says what to do, the transfer is refused with a plain
+    /// message; nothing is typed. When it is not there, append and replace both just write it.
+    /// </para>
+    /// </remarks>
+    /// <param name="path">
+    /// The PC file.
+    /// </param>
+    /// <param name="exists">
+    /// replace, append, refuse, or null when not given.
+    /// </param>
+    /// <param name="overwrite">
+    /// True when overwrite=yes was given.
+    /// </param>
+    /// <param name="options">
+    /// The other IND$FILE options, which may hold APPEND.
+    /// </param>
+    /// <param name="choice">
+    /// What to do with the file once the transfer is complete.
+    /// </param>
+    /// <returns>
+    /// Null when the download may go ahead; otherwise why not.
+    /// </returns>
+    public static string? ExistingPcFileChoice(string path, string? exists, bool overwrite, string options, out ExistingPcFile choice)
+    {
+        choice = ExistingPcFile.Replace;
+        ExistingPcFile? said = null;
+        if (exists != null)
+        {
+            string word = exists.Trim().ToLowerInvariant();
+            said = word == "replace" ? ExistingPcFile.Replace : word == "append" ? ExistingPcFile.Append : word == "refuse" ? ExistingPcFile.Refuse : (ExistingPcFile?)null;
+            if (said == null)
+            {
+                return "exists must be replace, append or refuse, not '" + exists + "'.";
+            }
+        }
+
+        if (overwrite)
+        {
+            if (said != null && said != ExistingPcFile.Replace)
+            {
+                return "overwrite=yes means replace, but exists=" + exists!.Trim().ToLowerInvariant() + " was given too. Give only one.";
+            }
+
+            said = ExistingPcFile.Replace;
+        }
+
+        if (HasOption(options, "APPEND"))
+        {
+            if (said != null && said != ExistingPcFile.Append)
+            {
+                return "APPEND in the options means append, which disagrees with the other choice given. Give only one.";
+            }
+
+            said = ExistingPcFile.Append;
+        }
+
+        if (!File.Exists(path))
+        {
+            choice = said == ExistingPcFile.Append ? ExistingPcFile.Append : ExistingPcFile.Replace;
+            return null;
+        }
+
+        if (said == null)
+        {
+            return "The PC file " + path + " is already there. Nothing was sent. Say what to do with it: exists=replace, exists=append or exists=refuse.";
+        }
+
+        if (said == ExistingPcFile.Refuse)
+        {
+            return "The PC file " + path + " is already there and exists=refuse was given. Nothing was sent.";
+        }
+
+        choice = said.Value;
+        return null;
+    }
+
+    /// <summary>
+    /// The options of a GET as they go to the host: without APPEND, which the PC does itself.
+    /// </summary>
+    /// <remarks>
+    /// In DFT the PC writes the downloaded file, so appending to it is the PC's job (FTTERM p.4-51:
+    /// APPEND attaches "the file being transferred to the end of an existing destination file",
+    /// and on a RECEIVE the destination is the PC file). What TK5's IND$FILE does with APPEND on a
+    /// GET has not been measured; x3270 never sends it on a receive (Common/ft.c, ft_go), and
+    /// RetroTerm follows that rather than send a word whose effect on the host is unknown.
+    /// </remarks>
+    /// <param name="options">
+    /// The options as given.
+    /// </param>
+    /// <returns>
+    /// The options without the word APPEND.
+    /// </returns>
+    public static string GetOptionsForHost(string options)
+    {
+        string[] words = options.Split(' ');
+        var kept = new StringBuilder();
+        for (int i = 0; i < words.Length; i++)
+        {
+            if (words[i].Length == 0 || string.Equals(words[i], "APPEND", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (kept.Length > 0)
+            {
+                kept.Append(' ');
+            }
+
+            kept.Append(words[i]);
+        }
+
+        return kept.ToString();
+    }
+
+    /// <summary>
+    /// Whether an option list holds APPEND, in any case.
+    /// </summary>
+    /// <param name="options">
+    /// The IND$FILE options, separated by blanks.
+    /// </param>
+    /// <returns>
+    /// True when APPEND is one of them.
+    /// </returns>
+    public static bool HasAppend(string options)
+    {
+        return HasOption(options, "APPEND");
+    }
+
     // Whether a blank-separated IND$FILE option list holds one option, in any case.
     private static bool HasOption(string options, string option)
     {
@@ -649,10 +795,14 @@ public static class HostFileTransfer
     /// and without a trailing end-of-file byte (<see cref="HostTextLineEnds.ToPc"/>). False writes
     /// the bytes unchanged.
     /// </param>
+    /// <param name="append">
+    /// True to add the received bytes to the end of the PC file (creating it when it is not
+    /// there), false to replace it.
+    /// </param>
     /// <returns>
     /// What <see cref="RunAsync"/> returned.
     /// </returns>
-    public static async Task<(bool Success, string Message, bool TimedOut)> ReceiveFileAsync(TerminalSession session, string path, string command, int timeoutMs, CancellationToken cancellationToken, bool text)
+    public static async Task<(bool Success, string Message, bool TimedOut)> ReceiveFileAsync(TerminalSession session, string path, string command, int timeoutMs, CancellationToken cancellationToken, bool text, bool append)
     {
         string part = path + ".part";
         Stream file = new FileStream(part, FileMode.Create, FileAccess.Write);
@@ -696,17 +846,19 @@ public static class HostFileTransfer
 
         if (outcome.Success)
         {
+            // Bug B2 in docs\WEB3270-FILE-TRANSFER-OPTIONS.md: the host ends each record with
+            // CR LF (FTTERM p.4-53), which is right on Windows only. Until 30 November 2026 the
+            // file was written as the host sent it.
+            byte[] received = File.ReadAllBytes(part);
             if (text)
             {
-                // Bug B2 in docs\WEB3270-FILE-TRANSFER-OPTIONS.md: the host ends each record with
-                // CR LF (FTTERM p.4-53), which is right on Windows only. Until 30 November 2026
-                // the file was written as the host sent it.
-                File.WriteAllBytes(path, HostTextLineEnds.ToPc(File.ReadAllBytes(part), Environment.NewLine));
+                received = HostTextLineEnds.ToPc(received, Environment.NewLine);
             }
-            else
+
+            // Bug B3: append adds to the PC file; until 30 November 2026 it was always replaced.
+            using (var target = new FileStream(path, append ? FileMode.Append : FileMode.Create, FileAccess.Write))
             {
-                // netstandard2.1 has no File.Move with overwrite.
-                File.Copy(part, path, overwrite: true);
+                target.Write(received, 0, received.Length);
             }
         }
 
@@ -774,9 +926,9 @@ public static class HostFileTransfer
     /// <param name="path">
     /// The PC file, replaced only when the transfer is complete.
     /// </param>
-    /// <param name="overwrite">
-    /// True when the user agreed that a PC file already at the path may be replaced; false
-    /// refuses when one is there (WhatWouldBeReplaced).
+    /// <param name="ifExists">
+    /// What the user chose to do with a PC file already at the path; Refuse refuses when one is
+    /// there (ExistingPcFileChoice).
     /// </param>
     /// <param name="timeoutMs">
     /// How long to wait for the host's message.
@@ -787,14 +939,13 @@ public static class HostFileTransfer
     /// <returns>
     /// The outcome.
     /// </returns>
-    public static Task<HostFilesOutcome> DownloadAsync(TerminalSession session, string? dataSet, bool binary, string path, bool overwrite, int timeoutMs, CancellationToken cancellationToken)
+    public static Task<HostFilesOutcome> DownloadAsync(TerminalSession session, string? dataSet, bool binary, string path, ExistingPcFile ifExists, int timeoutMs, CancellationToken cancellationToken)
     {
         string? problem = CheckDataSetName(dataSet, out string name) ?? MemberMode(name, binary);
-        string? replaced = WhatWouldBeReplaced(false, name, path, string.Empty);
-        if (problem == null && replaced != null && !overwrite)
-        {
-            problem = OverwriteRefusal(replaced);
-        }
+        // The same rule and words as HOSTRECEIVE: Refuse here is "nobody chose", which with a
+        // file there is the refusal a script without exists= gets.
+        string? exists = ifExists == ExistingPcFile.Refuse ? null : ifExists == ExistingPcFile.Append ? "append" : "replace";
+        problem ??= ExistingPcFileChoice(path, exists, false, string.Empty, out _);
 
         if (problem != null)
         {
@@ -802,7 +953,7 @@ public static class HostFileTransfer
         }
 
         string command = Command(false, name, binary ? "binary" : "ascii", string.Empty);
-        return AtReadyAsync(session, () => ReceiveFileAsync(session, path, command, timeoutMs, cancellationToken, !binary), cancellationToken);
+        return AtReadyAsync(session, () => ReceiveFileAsync(session, path, command, timeoutMs, cancellationToken, !binary, ifExists == ExistingPcFile.Append), cancellationToken);
     }
 
     /// <summary>
@@ -987,6 +1138,28 @@ public static class HostFileTransfer
         result.Elapsed = clock.Elapsed;
         return result;
     }
+}
+
+/// <summary>
+/// What a download does with a PC file that is already at its path.
+/// </summary>
+public enum ExistingPcFile
+{
+    /// <summary>
+    /// Nothing is sent; the file stays as it is.
+    /// </summary>
+    Refuse,
+
+    /// <summary>
+    /// The file is replaced once the host says the transfer is complete.
+    /// </summary>
+    Replace,
+
+    /// <summary>
+    /// The received bytes are added to the end of the file once the host says the transfer is
+    /// complete.
+    /// </summary>
+    Append,
 }
 
 /// <summary>
@@ -1248,11 +1421,14 @@ public sealed class HostReceiveCommand : ISessionCommand
         new CommandParameter("mode", CommandParameterType.String, required: false, defaultValue: "ascii",
             "ascii (text: the host translates it and adds CR LF to each record) or binary (bytes unchanged)"),
         new CommandParameter("options", CommandParameterType.String, required: false, defaultValue: "",
-            "More IND$FILE options, for example APPEND"),
+            "More IND$FILE options. APPEND here means exists=append: the PC adds to its file, and APPEND is not sent to the host"),
         new CommandParameter("timeout", CommandParameterType.Int, required: false, defaultValue: "120000",
             "Give up waiting for the host after this many milliseconds"),
         new CommandParameter("overwrite", CommandParameterType.Bool, required: false, defaultValue: "false",
-            "yes to let the transfer replace a PC file that is already at path; without it such a transfer is refused"),
+            "yes to let the transfer replace a PC file that is already at path; the same as exists=replace"),
+        new CommandParameter("exists", CommandParameterType.String, required: false, defaultValue: null,
+            "What to do when the PC file is already at path: replace, append or refuse. Without it (or overwrite=yes, or APPEND in options) such a transfer is refused",
+            allowedValues: HostFileTransfer.ExistsChoices),
     };
 
     public async Task<CommandResult> ExecuteAsync(TerminalSession session, CommandArgs args, CancellationToken cancellationToken)
@@ -1272,10 +1448,11 @@ public sealed class HostReceiveCommand : ISessionCommand
         }
 
         string dataSet = args.GetString("dataset") ?? string.Empty;
-        string? replaced = HostFileTransfer.WhatWouldBeReplaced(false, dataSet, path, string.Empty);
-        if (replaced != null && !args.GetBool("overwrite", false))
+        string options = (args.GetString("options") ?? string.Empty).Trim();
+        string? refused = HostFileTransfer.ExistingPcFileChoice(path, args.GetString("exists"), args.GetBool("overwrite", false), options, out ExistingPcFile ifExists);
+        if (refused != null)
         {
-            return CommandResult.Fail(HostFileTransfer.OverwriteRefusal(replaced));
+            return CommandResult.Fail(refused);
         }
 
         // The same READY check the IBM Host Files window makes, with the same words.
@@ -1285,8 +1462,8 @@ public sealed class HostReceiveCommand : ISessionCommand
             return CommandResult.Fail(notReady);
         }
 
-        string command = HostFileTransfer.Command(false, dataSet, mode, (args.GetString("options") ?? string.Empty).Trim());
-        var outcome = await HostFileTransfer.ReceiveFileAsync(session, path, command, args.GetInt("timeout", HostFileTransfer.DefaultTimeoutMs), cancellationToken, mode == "ascii").ConfigureAwait(false);
+        string command = HostFileTransfer.Command(false, dataSet, mode, HostFileTransfer.GetOptionsForHost(options));
+        var outcome = await HostFileTransfer.ReceiveFileAsync(session, path, command, args.GetInt("timeout", HostFileTransfer.DefaultTimeoutMs), cancellationToken, mode == "ascii", ifExists == ExistingPcFile.Append).ConfigureAwait(false);
         return HostFileTransfer.Result(outcome, clock);
     }
 }

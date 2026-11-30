@@ -69,6 +69,8 @@ namespace RetroTerm.Tests.Ibm3270
                     '=' => 0x7E,
                     '>' => 0x6E,
                     ':' => 0x7A,
+                    '.' => 0x4B,
+                    '$' => 0x5B,
                     _ => throw new ArgumentException("no EBCDIC byte here for " + c),
                 };
             }
@@ -247,12 +249,12 @@ namespace RetroTerm.Tests.Ibm3270
                 CommandResult result = await new HostReceiveCommand().ExecuteAsync(session, Args(path), TestContext.Current.CancellationToken);
 
                 Assert.False(result.Success);
-                Assert.Equal("The PC file " + path + " is already there and would be replaced. Nothing was sent. Give overwrite=yes to go ahead.", result.Error);
+                Assert.Equal("The PC file " + path + " is already there. Nothing was sent. Say what to do with it: exists=replace, exists=append or exists=refuse.", result.Error);
                 Assert.Equal("OLD", File.ReadAllText(path, Encoding.ASCII));
                 Assert.Empty(connection.GetSentData());
 
                 // The window's own Download path refuses the same way when nobody agreed.
-                HostFilesOutcome window = await HostFileTransfer.DownloadAsync(session, "RTTFT.TEXT", false, path, false, 1000, TestContext.Current.CancellationToken);
+                HostFilesOutcome window = await HostFileTransfer.DownloadAsync(session, "RTTFT.TEXT", false, path, ExistingPcFile.Refuse, 1000, TestContext.Current.CancellationToken);
                 Assert.Equal(result.Error, window.Message);
             }
             finally
@@ -282,6 +284,109 @@ namespace RetroTerm.Tests.Ibm3270
             {
                 File.Delete(path);
             }
+        }
+
+        // HOSTRECEIVE of TK5's two-line download onto a PC file holding "OLD\r\n", with extra
+        // arguments; returns the result, the file afterwards and the Enter that typed the command.
+        private static async Task<(CommandResult Result, string File, string Typed)> ReceiveOntoAsync(Func<CommandArgs, CommandArgs> more)
+        {
+            var (session, connection, _) = await HostFileTransferCommandTests.Open(HostFilesTests.Ready);
+            string path = TempPath("exists");
+            File.WriteAllText(path, "OLD" + Environment.NewLine, Encoding.ASCII);
+            try
+            {
+                Task<CommandResult> run = new HostReceiveCommand().ExecuteAsync(session, more(Args(path)), TestContext.Current.CancellationToken);
+                string typed = string.Empty;
+                Task first = await Task.WhenAny(run, HostFilesTests.WaitForSentAsync(connection, 1));
+                if (first != run)
+                {
+                    byte[] enter = connection.GetSentData()[0];
+                    typed = BitConverter.ToString(enter, 6);
+                    byte[][] records = HostFileTransferCommandTests.Tk5Download("TRANS03   File transfer complete");
+                    for (int i = 0; i < records.Length; i++)
+                    {
+                        connection.SimulateReceive(records[i]);
+                        await session.FlushAsync();
+                    }
+                }
+
+                CommandResult result = await run;
+                return (result, File.ReadAllText(path, Encoding.ASCII), typed);
+            }
+            finally
+            {
+                File.Delete(path);
+                File.Delete(path + ".part");
+            }
+        }
+
+        private const string Received = "HELLO FROM RETROTERM\r\nLINE TWO OF THE TEST\r\n";
+
+        private static string Pc(string text) => text.Replace("\r\n", Environment.NewLine, StringComparison.Ordinal);
+
+        [Fact]
+        public async Task ExistsAppendAddsTheDownloadToTheEndOfThePcFile()
+        {
+            var (result, file, typed) = await ReceiveOntoAsync(a => a.Set("exists", "append"));
+
+            Assert.True(result.Success, result.Error);
+            Assert.Equal(Pc("OLD\r\n" + Received), file);
+            Assert.Equal(BitConverter.ToString(Ebcdic("IND$FILE GET RTTFT.TEXT ASCII CRLF")), typed);
+        }
+
+        [Fact]
+        public async Task AppendInTheOptionsAppendsOnThePcAndIsNotSentToTheHost()
+        {
+            // Bug B3: until 30 November 2026 APPEND went to the host and the PC file was replaced.
+            var (result, file, typed) = await ReceiveOntoAsync(a => a.Set("options", "APPEND"));
+
+            Assert.True(result.Success, result.Error);
+            Assert.Equal(Pc("OLD\r\n" + Received), file);
+            Assert.Equal(BitConverter.ToString(Ebcdic("IND$FILE GET RTTFT.TEXT ASCII CRLF")), typed);
+        }
+
+        [Fact]
+        public async Task ExistsReplaceReplacesThePcFile()
+        {
+            var (result, file, _) = await ReceiveOntoAsync(a => a.Set("exists", "replace"));
+
+            Assert.True(result.Success, result.Error);
+            Assert.Equal(Pc(Received), file);
+        }
+
+        [Fact]
+        public async Task ExistsRefuseAndDisagreeingChoicesSendNothing()
+        {
+            var (refused, file, typed) = await ReceiveOntoAsync(a => a.Set("exists", "refuse"));
+            Assert.False(refused.Success);
+            Assert.EndsWith("is already there and exists=refuse was given. Nothing was sent.", refused.Error, StringComparison.Ordinal);
+            Assert.Equal(Pc("OLD\r\n"), file);
+            Assert.Equal(string.Empty, typed);
+
+            var (both, _, typedBoth) = await ReceiveOntoAsync(a => a.Set("exists", "append").Set("overwrite", "yes"));
+            Assert.False(both.Success);
+            Assert.Equal("overwrite=yes means replace, but exists=append was given too. Give only one.", both.Error);
+            Assert.Equal(string.Empty, typedBoth);
+        }
+
+        [Fact]
+        public void TheExistsChoicesAreDeclaredOnHostReceive()
+        {
+            // Declared on the metadata, so the script parser refuses another word at parse time and
+            // MCP lists the same three.
+            IReadOnlyList<CommandParameter> parameters = new HostReceiveCommand().Parameters;
+            CommandParameter? exists = null;
+            for (int i = 0; i < parameters.Count; i++)
+            {
+                if (parameters[i].Name == "exists")
+                {
+                    exists = parameters[i];
+                }
+            }
+
+            Assert.NotNull(exists);
+            Assert.Equal(new[] { "replace", "append", "refuse" }, exists!.AllowedValues);
+            Assert.False(exists.Required);
         }
 
         [Fact]

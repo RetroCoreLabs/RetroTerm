@@ -234,10 +234,10 @@ namespace RetroTerm.Tests.Avalonia
             File.WriteAllText(path, "OLD", Encoding.ASCII);
             var window = new HostFilesWindow(session, "TK5");
             string? asked = null;
-            window.ConfirmReplaceAsync = question =>
+            window.ChooseForExistingFileAsync = question =>
             {
                 asked = question;
-                return Task.FromResult(false);
+                return Task.FromResult(ExistingPcFile.Refuse);
             };
             window.Fill("RTTFT.TEXT", false, string.Empty, string.Empty, string.Empty);
             window.Show();
@@ -245,7 +245,7 @@ namespace RetroTerm.Tests.Avalonia
             {
                 await window.DownloadAsync(path);
 
-                Assert.Equal("The PC file " + path + " is already there and would be replaced.", asked);
+                Assert.Equal("The PC file " + path + " is already there. Replace it, or append the data set to its end?", asked);
                 Assert.Equal("OLD", File.ReadAllText(path, Encoding.ASCII));
                 Assert.Empty(connection.GetSentData());
             }
@@ -340,6 +340,48 @@ namespace RetroTerm.Tests.Avalonia
                 dialog.Close();
                 owner.Close();
             }
+        }
+
+        [AvaloniaFact]
+        public async Task TheDownloadQuestionOffersAppend()
+        {
+            // Ronny, 30 November 2026: a download over a PC file that is there asks Replace,
+            // Append or Cancel.
+            var owner = new Window { Width = 600, Height = 400 };
+            owner.Show();
+            var dialog = new ConfirmReplaceDialog(@"The PC file C:\temp\back.txt is already there. Replace it, or append the data set to its end?", offerAppend: true);
+            _ = dialog.ShowDialog(owner);
+            try
+            {
+                var shot = RenderedScreenshot.CaptureWindow(dialog, "confirm-replace-dialog-append");
+                Assert.NotNull(shot);
+                using (shot)
+                {
+                    _output.WriteLine("saved to " + shot!.SavedPath);
+                    Assert.True(shot.HasAnyPixelDifferentFrom(shot.PixelAt(0, 0)), "the dialog is one flat colour");
+                }
+
+                Find<Button>(dialog, "AppendButton")!.RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Assert.Equal(ExistingPcFile.Append, await dialog.Choice());
+            }
+            finally
+            {
+                dialog.Close();
+                owner.Close();
+            }
+        }
+
+        [AvaloniaFact]
+        public async Task TheReplaceQuestionForAnUploadHasNoAppend()
+        {
+            var owner = new Window { Width = 600, Height = 400 };
+            owner.Show();
+            var dialog = new ConfirmReplaceDialog("x");
+            _ = dialog.ShowDialog(owner);
+            Assert.Null(Find<Button>(dialog, "AppendButton"));
+            dialog.Close();
+            Assert.Equal(ExistingPcFile.Refuse, await dialog.Choice());
+            owner.Close();
         }
 
         [AvaloniaFact]
