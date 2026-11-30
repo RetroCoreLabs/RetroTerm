@@ -110,8 +110,8 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// View, Special Keys Bar: shows or hides the bar for the tab in front. The connection's own
-    /// saved choice is in Manage Connections, Keyboard tab.
+    /// View, Special Keys Bar: shows or hides the bar for the tab in front. A live switch only:
+    /// nothing is saved, so every new tab starts with the bar off.
     /// </summary>
     /// <param name="sender">
     /// The menu item.

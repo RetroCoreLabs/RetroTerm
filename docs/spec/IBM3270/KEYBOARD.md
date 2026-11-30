@@ -548,9 +548,9 @@ the section 8 bindings, used by both the panel and the real-key path. (PROPOSAL.
 ### 8.3 The special-keys bar (built 30 November 2026)
 
 A row of buttons between the tab strip and the screen, for the keys a PC keyboard does not have.
-It is shown or hidden per connection (Manage Connections, Keyboard tab, "Show the special-keys
-bar", saved as `ShowSpecialKeys` in the connection), and View, Special Keys Bar flips it for the
-tab in front. On a narrow window the buttons flow onto a second or third row.
+View, Special Keys Bar shows or hides it for the tab in front. It is a live switch while the
+emulator is in use: nothing is saved with the connection and nothing is remembered, so every new
+tab starts with the bar off (Ronny, 30 November 2026). On a narrow window the buttons flow onto a second or third row.
 
 Each terminal type lists its keys in one place, through `ISpecialKeysTerminal` on the emulator,
 and a button runs SENDKEY with the key's full name, so it presses exactly what a script or an

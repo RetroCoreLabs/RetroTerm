@@ -38,8 +38,6 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     private string _snapshotForegroundColor = "";
     private string _snapshotBackgroundColor = "";
     private bool _snapshotSinglePhosphor;
-    private bool _snapshotShowSpecialKeys;
-    private bool _showSpecialKeys;
     private bool? _snapshotFollowWindowSize;
     private string _snapshotLanguage = "Norwegian";
     private string? _snapshotOnConnectScript;
@@ -277,15 +275,6 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     {
         get => _singlePhosphor;
         set { if (_singlePhosphor != value) { _singlePhosphor = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsDirty)); } }
-    }
-
-    /// <summary>
-    /// Whether the connection's tab shows the special-keys bar (HostConfiguration.ShowSpecialKeys).
-    /// </summary>
-    public bool ShowSpecialKeys
-    {
-        get => _showSpecialKeys;
-        set { if (_showSpecialKeys != value) { _showSpecialKeys = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsDirty)); } }
     }
 
     /// <summary>
@@ -674,7 +663,6 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
                 || _foregroundColor != _snapshotForegroundColor
                 || _backgroundColor != _snapshotBackgroundColor
                 || _singlePhosphor != _snapshotSinglePhosphor
-                || _showSpecialKeys != _snapshotShowSpecialKeys
                 || _followWindowSize != _snapshotFollowWindowSize
                 || _language != _snapshotLanguage
                 || _onConnectScript != _snapshotOnConnectScript
@@ -749,7 +737,6 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _foregroundColor = config.ForegroundColor ?? "";
         _backgroundColor = config.BackgroundColor ?? "";
         _singlePhosphor = config.SinglePhosphor;
-        _showSpecialKeys = config.ShowSpecialKeys;
         _followWindowSize = config.FollowWindowSize;
         _language = config.Language ?? "Norwegian";
         _onConnectScript = config.OnConnectScript;
@@ -854,7 +841,6 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             ForegroundColor = string.IsNullOrWhiteSpace(_foregroundColor) ? null : _foregroundColor,
             BackgroundColor = string.IsNullOrWhiteSpace(_backgroundColor) ? null : _backgroundColor,
             SinglePhosphor = _singlePhosphor,
-            ShowSpecialKeys = _showSpecialKeys,
             FollowWindowSize = _followWindowSize,
             Language = _language,
             BackspaceSendsDel = _backspaceSendsDel,
@@ -919,7 +905,6 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             ForegroundColor = string.IsNullOrWhiteSpace(_foregroundColor) ? null : _foregroundColor,
             BackgroundColor = string.IsNullOrWhiteSpace(_backgroundColor) ? null : _backgroundColor,
             SinglePhosphor = _singlePhosphor,
-            ShowSpecialKeys = _showSpecialKeys,
             FollowWindowSize = _followWindowSize,
             Language = _language,
             BackspaceSendsDel = _backspaceSendsDel,
@@ -987,7 +972,6 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _snapshotForegroundColor = _foregroundColor;
         _snapshotBackgroundColor = _backgroundColor;
         _snapshotSinglePhosphor = _singlePhosphor;
-        _snapshotShowSpecialKeys = _showSpecialKeys;
         _snapshotFollowWindowSize = _followWindowSize;
         _snapshotLanguage = _language;
         _snapshotBackspaceSendsDel = _backspaceSendsDel;

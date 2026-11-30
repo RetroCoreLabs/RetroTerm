@@ -27,8 +27,11 @@ public sealed class TabSession : IDisposable
     public FileSessionDataLogger? Logger { get; set; }
 
     /// <summary>
-    /// Whether this tab shows the special-keys bar. Taken from the connection when it opens; the
-    /// View menu flips it for this tab. Changing it raises ShowSpecialKeysChanged.
+    /// Whether this tab shows the special-keys bar. A live switch while the emulator is in use,
+    /// flipped from the View menu for this tab only: nothing is saved and nothing is remembered
+    /// (Ronny, 30 November 2026: "its a thing you enable/disable while you use the emulator. not
+    /// store or remember"). Every new tab starts with it off, and a reconnect leaves it as it is.
+    /// Changing it raises ShowSpecialKeysChanged.
     /// </summary>
     public bool ShowSpecialKeys
     {
@@ -76,10 +79,6 @@ public sealed class TabSession : IDisposable
             // so a script or MCP connect and a window connect reach the control the same way.
             Session.AutoResize = value?.FollowWindowSize;
             Control.FollowWindowSize = Session.AutoResize;
-
-            // The special-keys bar, from the connection (HostConfiguration.ShowSpecialKeys). Set
-            // here for the reason above: every way a tab is opened passes through this setter.
-            ShowSpecialKeys = value?.ShowSpecialKeys ?? false;
 
             // The Keyboard tab's two key settings, applied here for the same reason and with the
             // same consequence if they were not: a connection opened by one of the five paths

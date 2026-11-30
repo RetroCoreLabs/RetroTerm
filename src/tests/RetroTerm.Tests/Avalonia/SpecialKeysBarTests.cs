@@ -209,20 +209,27 @@ public class SpecialKeysBarTests
     }
 
     [AvaloniaFact]
-    public void AConnectionThatAsksForTheBarOpensWithIt()
+    public void ANewTabStartsWithTheBarOffAndAReconnectLeavesTheLiveChoiceAlone()
     {
+        // The bar is a live switch while the emulator is in use, never stored (Ronny,
+        // 30 November 2026): "its a thing you enable/disable while you use the emulator. not
+        // store or remember".
         var window = new MainWindow();
         try
         {
             window.Show();
             var tab = window.AddTabForTesting("tk5", "IBM-3278-2");
-            var config = new HostConfiguration { Name = "tk5", Protocol = "TN3270", Host = "localhost", Port = 3270, ShowSpecialKeys = true };
-            tab.LastConnectionParameters = config.ToConnectionParameters();
-            Assert.True(tab.ShowSpecialKeys);
+            tab.LastConnectionParameters = new HostConfiguration { Name = "tk5", Protocol = "TN3270", Host = "localhost", Port = 3270 }.ToConnectionParameters();
+            Assert.False(tab.ShowSpecialKeys);
+            Assert.False(window.SpecialKeysBarForTesting!.IsVisible);
+
+            tab.ShowSpecialKeys = true;
             Assert.True(window.SpecialKeysBarForTesting!.IsVisible);
 
+            // A reconnect hands the tab its parameters again; the bar stays as the user left it.
             tab.LastConnectionParameters = new HostConfiguration { Name = "tk5", Protocol = "TN3270" }.ToConnectionParameters();
-            Assert.False(tab.ShowSpecialKeys);
+            Assert.True(tab.ShowSpecialKeys);
+            Assert.True(window.SpecialKeysBarForTesting!.IsVisible);
         }
         finally
         {
@@ -231,50 +238,33 @@ public class SpecialKeysBarTests
     }
 
     [AvaloniaFact]
-    public async Task TheChoiceIsSavedWithTheConnectionAndReadBack()
+    public async Task AnOldConnectionFileThatStillCarriesTheFieldLoadsAndTheSetupHasNoCheckbox()
     {
-        // A configuration file of its own in %TEMP%, never the user's real one.
+        // A connection saved between 1025b06 and its removal carries "showSpecialKeys". It must
+        // load as if the field were not there. A file of its own in %TEMP%, never the user's.
         string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "RetroTermSpecialKeys-" + System.Guid.NewGuid().ToString("N") + ".json");
         try
         {
-            var window = new ManageConnectionsWindow(new ConfigurationManager(path));
-            window.LoadProfileForTesting(new HostConfiguration { Name = "tk5", Protocol = "TN3270", Host = "localhost", Port = 3270 });
+            System.IO.File.WriteAllText(path,
+                "[{\"name\":\"tk5\",\"protocol\":\"TN3270\",\"host\":\"localhost\",\"port\":3270,\"showSpecialKeys\":true}]");
+            var manager = new ConfigurationManager(path);
+            await manager.LoadAsync();
+            var saved = ConnectionCommands.FindByName(manager, "tk5");
+            Assert.NotNull(saved);
+            Assert.Equal("localhost", saved!.Host);
+
+            var window = new ManageConnectionsWindow(manager);
+            window.LoadProfileForTesting(saved);
             window.ShowKeyboardTabForTesting();
-            CheckBox? box = null;
             var all = new List<ILogical>(window.GetLogicalDescendants());
             for (int i = 0; i < all.Count; i++)
             {
-                if (all[i] is CheckBox check && check.Name == "ShowSpecialKeysCheck")
-                {
-                    box = check;
-                }
+                Assert.False(all[i] is CheckBox check && check.Name == "ShowSpecialKeysCheck", "the setup still has the special-keys checkbox");
             }
 
-            Assert.NotNull(box);
-            Assert.False(box!.IsChecked == true);
-
-            box.IsChecked = true;
-            Assert.True(window.ProfileForTesting.ShowSpecialKeys);
-            Assert.True(window.ProfileForTesting.IsDirty);
-
-            // Through the file and back.
-            var manager = new ConfigurationManager(path);
-            await manager.LoadAsync();
-            await manager.AddAsync(window.ProfileForTesting.ToHostConfiguration());
-
-            var reread = new ConfigurationManager(path);
-            await reread.LoadAsync();
-            var saved = ConnectionCommands.FindByName(reread, "tk5");
-            Assert.NotNull(saved);
-            Assert.True(saved!.ShowSpecialKeys);
-            Assert.True(saved.ToConnectionParameters().ShowSpecialKeys);
-            Assert.True(saved.Clone().ShowSpecialKeys);
-
-            var profile = new ConnectionProfileViewModel();
-            profile.LoadFromConfiguration(saved);
-            profile.MarkClean();
-            Assert.True(profile.ShowSpecialKeys);
-            Assert.False(profile.IsDirty);
+            // Saved again, the field is gone from the file.
+            await manager.UpdateAsync(saved);
+            Assert.DoesNotContain("showSpecialKeys", System.IO.File.ReadAllText(path), System.StringComparison.OrdinalIgnoreCase);
         }
         finally
         {
