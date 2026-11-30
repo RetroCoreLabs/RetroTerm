@@ -103,6 +103,12 @@ public class TelnetConnection : IConnection, IBreakConnection, ITlsConnection
     /// </summary>
     public TlsSessionInfo? Tls => _tls;
 
+    /// <summary>
+    /// Gets the telnet keepalive (IAC NOP every so many seconds while connected; off at 0).
+    /// It runs while the status is Connected and stops on any other status.
+    /// </summary>
+    public TelnetKeepalive Keepalive { get; }
+
     public TelnetConnection(string host, int port = 23)
         : this(host, port, useTls: false, acceptInvalidCertificate: false)
     {
@@ -125,7 +131,34 @@ public class TelnetConnection : IConnection, IBreakConnection, ITlsConnection
     /// With TLS: true to go on with a certificate that fails the check. Ignored without TLS.
     /// </param>
     public TelnetConnection(string host, int port, bool useTls, bool acceptInvalidCertificate)
+        : this(host, port, useTls, acceptInvalidCertificate, TelnetKeepalive.Off)
     {
+    }
+
+    /// <summary>
+    /// Creates a telnet connection that may run inside TLS and may send a keepalive. Nothing
+    /// happens until ConnectAsync.
+    /// </summary>
+    /// <param name="host">
+    /// Host name or address; with TLS, also the name the certificate is checked against.
+    /// </param>
+    /// <param name="port">
+    /// TCP port.
+    /// </param>
+    /// <param name="useTls">
+    /// True to run the whole telnet conversation inside TLS.
+    /// </param>
+    /// <param name="acceptInvalidCertificate">
+    /// With TLS: true to go on with a certificate that fails the check. Ignored without TLS.
+    /// </param>
+    /// <param name="keepaliveSeconds">
+    /// Seconds between telnet NOPs while connected (TelnetKeepalive); 0 for none.
+    /// </param>
+    public TelnetConnection(string host, int port, bool useTls, bool acceptInvalidCertificate, int keepaliveSeconds)
+    {
+        // The keepalive writes through WriteAsync, the one write path, so a NOP never lands in
+        // the middle of another block (and never as a second write on a TLS stream).
+        Keepalive = new TelnetKeepalive(keepaliveSeconds, bytes => WriteAsync(bytes, CancellationToken.None), OnKeepaliveFailed);
         UseTls = useTls;
         AcceptInvalidCertificate = useTls && acceptInvalidCertificate;
         if (string.IsNullOrWhiteSpace(host))
@@ -556,6 +589,14 @@ public class TelnetConnection : IConnection, IBreakConnection, ITlsConnection
         }
     }
 
+    // A keepalive NOP could not be written: the line has gone.
+    private void OnKeepaliveFailed(Exception ex)
+    {
+        ApplicationLogger.Log(LogCategory.Network, LogLevel.Warn, "TelnetConnection",
+            "keepalive NOP to " + Description + " could not be written: " + ex.Message);
+        ErrorOccurred?.Invoke(ex);
+    }
+
     private static int FindSubnegotiationEnd(byte[] buffer, int start, int length)
     {
         for (int i = start; i < length - 1; i++)
@@ -605,12 +646,27 @@ public class TelnetConnection : IConnection, IBreakConnection, ITlsConnection
         if (Status != newStatus)
         {
             Status = newStatus;
+
+            // The keepalive runs exactly while the connection is up: started on Connected,
+            // stopped on a disconnect, a remote close or an error.
+            if (newStatus == ConnectionStatus.Connected)
+            {
+                Keepalive.Start();
+            }
+            else
+            {
+                Keepalive.Stop();
+            }
+
             StatusChanged?.Invoke(newStatus);
         }
     }
 
     public void Dispose()
     {
+        // Stop the keepalive timer first, whatever the status was.
+        Keepalive.Dispose();
+
         // Cancel receive loop first (don't wait - it can deadlock)
         // Wrap in try-catch because Cancel throws if already disposed
         try { _receiveCts?.Cancel(); } catch (ObjectDisposedException) { }

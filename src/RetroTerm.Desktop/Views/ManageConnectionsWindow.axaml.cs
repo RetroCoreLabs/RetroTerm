@@ -1814,6 +1814,9 @@ public partial class ManageConnectionsWindow : Window
                     || string.Equals(protocol, "TN3270", StringComparison.OrdinalIgnoreCase))
                 {
                     AddTlsBoxes();
+
+                    // The keepalive is a telnet NOP, so it goes wherever TLS does.
+                    AddKeepaliveBox();
                 }
 
                 AddCardReaderBoxes();
@@ -2034,6 +2037,65 @@ public partial class ManageConnectionsWindow : Window
     /// The label above the IND$FILE transfer buffer size box.
     /// </summary>
     public const string TransferBufferSizeLabel = "File transfer buffer size in bytes (IND$FILE; 2048 to 32639, empty is 16384)";
+
+    /// <summary>
+    /// The label above the keepalive box.
+    /// </summary>
+    public const string KeepaliveLabel = "Keepalive in seconds   (a telnet NOP while connected; 10 to 3600, empty or 0 is off)";
+
+    // The telnet keepalive (CONNSAVE keepalive; PLAN item from the Vista TN3270 comparison,
+    // 30 November 2026). A refused number is said under the box, and the stored value stays as
+    // it was.
+    private void AddKeepaliveBox()
+    {
+        if (_protocolPanel == null) return;
+        StackPanel panel = CreateLabeledTextBox(KeepaliveLabel, out var box, "");
+        if (box == null) return;
+        box.Name = "KeepaliveBox";
+        box.Width = 120;
+        box.HorizontalAlignment = HorizontalAlignment.Left;
+        box.PlaceholderText = "off";
+        var problem = new TextBlock
+        {
+            Name = "KeepaliveProblem",
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = new SolidColorBrush(Color.Parse("#E5A50A")),
+            IsVisible = false,
+        };
+        panel.Children.Add(problem);
+        _protocolPanel.Children.Add(panel);
+        int? stored = _viewModel.CurrentProfile.KeepaliveSeconds;
+        box.Text = stored.HasValue ? stored.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
+        box.PropertyChanged += (_, e) =>
+        {
+            // Watched through the property: TextChanged does not fire on a set from code.
+            if (e.Property != TextBox.TextProperty || _suppressSelectionChange) return;
+            string text = (box.Text ?? string.Empty).Trim();
+            string? refused = null;
+            int seconds = RetroTerm.Core.Protocols.TelnetKeepalive.Off;
+            if (text.Length > 0)
+            {
+                if (int.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int number))
+                {
+                    refused = RetroTerm.Core.Protocols.TelnetKeepalive.CheckSeconds(number);
+                    seconds = number;
+                }
+                else
+                {
+                    refused = "The keepalive must be a number of seconds, not " + text + ".";
+                }
+            }
+
+            problem.Text = refused ?? string.Empty;
+            problem.IsVisible = refused != null;
+            if (refused == null)
+            {
+                // Stored the way the other settings are: off is null.
+                _viewModel.CurrentProfile.KeepaliveSeconds = seconds == RetroTerm.Core.Protocols.TelnetKeepalive.Off ? null : seconds;
+            }
+        };
+    }
 
     // The IND$FILE transfer buffer size (CONNSAVE transfer_buffer_size; Ronny, 30 November 2026),
     // displays only: the 3287 printer moves no files. A refused number is said under the box,

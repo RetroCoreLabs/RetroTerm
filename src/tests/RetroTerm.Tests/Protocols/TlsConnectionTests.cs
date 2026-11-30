@@ -338,6 +338,36 @@ namespace RetroTerm.Tests.Protocols
         }
 
         [Fact]
+        public async Task TheKeepaliveNopGoesOutInsideTlsOnBothConnections()
+        {
+            // The NOP is written through each connection's one write path, so on a TLS stream it
+            // arrives as TLS data like everything else (TelnetKeepalive).
+            CancellationToken token = TestContext.Current.CancellationToken;
+            await using var host = new TlsTestHost();
+
+            using (var tn3270 = new Tn3270Connection("127.0.0.1", host.Port, Tn3270Protocol.DefaultTerminalType,
+                associateLu: null, plainTn3270Only: false, useTls: true, acceptInvalidCertificate: true, keepaliveSeconds: 60))
+            {
+                Task<SslStream?> serverSide = host.AcceptAsync(token);
+                await tn3270.ConnectAsync(token);
+                await using SslStream server = (await serverSide.WaitAsync(Deadline, token))!;
+                await tn3270.Keepalive.TickAsync();
+                await ReadUntilAsync(server, new byte[] { 0xFF, 0xF1 }, token);
+                await tn3270.DisconnectAsync();
+            }
+
+            using (var telnet = new TelnetConnection("127.0.0.1", host.Port, useTls: true, acceptInvalidCertificate: true, keepaliveSeconds: 60))
+            {
+                Task<SslStream?> serverSide = host.AcceptAsync(token);
+                await telnet.ConnectAsync(token);
+                await using SslStream server = (await serverSide.WaitAsync(Deadline, token))!;
+                await telnet.Keepalive.TickAsync();
+                await ReadUntilAsync(server, new byte[] { 0xFF, 0xF1 }, token);
+                await telnet.DisconnectAsync();
+            }
+        }
+
+        [Fact]
         public void AcceptInvalidIsRefusedTogetherWithTlsOff()
         {
             var args = new CommandArgs()

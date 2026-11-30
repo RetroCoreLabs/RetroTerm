@@ -36,7 +36,6 @@ September audit were fixed on 8 October 2026).
     - [ ] After the transfer: does CMS write `R;` again after the TRANS message (RetroTerm waits for it and presses no Clear), and is the next transfer accepted without any key?
     - [ ] DFT or CUT: does VM/370's IND$FILE use DFT, as TK5 does (`IND-FILE-TRANSFER.md` section 1.3)? RetroTerm has no CUT
 - [ ] Run the IND$FILE character table measurement `IndFileAsciiTableTk5Tests` (Hercules category: uploads all 256 byte values as text and binary, reads them back, writes both tables to %TEMP%) against the TK5 test container, never Ronny's TK5 on 3270 (needs Ronny or a machine). Then decide from the measured tables whether RetroTerm offers Remap (`docs\spec\IBM3270\IND-FILE-TRANSFER.md` section 6.1.1 and Open question 8)
-- [ ] Keepalive per TN3270 connection: a telnet NOP (RFC 854) every N seconds, a setting in Manage Connections and on CONNECT/CONNSAVE/terminal_open, with tests (analysis 2.6; Vista sends NOP every 240 s by default)
 - [ ] Print screen for a 3270 tab: a menu item and a command, a date and time header, through the 3287 PDF and system printer path (`Printer3287.cs`); and the display WCC Start Print bit, which only the 3287 honours today (analysis 2.8)
 - [ ] Save the screen as HTML, keeping colour, underline and reverse video; and a menu item for SNAPSHOT's text save (analysis 2.9)
 

@@ -395,6 +395,12 @@ namespace RetroTerm.Core.Configuration
         public const string TlsAcceptInvalidArgument = "tls_accept_invalid";
 
         /// <summary>
+        /// The name of the argument that sets the telnet keepalive of a Telnet or TN3270
+        /// connection: seconds between telnet NOPs, 0 for none (TelnetKeepalive).
+        /// </summary>
+        public const string KeepaliveArgument = "keepalive";
+
+        /// <summary>
         /// The name of the argument that says a TN3270 display's host also has mvsMF (the
         /// z/OSMF-style REST service for MVS 3.8J, docs\spec\IBM3270\MVSMF.md).
         /// </summary>
@@ -570,6 +576,12 @@ namespace RetroTerm.Core.Configuration
                 new CommandParameter(TlsAcceptInvalidArgument, CommandParameterType.Bool, required: false, defaultValue: null,
                     "With tls=true: true goes on with a certificate that fails the check (self-signed, expired, issued to another name); "
                     + "STATUS then shows its SHA-256 fingerprint and why it failed. False refuses such a certificate with the reason and the fingerprint (the default)"),
+
+                // Telnet keepalive (PLAN item from the Vista TN3270 comparison, 30 November 2026):
+                // below the 3270 layer, like TLS, so Telnet and every TN3270 connection take it.
+                new CommandParameter(KeepaliveArgument, CommandParameterType.Int, required: false, defaultValue: null,
+                    "Telnet or TN3270 (display or printer): seconds between telnet NOPs (IAC NOP, RFC 854) while connected, which keep an idle "
+                    + "connection open through a firewall and find a dead line early. 10 to 3600, or 0 for none (the default)"),
 
                 // mvsMF beside the terminal (the Protocol tab's tick, address and user ID, added
                 // 30 November 2026). Declared here so CONNECT, CONNSAVE and terminal_open all take
@@ -995,6 +1007,26 @@ namespace RetroTerm.Core.Configuration
 
                 choices.TlsAcceptInvalidGiven = true;
                 choices.TlsAcceptInvalidCertificate = accept ? true : null;
+            }
+
+            // Keepalive: a telnet NOP, so only where telnet runs (the same rule as TLS).
+            if (args.Contains(KeepaliveArgument))
+            {
+                if (!takesTls)
+                {
+                    return "'" + KeepaliveArgument + "' only applies with protocol=telnet or tn3270: it is a telnet NOP, and this connection has no telnet";
+                }
+
+                int seconds = args.GetInt(KeepaliveArgument, RetroTerm.Core.Protocols.TelnetKeepalive.Off);
+                string? badSeconds = RetroTerm.Core.Protocols.TelnetKeepalive.CheckSeconds(seconds);
+                if (badSeconds != null)
+                {
+                    return badSeconds;
+                }
+
+                // Stored the way the window stores it: off is null.
+                choices.KeepaliveGiven = true;
+                choices.KeepaliveSeconds = seconds == RetroTerm.Core.Protocols.TelnetKeepalive.Off ? null : seconds;
             }
 
             // mvsMF: a display setting (HostConfiguration.MvsMfEnabled); the printer has no files
@@ -1464,6 +1496,18 @@ namespace RetroTerm.Core.Configuration
 
                 sb.Append('\n');
 
+                sb.Append("keepalive: ");
+                if (config.KeepaliveSeconds is int keepalive && keepalive > 0)
+                {
+                    sb.Append("a telnet NOP every ").Append(keepalive.ToString(CultureInfo.InvariantCulture)).Append(" seconds");
+                }
+                else
+                {
+                    sb.Append("off");
+                }
+
+                sb.Append('\n');
+
                 sb.Append("card reader: ");
                 var (host, port) = ConnectionFactory.CardReaderAddress(config.ToConnectionParameters());
                 if (port is int p)
@@ -1705,6 +1749,16 @@ namespace RetroTerm.Core.Configuration
         public bool? TlsAcceptInvalidCertificate { get; set; }
 
         /// <summary>
+        /// Whether keepalive was given.
+        /// </summary>
+        public bool KeepaliveGiven { get; set; }
+
+        /// <summary>
+        /// Seconds between telnet NOPs, null for none.
+        /// </summary>
+        public int? KeepaliveSeconds { get; set; }
+
+        /// <summary>
         /// Whether mvsmf was given.
         /// </summary>
         public bool MvsMfGiven { get; set; }
@@ -1810,6 +1864,7 @@ namespace RetroTerm.Core.Configuration
             if (LuNameGiven) config.Ibm3270LuName = LuName;
             if (TlsGiven) config.UseTls = UseTls;
             if (TlsAcceptInvalidGiven) config.TlsAcceptInvalidCertificate = TlsAcceptInvalidCertificate;
+            if (KeepaliveGiven) config.KeepaliveSeconds = KeepaliveSeconds;
             if (MvsMfGiven) config.MvsMfEnabled = MvsMfEnabled;
             if (MvsMfUrlGiven) config.MvsMfUrl = MvsMfUrl;
             if (MvsMfUserGiven) config.MvsMfUser = MvsMfUser;
@@ -1856,6 +1911,7 @@ namespace RetroTerm.Core.Configuration
             parameters.Ibm3270LuName = LuName;
             parameters.UseTls = UseTls == true;
             parameters.TlsAcceptInvalidCertificate = UseTls == true && TlsAcceptInvalidCertificate == true;
+            parameters.KeepaliveSeconds = KeepaliveSeconds ?? RetroTerm.Core.Protocols.TelnetKeepalive.Off;
             parameters.MvsMfEnabled = MvsMfEnabled == true;
             parameters.MvsMfUrl = MvsMfUrl;
             parameters.MvsMfUser = MvsMfUser;

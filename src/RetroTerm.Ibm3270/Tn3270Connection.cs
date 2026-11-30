@@ -156,7 +156,46 @@ namespace RetroTerm.Ibm3270
         /// </param>
         public Tn3270Connection(string host, int port, string terminalType, string? associateLu, bool plainTn3270Only,
             bool useTls, bool acceptInvalidCertificate)
+            : this(host, port, terminalType, associateLu, plainTn3270Only, useTls, acceptInvalidCertificate, TelnetKeepalive.Off)
         {
+        }
+
+        /// <summary>
+        /// Creates a connection, saying whether TN3270E may be used, whether the connection is
+        /// TLS from its first byte, and how often a telnet NOP keeps it alive; nothing happens
+        /// until <see cref="ConnectAsync"/>.
+        /// </summary>
+        /// <param name="host">
+        /// Host name or address; with TLS, also the name the certificate is checked against.
+        /// </param>
+        /// <param name="port">
+        /// TCP port.
+        /// </param>
+        /// <param name="terminalType">
+        /// The TERMINAL-TYPE name, with an optional "@name" LU or device suffix.
+        /// </param>
+        /// <param name="associateLu">
+        /// The display's LU name for a printer's TN3270E ASSOCIATE, or null.
+        /// </param>
+        /// <param name="plainTn3270Only">
+        /// True to refuse TN3270E and speak plain TN3270 only.
+        /// </param>
+        /// <param name="useTls">
+        /// True to run the whole telnet conversation inside TLS.
+        /// </param>
+        /// <param name="acceptInvalidCertificate">
+        /// With TLS: true to go on with a certificate that fails the check (self-signed, expired,
+        /// another name). Ignored without TLS.
+        /// </param>
+        /// <param name="keepaliveSeconds">
+        /// Seconds between telnet NOPs while connected (TelnetKeepalive); 0 for none.
+        /// </param>
+        public Tn3270Connection(string host, int port, string terminalType, string? associateLu, bool plainTn3270Only,
+            bool useTls, bool acceptInvalidCertificate, int keepaliveSeconds)
+        {
+            // The NOP goes out through WriteToSocket under _gate, the same lock every record and
+            // negotiation reply is written under, so it never lands inside a record (TLS or not).
+            Keepalive = new TelnetKeepalive(keepaliveSeconds, WriteKeepalive, OnKeepaliveFailed);
             UseTls = useTls;
             AcceptInvalidCertificate = useTls && acceptInvalidCertificate;
             PlainTn3270Only = plainTn3270Only;
@@ -207,6 +246,12 @@ namespace RetroTerm.Ibm3270
         /// Gets what the current TLS connection agreed, or null when not connected or not TLS.
         /// </summary>
         public TlsSessionInfo? Tls => _tls;
+
+        /// <summary>
+        /// Gets the telnet keepalive (IAC NOP every so many seconds while connected; off at 0).
+        /// It runs while the status is Connected and stops on any other status.
+        /// </summary>
+        public TelnetKeepalive Keepalive { get; }
 
         /// <summary>
         /// Raised when the connection status changes.
@@ -521,6 +566,8 @@ namespace RetroTerm.Ibm3270
                 return;
             }
 
+            Keepalive.Dispose();
+
             _receiveCts?.Cancel();
             _stream?.Dispose();
             _client?.Dispose();
@@ -627,6 +674,25 @@ namespace RetroTerm.Ibm3270
             stream.Write(bytes.Span);
         }
 
+        // The keepalive's write: IAC NOP under _gate, like every other write.
+        private Task WriteKeepalive(byte[] bytes)
+        {
+            lock (_gate)
+            {
+                WriteToSocket(bytes);
+            }
+
+            return Task.CompletedTask;
+        }
+
+        // A keepalive NOP could not be written: the line has gone.
+        private void OnKeepaliveFailed(Exception ex)
+        {
+            ApplicationLogger.Log(LogCategory.Network, LogLevel.Warn, "Tn3270Connection",
+                "keepalive NOP to " + Description + " could not be written: " + ex.Message);
+            ErrorOccurred?.Invoke(ex);
+        }
+
         private void SetStatus(ConnectionStatus status)
         {
             if (Status == status)
@@ -635,6 +701,18 @@ namespace RetroTerm.Ibm3270
             }
 
             Status = status;
+
+            // The keepalive runs exactly while the connection is up: started on Connected,
+            // stopped on a disconnect, a remote close or an error.
+            if (status == ConnectionStatus.Connected)
+            {
+                Keepalive.Start();
+            }
+            else
+            {
+                Keepalive.Stop();
+            }
+
             StatusChanged?.Invoke(status);
         }
     }

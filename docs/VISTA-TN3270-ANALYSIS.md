@@ -135,6 +135,11 @@ in practice (TSO, CICS, VM on Hercules); see section 7.
 - **IBM manual.** Not covered by any 3270 manual. RFC 854 defines the telnet NOP command.
 - **Fix size.** Small to medium: a timer that sends IAC NOP, a setting per connection in Manage
   Connections and on CONNECT/CONNSAVE, and tests.
+- **Done, 30 November 2026.** `src\RetroTerm.Core.Protocols\TelnetKeepalive.cs` sends IAC NOP
+  every N seconds on Telnet and TN3270 connections (`keepalive` on CONNECT, CONNSAVE and
+  terminal_open, and a box on the Protocol tab of Manage Connections; 10 to 3600 seconds). It is
+  off by default, unlike Vista's 240 seconds: a connection that worked before keeps working
+  exactly as before, and the user turns it on where a firewall needs it.
 
 ### 2.7 No TLS
 

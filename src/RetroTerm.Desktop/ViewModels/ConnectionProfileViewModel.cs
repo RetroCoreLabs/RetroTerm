@@ -114,6 +114,10 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     private bool? _snapshotUseTls;
     private bool? _useTls;
     private bool? _snapshotTlsAcceptInvalidCertificate;
+
+    // Telnet and TN3270: seconds between telnet NOPs; null is off, as stored.
+    private int? _snapshotKeepaliveSeconds;
+    private int? _keepaliveSeconds;
     private bool? _tlsAcceptInvalidCertificate;
     private bool _snapshotDeleteSendsDel;
     private string _snapshotNewLineReceive = ConnectionFactory.NewLineModes.Auto;
@@ -521,6 +525,16 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
+    /// Telnet and TN3270: seconds between telnet NOPs while connected (HostConfiguration.KeepaliveSeconds);
+    /// null for no keepalive (the default).
+    /// </summary>
+    public int? KeepaliveSeconds
+    {
+        get => _keepaliveSeconds;
+        set { if (_keepaliveSeconds != value) { _keepaliveSeconds = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsDirty)); } }
+    }
+
+    /// <summary>
     /// TN3270, display or printer: the LU or device to ask for (type@name, RFC 1646; TN3270E
     /// CONNECT); null for any free one.
     /// </summary>
@@ -767,6 +781,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
                 || _ibm3270LuName != _snapshotIbm3270LuName
                 || _useTls != _snapshotUseTls
                 || _tlsAcceptInvalidCertificate != _snapshotTlsAcceptInvalidCertificate
+                || _keepaliveSeconds != _snapshotKeepaliveSeconds
                 || _mvsMfEnabled != _snapshotMvsMfEnabled
                 || _mvsMfUrl != _snapshotMvsMfUrl
                 || _mvsMfUser != _snapshotMvsMfUser
@@ -847,6 +862,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _ibm3270LuName = config.Ibm3270LuName;
         _useTls = config.UseTls;
         _tlsAcceptInvalidCertificate = config.TlsAcceptInvalidCertificate;
+        _keepaliveSeconds = config.KeepaliveSeconds;
         _mvsMfEnabled = config.MvsMfEnabled;
         _mvsMfUrl = config.MvsMfUrl;
         _mvsMfUser = config.MvsMfUser;
@@ -955,6 +971,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             Ibm3270LuName = _ibm3270LuName,
             UseTls = _useTls,
             TlsAcceptInvalidCertificate = _tlsAcceptInvalidCertificate,
+            KeepaliveSeconds = _keepaliveSeconds,
             MvsMfEnabled = _mvsMfEnabled,
             MvsMfUrl = _mvsMfUrl,
             MvsMfUser = _mvsMfUser,
@@ -1025,6 +1042,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             Ibm3270LuName = _ibm3270LuName,
             UseTls = _useTls == true,
             TlsAcceptInvalidCertificate = _useTls == true && _tlsAcceptInvalidCertificate == true,
+            KeepaliveSeconds = _keepaliveSeconds ?? RetroTerm.Core.Protocols.TelnetKeepalive.Off,
             Ibm3270UnderlineEmptyInputFields = _underlineEmptyInputFields == true,
             Ibm3270KeepKeysTypedWhileLocked = _keepKeysTypedWhileLocked == true,
             Ibm3270TransferBufferSize = _transferBufferSize ?? RetroTerm.Core.Transfer.HostFileTransferSettings.DefaultBufferSize,
@@ -1096,6 +1114,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _snapshotIbm3270LuName = _ibm3270LuName;
         _snapshotUseTls = _useTls;
         _snapshotTlsAcceptInvalidCertificate = _tlsAcceptInvalidCertificate;
+        _snapshotKeepaliveSeconds = _keepaliveSeconds;
         _snapshotMvsMfEnabled = _mvsMfEnabled;
         _snapshotMvsMfUrl = _mvsMfUrl;
         _snapshotMvsMfUser = _mvsMfUser;
