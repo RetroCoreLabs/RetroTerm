@@ -78,6 +78,10 @@ public partial class TestServerApp : ITelnetApp
             {
                 await WriteMenuAsync(session);
 
+                // From here the input pump is running and every escape sequence the terminal
+                // sends is recorded in EscapeSequencesSeen; say so to anybody waiting for it.
+                _menuLoopStarted.TrySetResult();
+
                 while (true)
                 {
                     var parsed = await session.ReadInputAsync();
@@ -1300,6 +1304,22 @@ public partial class TestServerApp : ITelnetApp
     /// </remarks>
     internal System.Collections.Concurrent.ConcurrentQueue<string> EscapeSequencesSeen { get; }
         = new System.Collections.Concurrent.ConcurrentQueue<string>();
+
+    private readonly TaskCompletionSource _menuLoopStarted =
+        new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>
+    /// Completes when the first connection has finished terminal detection, started the input
+    /// pump and drawn the menu.
+    /// </summary>
+    /// <remarks>
+    /// From that moment every escape sequence the terminal sends is recorded in
+    /// <see cref="EscapeSequencesSeen"/>. A query sent before it can be read by terminal detection
+    /// instead, which reads the stream itself, and the reply never reaches the record. A test
+    /// waits on this rather than sleeping and hoping detection is done. It reports the first
+    /// connection only; a later connection does not reset it.
+    /// </remarks>
+    internal Task MenuLoopStarted => _menuLoopStarted.Task;
 
     /// <summary>
     /// Waits for the menu loop to report an escape sequence from the terminal.

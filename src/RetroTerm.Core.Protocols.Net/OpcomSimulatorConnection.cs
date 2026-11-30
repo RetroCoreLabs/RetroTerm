@@ -7,6 +7,7 @@
 
 using System;
 using System.Buffers;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
@@ -49,6 +50,13 @@ public sealed class OpcomSimulatorConnection : IConnection, ISerialConfigurable
         new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
     private Task? _processingTask;
     private CancellationTokenSource? _cts;
+
+    // Bytes handed to SendAsync, and bytes the processing loop has finished with. FlushAsync
+    // waits for the second to reach the first, the same barrier TerminalSession.FlushAsync gives.
+    private long _bytesQueued;
+    private long _bytesProcessed;
+    private readonly object _flushLock = new object();
+    private readonly List<(long Target, TaskCompletionSource Done)> _flushWaiters = new List<(long, TaskCompletionSource)>();
 
     // ==================== Response output (pooled) ====================
     private readonly byte[] _responseBuf = new byte[1024]; // Pre-allocated response buffer
@@ -157,7 +165,62 @@ public sealed class OpcomSimulatorConnection : IConnection, ISerialConfigurable
         {
             writer.TryWrite(raw ? span[i] : (byte)(span[i] & 0x7F));
         }
+        Interlocked.Add(ref _bytesQueued, span.Length);
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Completes when every byte sent before the call has been processed.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The simulator answers on its own processing thread, and every answer to a byte is
+    /// raised through <see cref="DataReceived"/> before the next byte is read. So when this
+    /// completes, everything the simulator says straight away in reply to the bytes already sent
+    /// has been raised. The two answers it gives later on purpose, the double hash after a master
+    /// clear and the hash after a boot, are not covered; wait for their text instead.
+    /// </para>
+    /// <para>
+    /// It also matters for more than tests: whether a byte is masked to seven bits is decided
+    /// when it is sent, so binary data sent right after the '!' that starts the binary loader
+    /// must wait until that '!' has been processed.
+    /// </para>
+    /// </remarks>
+    /// <returns>
+    /// A task that completes once the processing loop has caught up.
+    /// </returns>
+    public Task FlushAsync()
+    {
+        long target = Interlocked.Read(ref _bytesQueued);
+        lock (_flushLock)
+        {
+            if (Interlocked.Read(ref _bytesProcessed) >= target || _processingTask == null || _processingTask.IsCompleted)
+            {
+                return Task.CompletedTask;
+            }
+
+            var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _flushWaiters.Add((target, done));
+            return done.Task;
+        }
+    }
+
+    // Completes every FlushAsync waiter whose bytes have all been processed, or all of them when
+    // the processing loop is ending and nothing more will be processed.
+    private void ReleaseFlushWaiters(bool all)
+    {
+        lock (_flushLock)
+        {
+            long processed = Interlocked.Read(ref _bytesProcessed);
+            for (int i = _flushWaiters.Count - 1; i >= 0; i--)
+            {
+                if (all || _flushWaiters[i].Target <= processed)
+                {
+                    _flushWaiters[i].Done.TrySetResult();
+                    _flushWaiters.RemoveAt(i);
+                }
+            }
+        }
     }
 
     public Task DisconnectAsync()
@@ -201,10 +264,18 @@ public sealed class OpcomSimulatorConnection : IConnection, ISerialConfigurable
                 while (reader.TryRead(out byte b))
                 {
                     ProcessInputByte(b);
+                    Interlocked.Increment(ref _bytesProcessed);
                 }
+
+                ReleaseFlushWaiters(all: false);
             }
         }
         catch (OperationCanceledException) { }
+        finally
+        {
+            // Nothing more will be processed, so nobody waiting on a flush should wait forever.
+            ReleaseFlushWaiters(all: true);
+        }
     }
 
     // ==================== Response output (zero-alloc hot path) ====================

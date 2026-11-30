@@ -74,12 +74,11 @@ public class ClientResponseSendTest : IDisposable
         _serverClient = await _server.AcceptTcpClientAsync();
         _serverStream = _serverClient.GetStream();
 
-        // Send Telnet negotiation
+        // Send Telnet negotiation. No wait after it: the client reads the stream in order, so
+        // the negotiation is handled before the query that follows it, and the reply is read
+        // below until it is complete rather than after a fixed sleep.
         var negotiator = new RetroTerm.Core.Protocols.TelnetServer.Telnet.TelnetNegotiator(_serverStream);
         await negotiator.SendInitialAsync();
-
-        // Wait for negotiation
-        await Task.Delay(500);
     }
 
     [Fact]
@@ -93,35 +92,48 @@ public class ClientResponseSendTest : IDisposable
         await _serverStream!.WriteAsync(query, TestContext.Current.CancellationToken);
         await _serverStream.FlushAsync(TestContext.Current.CancellationToken);
 
-        // Wait for response
-        await Task.Delay(200, TestContext.Current.CancellationToken);
-
-        // Read response from server stream
+        // Read until the whole reply is in: the terminal's own negotiation answers may come
+        // first, so keep reading until the text with Telnet bytes stripped holds an ESC and the
+        // DA reply's final 'c' after it. A deadline stops the read if no reply ever comes.
         var buffer = new byte[256];
         var bytesRead = 0;
-        if (_serverStream.DataAvailable)
+        var collected = new System.Collections.Generic.List<byte>();
+        using (var deadline = System.Threading.CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken))
         {
-            bytesRead = await _serverStream.ReadAsync(buffer, TestContext.Current.CancellationToken);
-            _receivedResponse = new byte[bytesRead];
-            Array.Copy(buffer, _receivedResponse, bytesRead);
-        }
-
-        // Also try blocking read with timeout
-        if (bytesRead == 0)
-        {
-            var readTask = _serverStream.ReadAsync(buffer, TestContext.Current.CancellationToken).AsTask();
-            var timeoutTask = Task.Delay(500, TestContext.Current.CancellationToken);
-            var completedTask = await Task.WhenAny(readTask, timeoutTask);
-
-            if (completedTask == readTask && readTask.IsCompletedSuccessfully)
+            deadline.CancelAfter(5000);
+            try
             {
-                bytesRead = await readTask;
-                if (bytesRead > 0)
+                while (true)
                 {
-                    _receivedResponse = new byte[bytesRead];
-                    Array.Copy(buffer, _receivedResponse, bytesRead);
+                    var n = await _serverStream.ReadAsync(buffer, deadline.Token);
+                    if (n == 0)
+                    {
+                        break;
+                    }
+
+                    for (var i = 0; i < n; i++)
+                    {
+                        collected.Add(buffer[i]);
+                    }
+
+                    var soFar = RetroTerm.Core.Protocols.TelnetServer.Telnet.TelnetCodec.StripIac(collected.ToArray());
+                    var esc = soFar.IndexOf('\x1B');
+                    if (esc >= 0 && soFar.IndexOf('c', esc) > esc)
+                    {
+                        break;
+                    }
                 }
             }
+            catch (OperationCanceledException)
+            {
+                // No complete reply before the deadline; the asserts below say what did arrive.
+            }
+        }
+
+        bytesRead = collected.Count;
+        if (bytesRead > 0)
+        {
+            _receivedResponse = collected.ToArray();
         }
 
         // Assert

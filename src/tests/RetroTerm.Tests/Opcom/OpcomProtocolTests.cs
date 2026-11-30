@@ -52,18 +52,16 @@ public class OpcomProtocolTests
     }
 
     [Fact]
-    public async Task ReadMemoryAsync_SendsCorrectCommand()
+    public void ReadMemoryAsync_SendsCorrectCommand()
     {
         // Start a read for address 1000 (octal)
         var readTask = _protocol.ReadMemoryAsync(0x200, TestContext.Current.CancellationToken); // 1000 octal = 0x200
 
-        // Give time for async processing
-        await Task.Delay(50, TestContext.Current.CancellationToken);
-
+        // No wait: the command is started and its first byte sent inside the call, on this
+        // thread, because the send delegate completes at once.
         // The protocol should have sent "1000/" but needs '#' prompt first
         // Simulate receiving '#' prompt
         _protocol.ProcessIncomingData(Encoding.ASCII.GetBytes("#"));
-        await Task.Delay(50, TestContext.Current.CancellationToken);
 
         // Now it should start sending "1000/"
         // Check that command bytes were sent (character by character with echo)
@@ -89,15 +87,14 @@ public class OpcomProtocolTests
     }
 
     [Fact]
-    public async Task StopCpuAsync_SendsStopCommand()
+    public void StopCpuAsync_SendsStopCommand()
     {
         // Queue STOP command
+        // No wait: the command starts and sends inside the call, as in the test above.
         var stopTask = _protocol.StopCpuAsync(TestContext.Current.CancellationToken);
-        await Task.Delay(50, TestContext.Current.CancellationToken);
 
         // Simulate prompt
         _protocol.ProcessIncomingData(Encoding.ASCII.GetBytes("#"));
-        await Task.Delay(50, TestContext.Current.CancellationToken);
 
         // Should have sent 'S', 'T', 'O', 'P'
         // Simulate echo of each character

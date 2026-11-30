@@ -77,8 +77,11 @@ public class TerminalSessionTestServerIntegrationTests : IDisposable
             }
         });
 
-        // Give connections time to stabilize and TestServerApp to initialize
-        await Task.Delay(300);
+        // No wait for TestServerApp here. Measured 30 November 2026: with this mock session its
+        // main loop never reaches the menu (MenuLoopStarted stayed incomplete for ten seconds), so
+        // the tests never relied on it. They send their queries on the server connection
+        // themselves and wait for the terminal's answer in the client's sent-data history, with a
+        // deadline (WaitForResponseAsync).
 
         // Verify event wiring
         VerifyEventWiring(emulator);

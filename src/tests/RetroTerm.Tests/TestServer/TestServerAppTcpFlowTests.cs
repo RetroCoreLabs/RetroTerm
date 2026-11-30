@@ -92,11 +92,9 @@ public class TestServerAppTcpFlowTests : IDisposable
         _serverClient = await _server.AcceptTcpClientAsync();
         _serverSession = new TelnetSession(_serverClient);
 
-        // Send Telnet negotiation
+        // Send Telnet negotiation. No wait after it: terminal detection, inside the main loop
+        // below, reads the client's answers itself with its own deadline.
         await _serverSession.Negotiator.SendInitialAsync();
-
-        // Wait for negotiation
-        await Task.Delay(500);
 
         // Create TestServerApp and start main loop in background
         _testServerApp = new TestServerApp();
@@ -112,8 +110,12 @@ public class TestServerAppTcpFlowTests : IDisposable
             }
         });
 
-        // Wait for main loop to initialize
-        await Task.Delay(300);
+        // Wait until the main loop has finished terminal detection and its input pump is
+        // recording escape sequences. A query sent earlier is read by detection instead and its
+        // reply never reaches the record. The deadline only stops a hang; the signal is the wait.
+        var started = _testServerApp.MenuLoopStarted;
+        await Task.WhenAny(started, _mainLoopTask, Task.Delay(10000, TestContext.Current.CancellationToken));
+        Assert.True(started.IsCompletedSuccessfully, "The test server's main loop never reached its menu");
     }
 
     /// <summary>
@@ -123,7 +125,6 @@ public class TestServerAppTcpFlowTests : IDisposable
     {
         await _serverSession!.WriteBytesAsync(query);
         await _serverSession.FlushAsync();
-        await Task.Delay(50); // Allow TCP to deliver query
 
         // ASK THE MENU LOOP WHAT IT SAW, rather than reading the pump behind its back.
         //
@@ -228,13 +229,11 @@ public class TestServerAppTcpFlowTests : IDisposable
         var response1 = await SendQueryAndCaptureResponseAsync(daQuery);
         Assert.NotNull(response1);
 
-        await Task.Delay(100, TestContext.Current.CancellationToken); // Small delay between queries
-
+        // No pause between queries: each reply has been taken out of the record before the next
+        // query is sent, so the next one read is the next query's reply.
         var cprQuery = TDVSequenceBuilder.BuildCPRQuery();
         var response2 = await SendQueryAndCaptureResponseAsync(cprQuery);
         Assert.NotNull(response2);
-
-        await Task.Delay(100, TestContext.Current.CancellationToken);
 
         var dsrQuery = TDVSequenceBuilder.BuildDSRQuery();
         var response3 = await SendQueryAndCaptureResponseAsync(dsrQuery);

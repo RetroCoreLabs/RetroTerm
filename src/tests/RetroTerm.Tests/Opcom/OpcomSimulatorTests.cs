@@ -29,37 +29,90 @@ public class OpcomSimulatorTests
     {
         _sim = new OpcomSimulatorConnection();
         _received = new List<byte>();
+        // Locked: the simulator raises this on its own threads while the test reads the list.
         _sim.DataReceived += data =>
         {
             var span = data.Span;
-            for (int i = 0; i < span.Length; i++)
-                _received.Add(span[i]);
+            lock (_received)
+            {
+                for (int i = 0; i < span.Length; i++)
+                    _received.Add(span[i]);
+            }
         };
+    }
+
+    private string Received()
+    {
+        lock (_received)
+        {
+            return Encoding.ASCII.GetString(_received.ToArray());
+        }
+    }
+
+    private void ClearReceived()
+    {
+        lock (_received)
+        {
+            _received.Clear();
+        }
+    }
+
+    /// <summary>
+    /// Waits until the received text contains the given text, for the answers the simulator
+    /// gives later on purpose (the first prompt, master clear, boot) rather than in reply to a
+    /// byte. The deadline only stops a hang; the text is the signal.
+    /// </summary>
+    private async Task<string> WaitForText(string text)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (true)
+        {
+            string now = Received();
+            if (now.Contains(text, StringComparison.Ordinal) || DateTime.UtcNow > deadline)
+                return now;
+            await Task.Delay(10);
+        }
     }
 
     private async Task ConnectAndWaitForPrompt()
     {
         await _sim.ConnectAsync();
-        // Wait for initial prompt
-        await Task.Delay(200);
-        _received.Clear();
+        // The first prompt comes from a timer inside the simulator, not from a byte we sent.
+        await WaitForText("#");
+        ClearReceived();
     }
 
-    private async Task<string> SendAndCollect(string command, int delayMs = 200)
+    /// <summary>
+    /// Sends a command and returns everything the simulator said in reply, once it has
+    /// processed every byte of it.
+    /// </summary>
+    private async Task<string> SendAndCollect(string command)
     {
-        _received.Clear();
+        ClearReceived();
         byte[] bytes = Encoding.ASCII.GetBytes(command);
         await _sim.SendAsync(bytes);
-        await Task.Delay(delayMs);
-        return Encoding.ASCII.GetString(_received.ToArray());
+        await _sim.FlushAsync();
+        return Received();
+    }
+
+    /// <summary>
+    /// Sends a command whose answer ends later on a timer inside the simulator, and waits for
+    /// the text that ends it.
+    /// </summary>
+    private async Task<string> SendAndWaitFor(string command, string ending)
+    {
+        ClearReceived();
+        byte[] bytes = Encoding.ASCII.GetBytes(command);
+        await _sim.SendAsync(bytes);
+        await _sim.FlushAsync();
+        return await WaitForText(ending);
     }
 
     [Fact]
     public async Task Connect_SendsInitialPrompt()
     {
         await _sim.ConnectAsync(TestContext.Current.CancellationToken);
-        await Task.Delay(200, TestContext.Current.CancellationToken);
-        string response = Encoding.ASCII.GetString(_received.ToArray());
+        string response = await WaitForText("#");
         Assert.Contains("#", response);
         Assert.Equal(ConnectionStatus.Connected, _sim.Status);
     }
@@ -190,7 +243,7 @@ public class OpcomSimulatorTests
         await SendAndCollect("200/");
         await SendAndCollect("54321\r");
         await SendAndCollect(" ");
-        string response = await SendAndCollect("200<211\r", 300);
+        string response = await SendAndCollect("200<211\r");
         // The simulator seeds memory so each word holds its own address, which is why
         // every word but the deposited one reads back as its own index here.
         Assert.Equal(
@@ -204,7 +257,7 @@ public class OpcomSimulatorTests
     {
         // Real bytes for "0<1RD" CR ended with CR LF "000020 /" and nothing more.
         await ConnectAndWaitForPrompt();
-        string response = await SendAndCollect("0<1RD\r", 300);
+        string response = await SendAndCollect("0<1RD\r");
         Assert.StartsWith("0<1RD\r\r\n#\r000000 /", response);
         Assert.EndsWith(" \r\n000020 /", response);
         Assert.DoesNotContain("#", response.Substring(9));
@@ -215,7 +268,7 @@ public class OpcomSimulatorTests
     {
         // Real bytes for "IRD" CR: two lines, eight then seven values, nothing after.
         await ConnectAndWaitForPrompt();
-        string response = await SendAndCollect("IRD\r", 300);
+        string response = await SendAndCollect("IRD\r");
         Assert.StartsWith("IRD\r\r\n#\r000000 /", response);
         Assert.Contains("\r\n000010 /", response);
         Assert.EndsWith(" ", response);
@@ -253,10 +306,11 @@ public class OpcomSimulatorTests
         // watching "MCL" get rejected: it is MACL. Typing it answers CR LF and two
         // hashes - and only after a carriage return; the letters alone just sit there.
         await ConnectAndWaitForPrompt();
-        string typed = await SendAndCollect("MACL", 200);
+        string typed = await SendAndCollect("MACL");
         Assert.Equal("MACL", typed); // echoed, and nothing has happened yet
 
-        string response = await SendAndCollect("\r", 500);
+        // The double hash comes from a timer inside the simulator, so wait for it.
+        string response = await SendAndWaitFor("\r", "##");
         Assert.Equal("\r\r\n##", response);
     }
 
@@ -267,8 +321,8 @@ public class OpcomSimulatorTests
         // until 6 September 2026. The real machine echoes it and then answers '?' to the
         // carriage return, so master clear could never have worked against hardware.
         await ConnectAndWaitForPrompt();
-        await SendAndCollect("MCL", 200);
-        string response = await SendAndCollect("\r", 300);
+        await SendAndCollect("MCL");
+        string response = await SendAndCollect("\r");
         Assert.Contains("?", response);
         Assert.DoesNotContain("##", response);
     }
@@ -277,7 +331,7 @@ public class OpcomSimulatorTests
     public async Task MemoryDump_ReturnsValues()
     {
         await ConnectAndWaitForPrompt();
-        string response = await SendAndCollect("0<7\r", 300);
+        string response = await SendAndCollect("0<7\r");
         // Should return 8 octal values and then '#'
         Assert.Contains("#", response);
     }
@@ -384,7 +438,7 @@ public class OpcomSimulatorTests
     {
         await ConnectAndWaitForPrompt();
         // 21560& = Bootstrap from SCSI/Floppy, load+run
-        string response = await SendAndCollect("21560&", 700);
+        string response = await SendAndWaitFor("21560&", "#");
         Assert.Contains("Booting from", response);
         Assert.Contains("Floppy", response);
         Assert.Contains("Bootstrap", response);
@@ -397,7 +451,7 @@ public class OpcomSimulatorTests
     {
         await ConnectAndWaitForPrompt();
         // Bare & uses ALD register default (initialized to 0x2360 = 021540 = SMD Bootstrap)
-        string response = await SendAndCollect("&", 700);
+        string response = await SendAndWaitFor("&", "#");
         Assert.Contains("Booting from", response);
         Assert.Contains("SMD", response);
         Assert.Contains("Bootstrap", response);
@@ -409,7 +463,7 @@ public class OpcomSimulatorTests
     {
         await ConnectAndWaitForPrompt();
         // 100400& = Binary from Paper Tape, load only
-        string response = await SendAndCollect("100400&", 700);
+        string response = await SendAndWaitFor("100400&", "#");
         Assert.Contains("Booting from", response);
         Assert.Contains("Paper Tape", response);
         Assert.Contains("Binary", response);
@@ -468,7 +522,7 @@ public class OpcomSimulatorTests
         await ConnectAndWaitForPrompt();
 
         // Activate binary loader on device 300
-        string response = await SendAndCollect("300$", 300);
+        string response = await SendAndCollect("300$");
         Assert.Contains("Binary loader active", response);
 
         // Send a minimal BPUN: preamble + binary data
@@ -492,18 +546,20 @@ public class OpcomSimulatorTests
 
         // Send preamble (ASCII, 7-bit OK)
         await _sim.SendAsync(preamble, TestContext.Current.CancellationToken);
-        await Task.Delay(50, TestContext.Current.CancellationToken);
+        // The '!' must be processed before the binary bytes are sent: the seven-bit mask is
+        // decided when a byte is sent, and only the processed '!' turns it off.
+        await _sim.FlushAsync();
 
         // Send binary data (needs 8-bit)
         await _sim.SendAsync(binary, TestContext.Current.CancellationToken);
-        await Task.Delay(50, TestContext.Current.CancellationToken);
+        await _sim.FlushAsync();
 
         // Send action (ASCII)
-        _received.Clear();
+        ClearReceived();
         await _sim.SendAsync(action, TestContext.Current.CancellationToken);
-        await Task.Delay(300, TestContext.Current.CancellationToken);
+        await _sim.FlushAsync();
 
-        response = System.Text.Encoding.ASCII.GetString(_received.ToArray());
+        response = Received();
         Assert.Contains("#", response);
 
         // Verify: examine memory at 100 octal should show word1
