@@ -2210,8 +2210,12 @@ namespace RetroTerm.Ibm3270
                         cell.OutlineEdges = OutlineEdgesFor(partition)[address];
 
                         // "The 3277 displays uppercase alphabetic characters" (GA23-0061-2 p.
-                        // 2-18): a lower-case code is shown as its capital. Only a to z: what a
-                        // 3277 showed for an accented lower-case code is not in a held manual.
+                        // 2-18): a lower-case code is shown as its capital. Only a to z: the
+                        // 3277's code chart (GA23-0061-2 Figure 1-1, p. 1-5) has no accented
+                        // letters at all, and its note 1 says that for a code outside the chart
+                        // "the character that will be displayed or printed is not specified".
+                        // So no manual says an accented letter showed as its capital, and none is
+                        // made up here (checked 30 November 2026).
                         if (Is3277 && cell.CharacterSet == 0 && cell.Codepoint >= 'a' && cell.Codepoint <= 'z')
                         {
                             cell.Codepoint -= 'a' - 'A';
@@ -2846,6 +2850,23 @@ namespace RetroTerm.Ibm3270
             {
                 return new TerminalCell(code == 0x81 ? '║' : '═', flags, foreground, Background,
                     TerminalEmulatorBase.EdgeBarCharacterSet);
+            }
+
+            // A 3277 shows five control codes as characters: "The NL, EM, and FF order codes are
+            // displayed as 5, 9, and < respectively on a 3277", and "The DUP and FM characters are
+            // displayed as * and ; on 3277 displays" (GA23-0061-2 p. 2-18; also Figure 1-1 note 3,
+            // p. 1-5). A 3278 does not display NL, EM and FF and draws DUP and FM overscored, so
+            // only the 3277 gets these.
+            if (Is3277 && !alternate)
+            {
+                switch (code)
+                {
+                    case FormatControl.NewLine: c = '5'; break;
+                    case FormatControl.EndOfMedium: c = '9'; break;
+                    case FormatControl.FormFeed: c = '<'; break;
+                    case FormatControl.Dup: c = '*'; break;
+                    case FormatControl.FieldMark: c = ';'; break;
+                }
             }
 
             if (c == '\0')
