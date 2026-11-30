@@ -410,6 +410,7 @@ same parameters and defaults; `IND$PUT` and `IND$GET` are script-only aliases of
 | `SENDRAW` | `SENDRAW ESC` or `SENDRAW 1B0D` |
 | `WAITFOR` | `WAITFOR "X-C:" timeout=30000` — timeout in **ms** (30000 = 30 s); `regex=true`, `where=tail\|screen\|scrollback`, `tailrows=N` |
 | `WAITIDLE` | `WAITIDLE 500` — screen quiet for 500 **ms** |
+| `WAITSCREEN` | `WAITSCREEN READY timeout=30000` — on an IBM 3270 tab, waits until RetroTerm names the host screen as the one given: `READY` (TSO waiting for a command), `MORE` (TSO's `***`), `LOGON`, `PASSWORD`, `ISPF`, `RFE`, `RPF` or `BLANK`. Any other name is refused when the script is parsed, with the list. A timeout (in **ms**) fails with the name of the screen that was showing instead (`UNKNOWN` when RetroTerm cannot name it); `ontimeout=label` works and `into=var` stores the name. Over MCP it is `terminal_waitscreen` |
 | `READSCREEN` | `READSCREEN` — checkpoint: captures the screen into the run's transcript at this point |
 | `READNEW` | `READNEW` — checkpoint: new scrollback since last READNEW, into the transcript |
 | `STATUS` | `STATUS` |
@@ -503,7 +504,7 @@ touch the session):
 | `GOSUB name` | Jump; the next `RETURN` comes back to the step after the GOSUB. Nests. |
 | `RETURN` | Back to the step after the most recent GOSUB. `RETURN` without a GOSUB fails the script. |
 
-The commands that can time out - `WAITFOR`, `WAITIDLE`, `WAITUNLOCK`, `HOSTSEND`, `HOSTRECEIVE` and `SUBMIT` - take `ontimeout=name` (on any other command the parser refuses it): on timeout the script **branches**
+The commands that can time out - `WAITFOR`, `WAITIDLE`, `WAITSCREEN`, `WAITUNLOCK`, `HOSTSEND`, `HOSTRECEIVE` and `SUBMIT` - take `ontimeout=name` (on any other command the parser refuses it): on timeout the script **branches**
 to that label instead of failing — a timeout with a target is a planned path.
 The parser validates every label at edit time (unknown target, duplicate label).
 A tight jump loop with no waits is aborted after 100 000 executed steps.

@@ -1139,17 +1139,28 @@ public partial class TerminalSession : IDisposable
     /// </summary>
     public Task<ScreenSnapshot> ReadScreenAsync(bool stripTrailingBlanks = true)
     {
-        return _pump.RunAsync(() =>
-        {
-            var buffer = Emulator.GetBuffer();
-            var cursor = Emulator.GetCursor();
-            return new ScreenSnapshot(
-                Terminal.Buffer.ScreenReader.GetScreenText(buffer, stripTrailingBlanks),
-                cursor.Row,
-                cursor.Column,
-                buffer.Width,
-                buffer.Height);
-        });
+        return _pump.RunAsync(() => SnapshotOnSessionThread(stripTrailingBlanks));
+    }
+
+    /// <summary>
+    /// The screen as <see cref="ReadScreenAsync"/> returns it. MUST run on the session pump.
+    /// </summary>
+    /// <param name="stripTrailingBlanks">
+    /// Whether blanks at the end of each row are left out.
+    /// </param>
+    /// <returns>
+    /// The screen now.
+    /// </returns>
+    internal ScreenSnapshot SnapshotOnSessionThread(bool stripTrailingBlanks = true)
+    {
+        var buffer = Emulator.GetBuffer();
+        var cursor = Emulator.GetCursor();
+        return new ScreenSnapshot(
+            Terminal.Buffer.ScreenReader.GetScreenText(buffer, stripTrailingBlanks),
+            cursor.Row,
+            cursor.Column,
+            buffer.Width,
+            buffer.Height);
     }
 
     private void OnConnectionStatusChanged(ConnectionStatus status)

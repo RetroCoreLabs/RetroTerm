@@ -29,6 +29,7 @@ public static class BuiltinCommands
         registry.Register(new SendRawCommand());
         registry.Register(new WaitForCommand());
         registry.Register(new WaitIdleCommand());
+        registry.Register(new WaitScreenCommand());
         registry.Register(new ReadScreenCommand());
         registry.Register(new ReadNewCommand());
         registry.Register(new StatusCommand());

@@ -93,6 +93,14 @@ public sealed class ScreenWaitOptions
     /// Ignored when Pattern is set.
     /// </summary>
     public int IdleMs { get; set; }
+
+    /// <summary>
+    /// A test of the screen to wait for instead of a pattern, or null. It runs on the session
+    /// pump, so it may read the emulator and its buffer directly, and it is run again each time
+    /// the display changes. Used by WAITSCREEN to wait for a named host screen
+    /// (HostScreenRecogniser). Pattern and IdleMs are ignored when it is set.
+    /// </summary>
+    public Func<bool>? Condition { get; set; }
 }
 
 /// <summary>
@@ -166,14 +174,14 @@ public partial class TerminalSession
     public async Task<ScreenWaitResult> WaitForScreenAsync(ScreenWaitOptions options, CancellationToken cancellationToken = default)
     {
         if (options == null) throw new ArgumentNullException(nameof(options));
-        if (options.Pattern == null && options.IdleMs <= 0)
+        if (options.Condition == null && options.Pattern == null && options.IdleMs <= 0)
         {
-            throw new ArgumentException("Either Pattern or IdleMs (> 0) must be set", nameof(options));
+            throw new ArgumentException("Either Condition, Pattern or IdleMs (> 0) must be set", nameof(options));
         }
 
         // Precompile the regex once; a bad pattern should throw here, not in the loop.
         Regex? regex = null;
-        if (options.Pattern != null && options.MatchType == ScreenMatchType.Regex)
+        if (options.Condition == null && options.Pattern != null && options.MatchType == ScreenMatchType.Regex)
         {
             regex = new Regex(options.Pattern);
         }
@@ -215,7 +223,18 @@ public partial class TerminalSession
                 // sees a consistent screen and never races the emulator.
                 string? matchedText = null;
                 bool matched = false;
-                if (options.Pattern != null)
+                if (options.Condition != null)
+                {
+                    // The screen is read in the same pump job as the test, so the result carries
+                    // the screen that passed, not one the host wrote a moment later.
+                    ScreenSnapshot? passed = await RunOnSessionThreadAsync(() =>
+                        options.Condition() ? SnapshotOnSessionThread() : null).ConfigureAwait(false);
+                    if (passed != null)
+                    {
+                        return new ScreenWaitResult(true, false, false, null, passed, stopwatch.Elapsed);
+                    }
+                }
+                else if (options.Pattern != null)
                 {
                     matched = await RunOnSessionThreadAsync(() =>
                     {
@@ -244,7 +263,7 @@ public partial class TerminalSession
 
                 var waitFor = remaining;
 
-                if (options.Pattern == null)
+                if (options.Condition == null && options.Pattern == null)
                 {
                     // Idle mode: matched when nothing has changed for IdleMs.
                     var sinceChange = TimeSpan.FromTicks(stopwatch.ElapsedTicks - Volatile.Read(ref lastChangeTicks));
