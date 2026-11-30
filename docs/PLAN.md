@@ -14,6 +14,14 @@ September audit were fixed on 8 October 2026).
 - [ ] The retroterm MCP refused connections from about 15:50 on 29 November 2026 while the published RetroTerm.exe was running (reported by the video session); find why the MCP server stopped listening, likely the same cause as B29 (needs a machine)
 - [ ] BUGS.md B29, the part still open: the 120 s terminal_send and the closed MCP connection. SEND on a locked 3270 keyboard now fails at once in words (fixed 29 November 2026); what held the MCP call is not known. Needs the steps (SENDKEY IBM.CLEAR on the ISPF menu, then SEND) on the published app against the TK5 test container with the MCP log open (needs a machine)
 
+## From the web3270 comparison (Ronny, 30 November 2026)
+
+- [ ] Key map editor in Preferences for 3270: any 3270 key to any PC key, today's keys as the default, an "x3270/wc3270 style" preset (Escape = Reset, End = EraseEOF, a right-hand key = Enter); one key table so scripts and MCP see the same keys
+- [ ] Pick any installed monospaced font, or load a .ttf file, and a size, per connection, for every terminal type
+- [ ] New built-in colour schemes of RetroTerm's own, with web3270's other themes (Chalk, Earthsong, FunForrest, Kolorit, Ubuntu) only as inspiration; names entirely our own
+- [ ] Does a real 3279 draw extended underscore on a non-display (password) field? moshix's Forum3270 asks for underscore + green on its password fields; RetroTerm and web3270 draw none. Read GA23-0059-4 and GA33-3056 before changing anything
+- [ ] moshix's host (www.moshix.tech port 2300, LU optional) as a second test host beside TK5, used from RetroTerm and s3270 directly
+
 **What this program is, in one line:** a Windows desktop terminal emulator (C#, Avalonia) that
 speaks VT100/VT220/xterm, the DEC VT240/VT340 graphics terminals with Sixel and ReGIS, Tektronix
 4010/4014 vectors, and the Norwegian Tandberg TDV1200/2115/2200/2215 used with Norsk Data ND-100
