@@ -2704,16 +2704,22 @@ namespace RetroTerm.Ibm3270
                 return new TerminalCell(' ', flags, foreground, Background);
             }
 
-            // Nondisplay fields show nothing (p. 4-13) - a password field.
+            // Nondisplay fields show nothing - a password field. "Non-display ... will override any
+            // extended field or character attribute" (GA23-0059-4 p. 4-16; also p. 1-7), so no
+            // underscore, colour or reverse either: the cell is a plain blank.
             if ((attribute & FieldAttribute.DisplayMask) == FieldAttribute.NonDisplay)
             {
                 return new TerminalCell(' ', flags, foreground, Background);
             }
 
-            if ((attribute & FieldAttribute.DisplayMask) == FieldAttribute.Intensified)
-            {
-                flags |= CharacterAttributes.Bold;
-            }
+            // INTENSIFIED IS A COLOUR, NOT A BOLD CELL (BUGS.md B31). A 3279 shows intensify by
+            // choosing the base colour - protected+intensified white, unprotected+intensified red
+            // (GA33-3056-0 p. 3-5 and 4-12), white in monochrome mode (p. 3-6, 4-14) - and that
+            // choice is already made by BaseColour above, from the scheme's four base colours. The
+            // cell used to be marked Bold as well, and the renderer draws every Bold colour 40 per
+            // cent nearer white, so an intensified red field came out pink. No held manual says a
+            // 3279 draws the colour brighter on top. A 3278's brighter level (GA23-0059-4 p. 1-7)
+            // comes from the scheme too: the one-colour schemes give intensified their bright shade.
 
             // Extended colour: the character attribute wins over the field's (p. 4-15).
             byte colour = partition.GetCharacterColor(address);

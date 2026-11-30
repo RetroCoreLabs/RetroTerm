@@ -283,12 +283,16 @@ public static class Ibm3270ColourSchemes
     /// #00bb00, blue #009900, red #007700, pink #00bb00, turquoise #005500, yellow #007700, white
     /// #00ff00, default text #00bb00. The values are web3270's; the mapping is the same as IBM 3279
     /// soft: host colours one to one, the cursor in the default text colour, base colours
-    /// green, red, blue, neutral.
+    /// green, red, blue, neutral - except unprotected intensified, which is the bright #00FF00 and
+    /// not the red slot's #007700. A 3279 shows intensify as a colour and RetroTerm no longer draws
+    /// it brighter on top (GA33-3056-0 p. 3-5, BUGS.md B31), so on a one-colour screen intensified
+    /// has to be the brightest shade or an intensified input field would come out DIMMER than a
+    /// normal one.
     /// </remarks>
     public static Ibm3270ColourScheme GreenScreenShaded { get; } = new Ibm3270ColourScheme(
         GreenScreenShadedName, "#001100", "#00BB00",
         new[] { "#009900", "#007700", "#00BB00", "#00BB00", "#005500", "#007700", "#00FF00" },
-        new[] { "#00BB00", "#007700", "#009900", "#00FF00" });
+        new[] { "#00BB00", "#00FF00", "#009900", "#00FF00" });
 
     /// <summary>
     /// Gets the same idea as <see cref="GreenScreen"/> in two ambers.

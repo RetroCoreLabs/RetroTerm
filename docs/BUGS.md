@@ -94,7 +94,7 @@ known - no manual in the repository describes SI on the 2215. And the 2215 ROM h
 lowered digits at 0x00-0x1F of set 3, which no host byte reaches, since those codes are control
 codes on the wire.
 
-## B31 - 3270 intensified fields are drawn brighter than their scheme colour
+## B31 - 3270 intensified fields are drawn brighter than their scheme colour (fixed 30 November 2026)
 
 Found 30 November 2026 while looking at the colour scheme pictures
 (`src\tests\RetroTerm.Tests\Avalonia\Ibm3270ColourSchemeTests.cs`, the `ibm3270-scheme-*.png`
@@ -127,6 +127,14 @@ not in the pixels, and says why.
   included (GA23-0059-4 p. 4-16, "non-display ... will override any extended field or character
   attribute"; p. 1-7). RetroTerm already does this; the comment in `Ibm3270Emulator.CellFor` cites
   p. 4-13 and should cite p. 4-16.
+
+**Fixed 30 November 2026.** `Ibm3270Emulator.CellFor` no longer marks an intensified cell Bold, so the
+renderer's bold brightening never reaches a 3270 cell; intensify picks the scheme's base colour and
+nothing else. VT and TDV terminals keep bold drawn brighter (`AVt100KeepsDrawingBoldBrighter`). Green
+screen shaded had unprotected intensified in web3270's red slot (#007700, darker than normal #00BB00);
+it is now the bright #00FF00. `Ibm3270ColourSchemeTests.EachSchemeDrawsItsColoursAndTheBorderIsTheCellBackground`
+checks all four base colours in the pixels for every scheme and that intensified differs from normal;
+with the Bold flag put back it fails for all seven schemes. The non-display comment now cites p. 4-16.
 ## B30 - 3270 line 25 "blink" after Enter: measured, it is what the host sends (closed, not a defect)
 
 Reported 29 November 2026 by Ronny, by eye: some line-25 symbols go out for a few milliseconds around

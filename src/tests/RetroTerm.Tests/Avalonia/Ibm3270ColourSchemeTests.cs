@@ -119,7 +119,9 @@ public class Ibm3270ColourSchemeTests
         Assert.Equal("#001100", shaded.Background);
         Assert.Equal("#00BB00", shaded.Foreground);
         Assert.Equal(new[] { "#009900", "#007700", "#00BB00", "#00BB00", "#005500", "#007700", "#00FF00" }, shaded.HostColours);
-        Assert.Equal(new[] { "#00BB00", "#007700", "#009900", "#00FF00" }, shaded.BaseColours);
+        // Unprotected intensified is the bright #00FF00, not web3270's red slot #007700: intensify
+        // is a colour only now (BUGS.md B31), and the red slot would make it dimmer than normal.
+        Assert.Equal(new[] { "#00BB00", "#00FF00", "#009900", "#00FF00" }, shaded.BaseColours);
     }
 
     [Fact]
@@ -336,20 +338,64 @@ public class Ibm3270ColourSchemeTests
                 name + ": X'F" + (i + 1) + "' not drawn in " + scheme.HostColours[i]);
         }
 
-        // The four base colours: every cell carries its scheme colour. The two normal kinds are
-        // also checked in the pixels; the two intensified kinds are not, because an intensified
-        // field is drawn bold and the renderer draws bold text brighter than its colour (the same
-        // before colour schemes: an intensified IBM 3279 red field shows pink).
+        // The four base colours, in the cells AND in the pixels. Intensified included: a 3279 shows
+        // intensify as a colour, not brighter (GA33-3056-0 p. 3-5, 4-12; BUGS.md B31), so an
+        // intensified field is drawn in exactly its scheme colour - an intensified IBM 3279 red
+        // field is red, not the pink it was while the renderer brightened bold cells.
         int[] baseColumns = { 2, 12, 22, 32 };
         for (int b = 0; b < 4; b++)
         {
             Assert.Equal(Colour(scheme.BaseColours[b]), emulator.GetBuffer().GetCell(0, baseColumns[b]).Foreground);
-            if (b == 0 || b == 2)
+            Assert.True(CellHasColour(bitmap, left, cellWidth, cellHeight, 0, baseColumns[b], Sk(scheme.BaseColours[b])),
+                name + ": base colour " + b + " not drawn in " + scheme.BaseColours[b]);
+        }
+
+        // With brightening gone, the scheme is the only thing that tells an intensified field from
+        // a normal one, so it must draw them differently: unprotected normal against unprotected
+        // intensified, protected normal against protected intensified.
+        Assert.NotEqual(scheme.BaseColours[0], scheme.BaseColours[1]);
+        Assert.NotEqual(scheme.BaseColours[2], scheme.BaseColours[3]);
+        Assert.False(CellHasColour(bitmap, left, cellWidth, cellHeight, 0, baseColumns[1], Sk(scheme.BaseColours[0])),
+            name + ": the unprotected intensified field shows the normal field's colour");
+        Assert.False(CellHasColour(bitmap, left, cellWidth, cellHeight, 0, baseColumns[3], Sk(scheme.BaseColours[2])),
+            name + ": the protected intensified field shows the normal field's colour");
+    }
+
+    /// <summary>
+    /// A VT100's bold text stays brighter than its colour: the B31 change is the 3270's alone.
+    /// </summary>
+    [AvaloniaFact]
+    public void AVt100KeepsDrawingBoldBrighter()
+    {
+        var emulator = new RetroTerm.Core.Terminal.Emulators.VT100Emulator(80, 24);
+        // SGR 31 red, then SGR 1 bold red, on row one. Red is palette index 1.
+        emulator.ProcessData(System.Text.Encoding.ASCII.GetBytes("\u001b[31mHMWHMW\u001b[1mHMWHMW\u001b[0m"));
+        using SKBitmap bitmap = RenderWide(emulator, "#F8F8F8", "#000000", "vt100-bold-is-brighter",
+            out double cellWidth, out double cellHeight, out int left);
+
+        SKColor normal = BrightestRed(bitmap, left, cellWidth, cellHeight, 0, 6);
+        SKColor bold = BrightestRed(bitmap, left, cellWidth, cellHeight, 6, 12);
+        Assert.True(bold.Green > normal.Green + 20,
+            "bold red " + bold + " is not brighter than red " + normal);
+    }
+
+    // The ink pixel with the most red in it across columns [from, to) of row 0.
+    private static SKColor BrightestRed(SKBitmap bitmap, int left, double cellWidth, double cellHeight, int from, int to)
+    {
+        SKColor best = SKColors.Black;
+        for (int y = 0; y < (int)cellHeight; y++)
+        {
+            for (int x = left + (int)(from * cellWidth); x < left + (int)(to * cellWidth); x++)
             {
-                Assert.True(CellHasColour(bitmap, left, cellWidth, cellHeight, 0, baseColumns[b], Sk(scheme.BaseColours[b])),
-                    name + ": base colour " + b + " not drawn in " + scheme.BaseColours[b]);
+                SKColor c = bitmap.GetPixel(x, y);
+                if (c.Red > best.Red || (c.Red == best.Red && c.Green > best.Green))
+                {
+                    best = c;
+                }
             }
         }
+
+        return best;
     }
 
     // ------------------------------------------------------------------ the connection dialog
@@ -432,7 +478,7 @@ public class Ibm3270ColourSchemeTests
         0xF0, 0xF1, 0xF2, 0xF3, 0xF4, 0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0x7A, 0x7B, 0x7C, 0x7D, 0x7E, 0x7F,
     };
 
-    private static void Address(List<byte> bytes, int row, int column)
+    internal static void Address(List<byte> bytes, int row, int column)
     {
         int address = (row * 80) + column;
         bytes.Add(Order3270.SetBufferAddress);
@@ -441,7 +487,7 @@ public class Ibm3270ColourSchemeTests
     }
 
     // Capital letters, digits and space in EBCDIC (code page 037).
-    private static void Text(List<byte> bytes, string text)
+    internal static void Text(List<byte> bytes, string text)
     {
         for (int i = 0; i < text.Length; i++)
         {
@@ -487,7 +533,7 @@ public class Ibm3270ColourSchemeTests
 
     // Renders the screen into a canvas 200 pixels wider than the screen, so there is a border at
     // each side, saves it under the name, and hands back the pixels.
-    private static SKBitmap RenderWide(Ibm3270Emulator emulator, string foreground, string background, string name,
+    internal static SKBitmap RenderWide(RetroTerm.Core.Terminal.Emulators.TerminalEmulatorBase emulator, string foreground, string background, string name,
         out double cellWidth, out double cellHeight, out int left)
     {
         var canvas = new TerminalCanvas();
