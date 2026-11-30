@@ -818,6 +818,17 @@ namespace RetroTerm.Ibm3270
         /// </param>
         void ITelnetReaderHandler.OnSubnegotiation(byte option, ReadOnlySpan<byte> parameters)
         {
+            // RFC 855: subnegotiation takes place "once the parties have agreed to use the option".
+            // Until 30 November 2026 SB TERMINAL-TYPE SEND and every SB TN3270E were answered
+            // whatever the option state, so a host could pull a TN3270E DEVICE-TYPE REQUEST out of
+            // a connection that had answered WONT TN3270E (plain TN3270 only). Now a subnegotiation
+            // for an option this side does not perform is said and not answered.
+            if ((option == TelnetOption.TerminalType || option == TelnetOption.Tn3270E) && !_negotiator.IsLocalEnabled(option))
+            {
+                ProtocolError?.Invoke("Subnegotiation for option " + option + " came while that option is off (RFC 855: only once both sides agreed to use it); it was not answered.");
+                return;
+            }
+
             // RFC 1091: IAC SB TERMINAL-TYPE SEND IAC SE asks for our name.
             if (option == TelnetOption.TerminalType && parameters.Length == 1 && parameters[0] == TelnetOption.TerminalTypeSend)
             {
