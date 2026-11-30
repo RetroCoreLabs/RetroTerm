@@ -70,6 +70,19 @@ public class ClosingTheMainWindowWithActiveConnectionsDoesNotCrashTests
     }
 
     /// <summary>
+    /// Waits, with a five-second limit, until the window has finished handling its close
+    /// request: the confirmation dialog has been answered and <c>OnClosing</c> has run to its
+    /// end. After that nothing more can happen to the window because of that request, so a test
+    /// can assert at once that it stayed open.
+    /// </summary>
+    private static async Task WaitForCloseRequestHandledAsync(MainWindow window)
+    {
+        var handled = window.CloseRequestHandledForTesting;
+        var finished = await Task.WhenAny(handled, Task.Delay(TimeSpan.FromSeconds(5)));
+        Assert.Same(handled, finished);
+    }
+
+    /// <summary>
     /// The close-confirmation dialog is built entirely in code, with no XAML root to register a
     /// <c>NameScope</c> — so <c>Window.FindControl</c> cannot see its buttons. Walking the visual
     /// tree by hand finds them by their <see cref="StyledElement.Name"/> instead.
@@ -116,11 +129,7 @@ public class ClosingTheMainWindowWithActiveConnectionsDoesNotCrashTests
         Assert.NotNull(cancelButton);
         cancelButton!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
-        for (int i = 0; i < 50; i++)
-        {
-            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-            await Task.Delay(20);
-        }
+        await WaitForCloseRequestHandledAsync(window);
 
         Assert.True(window.IsVisible, "Cancel must leave the window open");
 
@@ -262,11 +271,7 @@ public class ClosingTheMainWindowWithActiveConnectionsDoesNotCrashTests
 
         ((global::Avalonia.Controls.IPseudoClasses)closeAll.Classes).Set(":pointerover", false);
         cancel!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        for (int i = 0; i < 20; i++)
-        {
-            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-            await Task.Delay(20);
-        }
+        await WaitForCloseRequestHandledAsync(window);
         await tab.Session.DisconnectAsync();
         window.Close();
     }

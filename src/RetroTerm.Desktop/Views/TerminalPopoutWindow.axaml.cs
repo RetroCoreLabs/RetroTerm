@@ -152,6 +152,27 @@ public partial class TerminalPopoutWindow : Window
         }
 
         e.Cancel = true;
+
+        // The task is kept so a test can wait for the whole close request to be handled (see
+        // CloseRequestHandledForTesting). e.Cancel is set above, before the first await.
+        var handling = TeardownThenCloseAsync();
+        CloseRequestHandledForTesting = handling;
+        await handling;
+    }
+
+    /// <summary>
+    /// Completes when the most recent close request this window started handling is finished:
+    /// the session is disconnected and disposed, MainWindow has been told, and the final
+    /// <c>Close()</c> has been issued. Already complete when no close was ever requested.
+    /// </summary>
+    /// <remarks>
+    /// Added 30 November 2026 so the closing tests wait on this instead of running the UI
+    /// queue for a fixed time and then asserting that something did not happen.
+    /// </remarks>
+    internal Task CloseRequestHandledForTesting { get; private set; } = Task.CompletedTask;
+
+    private async Task TeardownThenCloseAsync()
+    {
         await TeardownAsync();
         Close();
     }

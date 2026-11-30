@@ -4325,6 +4325,28 @@ public partial class MainWindow : Window
             return;
         }
 
+        // HandleCloseRequestAsync sets e.Cancel before its first await, so Avalonia still reads
+        // true the moment this method gives control back. The task is kept so a test can wait for
+        // the whole close request to be handled (see CloseRequestHandledForTesting).
+        var handling = HandleCloseRequestAsync(e);
+        CloseRequestHandledForTesting = handling;
+        await handling;
+    }
+
+    /// <summary>
+    /// Completes when the most recent close request this window started handling is finished:
+    /// the confirmation dialog (if one was needed) has been answered, and either the window
+    /// stayed open (Cancel) or teardown ran and the final <c>Close()</c> was issued. Already
+    /// complete when no close was ever requested.
+    /// </summary>
+    /// <remarks>
+    /// Added 30 November 2026 so the closing tests wait on this instead of running the UI
+    /// queue for a fixed time and then asserting that something did not happen.
+    /// </remarks>
+    internal Task CloseRequestHandledForTesting { get; private set; } = Task.CompletedTask;
+
+    private async Task HandleCloseRequestAsync(WindowClosingEventArgs e)
+    {
         e.Cancel = true;
 
         // ASK FIRST, tear down afterwards (9 October 2026). This used to stop the MCP server and the

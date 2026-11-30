@@ -41,15 +41,6 @@ namespace RetroTerm.Tests.Avalonia;
 [Collection("Avalonia")]
 public class ClosingAPoppedOutWindowDoesNotHangTests
 {
-    private static async Task PumpDispatcherAsync()
-    {
-        for (int i = 0; i < 50; i++)
-        {
-            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-            await Task.Delay(20);
-        }
-    }
-
     [AvaloniaFact]
     public async Task ClosingAConnectedPopoutCompletesWithoutHanging()
     {
@@ -69,7 +60,11 @@ public class ClosingAPoppedOutWindowDoesNotHangTests
         var completed = await Task.WhenAny(closeTask, Task.Delay(TimeSpan.FromSeconds(5)));
         Assert.Same(closeTask, completed);
 
-        await PumpDispatcherAsync();
+        // Wait for the popout to finish handling the close (disconnect, dispose, final Close()),
+        // then assert at once: no second disconnect can still be on its way after that point.
+        var handled = popout.CloseRequestHandledForTesting;
+        var finished = await Task.WhenAny(handled, Task.Delay(TimeSpan.FromSeconds(5)));
+        Assert.Same(handled, finished);
 
         Assert.Equal(1, connection.DisconnectCallCount);
         Assert.Equal(0, connection.ConcurrentDisconnectCallsObserved);
