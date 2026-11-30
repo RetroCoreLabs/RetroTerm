@@ -1504,6 +1504,10 @@ namespace RetroTerm.Core.Configuration
                 if (keepalive > 0)
                 {
                     sb.Append("a telnet NOP every ").Append(keepalive.ToString(CultureInfo.InvariantCulture)).Append(" seconds");
+                    if (!config.KeepaliveSeconds.HasValue)
+                    {
+                        sb.Append(" (the default)");
+                    }
                 }
                 else
                 {
@@ -1543,10 +1547,6 @@ namespace RetroTerm.Core.Configuration
             }
         }
     }
-                    if (!config.KeepaliveSeconds.HasValue)
-                    {
-                        sb.Append(" (the default)");
-                    }
 
     /// <summary>
     /// The double click, card reader and printer arguments one call gave, read and checked by
