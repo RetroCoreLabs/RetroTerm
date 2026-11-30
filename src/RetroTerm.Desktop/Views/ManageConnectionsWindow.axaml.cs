@@ -1861,7 +1861,41 @@ public partial class ManageConnectionsWindow : Window
             _viewModel.CurrentProfile.PlainTn3270Only = plain.IsChecked == true ? true : null;
         };
         _protocolPanel.Children.Add(plain);
+
+        // The LU or device asked for (CONNSAVE lu_name): sent as type@name, RFC 1646, and in
+        // TN3270E as CONNECT. A refused name is said under the box, and the stored name stays.
+        StackPanel luPanel = CreateLabeledTextBox(LuNameLabel, out var luBox, "");
+        if (luBox == null) return;
+        luBox.Name = "LuNameBox";
+        luBox.Width = 160;
+        luBox.HorizontalAlignment = HorizontalAlignment.Left;
+        var luProblem = new TextBlock
+        {
+            Name = "LuNameProblem",
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = new SolidColorBrush(Color.Parse("#E5A50A")),
+            IsVisible = false,
+        };
+        luPanel.Children.Add(luProblem);
+        _protocolPanel.Children.Add(luPanel);
+        luBox.Text = _viewModel.CurrentProfile.Ibm3270LuName ?? "";
+        luBox.PropertyChanged += (_, e) =>
+        {
+            // Watched through the property: TextChanged does not fire on a set from code.
+            if (e.Property != TextBox.TextProperty || _suppressSelectionChange) return;
+            string? problem = Ibm3270ConnectionSettings.CheckLuName(Ibm3270ConnectionSettings.LuNameArgument, luBox.Text, out string? lu);
+            luProblem.Text = problem ?? string.Empty;
+            luProblem.IsVisible = problem != null;
+            if (problem == null)
+                _viewModel.CurrentProfile.Ibm3270LuName = lu;
+        };
     }
+
+    /// <summary>
+    /// The label above the LU or device name box of a TN3270 connection.
+    /// </summary>
+    public const string LuNameLabel = "LU or device to ask for (TK5: e.g. 00C2; empty: any free one)";
 
     /// <summary>
     /// What the line printer protocol panel says: what to put in the Hercules configuration.

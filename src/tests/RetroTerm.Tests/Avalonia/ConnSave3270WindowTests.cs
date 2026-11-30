@@ -289,6 +289,67 @@ public class ConnSave3270WindowTests
     }
 
     [AvaloniaFact]
+    public async Task TheLuNameRoundTripsThroughCommandWindowAndFile()
+    {
+        string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "RetroTermConnSave3270-" + System.Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            var manager = new ConfigurationManager(path);
+            var registry = new CommandRegistry();
+            ConnectionCommands.RegisterAll(registry, manager);
+            using var session = new TerminalSession(new RetroTerm.Core.Terminal.Emulators.VT100Emulator(80, 24), "test");
+            var saved = await registry.ExecuteAsync("CONNSAVE", session, new CommandArgs()
+                .Set("name", "lu").Set("protocol", "tn3270").Set("host", "localhost").Set("port", "3270")
+                .Set("lu_name", "00C2"));
+            Assert.True(saved.Success, saved.Error);
+
+            var reread = new ConfigurationManager(path);
+            await reread.LoadAsync();
+            var window = new ManageConnectionsWindow(reread);
+            window.LoadProfileForTesting(ConnectionCommands.FindByName(reread, "lu")!);
+            window.ShowProtocolTabForTesting();
+            window.Show();
+            TextBox box = FindNamed<TextBox>(window, "LuNameBox");
+            TextBlock problem = FindNamed<TextBlock>(window, "LuNameProblem");
+            Assert.Equal("00C2", box.Text);
+            Assert.False(problem.IsVisible);
+            Assert.True(!window.ProfileForTesting.IsDirty, ChangedFields(window.ProfileForTesting));
+
+            // A name CONNSAVE would refuse is refused here with the same words; the stored one stays.
+            box.Text = "TOOLONGNAME";
+            Assert.True(problem.IsVisible);
+            Assert.Contains("at most 8 characters", problem.Text, System.StringComparison.Ordinal);
+            Assert.Equal("00C2", window.ProfileForTesting.Ibm3270LuName);
+
+            using (var frame = global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window))
+            {
+                string folder = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(typeof(ConnSave3270WindowTests).Assembly.Location)!,
+                    "..", "..", "..", "Avalonia", "images", "rendered");
+                System.IO.Directory.CreateDirectory(folder);
+                using var file = System.IO.File.Create(System.IO.Path.Combine(folder, "manage-connections-3270-lu-name.png"));
+                frame!.Save(file, global::Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+            }
+
+            box.Text = " TCAM ";
+            Assert.False(problem.IsVisible);
+            Assert.Equal("TCAM", window.ProfileForTesting.Ibm3270LuName);
+            await reread.UpdateAsync(window.ProfileForTesting.ToHostConfiguration());
+            window.Close();
+
+            var again = new ConfigurationManager(path);
+            await again.LoadAsync();
+            Assert.Equal("TCAM", ConnectionCommands.FindByName(again, "lu")!.Ibm3270LuName);
+        }
+        finally
+        {
+            if (System.IO.File.Exists(path))
+            {
+                System.IO.File.Delete(path);
+            }
+        }
+    }
+
+    [AvaloniaFact]
     public async Task ATelnetConnectionHasNoPlainTn3270Tick()
     {
         string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "RetroTermConnSave3270-" + System.Guid.NewGuid().ToString("N") + ".json");

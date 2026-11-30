@@ -86,6 +86,10 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     // TN3270: true refuses TN3270E (plain TN3270 only); null takes it when offered.
     private bool? _snapshotPlainTn3270Only;
     private bool? _plainTn3270Only;
+
+    // TN3270: the LU or device asked for (type@name), or null for any free one.
+    private string? _snapshotIbm3270LuName;
+    private string? _ibm3270LuName;
     private bool _snapshotDeleteSendsDel;
     private string _snapshotNewLineReceive = ConnectionFactory.NewLineModes.Auto;
     private string _snapshotNewLineTransmit = ConnectionFactory.NewLineModes.Cr;
@@ -481,6 +485,16 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
+    /// TN3270, display or printer: the LU or device to ask for (type@name, RFC 1646; TN3270E
+    /// CONNECT); null for any free one.
+    /// </summary>
+    public string? Ibm3270LuName
+    {
+        get => _ibm3270LuName;
+        set { if (_ibm3270LuName != value) { _ibm3270LuName = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsDirty)); } }
+    }
+
+    /// <summary>
     /// 3287 printer, PDF only: true draws each sheet as tractor feed paper.
     /// </summary>
     public bool? PrinterTractorPaper
@@ -648,6 +662,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
                 || _printerTractorColour != _snapshotPrinterTractorColour
                 || _printerAssociate != _snapshotPrinterAssociate
                 || _plainTn3270Only != _snapshotPlainTn3270Only
+                || _ibm3270LuName != _snapshotIbm3270LuName
                 || _deleteSendsDel != _snapshotDeleteSendsDel
                 || _newLineReceive != _snapshotNewLineReceive
                 || _newLineTransmit != _snapshotNewLineTransmit
@@ -719,6 +734,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _printerTractorColour = config.PrinterTractorColour;
         _printerAssociate = config.PrinterAssociate;
         _plainTn3270Only = config.PlainTn3270Only;
+        _ibm3270LuName = config.Ibm3270LuName;
         _deleteSendsDel = config.DeleteSendsDel;
         // A file written before these existed has null here, and the fallbacks are the
         // behaviour that build had - so an old connection opens behaving exactly as it did.
@@ -818,6 +834,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             PrinterTractorColour = _printerTractorColour,
             PrinterAssociate = _printerAssociate,
             PlainTn3270Only = _plainTn3270Only,
+            Ibm3270LuName = _ibm3270LuName,
             DeleteSendsDel = _deleteSendsDel,
             NewLineReceive = _newLineReceive,
             NewLineTransmit = _newLineTransmit,
@@ -879,6 +896,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             PrinterTractorColour = _printerTractorColour,
             PrinterAssociate = _printerAssociate,
             PlainTn3270Only = _plainTn3270Only == true,
+            Ibm3270LuName = _ibm3270LuName,
             DeleteSendsDel = _deleteSendsDel,
             NewLineReceive = _newLineReceive,
             NewLineTransmit = _newLineTransmit,
@@ -944,6 +962,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _snapshotPrinterLinesPerPage = _printerLinesPerPage;
         _snapshotPrinterAssociate = _printerAssociate;
         _snapshotPlainTn3270Only = _plainTn3270Only;
+        _snapshotIbm3270LuName = _ibm3270LuName;
         _snapshotPrinterTractorPaper = _printerTractorPaper;
         _snapshotPrinterTractorColour = _printerTractorColour;
         _snapshotDeleteSendsDel = _deleteSendsDel;

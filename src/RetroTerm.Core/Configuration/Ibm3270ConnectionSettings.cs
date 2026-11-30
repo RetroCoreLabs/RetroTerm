@@ -377,6 +377,11 @@ namespace RetroTerm.Core.Configuration
         /// </summary>
         public const string PlainTn3270Argument = "plain_tn3270";
 
+        /// <summary>
+        /// The name of the argument naming the LU or device a TN3270 display or printer asks for.
+        /// </summary>
+        public const string LuNameArgument = "lu_name";
+
         // RFC 2355 7.1.1: "The length of device-names and resource-names should not exceed 8
         // bytes", NVT ASCII.
         private const int LuNameLength = 8;
@@ -395,7 +400,26 @@ namespace RetroTerm.Core.Configuration
         /// <returns>
         /// Null when the value is usable, otherwise what is wrong with it.
         /// </returns>
-        public static string? CheckPrinterAssociate(string? text, out string? lu)
+        public static string? CheckPrinterAssociate(string? text, out string? lu) => CheckLuName(PrinterAssociateArgument, text, out lu);
+
+        /// <summary>
+        /// Reads an LU name: the printer_associate display, or the lu_name a display or printer
+        /// asks for (type@name, RFC 1646; on Hercules a device number such as 00C2 or a group
+        /// name). CONNSAVE and the Manage Connections window both go through here.
+        /// </summary>
+        /// <param name="argument">
+        /// The argument name the messages say.
+        /// </param>
+        /// <param name="text">
+        /// The value as typed; blank means none.
+        /// </param>
+        /// <param name="lu">
+        /// The trimmed LU name, or null when the value is blank or refused.
+        /// </param>
+        /// <returns>
+        /// Null when the value is usable, otherwise what is wrong with it.
+        /// </returns>
+        public static string? CheckLuName(string argument, string? text, out string? lu)
         {
             lu = null;
             if (string.IsNullOrWhiteSpace(text))
@@ -406,7 +430,7 @@ namespace RetroTerm.Core.Configuration
             string name = text.Trim();
             if (name.Length > LuNameLength)
             {
-                return "'" + PrinterAssociateArgument + "' is an LU name of at most 8 characters (RFC 2355 section 7.1.1), got " + name;
+                return "'" + argument + "' is an LU name of at most 8 characters (RFC 2355 section 7.1.1), got " + name;
             }
 
             for (int i = 0; i < name.Length; i++)
@@ -419,7 +443,7 @@ namespace RetroTerm.Core.Configuration
                     // network name is made of (GA23-0061-2 does not hold the rule; the
                     // RFC says only "NVT ASCII"). A space or a control byte would end or
                     // break the subnegotiation.
-                    return "'" + PrinterAssociateArgument + "' may hold letters, digits, @, # and $ only, got " + name;
+                    return "'" + argument + "' may hold letters, digits, @, # and $ only, got " + name;
                 }
             }
 
@@ -461,7 +485,13 @@ namespace RetroTerm.Core.Configuration
                 // open tab too.
                 new CommandParameter(PlainTn3270Argument, CommandParameterType.Bool, required: false, defaultValue: null,
                     "TN3270 only, display or printer: true refuses TN3270E (answers the host's DO TN3270E with WONT, RFC 2355 section 4) "
-                    + "and speaks plain TN3270 (RFC 1576) only, for a host whose TN3270E is broken; false takes TN3270E when the host offers it (the default)")
+                    + "and speaks plain TN3270 (RFC 1576) only, for a host whose TN3270E is broken; false takes TN3270E when the host offers it (the default)"),
+
+                // The LU or device asked for, sent as type@name (RFC 1646; TK5 takes a Hercules
+                // device number or group name) and as TN3270E CONNECT (RFC 2355 section 7.1.2).
+                new CommandParameter(LuNameArgument, CommandParameterType.String, required: false, defaultValue: null,
+                    "TN3270 only, display or printer: the LU or device to ask for, sent as type@name (RFC 1646) and in TN3270E as CONNECT "
+                    + "(RFC 2355); on Hercules/TK5 a device number such as 00C2 or a group name. 1 to 8 letters or digits; empty takes any free one (the default)")
             };
         }
 
@@ -690,6 +720,30 @@ namespace RetroTerm.Core.Configuration
                 // Stored the way the window's tick stores it: unticked is null.
                 choices.PlainTn3270Given = true;
                 choices.PlainTn3270Only = args.GetBool(PlainTn3270Argument, false) ? true : null;
+            }
+
+            if (args.Contains(LuNameArgument))
+            {
+                if (!isTn3270)
+                {
+                    return "'" + LuNameArgument + "' only applies with protocol=tn3270";
+                }
+
+                string? luProblem = CheckLuName(LuNameArgument, args.GetString(LuNameArgument), out string? luName);
+                if (luProblem != null)
+                {
+                    return luProblem;
+                }
+
+                choices.LuNameGiven = true;
+                choices.LuName = luName;
+            }
+
+            // RFC 2355 7.1.1: a request names a device with CONNECT or ASSOCIATE, not both.
+            if (args.Contains(LuNameArgument) && args.Contains(PrinterAssociateArgument)
+                && !string.IsNullOrWhiteSpace(args.GetString(LuNameArgument)) && !string.IsNullOrWhiteSpace(args.GetString(PrinterAssociateArgument)))
+            {
+                return "'" + LuNameArgument + "' and '" + PrinterAssociateArgument + "' cannot both be given: a TN3270E request names a device with CONNECT or ASSOCIATE, not both (RFC 2355 section 7.1.1)";
             }
 
             for (int i = 0; i < PrinterArgumentNames.Length; i++)
@@ -933,6 +987,7 @@ namespace RetroTerm.Core.Configuration
             if (isTn3270)
             {
                 sb.Append("TN3270E: ").Append(config.PlainTn3270Only == true ? "refused (plain TN3270 only)" : "used when the host offers it").Append('\n');
+                sb.Append("LU or device asked for: ").Append(config.Ibm3270LuName ?? "none (any free one)").Append('\n');
             }
 
             if (protocol == ConnectionFactory.ProtocolType.Telnet || isTn3270)
@@ -1128,6 +1183,16 @@ namespace RetroTerm.Core.Configuration
         public bool? PlainTn3270Only { get; set; }
 
         /// <summary>
+        /// Whether lu_name was given.
+        /// </summary>
+        public bool LuNameGiven { get; set; }
+
+        /// <summary>
+        /// The LU or device name to ask for, or null for any free one.
+        /// </summary>
+        public string? LuName { get; set; }
+
+        /// <summary>
         /// Puts what was given on a stored connection, leaving the rest as it is (CONNSAVE).
         /// </summary>
         /// <param name="config">
@@ -1151,6 +1216,7 @@ namespace RetroTerm.Core.Configuration
             if (PrinterBandColourGiven) config.PrinterTractorColour = PrinterTractorColour;
             if (PrinterAssociateGiven) config.PrinterAssociate = PrinterAssociate;
             if (PlainTn3270Given) config.PlainTn3270Only = PlainTn3270Only;
+            if (LuNameGiven) config.Ibm3270LuName = LuName;
         }
 
         /// <summary>
@@ -1178,6 +1244,7 @@ namespace RetroTerm.Core.Configuration
             parameters.PrinterTractorColour = PrinterTractorColour;
             parameters.PrinterAssociate = PrinterAssociate;
             parameters.PlainTn3270Only = PlainTn3270Only == true;
+            parameters.Ibm3270LuName = LuName;
         }
     }
 }

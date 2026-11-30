@@ -99,7 +99,6 @@ jobs, a service layer and recognising host screens are not.
 **Faults found that need fixing whatever is decided:** all eight fixed 28 November 2026. Left open from them: an upload cannot know whether the data set is already there (LISTDS on TK5 not measured, see Phase 3), so the window asks before every upload and HOSTSEND needs overwrite=yes unless APPEND; and a transfer the host has opened still cannot be stopped (see the DFT abort item).
 
 **Phase 2, protocol (small):**
-- [ ] Device/LU name setting for display and printer connections (`type@name`, RFC 1646 / Hercules)
 - [ ] Tests: unsupported options refused (DO NAWS, WILL ECHO, DO TIMING-MARK); broken TN3270E input (short header, unknown data type, subnegotiation split across reads)
 - [ ] Research: does RetroIO's telnet option code follow RFC 1143 (no endless option ping-pong)?
 

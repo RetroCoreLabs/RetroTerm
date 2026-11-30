@@ -186,6 +186,13 @@ public class HostConfiguration
     public bool? PlainTn3270Only { get; set; }
 
     /// <summary>
+    /// TN3270 connections only: the LU or device the display or printer asks for, sent as
+    /// type@name (RFC 1646; a Hercules device number or group name on TK5) and in TN3270E as
+    /// CONNECT (RFC 2355 section 7.1.2); null for any free one.
+    /// </summary>
+    public string? Ibm3270LuName { get; set; }
+
+    /// <summary>
     /// IBM 3287 printer connections, PDF only: a new sheet after this many lines as well as on a
     /// Form Feed; null for a new sheet only on a Form Feed. TK5 needs 56 (Ronny, 23 November 2026).
     /// </summary>
@@ -437,6 +444,7 @@ public class HostConfiguration
             PrinterTractorColour = PrinterTractorColour,
             PrinterAssociate = PrinterAssociate,
             PlainTn3270Only = PlainTn3270Only,
+            Ibm3270LuName = Ibm3270LuName,
             NewLineReceive = NewLineReceive,
             NewLineTransmit = NewLineTransmit,
             LocalEcho = LocalEcho,
@@ -503,6 +511,7 @@ public class HostConfiguration
             PrinterTractorColour = PrinterTractorColour,
             PrinterAssociate = string.IsNullOrWhiteSpace(PrinterAssociate) ? null : PrinterAssociate.Trim(),
             PlainTn3270Only = PlainTn3270Only == true,
+            Ibm3270LuName = string.IsNullOrWhiteSpace(Ibm3270LuName) ? null : Ibm3270LuName.Trim(),
             NewLineReceive = string.IsNullOrWhiteSpace(NewLineReceive) ? "AUTO" : NewLineReceive,
             NewLineTransmit = string.IsNullOrWhiteSpace(NewLineTransmit) ? "CR" : NewLineTransmit,
             LocalEcho = LocalEcho,
