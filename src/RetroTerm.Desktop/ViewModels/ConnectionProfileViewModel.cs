@@ -105,6 +105,13 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     private int? _transferBufferSize;
     private string? _mvsMfUser;
     private string? _ibm3270LuName;
+
+    // Telnet and TN3270: TLS from the first byte, and whether a certificate that fails the check
+    // is accepted. Unticked is null, as with the other ticks.
+    private bool? _snapshotUseTls;
+    private bool? _useTls;
+    private bool? _snapshotTlsAcceptInvalidCertificate;
+    private bool? _tlsAcceptInvalidCertificate;
     private bool _snapshotDeleteSendsDel;
     private string _snapshotNewLineReceive = ConnectionFactory.NewLineModes.Auto;
     private string _snapshotNewLineTransmit = ConnectionFactory.NewLineModes.Cr;
@@ -491,6 +498,26 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
+    /// Telnet and TN3270: true makes the connection TLS from its first byte (implicit TLS, as on
+    /// port 992); null for a plain connection.
+    /// </summary>
+    public bool? UseTls
+    {
+        get => _useTls;
+        set { if (_useTls != value) { _useTls = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsDirty)); } }
+    }
+
+    /// <summary>
+    /// Telnet and TN3270, with TLS: true goes on with a certificate that fails the check
+    /// (self-signed, expired, another name); null refuses it.
+    /// </summary>
+    public bool? TlsAcceptInvalidCertificate
+    {
+        get => _tlsAcceptInvalidCertificate;
+        set { if (_tlsAcceptInvalidCertificate != value) { _tlsAcceptInvalidCertificate = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsDirty)); } }
+    }
+
+    /// <summary>
     /// TN3270, display or printer: the LU or device to ask for (type@name, RFC 1646; TN3270E
     /// CONNECT); null for any free one.
     /// </summary>
@@ -725,6 +752,8 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
                 || _printerAssociate != _snapshotPrinterAssociate
                 || _plainTn3270Only != _snapshotPlainTn3270Only
                 || _ibm3270LuName != _snapshotIbm3270LuName
+                || _useTls != _snapshotUseTls
+                || _tlsAcceptInvalidCertificate != _snapshotTlsAcceptInvalidCertificate
                 || _mvsMfEnabled != _snapshotMvsMfEnabled
                 || _mvsMfUrl != _snapshotMvsMfUrl
                 || _mvsMfUser != _snapshotMvsMfUser
@@ -802,6 +831,8 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _printerAssociate = config.PrinterAssociate;
         _plainTn3270Only = config.PlainTn3270Only;
         _ibm3270LuName = config.Ibm3270LuName;
+        _useTls = config.UseTls;
+        _tlsAcceptInvalidCertificate = config.TlsAcceptInvalidCertificate;
         _mvsMfEnabled = config.MvsMfEnabled;
         _mvsMfUrl = config.MvsMfUrl;
         _mvsMfUser = config.MvsMfUser;
@@ -907,6 +938,8 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             PrinterAssociate = _printerAssociate,
             PlainTn3270Only = _plainTn3270Only,
             Ibm3270LuName = _ibm3270LuName,
+            UseTls = _useTls,
+            TlsAcceptInvalidCertificate = _tlsAcceptInvalidCertificate,
             MvsMfEnabled = _mvsMfEnabled,
             MvsMfUrl = _mvsMfUrl,
             MvsMfUser = _mvsMfUser,
@@ -974,6 +1007,8 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             PrinterAssociate = _printerAssociate,
             PlainTn3270Only = _plainTn3270Only == true,
             Ibm3270LuName = _ibm3270LuName,
+            UseTls = _useTls == true,
+            TlsAcceptInvalidCertificate = _useTls == true && _tlsAcceptInvalidCertificate == true,
             Ibm3270UnderlineEmptyInputFields = _underlineEmptyInputFields == true,
             Ibm3270KeepKeysTypedWhileLocked = _keepKeysTypedWhileLocked == true,
             Ibm3270TransferBufferSize = _transferBufferSize ?? RetroTerm.Core.Transfer.HostFileTransferSettings.DefaultBufferSize,
@@ -1042,6 +1077,8 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _snapshotPrinterAssociate = _printerAssociate;
         _snapshotPlainTn3270Only = _plainTn3270Only;
         _snapshotIbm3270LuName = _ibm3270LuName;
+        _snapshotUseTls = _useTls;
+        _snapshotTlsAcceptInvalidCertificate = _tlsAcceptInvalidCertificate;
         _snapshotMvsMfEnabled = _mvsMfEnabled;
         _snapshotMvsMfUrl = _mvsMfUrl;
         _snapshotMvsMfUser = _mvsMfUser;

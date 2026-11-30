@@ -20,13 +20,23 @@ namespace RetroTerm.Core.Protocols.Net;
 /// Telnet protocol implementation (RFC 854)
 /// Supports basic Telnet commands and option negotiation
 /// </summary>
-public class TelnetConnection : IConnection, IBreakConnection
+public class TelnetConnection : IConnection, IBreakConnection, ITlsConnection
 {
     // A plain socket rather than a TcpClient: TcpConnector picks it from every address the host
     // name resolves to (BUGS.md B12), and TcpClient cannot adopt a socket connected elsewhere.
     private Socket? _client;
-    private NetworkStream? _stream;
+    // The socket's stream, or the TLS stream on top of it (TlsTransport) when UseTls is on.
+    private Stream? _stream;
     private CancellationTokenSource? _receiveCts;
+
+    // One write at a time. The receive loop answers negotiation while the session sends typed
+    // data, and the two used to write to the stream at the same moment. A NetworkStream put up
+    // with that; an SslStream throws NotSupportedException on a second write while one is still
+    // running, and two TLS records written at once would be mixed on the wire.
+    private readonly SemaphoreSlim _writeLock = new SemaphoreSlim(1, 1);
+
+    // What the current TLS connection agreed; null when not connected or not TLS.
+    private TlsSessionInfo? _tls;
     private Task? _receiveTask;
 
     private readonly string _host;
@@ -78,8 +88,46 @@ public class TelnetConnection : IConnection, IBreakConnection
     /// </remarks>
     private volatile bool _nawsAgreed;
 
+    /// <summary>
+    /// Gets a value indicating whether the connection is TLS from its first byte.
+    /// </summary>
+    public bool UseTls { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether a certificate that fails the check is accepted.
+    /// </summary>
+    public bool AcceptInvalidCertificate { get; }
+
+    /// <summary>
+    /// Gets what the current TLS connection agreed, or null when not connected or not TLS.
+    /// </summary>
+    public TlsSessionInfo? Tls => _tls;
+
     public TelnetConnection(string host, int port = 23)
+        : this(host, port, useTls: false, acceptInvalidCertificate: false)
     {
+    }
+
+    /// <summary>
+    /// Creates a telnet connection that may run inside TLS from its first byte (implicit TLS, as
+    /// telnet on port 992 does; TlsTransport). Nothing happens until ConnectAsync.
+    /// </summary>
+    /// <param name="host">
+    /// Host name or address; with TLS, also the name the certificate is checked against.
+    /// </param>
+    /// <param name="port">
+    /// TCP port.
+    /// </param>
+    /// <param name="useTls">
+    /// True to run the whole telnet conversation inside TLS.
+    /// </param>
+    /// <param name="acceptInvalidCertificate">
+    /// With TLS: true to go on with a certificate that fails the check. Ignored without TLS.
+    /// </param>
+    public TelnetConnection(string host, int port, bool useTls, bool acceptInvalidCertificate)
+    {
+        UseTls = useTls;
+        AcceptInvalidCertificate = useTls && acceptInvalidCertificate;
         if (string.IsNullOrWhiteSpace(host))
             throw new ArgumentException("Host cannot be empty", nameof(host));
         if (port <= 0 || port > 65535)
@@ -102,8 +150,25 @@ public class TelnetConnection : IConnection, IBreakConnection
 
             // TcpConnector tries IPv6 and IPv4 together (RFC 8305), so "localhost" against a host
             // that listens on IPv4 only no longer waits ~2 s for the refused ::1 attempt (B12).
-            _client = await TcpConnector.ConnectAsync(_host, _port, cancellationToken);
-            _stream = new NetworkStream(_client, ownsSocket: true);
+            Socket socket = await TcpConnector.ConnectAsync(_host, _port, cancellationToken);
+            _tls = null;
+            if (UseTls)
+            {
+                // Implicit TLS: the handshake comes before any telnet byte, so the whole
+                // negotiation runs inside it. On a refused certificate the socket is closed.
+                (Stream tlsStream, TlsSessionInfo info) = await TlsTransport.AuthenticateAsync(
+                    socket, _host, _port, AcceptInvalidCertificate, cancellationToken);
+                _client = socket;
+                _stream = tlsStream;
+                _tls = info;
+                ApplicationLogger.Log(LogCategory.Network, info.Verified ? LogLevel.Info : LogLevel.Warn, "TelnetConnection",
+                    "TLS to " + Description + ": " + info.Describe());
+            }
+            else
+            {
+                _client = socket;
+                _stream = new NetworkStream(socket, ownsSocket: true);
+            }
             _nawsAgreed = false;
 
             // Start receive loop
@@ -142,8 +207,7 @@ public class TelnetConnection : IConnection, IBreakConnection
                     escaped);
             }
 
-            await _stream.WriteAsync(escaped, cancellationToken);
-            await _stream.FlushAsync(cancellationToken);
+            await WriteAsync(escaped, cancellationToken);
         }
         catch (Exception ex)
         {
@@ -171,8 +235,16 @@ public class TelnetConnection : IConnection, IBreakConnection
 
         ReadOnlySpan<byte> command = stackalloc byte[] { IAC, BRK };
         ApplicationLogger.Log(LogCategory.Network, LogLevel.Trace, "TelnetConnection", "write IAC BRK");
-        stream.Write(command);
-        stream.Flush();
+        _writeLock.Wait();
+        try
+        {
+            stream.Write(command);
+            stream.Flush();
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
     }
 
     public async Task DisconnectAsync()
@@ -203,6 +275,7 @@ public class TelnetConnection : IConnection, IBreakConnection
 
         _stream = null;
         _client = null;
+        _tls = null;
 
         SetStatus(ConnectionStatus.Disconnected);
     }
@@ -351,11 +424,7 @@ public class TelnetConnection : IConnection, IBreakConnection
                     // client agree and then send its size. Until 28 November 2026 the size
                     // subnegotiation was written before the WILL that agreed to it.
                     response = new byte[] { IAC, WILL, option };
-                    if (_stream != null)
-                    {
-                        await _stream.WriteAsync(response, cancellationToken);
-                        await _stream.FlushAsync(cancellationToken);
-                    }
+                    await WriteAsync(response, cancellationToken);
 
                     // Send subnegotiation if needed
                     if (option == TERMINAL_TYPE)
@@ -391,11 +460,7 @@ public class TelnetConnection : IConnection, IBreakConnection
                 return;
         }
 
-        if (_stream != null)
-        {
-            await _stream.WriteAsync(response, cancellationToken);
-            await _stream.FlushAsync(cancellationToken);
-        }
+        await WriteAsync(response, cancellationToken);
     }
 
     private async Task SendTerminalType(CancellationToken cancellationToken)
@@ -411,11 +476,7 @@ public class TelnetConnection : IConnection, IBreakConnection
         buffer[4 + termBytes.Length] = IAC;
         buffer[5 + termBytes.Length] = SE;
 
-        if (_stream != null)
-        {
-            await _stream.WriteAsync(buffer, cancellationToken);
-            await _stream.FlushAsync(cancellationToken);
-        }
+        await WriteAsync(buffer, cancellationToken);
     }
 
     private async Task SendWindowSize(CancellationToken cancellationToken)
@@ -432,11 +493,7 @@ public class TelnetConnection : IConnection, IBreakConnection
         buffer[7] = IAC;
         buffer[8] = SE;
 
-        if (_stream != null)
-        {
-            await _stream.WriteAsync(buffer, cancellationToken);
-            await _stream.FlushAsync(cancellationToken);
-        }
+        await WriteAsync(buffer, cancellationToken);
     }
 
     /// <summary>
@@ -476,6 +533,28 @@ public class TelnetConnection : IConnection, IBreakConnection
     /// </returns>
     public Task ResizeTerminalAsync(int columns, int rows, CancellationToken cancellationToken = default)
         => UpdateWindowSizeAsync(columns, rows);
+
+    // Writes one block and flushes it, one writer at a time (_writeLock). Nothing is written when
+    // the connection has gone.
+    private async Task WriteAsync(byte[] bytes, CancellationToken cancellationToken)
+    {
+        await _writeLock.WaitAsync(cancellationToken);
+        try
+        {
+            Stream? stream = _stream;
+            if (stream == null)
+            {
+                return;
+            }
+
+            await stream.WriteAsync(bytes, cancellationToken);
+            await stream.FlushAsync(cancellationToken);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
 
     private static int FindSubnegotiationEnd(byte[] buffer, int start, int length)
     {

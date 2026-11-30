@@ -193,6 +193,19 @@ public class HostConfiguration
     public string? Ibm3270LuName { get; set; }
 
     /// <summary>
+    /// Telnet and TN3270 connections: true makes the connection TLS from its first byte
+    /// (implicit TLS, as on port 992); null or false for a plain connection.
+    /// </summary>
+    public bool? UseTls { get; set; }
+
+    /// <summary>
+    /// With <see cref="UseTls"/>: true goes on with a certificate that fails the check
+    /// (self-signed, expired, another name); null or false refuses it with the reason and the
+    /// fingerprint.
+    /// </summary>
+    public bool? TlsAcceptInvalidCertificate { get; set; }
+
+    /// <summary>
     /// TN3270 display connections only: true when this host also has mvsMF (the z/OSMF-style REST
     /// service for MVS 3.8J, docs\spec\IBM3270\MVSMF.md) for files and jobs; null when it has not.
     /// Stored as true or null, the way the window's other ticks are.
@@ -480,6 +493,8 @@ public class HostConfiguration
             PrinterAssociate = PrinterAssociate,
             PlainTn3270Only = PlainTn3270Only,
             Ibm3270LuName = Ibm3270LuName,
+            UseTls = UseTls,
+            TlsAcceptInvalidCertificate = TlsAcceptInvalidCertificate,
             MvsMfEnabled = MvsMfEnabled,
             MvsMfUrl = MvsMfUrl,
             MvsMfUser = MvsMfUser,
@@ -552,6 +567,8 @@ public class HostConfiguration
             PrinterAssociate = string.IsNullOrWhiteSpace(PrinterAssociate) ? null : PrinterAssociate.Trim(),
             PlainTn3270Only = PlainTn3270Only == true,
             Ibm3270LuName = string.IsNullOrWhiteSpace(Ibm3270LuName) ? null : Ibm3270LuName.Trim(),
+            UseTls = UseTls == true,
+            TlsAcceptInvalidCertificate = UseTls == true && TlsAcceptInvalidCertificate == true,
             MvsMfEnabled = MvsMfEnabled == true,
             MvsMfUrl = string.IsNullOrWhiteSpace(MvsMfUrl) ? null : MvsMfUrl.Trim(),
             MvsMfUser = string.IsNullOrWhiteSpace(MvsMfUser) ? null : MvsMfUser.Trim(),

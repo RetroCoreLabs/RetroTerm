@@ -138,6 +138,18 @@ the internet with **TN3270**: telnet, the old text protocol, with a few agreed r
 RetroTerm agrees on TN3270E by itself when the mainframe offers it, and falls back to plain TN3270
 when it does not. TK5 does not offer TN3270E, so with TK5 you are always on plain TN3270.
 
+**TLS.** Some sites only accept TN3270 inside TLS, the same encryption a web browser uses, usually
+on port 992. Tick **Use TLS** on the Protocol tab of Manage Connections (or give `tls=true` to
+`CONNECT`, `CONNSAVE` or `terminal_open`). The connection is then encrypted from its very first
+byte, so TN3270, TN3270E and the 3287 printer all run inside it, and the status bar shows
+`host | TLS | terminal`. RetroTerm checks the host's certificate the way a browser does: signed by an
+authority this computer trusts, and issued to the host name you typed. If it is not, the connection
+is refused and the message says why (for example "it is self-signed") and gives the certificate's
+SHA-256 fingerprint. A home-made server often has a self-signed certificate. If you know the host is
+the right one (best: compare the fingerprint with what its owner tells you), tick **Accept an invalid
+certificate** (`tls_accept_invalid=true`). The status bar then shows `TLS (not trusted)`, and
+`STATUS` prints the fingerprint and why the check failed. TK5 has no TLS of its own.
+
 ## 8. Models and screen sizes
 
 The IBM 3278 came in four models with different screen sizes:

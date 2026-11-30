@@ -92,7 +92,8 @@ public partial class TerminalPopoutWindow : Window
         {
             if (!string.IsNullOrEmpty(_tab.Host) && !string.IsNullOrEmpty(_tab.EmulatorType))
             {
-                _connectionInfo.Text = $"{_tab.Host} | {_tab.EmulatorType}";
+                // "host | TLS | terminal" on a TLS connection, as in the main window.
+                _connectionInfo.Text = RetroTerm.Core.Protocols.TlsTransport.ConnectionInfoText(_tab.Host, _tab.EmulatorType, _tab.Session.Connection);
                 _connectionInfo.IsVisible = true;
             }
             else

@@ -351,6 +351,29 @@ public sealed class StatusCommand : ISessionCommand
         var sb = new StringBuilder(256);
         sb.Append("connected: ").Append(session.IsConnected ? "yes" : "no").Append('\n');
         sb.Append("connection: ").Append(session.Connection?.Description ?? "none").Append('\n');
+
+        // TLS: what was agreed, with the certificate's fingerprint, and why it failed the check
+        // when it was accepted anyway (tls_accept_invalid). Only a connection that can do TLS
+        // has the line.
+        if (session.Connection is RetroTerm.Core.Protocols.ITlsConnection tls)
+        {
+            sb.Append("tls: ");
+            if (!tls.UseTls)
+            {
+                sb.Append("no");
+            }
+            else if (tls.Tls == null)
+            {
+                sb.Append("asked for, not established");
+            }
+            else
+            {
+                sb.Append(tls.Tls.Describe());
+            }
+
+            sb.Append('\n');
+        }
+
         sb.Append("emulator: ").Append(session.Emulator.GetType().Name).Append('\n');
         sb.Append("size: ").Append(buffer.Width).Append('x').Append(buffer.Height).Append('\n');
         sb.Append("bytes received: ").Append(session.BytesReceived).Append('\n');

@@ -3755,7 +3755,8 @@ public partial class MainWindow : Window
             var emType = _activeTab?.EmulatorType;
             if (!string.IsNullOrEmpty(host) && !string.IsNullOrEmpty(emType))
             {
-                _connectionInfo.Text = $"{host} | {emType}";
+                // "host | TLS | terminal" on a TLS connection (TlsTransport.ConnectionInfoText).
+                _connectionInfo.Text = RetroTerm.Core.Protocols.TlsTransport.ConnectionInfoText(host, emType, _activeTab?.Session.Connection);
                 _connectionInfo.IsVisible = true;
             }
             else

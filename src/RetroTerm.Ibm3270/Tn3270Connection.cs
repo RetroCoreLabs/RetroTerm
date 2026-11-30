@@ -6,6 +6,7 @@
 //
 
 using System;
+using System.IO;
 using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
@@ -20,7 +21,7 @@ namespace RetroTerm.Ibm3270
     /// each <see cref="SendAsync"/> sends ONE record; the telnet framing is done by
     /// <see cref="Tn3270Protocol"/>. Pair it with <see cref="Ibm3270Emulator"/>, which expects exactly that.
     /// </summary>
-    public sealed class Tn3270Connection : IConnection, IBreakConnection, ITn3270EConnection, IPrintJobEndConnection, IHostRecordResponseConnection
+    public sealed class Tn3270Connection : IConnection, IBreakConnection, ITn3270EConnection, IPrintJobEndConnection, IHostRecordResponseConnection, ITlsConnection
     {
         private readonly string _host;
         private readonly int _port;
@@ -47,8 +48,12 @@ namespace RetroTerm.Ibm3270
         // A plain socket rather than a TcpClient: TcpConnector picks it from every address the host
         // name resolves to (BUGS.md B12), and TcpClient cannot adopt a socket connected elsewhere.
         private Socket? _client;
-        private NetworkStream? _stream;
+        // The socket's stream, or the TLS stream on top of it (TlsTransport) when UseTls is on.
+        private Stream? _stream;
         private CancellationTokenSource? _receiveCts;
+
+        // What the current TLS connection agreed; null when not connected or not TLS.
+        private TlsSessionInfo? _tls;
 
         // 1 once Dispose has run (Interlocked, Dispose can be called from two threads at once).
         private int _disposed;
@@ -118,7 +123,42 @@ namespace RetroTerm.Ibm3270
         /// <see cref="Tn3270Protocol.PlainTn3270Only"/>).
         /// </param>
         public Tn3270Connection(string host, int port, string terminalType, string? associateLu, bool plainTn3270Only)
+            : this(host, port, terminalType, associateLu, plainTn3270Only, useTls: false, acceptInvalidCertificate: false)
         {
+        }
+
+        /// <summary>
+        /// Creates a connection, saying whether TN3270E may be used and whether the connection is
+        /// TLS from its first byte (implicit TLS, as on port 992; TlsTransport); nothing happens
+        /// until <see cref="ConnectAsync"/>.
+        /// </summary>
+        /// <param name="host">
+        /// Host name or address; with TLS, also the name the certificate is checked against.
+        /// </param>
+        /// <param name="port">
+        /// TCP port.
+        /// </param>
+        /// <param name="terminalType">
+        /// The TERMINAL-TYPE name, with an optional "@name" LU or device suffix.
+        /// </param>
+        /// <param name="associateLu">
+        /// The display's LU name for a printer's TN3270E ASSOCIATE, or null.
+        /// </param>
+        /// <param name="plainTn3270Only">
+        /// True to refuse TN3270E and speak plain TN3270 only.
+        /// </param>
+        /// <param name="useTls">
+        /// True to run the whole telnet conversation inside TLS.
+        /// </param>
+        /// <param name="acceptInvalidCertificate">
+        /// With TLS: true to go on with a certificate that fails the check (self-signed, expired,
+        /// another name). Ignored without TLS.
+        /// </param>
+        public Tn3270Connection(string host, int port, string terminalType, string? associateLu, bool plainTn3270Only,
+            bool useTls, bool acceptInvalidCertificate)
+        {
+            UseTls = useTls;
+            AcceptInvalidCertificate = useTls && acceptInvalidCertificate;
             PlainTn3270Only = plainTn3270Only;
             if (string.IsNullOrWhiteSpace(host))
             {
@@ -152,6 +192,21 @@ namespace RetroTerm.Ibm3270
         /// TN3270 only. Every new telnet conversation (each connect) is built with it.
         /// </summary>
         public bool PlainTn3270Only { get; }
+
+        /// <summary>
+        /// Gets a value indicating whether the connection is TLS from its first byte.
+        /// </summary>
+        public bool UseTls { get; }
+
+        /// <summary>
+        /// Gets a value indicating whether a certificate that fails the check is accepted.
+        /// </summary>
+        public bool AcceptInvalidCertificate { get; }
+
+        /// <summary>
+        /// Gets what the current TLS connection agreed, or null when not connected or not TLS.
+        /// </summary>
+        public TlsSessionInfo? Tls => _tls;
 
         /// <summary>
         /// Raised when the connection status changes.
@@ -248,6 +303,7 @@ namespace RetroTerm.Ibm3270
                 _receiveCts?.Dispose();
                 _stream = null;
                 _client = null;
+                _tls = null;
                 _raiseAfterFeed.Clear();
                 lock (_gate)
                 {
@@ -256,8 +312,26 @@ namespace RetroTerm.Ibm3270
 
                 // TcpConnector tries IPv6 and IPv4 together (RFC 8305), so "localhost" against
                 // Hercules, which listens on IPv4 only, no longer waits ~2 s for ::1 (B12).
-                _client = await TcpConnector.ConnectAsync(_host, _port, cancellationToken).ConfigureAwait(false);
-                _stream = new NetworkStream(_client, ownsSocket: true);
+                Socket socket = await TcpConnector.ConnectAsync(_host, _port, cancellationToken).ConfigureAwait(false);
+                if (UseTls)
+                {
+                    // Implicit TLS: the handshake comes before any telnet byte, so the whole
+                    // negotiation (TN3270E or plain, display or printer) runs inside it. The TLS
+                    // stream owns the socket, and on a refused certificate the socket is closed.
+                    (Stream tlsStream, TlsSessionInfo info) = await TlsTransport.AuthenticateAsync(
+                        socket, _host, _port, AcceptInvalidCertificate, cancellationToken).ConfigureAwait(false);
+                    _client = socket;
+                    _stream = tlsStream;
+                    _tls = info;
+                    ApplicationLogger.Log(LogCategory.Network, info.Verified ? LogLevel.Info : LogLevel.Warn, "Tn3270Connection",
+                        "TLS to " + Description + ": " + info.Describe());
+                }
+                else
+                {
+                    _client = socket;
+                    _stream = new NetworkStream(socket, ownsSocket: true);
+                }
+
                 _receiveCts = new CancellationTokenSource();
                 _receiveTask = ReceiveLoopAsync(_receiveCts.Token);
                 SetStatus(ConnectionStatus.Connected);
@@ -426,6 +500,7 @@ namespace RetroTerm.Ibm3270
             _client?.Close();
             _stream = null;
             _client = null;
+            _tls = null;
             SetStatus(ConnectionStatus.Disconnected);
         }
 
@@ -543,7 +618,7 @@ namespace RetroTerm.Ibm3270
         private void WriteToSocket(ReadOnlyMemory<byte> bytes)
         {
             // Called with _gate held, from the receive loop (negotiation replies) or SendAsync.
-            NetworkStream? stream = _stream;
+            Stream? stream = _stream;
             if (stream == null)
             {
                 throw new InvalidOperationException("Not connected.");

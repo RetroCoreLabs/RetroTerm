@@ -276,6 +276,20 @@ public static class ConnectionFactory
         public string? Ibm3270LuName { get; set; }
 
         /// <summary>
+        /// Telnet and TN3270: true to make the connection TLS from its first byte (implicit TLS,
+        /// as on port 992; TlsTransport). The certificate is checked unless
+        /// <see cref="TlsAcceptInvalidCertificate"/> is set.
+        /// </summary>
+        public bool UseTls { get; set; }
+
+        /// <summary>
+        /// With <see cref="UseTls"/>: true to go on with a certificate that fails the check
+        /// (self-signed, expired, another name). The fingerprint and the reason are logged and
+        /// shown by STATUS.
+        /// </summary>
+        public bool TlsAcceptInvalidCertificate { get; set; }
+
+        /// <summary>
         /// TN3270 display only: true when the host also has mvsMF (docs\spec\IBM3270\MVSMF.md).
         /// Carried from the stored connection, CONNECT or terminal_open; nothing reads it yet
         /// (docs\PLAN.md, Phase 3: no mvsMF client is built).
@@ -799,9 +813,9 @@ public static class ConnectionFactory
         // This keeps the factory in the base protocol layer
         return parameters.Protocol switch
         {
-            ProtocolType.Telnet => CreateTelnetConnection(parameters.Host, parameters.Port, parameters.EmulatorType),
+            ProtocolType.Telnet => CreateTelnetConnection(parameters.Host, parameters.Port, parameters.EmulatorType, parameters.UseTls, parameters.TlsAcceptInvalidCertificate),
             ProtocolType.SSH => CreateSSHConnection(parameters.Host, parameters.Port, parameters.Username, parameters.Password, parameters.EmulatorType),
-            ProtocolType.TN3270 => CreateTn3270Connection(parameters.Host, parameters.Port, EmulatorTypeFor(ProtocolType.TN3270, parameters.EmulatorType), parameters.Ibm3270ScreenSize, parameters.PrinterAssociate, parameters.PlainTn3270Only, parameters.Ibm3270LuName),
+            ProtocolType.TN3270 => CreateTn3270Connection(parameters.Host, parameters.Port, EmulatorTypeFor(ProtocolType.TN3270, parameters.EmulatorType), parameters.Ibm3270ScreenSize, parameters.PrinterAssociate, parameters.PlainTn3270Only, parameters.Ibm3270LuName, parameters.UseTls, parameters.TlsAcceptInvalidCertificate),
             ProtocolType.Serial => CreateSerialConnection(parameters),
             ProtocolType.Gateway => throw new InvalidOperationException("Gateway connections are created directly via GatewayConnection, not through the factory."),
             ProtocolType.OpcomSimulator => CreateOpcomSimulatorConnection(),
@@ -1132,7 +1146,8 @@ public static class ConnectionFactory
     /// the RetroIO 3270 packages) and this layer must not depend on them. Pair it with the emulator
     /// of the same model, which expects one whole 3270 record per DataReceived.
     /// </summary>
-    private static IConnection CreateTn3270Connection(string host, int port, string emulatorType, string? screenSize, string? printerAssociate, bool plainTn3270Only, string? luName)
+    private static IConnection CreateTn3270Connection(string host, int port, string emulatorType, string? screenSize, string? printerAssociate, bool plainTn3270Only, string? luName,
+        bool useTls, bool tlsAcceptInvalid)
     {
         var type = Type.GetType("RetroTerm.Ibm3270.Tn3270Connection, RetroTerm.Ibm3270");
         var emulator = Type.GetType("RetroTerm.Ibm3270.Ibm3270Emulator, RetroTerm.Ibm3270");
@@ -1148,7 +1163,7 @@ public static class ConnectionFactory
         string at = string.IsNullOrWhiteSpace(luName) ? string.Empty : "@" + luName.Trim();
         if (string.Equals(emulatorType, Ibm3287, StringComparison.Ordinal))
         {
-            return Activator.CreateInstance(type, host, port, Ibm3287 + at, printerAssociate, plainTn3270Only) as IConnection
+            return Activator.CreateInstance(type, host, port, Ibm3287 + at, printerAssociate, plainTn3270Only, useTls, tlsAcceptInvalid) as IConnection
                 ?? throw new InvalidOperationException("Failed to create Tn3270Connection instance");
         }
 
@@ -1174,7 +1189,7 @@ public static class ConnectionFactory
             terminalType = (string)emulator.GetMethod("TerminalTypeFor", new[] { typeof(string) })!.Invoke(null, new object[] { emulatorType })!;
         }
 
-        return Activator.CreateInstance(type, host, port, terminalType + at, null, plainTn3270Only) as IConnection
+        return Activator.CreateInstance(type, host, port, terminalType + at, null, plainTn3270Only, useTls, tlsAcceptInvalid) as IConnection
             ?? throw new InvalidOperationException("Failed to create Tn3270Connection instance");
     }
 
@@ -1256,7 +1271,7 @@ public static class ConnectionFactory
         return (string?)check.Invoke(null, new object[] { display, columns, rows });
     }
 
-    private static IConnection CreateTelnetConnection(string host, int port, string emulatorType = "VT100")
+    private static IConnection CreateTelnetConnection(string host, int port, string emulatorType, bool useTls, bool tlsAcceptInvalid)
     {
         // Use reflection to create TelnetConnection without compile-time dependency
         var telnetType = Type.GetType("RetroTerm.Core.Protocols.Net.TelnetConnection, RetroTerm.Core.Protocols.Net");
@@ -1265,7 +1280,7 @@ public static class ConnectionFactory
             throw new InvalidOperationException("TelnetConnection type not found. Ensure RetroTerm.Core.Protocols.Net is loaded.");
         }
 
-        var connection = Activator.CreateInstance(telnetType, host, port) as IConnection;
+        var connection = Activator.CreateInstance(telnetType, host, port, useTls, tlsAcceptInvalid) as IConnection;
         if (connection == null)
         {
             throw new InvalidOperationException("Failed to create TelnetConnection instance");

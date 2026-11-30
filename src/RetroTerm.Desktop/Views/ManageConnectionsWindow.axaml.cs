@@ -1807,6 +1807,15 @@ public partial class ManageConnectionsWindow : Window
             }
             else
             {
+                // TLS sits below telnet, so a Telnet connection and every TN3270 connection
+                // (display or printer) get the ticks; the line printer is a raw socket that
+                // Hercules serves without TLS.
+                if (string.Equals(protocol, "Telnet", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(protocol, "TN3270", StringComparison.OrdinalIgnoreCase))
+                {
+                    AddTlsBoxes();
+                }
+
                 AddCardReaderBoxes();
             }
 
@@ -1828,6 +1837,57 @@ public partial class ManageConnectionsWindow : Window
     /// (TN3270 displays only).
     /// </summary>
     public const string KeepLockedKeysText = "Keep keys typed while the keyboard is locked   (typed in order when the host unlocks it; Reset throws them away. Off: thrown away, as on a real 3278)";
+
+    /// <summary>
+    /// The text of the tick that makes a Telnet or TN3270 connection TLS from its first byte.
+    /// </summary>
+    public const string UseTlsText = "Use TLS   (the connection is encrypted from its first byte, as on port 992; the host's certificate is checked)";
+
+    /// <summary>
+    /// The text of the tick that accepts a certificate that fails the check.
+    /// </summary>
+    public const string TlsAcceptInvalidText = "Accept an invalid certificate   (self-signed, expired or issued to another name; STATUS shows its fingerprint and why it failed)";
+
+    // The TLS ticks (CONNSAVE tls and tls_accept_invalid; Ronny, 30 November 2026). The second
+    // only means something with the first, so it is greyed out until TLS is ticked, and unticking
+    // TLS leaves it as it was, ready for the next time.
+    private void AddTlsBoxes()
+    {
+        if (_protocolPanel == null) return;
+        var useTls = new CheckBox
+        {
+            Name = "UseTlsCheck",
+            Content = UseTlsText,
+            Foreground = TextPrimary,
+            FontSize = 13,
+            IsChecked = _viewModel.CurrentProfile.UseTls == true,
+        };
+        var acceptInvalid = new CheckBox
+        {
+            Name = "TlsAcceptInvalidCheck",
+            Content = TlsAcceptInvalidText,
+            Foreground = TextPrimary,
+            FontSize = 13,
+            Margin = new Avalonia.Thickness(24, 0, 0, 0),
+            IsChecked = _viewModel.CurrentProfile.TlsAcceptInvalidCertificate == true,
+            IsEnabled = _viewModel.CurrentProfile.UseTls == true,
+        };
+        useTls.IsCheckedChanged += (_, _) =>
+        {
+            acceptInvalid.IsEnabled = useTls.IsChecked == true;
+            if (_suppressSelectionChange) return;
+
+            // Stored the way the other ticks are: unticked is null.
+            _viewModel.CurrentProfile.UseTls = useTls.IsChecked == true ? true : null;
+        };
+        acceptInvalid.IsCheckedChanged += (_, _) =>
+        {
+            if (_suppressSelectionChange) return;
+            _viewModel.CurrentProfile.TlsAcceptInvalidCertificate = acceptInvalid.IsChecked == true ? true : null;
+        };
+        _protocolPanel.Children.Add(useTls);
+        _protocolPanel.Children.Add(acceptInvalid);
+    }
 
     /// <summary>
     /// The text of the tick that makes a TN3270 connection refuse TN3270E.

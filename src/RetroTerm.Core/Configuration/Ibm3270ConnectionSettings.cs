@@ -383,6 +383,18 @@ namespace RetroTerm.Core.Configuration
         public const string LuNameArgument = "lu_name";
 
         /// <summary>
+        /// The name of the argument that makes a Telnet or TN3270 connection TLS from its first
+        /// byte (implicit TLS, as on port 992; TlsTransport).
+        /// </summary>
+        public const string TlsArgument = "tls";
+
+        /// <summary>
+        /// The name of the argument that makes a TLS connection go on with a certificate that
+        /// fails the check (self-signed, expired, another name).
+        /// </summary>
+        public const string TlsAcceptInvalidArgument = "tls_accept_invalid";
+
+        /// <summary>
         /// The name of the argument that says a TN3270 display's host also has mvsMF (the
         /// z/OSMF-style REST service for MVS 3.8J, docs\spec\IBM3270\MVSMF.md).
         /// </summary>
@@ -542,6 +554,16 @@ namespace RetroTerm.Core.Configuration
                 new CommandParameter(LuNameArgument, CommandParameterType.String, required: false, defaultValue: null,
                     "TN3270 only, display or printer: the LU or device to ask for, sent as type@name (RFC 1646) and in TN3270E as CONNECT "
                     + "(RFC 2355); on Hercules/TK5 a device number such as 00C2 or a group name. 1 to 8 letters or digits; empty takes any free one (the default)"),
+
+                // TLS (Ronny, 30 November 2026): implicit TLS, the connection is TLS from its first
+                // byte as on port 992, below telnet, so TN3270E and the 3287 printer get it too.
+                // The connection is new on every CONNECT, so these work on an open tab as well.
+                new CommandParameter(TlsArgument, CommandParameterType.Bool, required: false, defaultValue: null,
+                    "Telnet or TN3270 (display or printer): true makes the connection TLS from its first byte (implicit TLS, as on port 992); "
+                    + "the host's certificate is checked against this computer's trusted authorities and the host name. False for a plain connection (the default)"),
+                new CommandParameter(TlsAcceptInvalidArgument, CommandParameterType.Bool, required: false, defaultValue: null,
+                    "With tls=true: true goes on with a certificate that fails the check (self-signed, expired, issued to another name); "
+                    + "STATUS then shows its SHA-256 fingerprint and why it failed. False refuses such a certificate with the reason and the fingerprint (the default)"),
 
                 // mvsMF beside the terminal (the Protocol tab's tick, address and user ID, added
                 // 30 November 2026). Declared here so CONNECT, CONNSAVE and terminal_open all take
@@ -928,6 +950,38 @@ namespace RetroTerm.Core.Configuration
 
                 choices.LuNameGiven = true;
                 choices.LuName = luName;
+            }
+
+            // TLS: below telnet, so a Telnet connection and every TN3270 connection (display,
+            // TN3270E, printer) take it; nothing else runs telnet over TCP.
+            bool takesTls = protocol == ConnectionFactory.ProtocolType.Telnet || isTn3270;
+            if (args.Contains(TlsArgument))
+            {
+                if (!takesTls)
+                {
+                    return "'" + TlsArgument + "' only applies with protocol=telnet or tn3270";
+                }
+
+                // Stored the way the window's tick stores it: unticked is null.
+                choices.TlsGiven = true;
+                choices.UseTls = args.GetBool(TlsArgument, false) ? true : null;
+            }
+
+            if (args.Contains(TlsAcceptInvalidArgument))
+            {
+                if (!takesTls)
+                {
+                    return "'" + TlsAcceptInvalidArgument + "' only applies with protocol=telnet or tn3270";
+                }
+
+                bool accept = args.GetBool(TlsAcceptInvalidArgument, false);
+                if (accept && choices.TlsGiven && choices.UseTls != true)
+                {
+                    return "'" + TlsAcceptInvalidArgument + "' needs tls=true: there is no certificate on a plain connection";
+                }
+
+                choices.TlsAcceptInvalidGiven = true;
+                choices.TlsAcceptInvalidCertificate = accept ? true : null;
             }
 
             // mvsMF: a display setting (HostConfiguration.MvsMfEnabled); the printer has no files
@@ -1353,6 +1407,22 @@ namespace RetroTerm.Core.Configuration
 
             if (protocol == ConnectionFactory.ProtocolType.Telnet || isTn3270)
             {
+                sb.Append("TLS: ");
+                if (config.UseTls != true)
+                {
+                    sb.Append("no (a plain connection)");
+                }
+                else if (config.TlsAcceptInvalidCertificate == true)
+                {
+                    sb.Append("yes, and a certificate that fails the check is accepted (self-signed, expired or another name)");
+                }
+                else
+                {
+                    sb.Append("yes, the certificate is checked");
+                }
+
+                sb.Append('\n');
+
                 sb.Append("card reader: ");
                 var (host, port) = ConnectionFactory.CardReaderAddress(config.ToConnectionParameters());
                 if (port is int p)
@@ -1574,6 +1644,26 @@ namespace RetroTerm.Core.Configuration
         public string? LuName { get; set; }
 
         /// <summary>
+        /// Whether tls was given.
+        /// </summary>
+        public bool TlsGiven { get; set; }
+
+        /// <summary>
+        /// True for TLS from the first byte, null for a plain connection.
+        /// </summary>
+        public bool? UseTls { get; set; }
+
+        /// <summary>
+        /// Whether tls_accept_invalid was given.
+        /// </summary>
+        public bool TlsAcceptInvalidGiven { get; set; }
+
+        /// <summary>
+        /// True to accept a certificate that fails the check, null to refuse it.
+        /// </summary>
+        public bool? TlsAcceptInvalidCertificate { get; set; }
+
+        /// <summary>
         /// Whether mvsmf was given.
         /// </summary>
         public bool MvsMfGiven { get; set; }
@@ -1667,6 +1757,8 @@ namespace RetroTerm.Core.Configuration
             if (PrinterAssociateGiven) config.PrinterAssociate = PrinterAssociate;
             if (PlainTn3270Given) config.PlainTn3270Only = PlainTn3270Only;
             if (LuNameGiven) config.Ibm3270LuName = LuName;
+            if (TlsGiven) config.UseTls = UseTls;
+            if (TlsAcceptInvalidGiven) config.TlsAcceptInvalidCertificate = TlsAcceptInvalidCertificate;
             if (MvsMfGiven) config.MvsMfEnabled = MvsMfEnabled;
             if (MvsMfUrlGiven) config.MvsMfUrl = MvsMfUrl;
             if (MvsMfUserGiven) config.MvsMfUser = MvsMfUser;
@@ -1710,6 +1802,8 @@ namespace RetroTerm.Core.Configuration
             parameters.PrinterAssociate = PrinterAssociate;
             parameters.PlainTn3270Only = PlainTn3270Only == true;
             parameters.Ibm3270LuName = LuName;
+            parameters.UseTls = UseTls == true;
+            parameters.TlsAcceptInvalidCertificate = UseTls == true && TlsAcceptInvalidCertificate == true;
             parameters.MvsMfEnabled = MvsMfEnabled == true;
             parameters.MvsMfUrl = MvsMfUrl;
             parameters.MvsMfUser = MvsMfUser;
