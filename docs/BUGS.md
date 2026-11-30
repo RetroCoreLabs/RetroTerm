@@ -440,6 +440,14 @@ holds for them was not checked.
 - **Why the printer is still open:** the printer's output is text, and no Unicode character has
   either shape (║ ═ U+2016 are centred lines; U+258F, U+2595, U+2594, U+2581 are one edge each).
   What a 3287 prints for them is not in the manuals held. Not seen from TK5 (EBCDIC.md, "TK5").
+- **Checked again 30 November 2026.** The manual that draws the shapes covers the printer as well:
+  GA27-2837-9 fig. 10-41 is titled "APL/Text Feature, 2-Byte I/O Interface Code (3274, 3179, 3278,
+  3279, and 3287 Model 1 or 2)" (list of figures, p. 10-42). So a 3287 prints the same lines on the
+  cell edges as the screen shows. The defect is therefore not a missing source but the output form:
+  `Printer3287` makes lines of TEXT (`Printable`, the SCS Graphic Escape case), and text has no
+  character for a line on a cell edge. Choosing what the text holds instead (the screen's copy
+  text ║ and ═, or a blank as now, or an output that draws, such as the planned PDF export) is
+  Ronny's call; nothing is changed until then.
 
 ## B23 - Binary IND$FILE: s3270 types one blank more than RetroTerm, so the file-transfer-binary oracle case is red
 
