@@ -1824,6 +1824,12 @@ public partial class ManageConnectionsWindow : Window
     public const string UnderlineEmptyFieldsText = "Underline empty input fields   (an input field the host marks underlined shows the line across its whole length, empty positions too)";
 
     /// <summary>
+    /// The text of the tick that keeps the keys typed while the keyboard waits on the host
+    /// (TN3270 displays only).
+    /// </summary>
+    public const string KeepLockedKeysText = "Keep keys typed while the keyboard is locked   (typed in order when the host unlocks it; Reset throws them away. Off: thrown away, as on a real 3278)";
+
+    /// <summary>
     /// The text of the tick that makes a TN3270 connection refuse TN3270E.
     /// </summary>
     public const string PlainTn3270Text = "Plain TN3270 only, never TN3270E   (for a host whose TN3270E is broken: its offer is refused with WONT TN3270E)";
@@ -1871,6 +1877,25 @@ public partial class ManageConnectionsWindow : Window
                 _viewModel.CurrentProfile.Ibm3270UnderlineEmptyInputFields = underline.IsChecked == true ? true : null;
             };
             _protocolPanel.Children.Add(underline);
+
+            // Keep keys typed while the keyboard is locked (CONNSAVE keep_locked_keys; Ronny,
+            // 30 November 2026): a display setting only, off by default, as a real 3278 has none.
+            var keepKeys = new CheckBox
+            {
+                Name = "KeepLockedKeysCheck",
+                Content = KeepLockedKeysText,
+                Foreground = TextPrimary,
+                FontSize = 13,
+                IsChecked = _viewModel.CurrentProfile.Ibm3270KeepKeysTypedWhileLocked == true,
+            };
+            keepKeys.IsCheckedChanged += (_, _) =>
+            {
+                if (_suppressSelectionChange) return;
+
+                // Stored the way the other ticks are: unticked is null.
+                _viewModel.CurrentProfile.Ibm3270KeepKeysTypedWhileLocked = keepKeys.IsChecked == true ? true : null;
+            };
+            _protocolPanel.Children.Add(keepKeys);
         }
 
         // The LU or device asked for (CONNSAVE lu_name): sent as type@name, RFC 1646, and in

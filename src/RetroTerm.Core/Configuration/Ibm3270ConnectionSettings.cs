@@ -405,6 +405,12 @@ namespace RetroTerm.Core.Configuration
         public const string UnderlineEmptyFieldsArgument = "underline_empty_fields";
 
         /// <summary>
+        /// The name of the argument that keeps the keys typed while the keyboard waits on the host
+        /// and plays them back when it unlocks (HostConfiguration.Ibm3270KeepKeysTypedWhileLocked).
+        /// </summary>
+        public const string KeepLockedKeysArgument = "keep_locked_keys";
+
+        /// <summary>
         /// The name of the argument naming the colour scheme a connection is drawn in
         /// (HostConfiguration.ColourScheme): a built-in scheme or one of the user's own, of the
         /// terminal's family (ColourSchemeCatalogue).
@@ -548,7 +554,13 @@ namespace RetroTerm.Core.Configuration
                 // others so CONNECT, CONNSAVE and terminal_open take it from one place.
                 new CommandParameter(UnderlineEmptyFieldsArgument, CommandParameterType.Bool, required: false, defaultValue: null,
                     "TN3270 display only: true draws the underscore across the empty (blank or null) positions of an unprotected field "
-                    + "the host marked underscored, not only under its characters; protected fields are unchanged. False draws it under characters only (the default)")
+                    + "the host marked underscored, not only under its characters; protected fields are unchanged. False draws it under characters only (the default)"),
+
+                // Keep keys typed while the keyboard is locked (Ronny, 30 November 2026): declared
+                // here with the others so CONNECT, CONNSAVE and terminal_open take it from one place.
+                new CommandParameter(KeepLockedKeysArgument, CommandParameterType.Bool, required: false, defaultValue: null,
+                    "TN3270 display only: true keeps the keys typed while the keyboard waits on the host (X and the clock) and types them, "
+                    + "in order, when the host unlocks it; Reset throws the kept keys away. False throws such keys away, as a real 3278 does (the default)")
             };
         }
 
@@ -944,6 +956,22 @@ namespace RetroTerm.Core.Configuration
                 choices.UnderlineEmptyFields = args.GetBool(UnderlineEmptyFieldsArgument, false) ? true : null;
             }
 
+            if (args.Contains(KeepLockedKeysArgument))
+            {
+                if (!isTn3270)
+                {
+                    return "'" + KeepLockedKeysArgument + "' only applies with protocol=tn3270";
+                }
+
+                if (isPrinter)
+                {
+                    return "'" + KeepLockedKeysArgument + "' is for a 3278 display, not the " + ConnectionFactory.Ibm3287 + " printer";
+                }
+
+                // Stored the way the window's tick stores it: unticked is null.
+                choices.KeepLockedKeysGiven = true;
+                choices.KeepLockedKeys = args.GetBool(KeepLockedKeysArgument, false) ? true : null;
+            }
             if (args.Contains(MvsMfArgument))
             {
                 // Stored the way the window's tick stores it: unticked is null.
@@ -1159,6 +1187,14 @@ namespace RetroTerm.Core.Configuration
             {
                 keyMapTerminal.KeyMap = Ibm3270KeyMaps.Choose(parameters?.KeyMap);
             }
+
+            // Keep keys typed while the keyboard is locked, always set for the same reason: a
+            // connection that does not ask throws them away. A plain flag the session thread reads
+            // at each key, so it is set directly like the key map.
+            if (session.Emulator is RetroTerm.Core.Terminal.Emulators.ITypeAheadTerminal typeAhead)
+            {
+                typeAhead.KeepKeysTypedWhileLocked = parameters?.Ibm3270KeepKeysTypedWhileLocked ?? false;
+            }
         }
 
         /// <summary>
@@ -1264,6 +1300,7 @@ namespace RetroTerm.Core.Configuration
                       .Append(", address ").Append(config.MvsMfUrl ?? "none")
                       .Append(", user ID ").Append(config.MvsMfUser ?? "none").Append('\n');
                     sb.Append("underline empty input fields: ").Append(config.Ibm3270UnderlineEmptyInputFields == true ? "yes" : "no").Append('\n');
+                    sb.Append("keys typed while locked: ").Append(config.Ibm3270KeepKeysTypedWhileLocked == true ? "kept and typed when the keyboard unlocks" : "thrown away, as on a real 3278").Append('\n');
                 }
             }
 
@@ -1530,6 +1567,16 @@ namespace RetroTerm.Core.Configuration
         public bool? UnderlineEmptyFields { get; set; }
 
         /// <summary>
+        /// Whether keep_locked_keys was given.
+        /// </summary>
+        public bool KeepLockedKeysGiven { get; set; }
+
+        /// <summary>
+        /// True when keys typed while the keyboard is locked are kept, null when they are thrown away.
+        /// </summary>
+        public bool? KeepLockedKeys { get; set; }
+
+        /// <summary>
         /// Puts what was given on a stored connection, leaving the rest as it is (CONNSAVE).
         /// </summary>
         /// <param name="config">
@@ -1567,6 +1614,7 @@ namespace RetroTerm.Core.Configuration
             if (MvsMfUrlGiven) config.MvsMfUrl = MvsMfUrl;
             if (MvsMfUserGiven) config.MvsMfUser = MvsMfUser;
             if (UnderlineEmptyFieldsGiven) config.Ibm3270UnderlineEmptyInputFields = UnderlineEmptyFields;
+            if (KeepLockedKeysGiven) config.Ibm3270KeepKeysTypedWhileLocked = KeepLockedKeys;
         }
 
         /// <summary>
@@ -1608,6 +1656,7 @@ namespace RetroTerm.Core.Configuration
             parameters.MvsMfUrl = MvsMfUrl;
             parameters.MvsMfUser = MvsMfUser;
             parameters.Ibm3270UnderlineEmptyInputFields = UnderlineEmptyFields == true;
+            parameters.Ibm3270KeepKeysTypedWhileLocked = KeepLockedKeys == true;
         }
     }
 }

@@ -97,6 +97,10 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     private string? _snapshotMvsMfUser;
     private bool? _snapshotUnderlineEmptyInputFields;
     private bool? _underlineEmptyInputFields;
+
+    // TN3270 display: true keeps keys typed while the keyboard is locked; null throws them away.
+    private bool? _snapshotKeepKeysTypedWhileLocked;
+    private bool? _keepKeysTypedWhileLocked;
     private string? _mvsMfUser;
     private string? _ibm3270LuName;
     private bool _snapshotDeleteSendsDel;
@@ -532,6 +536,16 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
+    /// TN3270 display only: true keeps the keys typed while the keyboard waits on the host and
+    /// types them when it unlocks (HostConfiguration.Ibm3270KeepKeysTypedWhileLocked); null is off.
+    /// </summary>
+    public bool? Ibm3270KeepKeysTypedWhileLocked
+    {
+        get => _keepKeysTypedWhileLocked;
+        set { if (_keepKeysTypedWhileLocked != value) { _keepKeysTypedWhileLocked = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsDirty)); } }
+    }
+
+    /// <summary>
     /// 3287 printer, PDF only: true draws each sheet as tractor feed paper.
     /// </summary>
     public bool? PrinterTractorPaper
@@ -703,6 +717,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
                 || _mvsMfUrl != _snapshotMvsMfUrl
                 || _mvsMfUser != _snapshotMvsMfUser
                 || _underlineEmptyInputFields != _snapshotUnderlineEmptyInputFields
+                || _keepKeysTypedWhileLocked != _snapshotKeepKeysTypedWhileLocked
                 || _deleteSendsDel != _snapshotDeleteSendsDel
                 || _newLineReceive != _snapshotNewLineReceive
                 || _newLineTransmit != _snapshotNewLineTransmit
@@ -778,6 +793,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _mvsMfUrl = config.MvsMfUrl;
         _mvsMfUser = config.MvsMfUser;
         _underlineEmptyInputFields = config.Ibm3270UnderlineEmptyInputFields;
+        _keepKeysTypedWhileLocked = config.Ibm3270KeepKeysTypedWhileLocked;
         _deleteSendsDel = config.DeleteSendsDel;
         // A file written before these existed has null here, and the fallbacks are the
         // behaviour that build had - so an old connection opens behaving exactly as it did.
@@ -881,6 +897,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             MvsMfUrl = _mvsMfUrl,
             MvsMfUser = _mvsMfUser,
             Ibm3270UnderlineEmptyInputFields = _underlineEmptyInputFields,
+            Ibm3270KeepKeysTypedWhileLocked = _keepKeysTypedWhileLocked,
             DeleteSendsDel = _deleteSendsDel,
             NewLineReceive = _newLineReceive,
             NewLineTransmit = _newLineTransmit,
@@ -943,6 +960,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             PlainTn3270Only = _plainTn3270Only == true,
             Ibm3270LuName = _ibm3270LuName,
             Ibm3270UnderlineEmptyInputFields = _underlineEmptyInputFields == true,
+            Ibm3270KeepKeysTypedWhileLocked = _keepKeysTypedWhileLocked == true,
             DeleteSendsDel = _deleteSendsDel,
             NewLineReceive = _newLineReceive,
             NewLineTransmit = _newLineTransmit,
@@ -1012,6 +1030,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _snapshotMvsMfUrl = _mvsMfUrl;
         _snapshotMvsMfUser = _mvsMfUser;
         _snapshotUnderlineEmptyInputFields = _underlineEmptyInputFields;
+        _snapshotKeepKeysTypedWhileLocked = _keepKeysTypedWhileLocked;
         _snapshotPrinterTractorPaper = _printerTractorPaper;
         _snapshotPrinterTractorColour = _printerTractorColour;
         _snapshotDeleteSendsDel = _deleteSendsDel;

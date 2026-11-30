@@ -220,6 +220,14 @@ public class HostConfiguration
     public bool? Ibm3270UnderlineEmptyInputFields { get; set; }
 
     /// <summary>
+    /// TN3270 displays only: true keeps the keys typed while the keyboard waits on the host and
+    /// types them, in order, when it unlocks (Ronny, 30 November 2026; Ibm3270Emulator,
+    /// ITypeAheadTerminal). Null, the default, throws them away as a real 3278 does, so an older
+    /// saved connection behaves as before.
+    /// </summary>
+    public bool? Ibm3270KeepKeysTypedWhileLocked { get; set; }
+
+    /// <summary>
     /// IBM 3287 printer connections, PDF only: a new sheet after this many lines as well as on a
     /// Form Feed; null for a new sheet only on a Form Feed. TK5 needs 56 (Ronny, 23 November 2026).
     /// </summary>
@@ -469,6 +477,7 @@ public class HostConfiguration
             MvsMfUrl = MvsMfUrl,
             MvsMfUser = MvsMfUser,
             Ibm3270UnderlineEmptyInputFields = Ibm3270UnderlineEmptyInputFields,
+            Ibm3270KeepKeysTypedWhileLocked = Ibm3270KeepKeysTypedWhileLocked,
             NewLineReceive = NewLineReceive,
             NewLineTransmit = NewLineTransmit,
             LocalEcho = LocalEcho,
@@ -539,6 +548,7 @@ public class HostConfiguration
             MvsMfUrl = string.IsNullOrWhiteSpace(MvsMfUrl) ? null : MvsMfUrl.Trim(),
             MvsMfUser = string.IsNullOrWhiteSpace(MvsMfUser) ? null : MvsMfUser.Trim(),
             Ibm3270UnderlineEmptyInputFields = Ibm3270UnderlineEmptyInputFields == true,
+            Ibm3270KeepKeysTypedWhileLocked = Ibm3270KeepKeysTypedWhileLocked == true,
             NewLineReceive = string.IsNullOrWhiteSpace(NewLineReceive) ? "AUTO" : NewLineReceive,
             NewLineTransmit = string.IsNullOrWhiteSpace(NewLineTransmit) ? "CR" : NewLineTransmit,
             LocalEcho = LocalEcho,

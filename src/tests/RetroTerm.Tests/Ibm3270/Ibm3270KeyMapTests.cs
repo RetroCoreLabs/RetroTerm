@@ -52,6 +52,33 @@ namespace RetroTerm.Tests.Ibm3270
         private Ibm3270KeyMapStore NewStore() => new(_dir);
 
         [Fact]
+        public void ShiftEnterPressesNewLineInTheDefaultMap()
+        {
+            // Ronny, 30 November 2026: Shift+Enter is New Line, as x3270's base keymap has it
+            // (fb-x3270, "Shift<Key>Return: Newline()"). Until then it fell back to Enter under
+            // the Shift rule and sent the screen. Enter alone still sends.
+            Ibm3270KeyMap map = Ibm3270KeyMaps.RetroTermDefault;
+            Assert.Equal("NEWLINE", map.Resolve("Enter", true, false, false));
+            Assert.Equal("NEWLINE", map.Resolve("Return", true, false, false));
+            Assert.Equal("ENTER", map.Resolve("Enter", false, false, false));
+            Assert.Equal("ENTER", map.Resolve("Return", false, false, false));
+        }
+
+        [Fact]
+        public void TheDefaultMapGivesNoKeyToEraseInputOrCursorSelect()
+        {
+            // x3270, wc3270 and c3270 bind neither in their default keymaps (fb-x3270 base and
+            // base.3270, Common/fb-c3270 keymap.base and keymap.base.3270), so RetroTerm invents
+            // none: they stay on the special keys bar, the on-screen keyboards and SENDKEY.
+            Ibm3270KeyMap map = Ibm3270KeyMaps.RetroTermDefault;
+            for (int i = 0; i < map.Bindings.Count; i++)
+            {
+                Assert.NotEqual("ERASEINPUT", map.Bindings[i].Key3270);
+                Assert.NotEqual("CURSORSELECT", map.Bindings[i].Key3270);
+            }
+        }
+
+        [Fact]
         public void TheDefaultMapGivesTheKeysRetroTermAlwaysGave()
         {
             // The table PcKeyToName held before maps existed, including the Shift rule.
@@ -59,7 +86,6 @@ namespace RetroTerm.Tests.Ibm3270
             Assert.Equal("PF1", map.Resolve("F1", false, false, false));
             Assert.Equal("PF13", map.Resolve("F1", true, false, false));
             Assert.Equal("ENTER", map.Resolve("Return", false, false, false));
-            Assert.Equal("ENTER", map.Resolve("Enter", true, false, false));
             Assert.Equal("PF7", map.Resolve("PageUp", false, false, false));
             Assert.Equal("SCROLLDOWN", map.Resolve("PageUp", true, true, false));
             Assert.Equal("JUMP", map.Resolve("Right", true, true, false));

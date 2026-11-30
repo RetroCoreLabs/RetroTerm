@@ -299,6 +299,13 @@ public static class ConnectionFactory
         public bool Ibm3270UnderlineEmptyInputFields { get; set; }
 
         /// <summary>
+        /// TN3270 display only: whether keys typed while the keyboard waits on the host are kept
+        /// and typed when it unlocks (HostConfiguration.Ibm3270KeepKeysTypedWhileLocked). Off by
+        /// default: they are thrown away, as on a real 3278.
+        /// </summary>
+        public bool Ibm3270KeepKeysTypedWhileLocked { get; set; }
+
+        /// <summary>
         /// Whether the Delete key sends DEL (0x7F) rather than its terminal's own sequence.
         /// </summary>
         public bool DeleteSendsDel { get; set; }

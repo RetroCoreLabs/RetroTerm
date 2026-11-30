@@ -383,6 +383,13 @@ what "Finish", "ExSel" and "Pause" do; no source read describes them.
 - x3270 has a **typeahead** setting, on by default (`glue.c` line 483): keys pressed while locked are
   queued and run after the unlock (`enq_ta`). A real 3278 has no such queue (the guide says the
   keyboard is "disabled"). RESET in x3270 first throws away the queue (`do_reset`).
+- **RetroTerm (decided 30 November 2026):** keys are refused by default, as on a 3278. A connection can
+  tick "Keep keys typed while the keyboard is locked" (Protocol tab; `keep_locked_keys` on CONNECT,
+  CONNSAVE and terminal_open). Then x3270's rules hold: keys are kept only while the keyboard waits on
+  the host (TWAIT, PWAIT, System Lock), never during an operator error; they are typed in order when a
+  write unlocks it, and a kept Enter locks it again with the rest still kept; Reset with keys kept only
+  throws them away; a lost connection throws them away. Reset, Attn, Sys Req, the partition keys and
+  the cursor blink and shape keys are never kept.
 
 ---
 
@@ -430,7 +437,7 @@ to where the paste began.
 | 3270 key | wc3270 / c3270 (`fb-c3270`, `wc3270/screen.c`) | tnz (`zti.py` help_keys and key loop) |
 |---|---|---|
 | Enter | Enter (option: Right Ctrl = Enter, Enter = Newline, `keymap.rctrl.3270`) | Enter |
-| Newline | Ctrl+J | Shift+Enter |
+| Newline | Ctrl+J (x3270, the X11 program, also Shift+Enter: `x3270/fb-x3270`, `x3270.keymap.base.3270`, "Shift<Key>Return: Newline()") | Shift+Enter |
 | PF1-PF12 | F1-F12 | F1-F12 |
 | PF13-PF24 | Shift+F1-F12 | Shift+F1-F12 |
 | PA1, PA2, PA3 | Alt+1, Alt+2, Alt+3 | Alt+1 or Alt+Insert, Alt+2 or Alt+Home, Alt+3 |
@@ -441,7 +448,7 @@ to where the paste began.
 | Dup | Alt+D, Ctrl+D | none found |
 | Field Mark | Alt+F, Ctrl+F | none found |
 | Erase EOF | Alt+E, Shift+End | Ctrl+K or Shift+End |
-| Erase Input | no default key | none found |
+| Erase Input | no default key (nor in x3270's `fb-x3270` base keymaps; only keyboard-specific maps such as Sun's F26) | none found |
 | Insert | Insert (toggle); Alt+I (on) | Insert (toggle) |
 | Delete | Delete | Delete |
 | Tab / Back Tab | Tab / Shift+Tab | Tab / Shift+Tab |
@@ -481,7 +488,7 @@ is clickable on the on-screen keyboard regardless of this table.
 | PC key | 3270 key | Basis |
 |---|---|---|
 | Enter, number-pad Enter | ENTER | both oracles |
-| Shift+Enter | New Line | tnz |
+| Shift+Enter | New Line | **Built** (Ronny, 30 November 2026): x3270's base keymap, tnz, Vista TN3270 |
 | Right Ctrl | ENTER (only if New Line is put on Enter) | wc3270 option `rctrl` |
 | F1-F12 | PF1-PF12 | both oracles |
 | Shift+F1-F12 | PF13-PF24 | both oracles |
@@ -494,7 +501,7 @@ is clickable on the on-screen keyboard regardless of this table.
 | Alt+D | DUP | x3270 |
 | Alt+F | FIELD MARK | x3270 |
 | Shift+End, Alt+E | ERASE EOF | both / x3270 |
-| Ctrl+Shift+End | ERASE INPUT | PROPOSAL; neither oracle has a key |
+| Ctrl+Shift+End | ERASE INPUT | PROPOSAL, **not built**: neither oracle has a key. Ronny asked on 30 November 2026 for the key x3270/wc3270 use by default; x3270, wc3270 and c3270 have none (`fb-x3270`, `Common/fb-c3270`, read at x3270 commit c8c5e07), so the default map gives none |
 | Insert | Insert mode on/off | both oracles |
 | Delete | Delete | both |
 | Backspace | Erase left, as wc3270 (`Display3270.Erase`, x3270's Erase action) | Decided by Ronny, 23 November 2026 |
@@ -505,7 +512,7 @@ is clickable on the on-screen keyboard regardless of this table.
 | Alt+Left, Alt+Right | double-speed left/right | 3278 page 3-30 (ALT + arrow); tnz uses them for word left/right |
 | Ctrl+Left, Ctrl+Right | previous/next word | x3270 |
 | Alt+S | SYS REQ | PROPOSAL; PC SysRq is Alt+PrintScreen, which Windows takes |
-| Alt+Q (or Ctrl+Enter) | CURSOR SELECT | PROPOSAL; neither oracle has a key |
+| Alt+Q (or Ctrl+Enter) | CURSOR SELECT | PROPOSAL, **not built**: neither oracle has a key, for the same reason as ERASE INPUT above |
 | Ctrl+Shift+click | CURSOR SELECT at the mouse | x3270 MouseSelect |
 | Click | move the cursor | all oracles |
 | Double click | cursor + ENTER (tnz), the default; **or** select the word (wc3270, x3270) | A setting per connection, Manage Connections, Keyboard tab (Ronny, 23 November 2026) |
@@ -637,7 +644,7 @@ a choice not yet made.
 8. **Numeric fields**: enforce them (the 3274 Numeric Lock feature) or not (a plain typewriter
    keyboard, x3270's default)? If enforced, which set: IBM's 0-9 . - DUP, or x3270's 0-9 + - . , ?
 9. **Operator errors**: lock until Reset (IBM) or just ignore the key (x3270 default)?
-10. **Typeahead** while the keyboard is locked: queue keys (x3270 default) or refuse them (IBM)?
+10. **Typeahead** while the keyboard is locked: queue keys (x3270 default) or refuse them (IBM)? **Decided 30 November 2026:** refuse by default; a per-connection option keeps them (section 5).
 11. **The ↵ key in the main block**: New Line (its 3278 position) or Enter (what PC users expect)?
 12. **Colour / programmed-symbol second legends on PF1-PF24** (section 3.1): show them or not? They
     only make sense with the 3279 attribute-select feature.

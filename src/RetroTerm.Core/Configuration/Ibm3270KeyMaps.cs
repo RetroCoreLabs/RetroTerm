@@ -874,6 +874,16 @@ public static class Ibm3270KeyMaps
 
         Add(b, "Enter", false, false, false, "ENTER");
 
+        // Shift+Enter is New Line (Ronny, 30 November 2026), as in x3270's own base keymap
+        // (x3270/fb-x3270, x3270.keymap.base.3270: "Shift<Key>Return: Newline()"), tnz and
+        // Vista TN3270. Before this line Shift+Enter fell back to Enter under the Shift rule and
+        // sent an unfinished screen to the host. x3270, wc3270 and c3270 give Erase Input and
+        // Cursor Select no default key at all (fb-x3270 base keymaps, Common/fb-c3270
+        // keymap.base and keymap.base.3270, read at x3270 commit c8c5e07), so this map gives
+        // them none either; they stay on the special keys bar, the on-screen keyboards and
+        // SENDKEY.
+        Add(b, "Enter", true, false, false, "NEWLINE");
+
         // PgUp/PgDn are PF7/PF8 as in tnz (Ronny, 22 November 2026).
         Add(b, "PageUp", false, false, false, "PF7");
         Add(b, "PageDown", false, false, false, "PF8");

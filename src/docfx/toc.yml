@@ -35,6 +35,8 @@
           href: "../../docs/SCRIPTING-LANGUAGE-OPTIONS.md"
         - name: "The IBM 3270 terminal - an introduction for people who have never used one"
           href: "../../docs/IBM3270-INTRODUCTION.md"
+        - name: "Vista TN3270 compared with RetroTerm's 3270 terminal"
+          href: "../../docs/VISTA-TN3270-ANALYSIS.md"
         - name: "web3270 file transfer options, and what RetroTerm has"
           href: "../../docs/WEB3270-FILE-TRANSFER-OPTIONS.md"
 - name: Manuals and source material

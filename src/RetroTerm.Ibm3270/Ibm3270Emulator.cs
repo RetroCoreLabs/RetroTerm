@@ -46,7 +46,7 @@ namespace RetroTerm.Ibm3270
     /// 80 to the host.
     /// </para>
     /// </remarks>
-    public sealed class Ibm3270Emulator : TerminalEmulatorBase, ILocalKeyboard, INamedKeyTerminal, IHasOnScreenKeyboards, IConnectionStatusAware, IBreakSource, IStatusLineTerminal, IPointerCursorTerminal, IFieldPaste, IFieldScreen, IHostFileTransfer, ICodePageTerminal, ITn3270EAware, IRuledRowTerminal, IHostRecordOutcomeTerminal, IModelScreenTerminal, IIndicatorLampTerminal, IWindowStatusTerminal, RetroTerm.Core.Logging.IHiddenInputRedaction, IColourSchemeTerminal, ISpecialKeysTerminal, IKeyMapTerminal, IUnderlineEmptyInputTerminal
+    public sealed class Ibm3270Emulator : TerminalEmulatorBase, ILocalKeyboard, INamedKeyTerminal, IHasOnScreenKeyboards, IConnectionStatusAware, IBreakSource, IStatusLineTerminal, IPointerCursorTerminal, IFieldPaste, IFieldScreen, IHostFileTransfer, ICodePageTerminal, ITn3270EAware, IRuledRowTerminal, IHostRecordOutcomeTerminal, IModelScreenTerminal, IIndicatorLampTerminal, IWindowStatusTerminal, RetroTerm.Core.Logging.IHiddenInputRedaction, IColourSchemeTerminal, ISpecialKeysTerminal, IKeyMapTerminal, IUnderlineEmptyInputTerminal, ITypeAheadTerminal
     {
         // The 3279 colours as x3270 draws them in RGB mode: Common\c3270\cscreen.c, rgbmap (the
         // table wc3270 also takes its blue from, remap_blue in wc3270\screen.c). Fixed RGB, not
@@ -744,6 +744,9 @@ namespace RetroTerm.Ibm3270
                     PublishProgrammedSymbols();
                 }
 
+                // A write with keyboard restore unlocks the keyboard (GA23-0059-4 p. 3-20): the
+                // keys kept while it was locked are typed now, before the screen is drawn.
+                DrainTypeAhead();
                 Paint();
                 OnInvalidated();
             }
@@ -836,6 +839,10 @@ namespace RetroTerm.Ibm3270
             if (status == ConnectionStatus.Disconnected || status == ConnectionStatus.Error)
             {
                 EndTransfer(false, "the connection ended before the host finished the transfer");
+
+                // No host will unlock the keyboard now: kept keys are thrown away, as x3270 does
+                // when the connection goes (Common\kybd.c, kybd_connect: flush_ta).
+                _typeAhead.Clear();
             }
 
             Refresh();
@@ -923,6 +930,8 @@ namespace RetroTerm.Ibm3270
                         break;
                 }
 
+                // Any of these can leave the keyboard unlocked: kept keys are typed now.
+                DrainTypeAhead();
                 Paint();
                 OnInvalidated();
             }
@@ -1166,23 +1175,23 @@ namespace RetroTerm.Ibm3270
                 case "PA1": Attention(Aid.PA1); return NamedKeyResult.Pressed;
                 case "PA2": Attention(Aid.PA2); return NamedKeyResult.Pressed;
                 case "PA3": Attention(Aid.PA3); return NamedKeyResult.Pressed;
-                case "RESET": Local(() => _display.Reset()); return NamedKeyResult.Pressed;
-                case "TAB": Local(() => _display.Tab()); return NamedKeyResult.Pressed;
-                case "HOME": Local(() => _display.Home()); return NamedKeyResult.Pressed;
-                case "LEFT": Local(() => _display.MoveCursorBy(-1, 0)); return NamedKeyResult.Pressed;
-                case "RIGHT": Local(() => _display.MoveCursorBy(1, 0)); return NamedKeyResult.Pressed;
-                case "UP": Local(() => _display.MoveCursorBy(0, -1)); return NamedKeyResult.Pressed;
-                case "DOWN": Local(() => _display.MoveCursorBy(0, 1)); return NamedKeyResult.Pressed;
-                case "BACKTAB": Local(() => _display.BackTab()); return NamedKeyResult.Pressed;
-                case "NEWLINE": Local(() => _display.NewLine()); return NamedKeyResult.Pressed;
-                case "BACKSPACE": Local(() => _display.Erase()); return NamedKeyResult.Pressed; // erase left, as wc3270 (Ronny, 23 November 2026)
-                case "DELETE": Local(() => _display.Delete()); return NamedKeyResult.Pressed;
-                case "INSERT": Local(() => _display.ToggleInsert()); return NamedKeyResult.Pressed;
-                case "END": Local(() => _display.FieldEnd()); return NamedKeyResult.Pressed;
-                case "ERASEEOF": Local(() => _display.EraseEndOfField()); return NamedKeyResult.Pressed;
-                case "ERASEINPUT": Local(() => _display.EraseInput()); return NamedKeyResult.Pressed;
-                case "DUP": Local(() => _display.Dup()); return NamedKeyResult.Pressed;
-                case "FIELDMARK": Local(() => _display.FieldMark()); return NamedKeyResult.Pressed;
+                case "RESET": Local(ResetKey); return NamedKeyResult.Pressed;
+                case "TAB": Keyed(() => _display.Tab()); return NamedKeyResult.Pressed;
+                case "HOME": Keyed(() => _display.Home()); return NamedKeyResult.Pressed;
+                case "LEFT": Keyed(() => _display.MoveCursorBy(-1, 0)); return NamedKeyResult.Pressed;
+                case "RIGHT": Keyed(() => _display.MoveCursorBy(1, 0)); return NamedKeyResult.Pressed;
+                case "UP": Keyed(() => _display.MoveCursorBy(0, -1)); return NamedKeyResult.Pressed;
+                case "DOWN": Keyed(() => _display.MoveCursorBy(0, 1)); return NamedKeyResult.Pressed;
+                case "BACKTAB": Keyed(() => _display.BackTab()); return NamedKeyResult.Pressed;
+                case "NEWLINE": Keyed(() => _display.NewLine()); return NamedKeyResult.Pressed;
+                case "BACKSPACE": Keyed(() => _display.Erase()); return NamedKeyResult.Pressed; // erase left, as wc3270 (Ronny, 23 November 2026)
+                case "DELETE": Keyed(() => _display.Delete()); return NamedKeyResult.Pressed;
+                case "INSERT": Keyed(() => _display.ToggleInsert()); return NamedKeyResult.Pressed;
+                case "END": Keyed(() => _display.FieldEnd()); return NamedKeyResult.Pressed;
+                case "ERASEEOF": Keyed(() => _display.EraseEndOfField()); return NamedKeyResult.Pressed;
+                case "ERASEINPUT": Keyed(() => _display.EraseInput()); return NamedKeyResult.Pressed;
+                case "DUP": Keyed(() => _display.Dup()); return NamedKeyResult.Pressed;
+                case "FIELDMARK": Keyed(() => _display.FieldMark()); return NamedKeyResult.Pressed;
                 case "ATTN":
                     Local(() =>
                     {
@@ -1226,7 +1235,7 @@ namespace RetroTerm.Ibm3270
                     });
 
                     return NamedKeyResult.Pressed;
-                case "CURSORSELECT": Local(() => _display.CursorSelect()); return NamedKeyResult.Pressed;
+                case "CURSORSELECT": Keyed(() => _display.CursorSelect()); return NamedKeyResult.Pressed;
 
                 // The partition keys, all in RetroIO's Display3270, which holds the rules: Jump
                 // does nothing in implicit partition state or with a single partition (TWAIT,
@@ -1265,6 +1274,14 @@ namespace RetroTerm.Ibm3270
                     char c = text[i];
                     if (c == '\r' || c == '\n')
                     {
+                        continue;
+                    }
+
+                    // Kept, in order with the keys, while the keyboard waits on the host and the
+                    // connection keeps keys typed while locked (KeepKeysTypedWhileLocked).
+                    if (_keepKeysTypedWhileLocked && (_typeAhead.Count > 0 || IsHostWait(_display.Lock)))
+                    {
+                        _typeAhead.Enqueue(() => _display.Type(c));
                         continue;
                     }
 
@@ -2169,7 +2186,111 @@ namespace RetroTerm.Ibm3270
 
         private bool Attention(byte aid)
         {
-            return Local(() => _display.Attention(aid));
+            return Keyed(() => _display.Attention(aid));
+        }
+
+        // The keys kept while the keyboard waits on the host (KeepKeysTypedWhileLocked), oldest
+        // first. Touched on the session thread only: by Keyed, by DrainTypeAhead and by Reset.
+        private readonly Queue<SessionJob> _typeAhead = new Queue<SessionJob>();
+
+        // The connection's setting (ITypeAheadTerminal); written on any thread, read on the
+        // session thread.
+        private volatile bool _keepKeysTypedWhileLocked;
+
+        /// <summary>
+        /// Gets or sets whether keys typed while the keyboard waits on the host are kept and typed,
+        /// in order, when the host unlocks it (Ronny, 30 November 2026; ITypeAheadTerminal). Off by
+        /// default: such keys are thrown away, as on a real 3278.
+        /// </summary>
+        public bool KeepKeysTypedWhileLocked
+        {
+            get => _keepKeysTypedWhileLocked;
+            set => _keepKeysTypedWhileLocked = value;
+        }
+
+        /// <summary>
+        /// Gets how many keys are kept now, waiting for the keyboard to unlock. Read it on the
+        /// session thread (a test with no session reads it directly).
+        /// </summary>
+        public int KeptKeyCount => _typeAhead.Count;
+
+        // A lock that the host ends, and so a lock keys may wait out: TWAIT (an enter action not
+        // yet answered, GA23-0059-4 p. 3-20), PWAIT (the same with several partitions, p. 3-20),
+        // System Lock (raised with TWAIT by every enter action, p. 3-21) and the TWAIT of a query
+        // reply. Every other lock is an operator error the operator must Reset; x3270 throws its
+        // type-ahead away on those (Common\kybd.c, operator_error: flush_ta) and so does this.
+        private static bool IsHostWait(KeyboardLock keyboardLock)
+        {
+            return keyboardLock == KeyboardLock.WaitingForHost || keyboardLock == KeyboardLock.PartitionWait
+                || keyboardLock == KeyboardLock.SystemLock || keyboardLock == KeyboardLock.QueryReplySent;
+        }
+
+        // A key typed by the operator: kept when the setting is on and the keyboard waits on the
+        // host (or keys are already kept, so the order holds), otherwise pressed at once. Keys that
+        // work on a locked keyboard (Reset, Attn, Sys Req, the cursor look, the partition keys)
+        // do not come through here and are never kept, as x3270 never queues Reset or Attn.
+        private bool Keyed(SessionJob key)
+        {
+            return Local(() =>
+            {
+                if (_keepKeysTypedWhileLocked && (_typeAhead.Count > 0 || IsHostWait(_display.Lock)))
+                {
+                    _typeAhead.Enqueue(key);
+                    return;
+                }
+
+                key();
+            });
+        }
+
+        // Types the kept keys once the host has unlocked the keyboard, oldest first, on the session
+        // thread after every host record and every key. A kept enter action locks the keyboard
+        // again, and the keys behind it then wait for the next unlock, as in x3270 (Common\kybd.c,
+        // run_ta runs one entry at a time while the keyboard is unlocked). An operator error throws
+        // the rest away (operator_error: flush_ta). The setting turned off throws them away too.
+        private void DrainTypeAhead()
+        {
+            if (_typeAhead.Count == 0)
+            {
+                return;
+            }
+
+            if (!_keepKeysTypedWhileLocked)
+            {
+                _typeAhead.Clear();
+                return;
+            }
+
+            while (_typeAhead.Count > 0)
+            {
+                KeyboardLock keyboardLock = _display.Lock;
+                if (IsHostWait(keyboardLock))
+                {
+                    return;
+                }
+
+                if (keyboardLock != KeyboardLock.None)
+                {
+                    _typeAhead.Clear();
+                    return;
+                }
+
+                _typeAhead.Dequeue()();
+            }
+        }
+
+        // The Reset key. With keys kept it only throws them away, as x3270's explicit Reset does
+        // (Common\kybd.c, do_reset: "If explicit (from the keyboard) and there is typeahead ...
+        // simply flush it"); a second Reset then resets. With none kept it is the 3278's Reset.
+        private void ResetKey()
+        {
+            if (_typeAhead.Count > 0)
+            {
+                _typeAhead.Clear();
+                return;
+            }
+
+            _display.Reset();
         }
 
         private bool Local(SessionJob action)
@@ -2186,9 +2307,12 @@ namespace RetroTerm.Ibm3270
             // The decision (this key is ours) was made on the UI thread; the change runs on the
             // session thread (ILocalKeyboard.SessionThread).
             SessionThreadRunner? sessionThread = SessionThread;
+            // After the key, any kept keys the keyboard now takes are typed (DrainTypeAhead): a
+            // Reset that cleared System Lock, for one, unlocks it.
             if (sessionThread == null)
             {
                 action();
+                DrainTypeAhead();
                 Refresh();
             }
             else
@@ -2196,6 +2320,7 @@ namespace RetroTerm.Ibm3270
                 sessionThread(() =>
                 {
                     action();
+                    DrainTypeAhead();
                     Refresh();
                 });
             }
