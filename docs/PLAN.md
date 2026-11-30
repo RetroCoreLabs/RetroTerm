@@ -168,7 +168,6 @@ From now on every picture question goes to him WITH IBM's own figure beside ours
 
 
 **R. RetroIO — owned by the `retroio` session since 22 November 2026** (Ronny: "talk to llm retroio for its tasks and you focus here on retroterm"). Built and committed in RetroIO `657fe47`: `RetroIO.Protocols.Telnet` and `RetroIO.Protocols.Tn3270` with the headless 3278 model 2 milestone. Handed over, still open there:
-- [ ] Code page 310 (APL) and other EBCDIC code pages
 - [ ] UNBIND, Table C-1 note 13 ("allow all selections"): which reply mode that means is not in the manual, so `Unbind` leaves the mode (BIND reset done 24 November 2026; RetroIO BUGS.md Q "Tn3270 Unbind reply mode", 3270-DATA-STREAM.md section 14); needs a 3274/3174 description or a real controller trace
 - [ ] Left open by GA23-0059-4 in the query replies (3270-DATA-STREAM.md 9.4a, 9.9), after B15 was fixed in RetroIO on 24 November 2026: the CB flag on a terminal with no local copy, and whether nested sizes (every RetroTerm model) also need an Alternate Usable Area
 - [ ] The 3287 printer over TN3270E has only been tested against an in-process host written from RFC 2355 (built 24 November 2026); no real TN3270E host has sent it a job. Run it against one when a host that offers TN3270E is available
