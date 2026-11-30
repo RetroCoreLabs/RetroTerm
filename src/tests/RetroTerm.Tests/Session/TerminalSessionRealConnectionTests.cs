@@ -7,7 +7,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -74,7 +73,10 @@ public class TerminalSessionRealConnectionTests : IDisposable
 
                         var response = new byte[bytesRead];
                         Array.Copy(buffer, response, bytesRead);
-                        _receivedResponses.Add(response);
+                        lock (_receivedResponses)
+                        {
+                            _receivedResponses.Add(response);
+                        }
                     }
                     catch (OperationCanceledException)
                     {
@@ -88,8 +90,48 @@ public class TerminalSessionRealConnectionTests : IDisposable
             }
         }, _cts.Token);
 
-        // Give server time to start
-        await Task.Delay(100);
+        // No wait here: Start() above has the socket listening before it returns, so the
+        // client's connect is queued even if AcceptTcpClientAsync has not been reached yet.
+        await Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Waits until the server has received at least <paramref name="minCount"/> replies that are
+    /// control sequences (start with ESC [), and returns them in order.
+    /// </summary>
+    /// <remarks>
+    /// The bytes cross a real socket, so TerminalSession.FlushAsync cannot see them; this polls
+    /// what the server has read, with a deadline, the way
+    /// TerminalSessionTestServerIntegrationTests.WaitForResponseAsync does. Anything else the
+    /// client sends (a telnet negotiation) is left out, so it cannot be taken for the reply. Until
+    /// 30 November 2026 these tests slept 500 ms and then looked, which fails on a slow machine
+    /// (CLAUDE.md, "Never wait on the clock and then assert").
+    /// </remarks>
+    private async Task<List<string>> WaitForRepliesAsync(int minCount)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (true)
+        {
+            var replies = new List<string>();
+            lock (_receivedResponses)
+            {
+                for (int i = 0; i < _receivedResponses.Count; i++)
+                {
+                    string text = Encoding.UTF8.GetString(_receivedResponses[i]);
+                    if (text.StartsWith("\x1b[", StringComparison.Ordinal))
+                    {
+                        replies.Add(text);
+                    }
+                }
+            }
+
+            if (replies.Count >= minCount || DateTime.UtcNow > deadline)
+            {
+                return replies;
+            }
+
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
     }
 
     /// <summary>
@@ -128,22 +170,20 @@ public class TerminalSessionRealConnectionTests : IDisposable
         // Act - Connect client
         await session.ConnectAsync(connection, TestContext.Current.CancellationToken);
 
-        // Wait for connection to be established
-        await Task.Delay(200, TestContext.Current.CancellationToken);
+        // No sleep for the connection: SendQueryFromServerAsync waits for the server to have
+        // accepted it.
 
         // Send Primary DA query from server: ESC [ c
         var query = new byte[] { 0x1B, 0x5B, 0x63 };
         await SendQueryFromServerAsync(query);
 
-        // Wait for response
-        await Task.Delay(500, TestContext.Current.CancellationToken);
+        var replies = await WaitForRepliesAsync(1);
 
         // Assert
         Assert.True(session.IsConnected, "Session should be connected");
-        Assert.NotEmpty(_receivedResponses);
+        Assert.NotEmpty(replies);
 
-        var response = _receivedResponses.Last();
-        var responseString = Encoding.UTF8.GetString(response);
+        var responseString = replies[replies.Count - 1];
 
         Assert.StartsWith("\x1b[", responseString);
         Assert.Contains("c", responseString);
@@ -165,20 +205,18 @@ public class TerminalSessionRealConnectionTests : IDisposable
 
         // Act
         await session.ConnectAsync(connection, TestContext.Current.CancellationToken);
-        await Task.Delay(200, TestContext.Current.CancellationToken);
 
         // Send Secondary DA query: ESC [ > c
         var query = new byte[] { 0x1B, 0x5B, 0x3E, 0x63 };
         await SendQueryFromServerAsync(query);
 
-        await Task.Delay(500, TestContext.Current.CancellationToken);
+        var replies = await WaitForRepliesAsync(1);
 
         // Assert
         Assert.True(session.IsConnected);
-        Assert.NotEmpty(_receivedResponses);
+        Assert.NotEmpty(replies);
 
-        var response = _receivedResponses.Last();
-        var responseString = Encoding.UTF8.GetString(response);
+        var responseString = replies[replies.Count - 1];
 
         Assert.StartsWith("\x1b[>", responseString);
         Assert.Contains("220", responseString); // TDV2200 firmware ID
@@ -200,26 +238,25 @@ public class TerminalSessionRealConnectionTests : IDisposable
 
         // Act
         await session.ConnectAsync(connection, TestContext.Current.CancellationToken);
-        await Task.Delay(200, TestContext.Current.CancellationToken);
 
         // Move cursor first
         var moveCursor = new byte[] { 0x1B, 0x5B, 0x35, 0x3B, 0x31, 0x30, 0x48 }; // ESC [ 5 ; 10 H
         await SendQueryFromServerAsync(moveCursor);
-        await Task.Delay(100, TestContext.Current.CancellationToken);
-        _receivedResponses.Clear();
+
+        // No sleep between the move and the query: they go down one socket in order, and the
+        // move sends no reply, so the one reply waited for below is the CPR.
 
         // Send CPR query: ESC [ 6 n
         var query = new byte[] { 0x1B, 0x5B, 0x36, 0x6E };
         await SendQueryFromServerAsync(query);
 
-        await Task.Delay(500, TestContext.Current.CancellationToken);
+        var replies = await WaitForRepliesAsync(1);
 
         // Assert
         Assert.True(session.IsConnected);
-        Assert.NotEmpty(_receivedResponses);
+        Assert.NotEmpty(replies);
 
-        var response = _receivedResponses.Last();
-        var responseString = Encoding.UTF8.GetString(response);
+        var responseString = replies[replies.Count - 1];
 
         Assert.StartsWith("\x1b[", responseString);
         Assert.EndsWith("R", responseString);
@@ -242,20 +279,18 @@ public class TerminalSessionRealConnectionTests : IDisposable
 
         // Act
         await session.ConnectAsync(connection, TestContext.Current.CancellationToken);
-        await Task.Delay(200, TestContext.Current.CancellationToken);
 
         // Send DSR query: ESC [ 5 n
         var query = new byte[] { 0x1B, 0x5B, 0x35, 0x6E };
         await SendQueryFromServerAsync(query);
 
-        await Task.Delay(500, TestContext.Current.CancellationToken);
+        var replies = await WaitForRepliesAsync(1);
 
         // Assert
         Assert.True(session.IsConnected);
-        Assert.NotEmpty(_receivedResponses);
+        Assert.NotEmpty(replies);
 
-        var response = _receivedResponses.Last();
-        var responseString = Encoding.UTF8.GetString(response);
+        var responseString = replies[replies.Count - 1];
 
         Assert.StartsWith("\x1b[", responseString);
         Assert.EndsWith("n", responseString);
@@ -276,27 +311,28 @@ public class TerminalSessionRealConnectionTests : IDisposable
 
         // Act
         await session.ConnectAsync(connection, TestContext.Current.CancellationToken);
-        await Task.Delay(200, TestContext.Current.CancellationToken);
 
         // Send multiple queries
         var daQuery = new byte[] { 0x1B, 0x5B, 0x63 };
         await SendQueryFromServerAsync(daQuery);
-        await Task.Delay(200, TestContext.Current.CancellationToken);
+
+        // The DA reply is in before the CPR query goes, so the two replies arrive as two reads.
+        Assert.NotEmpty(await WaitForRepliesAsync(1));
 
         var cprQuery = new byte[] { 0x1B, 0x5B, 0x36, 0x6E };
         await SendQueryFromServerAsync(cprQuery);
-        await Task.Delay(500, TestContext.Current.CancellationToken);
+        var replies = await WaitForRepliesAsync(2);
 
         // Assert
         Assert.True(session.IsConnected);
-        Assert.True(_receivedResponses.Count >= 2, $"Expected at least 2 responses, got {_receivedResponses.Count}");
+        Assert.True(replies.Count >= 2, $"Expected at least 2 responses, got {replies.Count}");
 
         // First response should be DA
-        var firstResponse = Encoding.UTF8.GetString(_receivedResponses[_receivedResponses.Count - 2]);
+        var firstResponse = replies[replies.Count - 2];
         Assert.StartsWith("\x1b[", firstResponse);
 
         // Second response should be CPR
-        var secondResponse = Encoding.UTF8.GetString(_receivedResponses[_receivedResponses.Count - 1]);
+        var secondResponse = replies[replies.Count - 1];
         Assert.StartsWith("\x1b[", secondResponse);
         Assert.EndsWith("R", secondResponse);
 
@@ -316,15 +352,14 @@ public class TerminalSessionRealConnectionTests : IDisposable
 
         // Act
         await session.ConnectAsync(connection, TestContext.Current.CancellationToken);
-        await Task.Delay(200, TestContext.Current.CancellationToken);
 
         var query = new byte[] { 0x1B, 0x5B, 0x3E, 0x63 };
         await SendQueryFromServerAsync(query);
-        await Task.Delay(500, TestContext.Current.CancellationToken);
+        var replies = await WaitForRepliesAsync(1);
 
         // Assert
-        Assert.NotEmpty(_receivedResponses);
-        var response = Encoding.UTF8.GetString(_receivedResponses.Last());
+        Assert.NotEmpty(replies);
+        var response = replies[replies.Count - 1];
         Assert.Contains("120", response); // TDV1200 firmware ID
 
         await session.DisconnectAsync();
@@ -343,15 +378,14 @@ public class TerminalSessionRealConnectionTests : IDisposable
 
         // Act
         await session.ConnectAsync(connection, TestContext.Current.CancellationToken);
-        await Task.Delay(200, TestContext.Current.CancellationToken);
 
         var query = new byte[] { 0x1B, 0x5B, 0x3E, 0x63 };
         await SendQueryFromServerAsync(query);
-        await Task.Delay(500, TestContext.Current.CancellationToken);
+        var replies = await WaitForRepliesAsync(1);
 
         // Assert
-        Assert.NotEmpty(_receivedResponses);
-        var response = Encoding.UTF8.GetString(_receivedResponses.Last());
+        Assert.NotEmpty(replies);
+        var response = replies[replies.Count - 1];
         Assert.Contains("115", response); // TDV2215 firmware ID
 
         await session.DisconnectAsync();
@@ -370,21 +404,23 @@ public class TerminalSessionRealConnectionTests : IDisposable
 
         // Act
         await session.ConnectAsync(connection, TestContext.Current.CancellationToken);
-        await Task.Delay(200, TestContext.Current.CancellationToken);
 
         // Send query byte by byte
         var query = new byte[] { 0x1B, 0x5B, 0x63 };
         foreach (var b in query)
         {
             await SendQueryFromServerAsync(new[] { b });
+
+            // Deliberate pacing, not a wait for a result: the gap is what makes each byte go out
+            // in its own write, which is the case under test. Nothing is asserted after it.
             await Task.Delay(50, TestContext.Current.CancellationToken);
         }
 
-        await Task.Delay(500, TestContext.Current.CancellationToken);
+        var replies = await WaitForRepliesAsync(1);
 
         // Assert
-        Assert.NotEmpty(_receivedResponses);
-        var response = Encoding.UTF8.GetString(_receivedResponses.Last());
+        Assert.NotEmpty(replies);
+        var response = replies[replies.Count - 1];
         Assert.StartsWith("\x1b[", response);
 
         await session.DisconnectAsync();
@@ -405,11 +441,14 @@ public class TerminalSessionRealConnectionTests : IDisposable
         var query = new byte[] { 0x1B, 0x5B, 0x63 };
         emulator.ProcessData(query);
 
-        await Task.Delay(200, TestContext.Current.CancellationToken);
-
+        // No sleep: ProcessData raises the reply on this thread before it returns, and with no
+        // connection there is no socket for it to reach the server through.
         // Assert - No connection, so no responses should be sent
         Assert.False(session.IsConnected);
-        Assert.Empty(_receivedResponses);
+        lock (_receivedResponses)
+        {
+            Assert.Empty(_receivedResponses);
+        }
     }
 }
 
