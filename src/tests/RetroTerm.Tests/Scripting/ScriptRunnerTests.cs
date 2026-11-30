@@ -81,7 +81,9 @@ public class ScriptRunnerTests : IDisposable
         var runTask = _runner.RunAsync(script, _session, TestContext.Current.CancellationToken);
 
         // Play the ND side, reacting to what the script sends — with delays, like a
-        // busy machine whose banner arrives late.
+        // busy machine whose banner arrives late. The 50 ms sleeps below are that lateness, the
+        // case under test, not a wait for a result: each step waits on WaitForSentCount, and
+        // nothing is asserted on the strength of a sleep.
         await WaitForSentCount(1); // ESC went out
         await Task.Delay(50, TestContext.Current.CancellationToken);
         _connection.SimulateReceive(Encoding.UTF8.GetBytes("SINTRAN III\r\nENTER "));
@@ -171,6 +173,10 @@ public class ScriptRunnerTests : IDisposable
         Assert.True(script.IsValid);
 
         var runTask = _runner.RunAsync(script, _session, TestContext.Current.CancellationToken);
+
+        // Still a sleep, kept on purpose (30 November 2026): the drop is meant to land while the
+        // script waits, and the runner gives no signal that it is inside the WAITFOR. Whether
+        // the result would differ if the drop came first has not been checked.
         await Task.Delay(100, TestContext.Current.CancellationToken);
         await _connection.DisconnectAsync(); // remote drop mid-WAITFOR
 
@@ -222,8 +228,15 @@ public class ScriptRunnerTests : IDisposable
         var result = await _runner.RunAsync(script, _session, progress: progress, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(result.Success);
-        // Progress<T> posts via sync context; give it a beat.
-        await Task.Delay(100, TestContext.Current.CancellationToken);
+        // Progress<T> posts its reports through the synchronisation context (or the thread pool),
+        // so they can land after RunAsync returns. Wait for them with a deadline; until
+        // 30 November 2026 this slept 100 ms and then asserted.
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (System.Threading.Volatile.Read(ref reported) < 2 && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
+
         Assert.Equal(2, reported);
     }
 }

@@ -50,7 +50,7 @@ public class FullPipelineTests
 
         // Act - Send simple text
         mockConnection.SimulateReceive("Hello World");
-        await Task.Delay(100, TestContext.Current.CancellationToken); // Give time for processing
+        await session.FlushAsync(); // the pump has handled every chunk received so far
 
         // Assert - Check buffer
         var buffer = emulator.GetBuffer();
@@ -77,7 +77,7 @@ public class FullPipelineTests
 
         // Act - Send RED text
         mockConnection.SimulateReceive("\x1b[31mRED\x1b[0m");
-        await Task.Delay(100, TestContext.Current.CancellationToken);
+        await session.FlushAsync(); // the pump has handled every chunk received so far
 
         // Assert - Check buffer cell colors
         var buffer = emulator.GetBuffer();
@@ -108,7 +108,7 @@ public class FullPipelineTests
         mockConnection.SimulateReceive("\x1b[1;36m"); // Bold cyan
         mockConnection.SimulateReceive("=== Test Menu ===\r\n");
         mockConnection.SimulateReceive("\x1b[0m"); // Reset
-        await Task.Delay(100, TestContext.Current.CancellationToken);
+        await session.FlushAsync(); // the pump has handled every chunk received so far
 
         // Assert
         var buffer = emulator.GetBuffer();
@@ -161,7 +161,7 @@ public class FullPipelineTests
             mockConnection.SimulateReceive($"Line {i}\r\n");
         }
 
-        await Task.Delay(500, TestContext.Current.CancellationToken); // Give time to process
+        await session.FlushAsync(); // the pump has handled every chunk received so far
 
         // Assert - Should still be connected, not crashed
         Assert.True(session.IsConnected);

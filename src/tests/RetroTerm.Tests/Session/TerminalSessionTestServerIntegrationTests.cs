@@ -265,8 +265,13 @@ public class TerminalSessionTestServerIntegrationTests : IDisposable
         System.Diagnostics.Debug.WriteLine($"[VerifyQueryRouting] Sending query: {BitConverter.ToString(query)}");
         await _telnetSession!.WriteBytesAsync(query);
 
-        // Wait for data to be received
-        await Task.Delay(200, TestContext.Current.CancellationToken);
+        // Wait for data to be received: poll the flag the handler sets, with a deadline, instead
+        // of sleeping 200 ms and hoping (the way until 30 November 2026).
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (!dataReceivedFired && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
 
         // Assert
         Assert.True(dataReceivedFired, "DataReceived event should have fired");
@@ -298,8 +303,9 @@ public class TerminalSessionTestServerIntegrationTests : IDisposable
         System.Diagnostics.Debug.WriteLine($"[VerifyResponseGeneration] Processing query: {BitConverter.ToString(query)}");
         emulator.ProcessData(query);
 
-        // Wait for response to be generated
-        await Task.Delay(200, TestContext.Current.CancellationToken);
+        // No wait: ProcessData is called here on the test thread and raises OnResponseReady
+        // before it returns.
+        await Task.CompletedTask;
 
         // Assert
         Assert.NotNull(capturedResponse);
@@ -341,7 +347,9 @@ public class TerminalSessionTestServerIntegrationTests : IDisposable
         // Move cursor first
         var moveCursor = new byte[] { 0x1B, 0x5B, 0x35, 0x3B, 0x31, 0x30, 0x48 };
         await _telnetSession!.WriteBytesAsync(moveCursor);
-        await Task.Delay(100, TestContext.Current.CancellationToken);
+
+        // No sleep before clearing: the cursor move sends no reply, and the CPR query below goes
+        // to the terminal after it, so the reply waited for is the CPR's.
         _clientConnection!.GetAllSentData(); // Clear sent data
 
         // Act - TestServer sends CPR query
