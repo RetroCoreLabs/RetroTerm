@@ -226,13 +226,74 @@ namespace RetroTerm.Tests.Protocols
                 Assert.Contains("keepalive must be 0 (off) or from 10 to 3600 seconds, not 5", refused.Error, StringComparison.Ordinal);
                 Assert.Equal(240, ConnectionCommands.FindByName(manager, "mvs")!.KeepaliveSeconds);
 
-                // 0 turns it off, stored as no choice.
+                // 0 turns it off. Since the default became 240 (Ronny, 30 November 2026) "nothing
+                // stored" means 240, so off is stored as 0 and must come back as 0 from the file.
                 var off = await registry.ExecuteAsync("CONNSAVE", session, new CommandArgs()
                     .Set("name", "mvs").Set(Ibm3270ConnectionSettings.KeepaliveArgument, "0"), token);
                 Assert.True(off.Success, off.Error);
-                Assert.Null(ConnectionCommands.FindByName(manager, "mvs")!.KeepaliveSeconds);
+                Assert.Equal(0, ConnectionCommands.FindByName(manager, "mvs")!.KeepaliveSeconds);
                 shown = await registry.ExecuteAsync("CONNSHOW", session, new CommandArgs().Set("name", "mvs"), token);
                 Assert.Contains("keepalive: off", shown.Output, StringComparison.Ordinal);
+                var offReread = new ConfigurationManager(path);
+                await offReread.LoadAsync();
+                HostConfiguration offStored = ConnectionCommands.FindByName(offReread, "mvs")!;
+                Assert.Equal(0, offStored.KeepaliveSeconds);
+                using (IConnection built = ConnectionFactory.CreateConnection(offStored.ToConnectionParameters()))
+                {
+                    Assert.Equal(TelnetKeepalive.Off, Assert.IsType<Tn3270Connection>(built).Keepalive.Seconds);
+                }
+            }
+            finally
+            {
+                if (System.IO.File.Exists(path))
+                {
+                    System.IO.File.Delete(path);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Ronny's decision of 30 November 2026: the keepalive is on by default at 240 seconds,
+        /// as in Vista, for a new connection and for a saved one that never stored a keepalive.
+        /// </summary>
+        [Fact]
+        public async Task ANewConnectionAndAnOldSavedOneWithoutTheSettingGet240Seconds()
+        {
+            Assert.Equal(240, TelnetKeepalive.DefaultSeconds);
+            Assert.Equal(240, new ConnectionFactory.ConnectionParameters().KeepaliveSeconds);
+
+            string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "RetroTermKeepaliveDefault-" + Guid.NewGuid().ToString("N") + ".json");
+            try
+            {
+                CancellationToken token = TestContext.Current.CancellationToken;
+
+                // A new connection saved with no keepalive given: nothing stored, built with 240.
+                var manager = new ConfigurationManager(path);
+                var registry = new CommandRegistry();
+                ConnectionCommands.RegisterAll(registry, manager);
+                using var session = new TerminalSession(new RetroTerm.Core.Terminal.Emulators.VT100Emulator(80, 24), "test");
+                var saved = await registry.ExecuteAsync("CONNSAVE", session, new CommandArgs()
+                    .Set("name", "new").Set("protocol", "tn3270").Set("host", "localhost").Set("port", "3270"), token);
+                Assert.True(saved.Success, saved.Error);
+                var shown = await registry.ExecuteAsync("CONNSHOW", session, new CommandArgs().Set("name", "new"), token);
+                Assert.Contains("keepalive: a telnet NOP every 240 seconds (the default)", shown.Output, StringComparison.Ordinal);
+
+                // An old saved connection, as written before the keepalive existed: no such field.
+                // (Null is not written to the file, so the saved entry has no keepalive field.)
+                await manager.AddAsync(new HostConfiguration { Name = "old", Protocol = "Telnet", EmulatorType = "VT100", Host = "localhost", Port = 23 });
+                var reread = new ConfigurationManager(path);
+                await reread.LoadAsync();
+                HostConfiguration oldStored = ConnectionCommands.FindByName(reread, "old")!;
+                Assert.Null(oldStored.KeepaliveSeconds);
+                using (IConnection built = ConnectionFactory.CreateConnection(oldStored.ToConnectionParameters()))
+                {
+                    Assert.Equal(240, Assert.IsType<TelnetConnection>(built).Keepalive.Seconds);
+                }
+
+                using (IConnection built = ConnectionFactory.CreateConnection(ConnectionCommands.FindByName(reread, "new")!.ToConnectionParameters()))
+                {
+                    Assert.Equal(240, Assert.IsType<Tn3270Connection>(built).Keepalive.Seconds);
+                }
             }
             finally
             {

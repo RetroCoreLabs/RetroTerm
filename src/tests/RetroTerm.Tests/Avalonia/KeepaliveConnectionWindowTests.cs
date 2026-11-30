@@ -101,10 +101,22 @@ public class KeepaliveConnectionWindowTests
             await again.LoadAsync();
             Assert.Equal(60, ConnectionCommands.FindByName(again, "mvs")!.KeepaliveSeconds);
 
-            // Emptied: off, stored as no choice, and the connection built has no keepalive.
+            // Emptied: no choice, which since Ronny's decision of 30 November 2026 is the default
+            // of 240 seconds, not off.
             box.Text = "";
             Assert.Null(window.ProfileForTesting.KeepaliveSeconds);
-            Assert.Equal(0, window.ProfileForTesting.ToHostConfiguration().ToConnectionParameters().KeepaliveSeconds);
+            Assert.Equal(240, window.ProfileForTesting.ToHostConfiguration().ToConnectionParameters().KeepaliveSeconds);
+
+            // 0: off, stored as 0 so it is still off after a save and a load.
+            box.Text = "0";
+            Assert.False(problem.IsVisible);
+            Assert.Equal(0, window.ProfileForTesting.KeepaliveSeconds);
+            await reread.UpdateAsync(window.ProfileForTesting.ToHostConfiguration());
+            var offAgain = new ConfigurationManager(path);
+            await offAgain.LoadAsync();
+            HostConfiguration offStored = ConnectionCommands.FindByName(offAgain, "mvs")!;
+            Assert.Equal(0, offStored.KeepaliveSeconds);
+            Assert.Equal(0, offStored.ToConnectionParameters().KeepaliveSeconds);
             window.Close();
         }
         finally

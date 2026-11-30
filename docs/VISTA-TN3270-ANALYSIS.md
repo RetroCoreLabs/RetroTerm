@@ -137,9 +137,12 @@ in practice (TSO, CICS, VM on Hercules); see section 7.
   Connections and on CONNECT/CONNSAVE, and tests.
 - **Done, 30 November 2026.** `src\RetroTerm.Core.Protocols\TelnetKeepalive.cs` sends IAC NOP
   every N seconds on Telnet and TN3270 connections (`keepalive` on CONNECT, CONNSAVE and
-  terminal_open, and a box on the Protocol tab of Manage Connections; 10 to 3600 seconds). It is
-  off by default, unlike Vista's 240 seconds: a connection that worked before keeps working
-  exactly as before, and the user turns it on where a firewall needs it.
+  terminal_open, and a box on the Protocol tab of Manage Connections; 10 to 3600 seconds, or 0
+  for off).
+- **Default 240 seconds, 30 November 2026 (Ronny).** It was first built off by default; Ronny
+  decided it is on at 240 seconds, as in Vista, for new connections and for saved ones that
+  never stored a keepalive (`TelnetKeepalive.DefaultSeconds`). Off is stored as 0, so it stays
+  off after a save and a load.
 
 ### 2.7 No TLS
 

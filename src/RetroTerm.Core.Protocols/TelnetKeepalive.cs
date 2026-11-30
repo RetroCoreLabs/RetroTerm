@@ -33,9 +33,17 @@ namespace RetroTerm.Core.Protocols;
 public sealed class TelnetKeepalive : IDisposable
 {
     /// <summary>
-    /// The setting that means no keepalive (the default).
+    /// The setting that means no keepalive. It has to be chosen: a connection with no stored
+    /// keepalive gets DefaultSeconds.
     /// </summary>
     public const int Off = 0;
+
+    /// <summary>
+    /// The keepalive a connection gets when none is chosen: 240 seconds, the default in IBM
+    /// Vista TN3270 V1.30. Ronny decided on 30 November 2026 that the keepalive is on by default
+    /// at this value, for new connections and for saved ones that never stored a keepalive.
+    /// </summary>
+    public const int DefaultSeconds = 240;
 
     /// <summary>
     /// The shortest interval accepted, in seconds.

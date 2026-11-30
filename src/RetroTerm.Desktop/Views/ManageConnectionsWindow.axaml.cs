@@ -2041,7 +2041,7 @@ public partial class ManageConnectionsWindow : Window
     /// <summary>
     /// The label above the keepalive box.
     /// </summary>
-    public const string KeepaliveLabel = "Keepalive in seconds   (a telnet NOP while connected; 10 to 3600, empty or 0 is off)";
+    public const string KeepaliveLabel = "Keepalive in seconds   (a telnet NOP while connected; 10 to 3600, 0 is off, empty is 240)";
 
     // The telnet keepalive (CONNSAVE keepalive; PLAN item from the Vista TN3270 comparison,
     // 30 November 2026). A refused number is said under the box, and the stored value stays as
@@ -2054,7 +2054,7 @@ public partial class ManageConnectionsWindow : Window
         box.Name = "KeepaliveBox";
         box.Width = 120;
         box.HorizontalAlignment = HorizontalAlignment.Left;
-        box.PlaceholderText = "off";
+        box.PlaceholderText = "240 (the default)";
         var problem = new TextBlock
         {
             Name = "KeepaliveProblem",
@@ -2073,7 +2073,7 @@ public partial class ManageConnectionsWindow : Window
             if (e.Property != TextBox.TextProperty || _suppressSelectionChange) return;
             string text = (box.Text ?? string.Empty).Trim();
             string? refused = null;
-            int seconds = RetroTerm.Core.Protocols.TelnetKeepalive.Off;
+            int? seconds = null;
             if (text.Length > 0)
             {
                 if (int.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int number))
@@ -2091,8 +2091,9 @@ public partial class ManageConnectionsWindow : Window
             problem.IsVisible = refused != null;
             if (refused == null)
             {
-                // Stored the way the other settings are: off is null.
-                _viewModel.CurrentProfile.KeepaliveSeconds = seconds == RetroTerm.Core.Protocols.TelnetKeepalive.Off ? null : seconds;
+                // Empty is no choice (null), which is the default of 240 seconds; 0 is off and is
+                // stored as 0 so it survives a save and a load (Ronny, 30 November 2026).
+                _viewModel.CurrentProfile.KeepaliveSeconds = seconds;
             }
         };
     }

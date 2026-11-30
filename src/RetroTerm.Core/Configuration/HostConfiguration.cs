@@ -207,7 +207,9 @@ public class HostConfiguration
 
     /// <summary>
     /// Telnet and TN3270 connections: seconds between telnet NOPs (IAC NOP, RFC 854) while the
-    /// connection is open, 10 to 3600; null or 0 for no keepalive (the default).
+    /// connection is open, 10 to 3600, or 0 for no keepalive. Null means nothing was chosen and
+    /// the connection gets TelnetKeepalive.DefaultSeconds (240, Ronny's decision of 30 November
+    /// 2026); off is therefore stored as 0, so it survives a save and a load.
     /// </summary>
     public int? KeepaliveSeconds { get; set; }
 
@@ -585,7 +587,7 @@ public class HostConfiguration
             Ibm3270LuName = string.IsNullOrWhiteSpace(Ibm3270LuName) ? null : Ibm3270LuName.Trim(),
             UseTls = UseTls == true,
             TlsAcceptInvalidCertificate = UseTls == true && TlsAcceptInvalidCertificate == true,
-            KeepaliveSeconds = KeepaliveSeconds ?? RetroTerm.Core.Protocols.TelnetKeepalive.Off,
+            KeepaliveSeconds = KeepaliveSeconds ?? RetroTerm.Core.Protocols.TelnetKeepalive.DefaultSeconds,
             MvsMfEnabled = MvsMfEnabled == true,
             MvsMfUrl = string.IsNullOrWhiteSpace(MvsMfUrl) ? null : MvsMfUrl.Trim(),
             MvsMfUser = string.IsNullOrWhiteSpace(MvsMfUser) ? null : MvsMfUser.Trim(),

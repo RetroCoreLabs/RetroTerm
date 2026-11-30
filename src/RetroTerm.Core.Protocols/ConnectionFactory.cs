@@ -291,9 +291,9 @@ public static class ConnectionFactory
 
         /// <summary>
         /// Telnet and TN3270: seconds between telnet NOPs while connected (TelnetKeepalive), 0 for
-        /// none (the default).
+        /// none. 240 unless set (TelnetKeepalive.DefaultSeconds, Ronny's decision of 30 November 2026).
         /// </summary>
-        public int KeepaliveSeconds { get; set; }
+        public int KeepaliveSeconds { get; set; } = TelnetKeepalive.DefaultSeconds;
 
         /// <summary>
         /// TN3270 display only: true when the host also has mvsMF (docs\spec\IBM3270\MVSMF.md).

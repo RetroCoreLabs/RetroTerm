@@ -581,7 +581,8 @@ namespace RetroTerm.Core.Configuration
                 // below the 3270 layer, like TLS, so Telnet and every TN3270 connection take it.
                 new CommandParameter(KeepaliveArgument, CommandParameterType.Int, required: false, defaultValue: null,
                     "Telnet or TN3270 (display or printer): seconds between telnet NOPs (IAC NOP, RFC 854) while connected, which keep an idle "
-                    + "connection open through a firewall and find a dead line early. 10 to 3600, or 0 for none (the default)"),
+                    + "connection open through a firewall and find a dead line early. 10 to 3600, or 0 for none; "
+                    + "240 when not given (the default, as in IBM Vista TN3270)"),
 
                 // mvsMF beside the terminal (the Protocol tab's tick, address and user ID, added
                 // 30 November 2026). Declared here so CONNECT, CONNSAVE and terminal_open all take
@@ -1024,9 +1025,10 @@ namespace RetroTerm.Core.Configuration
                     return badSeconds;
                 }
 
-                // Stored the way the window stores it: off is null.
+                // Stored as given, 0 included: nothing stored means the default of 240 seconds
+                // (TelnetKeepalive.DefaultSeconds), so off has to be written down as 0.
                 choices.KeepaliveGiven = true;
-                choices.KeepaliveSeconds = seconds == RetroTerm.Core.Protocols.TelnetKeepalive.Off ? null : seconds;
+                choices.KeepaliveSeconds = seconds;
             }
 
             // mvsMF: a display setting (HostConfiguration.MvsMfEnabled); the printer has no files
@@ -1497,7 +1499,9 @@ namespace RetroTerm.Core.Configuration
                 sb.Append('\n');
 
                 sb.Append("keepalive: ");
-                if (config.KeepaliveSeconds is int keepalive && keepalive > 0)
+                // Nothing stored is the default of 240 seconds (TelnetKeepalive.DefaultSeconds).
+                int keepalive = config.KeepaliveSeconds ?? RetroTerm.Core.Protocols.TelnetKeepalive.DefaultSeconds;
+                if (keepalive > 0)
                 {
                     sb.Append("a telnet NOP every ").Append(keepalive.ToString(CultureInfo.InvariantCulture)).Append(" seconds");
                 }
@@ -1539,6 +1543,10 @@ namespace RetroTerm.Core.Configuration
             }
         }
     }
+                    if (!config.KeepaliveSeconds.HasValue)
+                    {
+                        sb.Append(" (the default)");
+                    }
 
     /// <summary>
     /// The double click, card reader and printer arguments one call gave, read and checked by
@@ -1754,7 +1762,7 @@ namespace RetroTerm.Core.Configuration
         public bool KeepaliveGiven { get; set; }
 
         /// <summary>
-        /// Seconds between telnet NOPs, null for none.
+        /// Seconds between telnet NOPs, 0 for none, null for the default (240).
         /// </summary>
         public int? KeepaliveSeconds { get; set; }
 
@@ -1911,7 +1919,7 @@ namespace RetroTerm.Core.Configuration
             parameters.Ibm3270LuName = LuName;
             parameters.UseTls = UseTls == true;
             parameters.TlsAcceptInvalidCertificate = UseTls == true && TlsAcceptInvalidCertificate == true;
-            parameters.KeepaliveSeconds = KeepaliveSeconds ?? RetroTerm.Core.Protocols.TelnetKeepalive.Off;
+            parameters.KeepaliveSeconds = KeepaliveSeconds ?? RetroTerm.Core.Protocols.TelnetKeepalive.DefaultSeconds;
             parameters.MvsMfEnabled = MvsMfEnabled == true;
             parameters.MvsMfUrl = MvsMfUrl;
             parameters.MvsMfUser = MvsMfUser;
