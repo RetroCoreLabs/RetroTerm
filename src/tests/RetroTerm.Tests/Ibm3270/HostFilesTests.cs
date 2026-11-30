@@ -279,10 +279,17 @@ namespace RetroTerm.Tests.Ibm3270
         }
 
         [Fact]
-        public async Task ViewReturnsTheTextAndLeavesNoFile()
+        public async Task ViewReturnsTheTextReceivedIntoMemory()
         {
+            // View receives into a MemoryStream (HostFileTransfer.ViewAsync) and is given no PC
+            // path at all, so there is no file of its own it could leave behind. Until 30
+            // November 2026 this test listed every *.part file in Path.GetTempPath() before and
+            // after and compared the two lists (BUGS.md B33, now closed). That folder is shared
+            // with every program on the machine, so the check could only ever go red because of
+            // somebody else - a RetroIO run did exactly that - and never because of View, which
+            // names no file there. What is checked now is what View really does: the host's bytes
+            // come back as the text, read one character per byte.
             var (session, connection, _) = await HostFileTransferCommandTests.Open(Ready);
-            string before = string.Join("|", Directory.GetFiles(Path.GetTempPath(), "*.part"));
 
             Task<HostFilesOutcome> run = HostFileTransfer.ViewAsync(session, "RTTFT.TEXT", 10000, TestContext.Current.CancellationToken);
             await WaitForSentAsync(connection, 1);
@@ -295,7 +302,6 @@ namespace RetroTerm.Tests.Ibm3270
             HostFilesOutcome outcome = await run;
             Assert.True(outcome.Success, outcome.Message);
             Assert.Equal("HELLO FROM RETROTERM\r\nLINE TWO OF THE TEST\r\n", outcome.Text);
-            Assert.Equal(before, string.Join("|", Directory.GetFiles(Path.GetTempPath(), "*.part")));
         }
 
         [Fact]

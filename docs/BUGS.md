@@ -24,6 +24,12 @@ equalled another protocol's default, so an SSH connection on 3270 opened as 22).
 port that is not plugged in now is kept in the port list instead of being blanked. Tests:
 `ConnSave3270WindowTests` (every protocol, an old file, and IsDirty after each CONNSAVE round trip).
 
+B33 was fixed on 30 November 2026 and is gone from this file: `HostFilesTests` compared every `*.part`
+file in the machine's shared temp folder before and after View, so any other program turned it red.
+View receives into memory and is given no PC path, so it has no file of its own there to leave; the
+comparison is gone and the test (now `ViewReturnsTheTextReceivedIntoMemory`) checks the text that
+comes back.
+
 ## B36 - TDV NDVIDEO (alpha video on/off) is not built, and the code had it under the wrong byte
 
 Found 30 November 2026 while clearing the "TDV1200 alpha and graphics mode switching are empty
@@ -78,18 +84,6 @@ Tried to reproduce: 15 runs of the screenshot test class, then 25 runs of the sc
 render classes with every core kept busy. 0 failures. Not yet read: Avalonia's own window render
 path, the status bar and the special-keys bar (added after the failing commit, so not the cause of
 that run). Open until a run with the full stack trace shows the line.
-## B33 - HostFilesTests.ViewReturnsTheTextAndLeavesNoFile watches the whole shared temp folder
-
-Found 30 November 2026 in a full-suite run. The test failed once and passed alone.
-`src\tests\RetroTerm.Tests\Ibm3270\HostFilesTests.cs` lines 285 and 298 list every `*.part` file in
-`Path.GetTempPath()` before and after VIEW, then compare the two lists. That folder is shared with
-every other program on the machine. A RetroIO test run was going at the same time, and any program
-that creates or deletes a `.part` file there in that window turns this test red, whatever RetroTerm
-did. The check is meant to prove that VIEW leaves no file behind. To fix it at the root, give VIEW's
-download a folder the test owns (or have the test look only for the file name VIEW itself would use),
-so the test sees only its own files. Not fixed yet; the test stays as it is and can fail for this
-reason.
-
 ## B32 - TDV 2200: RetroTerm reaches three of the eight character sets in its ROM
 
 Found 30 November 2026 while checking why the TDV 2200 character sheet
