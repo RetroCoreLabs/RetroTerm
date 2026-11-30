@@ -569,6 +569,57 @@ not crash, when a host breaks this.
 - DBCS (SO/SI) handling exists in x3270 [x3270 `Common/ft_dft.c` lines 319-352, 540-549]. Not
   needed for TK5; out of scope for the first version.
 
+### 6.1.1 x3270's Remap option, exactly (read 30 November 2026)
+
+Read from x3270's source, `github.com/pmattes/x3270`, branch master, 30 November 2026. This is one
+other emulator's behaviour, read as a specification; none of its code is copied here.
+
+- **The two tables.** `Common/ft.c` holds two 256-entry byte arrays: `i_asc2ft` ("ASCII to EBCDIC,
+  as seen by IND$FILE") and `i_ft2asc` ("EBCDIC to ASCII, as seen by IND$FILE"). Every entry of
+  both is given in the source, so the table x3270 believes IND$FILE uses is fully defined there.
+  It is NOT code page 037: for example ASCII `[` goes to EBCDIC `X'4A'` and `]` to `X'4F'` (on
+  code page 037 those are `¢` and `|`), `!` to `X'5A'`, `^` to `X'5F'`, `|` to `X'6A'`. Where x3270
+  got the table from is not said in the source. No IBM document held here gives it.
+- **The switch.** `Remap` = `yes` (default) or `no`, only for ASCII transfers (`parse_ft_keywords`
+  in `Common/ft.c` refuses it with binary: "'Remap' is only for ASCII transfers"). It is the
+  `remap_flag` of the transfer.
+- **Download** (`Common/ft_dft.c`, function `dft_data_insert`, the loop that converts
+  `data_bufr->data`; CUT mode does the same in `Common/ft_cut.c`): for each byte the host
+  sent, after the CR / `0x1A` removal of section 6.1:
+  - Remap off: the byte is written as it came.
+  - Remap on: a byte below `0x20`, or from `0x80` to `0x9F` except `0x9F`, is taken as a control
+    character and written as that Unicode code point in the local character set
+    (`ft_unicode_to_multibyte`). `0xFF` is written as U+009F (the comment: IND$FILE maps EBCDIC
+    `X'FF'` to `0xFF`). Every other byte is turned back into the host's EBCDIC through `i_asc2ft`,
+    and that EBCDIC byte is turned into the local character set through the session's host code
+    page (`ft_ebcdic_to_multibyte`, which calls `ebcdic_to_multibyte`). The comment says IND$FILE and
+    VM's TYPE treat EBCDIC `X'E1'` as a control code and map it to `0x9F`, which is why `0x9F` is
+    treated as printable.
+  - SO/SI (DBCS) pairs are handled separately; not needed for TK5.
+- **Upload** (`Common/ft_dft.c`, function `dft_ascii_read`): Remap on reads one local character (`ft_multibyte_to_unicode`);
+  a code point below `0x20` or from `0x80` to `0x9E` goes through `i_asc2ft` as it is; U+009F
+  becomes EBCDIC `X'FF'`; anything else goes to EBCDIC through the host code page
+  (`unicode_to_ebcdic`). The EBCDIC byte is then sent as `i_ft2asc[ebcdic]`, so that IND$FILE's own
+  table on the host turns it back into the intended EBCDIC. An unmappable character becomes `?`.
+- **"The local character set"** is `ftc->windows_codepage` (`ft_ebcdic_to_multibyte`,
+  `ft_unicode_to_multibyte`, `ft_multibyte_to_unicode` in `Common/ft.c` all switch `appres.local_cp`
+  to it for the call). On Windows it is x3270's own code page setting for transfers, or else the
+  session's local code page (`ft.c`, where the transfer's settings are first filled in); elsewhere
+  the locale's character set.
+- **So Remap is:** IND$FILE's fixed table undone, then the user's host code page applied, then
+  written in the PC's own character set. Its result depends on three things: IND$FILE's table, the
+  host code page (RetroTerm has these, the CODEPAGE command), and the PC's character set
+  (RetroTerm has no such setting for transfers).
+
+**Not built in RetroTerm (30 November 2026).** The table is fully defined by x3270's source, but
+copying x3270's table is not allowed here (clean room), and x3270 is one emulator's belief about
+IND$FILE, not IBM's. The table RetroTerm would use must come from TK5: upload all 256 byte values
+in binary, read them back in ASCII (and the other way), which gives IND$FILE's own table as
+measured. That measurement is written as a ready-to-run test in the Hercules category,
+`IndFileAsciiTableTk5Tests` (`src/tests/RetroTerm.Tests/Hercules/`), and docs/PLAN.md holds the
+item to run it against the TK5 test container. When it has been run, its two tables and a decision
+on the PC's character set are what Remap needs.
+
 ### 6.2 CUT
 
 CUT encodes every byte as displayable characters in four "quadrants": a quadrant selector
@@ -770,7 +821,10 @@ and server-requester programming guides.
    which is why x3270 cuts there. Also measured: TK5 sends nothing after the PC's Data ack for the
    message (no Close of the message file), so the transfer ends on that ack, as IBM's figures show.
 8. **IND$FILE's fixed ASCII/EBCDIC table** is not in any IBM document read here. Needed only if
-   RetroTerm offers remapping to the user's code page.
+   RetroTerm offers remapping to the user's code page. x3270 has one (section 6.1.1), but copying
+   it would break the clean-room rule, so the table must be MEASURED: the ready test
+   `IndFileAsciiTableTk5Tests` (Hercules category) uploads all 256 byte values and reads them back.
+   Not run yet; it must run against the TK5 test container, never Ronny's TK5 on port 3270.
 9. **ANSWERED 24 November 2026, measured on TK5:** the Read Modified resend (section 3.8) IS
    needed. TK5 sends `F6` after every full upload block and stores the second copy; without the
    resend the block is lost and both sides still report success. Still open: the block size at which
