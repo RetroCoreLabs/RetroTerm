@@ -2846,9 +2846,10 @@ namespace RetroTerm.Ibm3270
             // (TerminalEmulatorBase.EdgeBarCharacterSet). The cell keeps ║ / ═ (what tnz shows) so
             // a copy to the clipboard is readable. Until 24 November 2026 both drew as a blank
             // (docs\BUGS.md B24).
-            if (alternate && (code == 0x81 || code == 0x82))
+            // The copy text comes from AlternateCharacterText, the one rule the printers use too.
+            if (alternate && (code == AlternateCharacterText.DoubleVerticalBar || code == AlternateCharacterText.DoubleHorizontalBar))
             {
-                return new TerminalCell(code == 0x81 ? '║' : '═', flags, foreground, Background,
+                return new TerminalCell(AlternateCharacterText.ToUnicode(code), flags, foreground, Background,
                     TerminalEmulatorBase.EdgeBarCharacterSet);
             }
 

@@ -113,8 +113,17 @@ public sealed class PdfPrintSink : IPrintSink, IDisposable
     private readonly bool _ownsStream;
     private readonly MemoryStream _page = new MemoryStream();
 
+    // What the open page already holds in decoded form: the bytes written before a WriteLine are
+    // split into these when the line comes, so the page keeps the order in which things arrived.
+    private readonly List<SKBitmap> _pendingPictures = new List<SKBitmap>();
+    private readonly List<string> _pendingText = new List<string>();
+
     private SKDocument? _document;
     private bool _closed;
+
+    // True once anything was written to the open page. A page of bytes that hold no text and no
+    // picture (only control sequences) still makes a sheet, as it always has.
+    private bool _pageWritten;
 
     /// <summary>
     /// How many pages have been written.
@@ -172,6 +181,7 @@ public sealed class PdfPrintSink : IPrintSink, IDisposable
         if (_closed || data.Length == 0) return;
 
         for (int i = 0; i < data.Length; i++) _page.WriteByte(data[i]);
+        _pageWritten = true;
     }
 
     /// <summary>
@@ -179,9 +189,48 @@ public sealed class PdfPrintSink : IPrintSink, IDisposable
     /// </summary>
     public void FormFeed()
     {
-        if (_closed || _page.Length == 0) return;
+        if (_closed) return;
 
-        ComposePage(_page.ToArray());
+        if (!_pageWritten) return;
+
+        TakePendingBytes();
+        ComposePage(_pendingPictures, _pendingText);
+        _pendingPictures.Clear();
+        _pendingText.Clear();
+        _pageWritten = false;
+    }
+
+    /// <summary>
+    /// Writes one line of text as it is, in Unicode, onto the open page.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="Write"/> reads one byte per character (Latin-1), which is right for a VT's
+    /// printer port but has no room for a character above U+00FF. A 3287 or line printer job is
+    /// already text, and it can hold the code page 310 double bars ║ U+2551 and ═ U+2550
+    /// (docs\BUGS.md B24), so the job writer hands its lines over here instead of as bytes. Added
+    /// 30 November 2026; until then every such character came out as '?'.
+    /// </remarks>
+    /// <param name="line">
+    /// The line, without a line end.
+    /// </param>
+    public void WriteLine(string line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        if (_closed) return;
+
+        TakePendingBytes();
+        _pendingText.Add(line);
+        _pageWritten = true;
+    }
+
+    // Splits the bytes written so far into the open page's pictures and text lines, so a line
+    // from WriteLine lands after them. A last line with no line end yet stays a line of its own,
+    // as it did when the page was split only at its end.
+    private void TakePendingBytes()
+    {
+        if (_page.Length == 0) return;
+
+        Split(_page.ToArray(), _pendingPictures, _pendingText);
         _page.SetLength(0);
     }
 
@@ -227,17 +276,16 @@ public sealed class PdfPrintSink : IPrintSink, IDisposable
     }
 
     /// <summary>
-    /// Splits one page's bytes into pictures and text, and draws them down the sheet.
+    /// Draws one page's pictures and text down the sheet.
     /// </summary>
-    /// <param name="page">
-    /// The page's bytes.
+    /// <param name="pictures">
+    /// The page's pictures, split from its bytes; they are disposed here.
     /// </param>
-    private void ComposePage(byte[] page)
+    /// <param name="text">
+    /// The page's text lines.
+    /// </param>
+    private void ComposePage(List<SKBitmap> pictures, List<string> text)
     {
-        var pictures = new List<SKBitmap>();
-        var text = new List<string>();
-
-        Split(page, pictures, text);
 
         // The sheet grows rather than cropping. A plotter sheet is bigger than Letter and losing
         // its edges would be worse than an unusual page size.

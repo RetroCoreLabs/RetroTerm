@@ -44,6 +44,20 @@ namespace RetroTerm.Tests.Ibm3270
         private static byte[] Hex(string hex) => Convert.FromHexString(hex.Replace(" ", string.Empty, StringComparison.Ordinal));
 
         [Fact]
+        public void TheCodePage310DoubleBarsPrintAsTheBoxCharacters()
+        {
+            var (p, errors) = Create();
+
+            // "A", GE X'81', GE X'82', "B", NL: the double bars as ║ and ═ (docs\BUGS.md B24,
+            // closed 30 November 2026), where they used to print as blanks.
+            p.ProcessScs(Hex("C1 08 81 08 82 C2 15"));
+
+            PrintJob job = Assert.IsType<PrintJob>(p.TakeJob());
+            Assert.Equal(new[] { "A║═B" }, Lines(job, 0));
+            Assert.Empty(errors);
+        }
+
+        [Fact]
         public void NewLineEndsALineAndCarriageReturnPrintsOverIt()
         {
             var (p, errors) = Create();

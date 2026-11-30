@@ -123,17 +123,20 @@ public sealed class PdfPrintJobOutput : IPrintJobOutput
             var lines = sheets[sheet];
 
             // An empty page is a sheet the host ejected with nothing on it. PdfPrintSink skips a
-            // page with no bytes, so it gets one empty line to keep the sheet, as the text file does.
+            // page with nothing written, so it gets one empty line to keep the sheet, as the text
+            // file does.
             if (lines.Count == 0)
             {
-                sink.Write("\n"u8);
+                sink.WriteLine(string.Empty);
                 continue;
             }
 
+            // Lines go in as Unicode text, not as Latin-1 bytes: until 30 November 2026 every
+            // character above U+00FF, such as the code page 310 double bars ║ and ═ (docs\BUGS.md
+            // B24), came out as '?'.
             for (int line = 0; line < lines.Count; line++)
             {
-                WriteLatin1(sink, lines[line]);
-                sink.Write("\n"u8);
+                sink.WriteLine(lines[line]);
             }
         }
     }
@@ -161,19 +164,6 @@ public sealed class PdfPrintJobOutput : IPrintJobOutput
             }
 
             document.Close();
-        }
-    }
-
-    // PdfPrintSink reads its text as one byte per character (Latin-1). The 3270 code pages RetroTerm
-    // has map into Latin-1; anything outside it would be a different character, so it is a '?'.
-    private static void WriteLatin1(PdfPrintSink sink, string text)
-    {
-        Span<byte> one = stackalloc byte[1];
-        for (int i = 0; i < text.Length; i++)
-        {
-            char c = text[i];
-            one[0] = c <= 'ÿ' ? (byte)c : (byte)'?';
-            sink.Write(one);
         }
     }
 }

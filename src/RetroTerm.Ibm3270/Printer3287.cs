@@ -693,7 +693,9 @@ namespace RetroTerm.Ibm3270
                 return '\0';
             }
 
-            char c = _isGraphicEscape[address] ? CodePage.Cp310.ToUnicode(b) : _codePage.ToUnicode(b);
+            // The alternate set through AlternateCharacterText, so the double bars X'81' and X'82'
+            // print as ║ and ═ (docs\BUGS.md B24, closed 30 November 2026) and not as nothing.
+            char c = _isGraphicEscape[address] ? AlternateCharacterText.ToUnicode(b) : _codePage.ToUnicode(b);
             return c;
         }
 
@@ -1001,14 +1003,15 @@ namespace RetroTerm.Ibm3270
 
                     case ScsControl.GraphicEscape:
                         // The next byte comes from the alternate character set (p. 2-29), code
-                        // page 310 as in 3270 mode.
+                        // page 310 as in 3270 mode, with the double bars as ║ and ═
+                        // (AlternateCharacterText, docs\BUGS.md B24).
                         if (i + 1 >= data.Length)
                         {
                             Report("The SCS record ended in the middle of a Graphic Escape; the rest was not printed.");
                             break;
                         }
 
-                        char alternate = CodePage.Cp310.ToUnicode(data[i + 1]);
+                        char alternate = AlternateCharacterText.ToUnicode(data[i + 1]);
                         ScsPrint(alternate == '\0' ? ' ' : alternate);
                         i += 2;
                         break;

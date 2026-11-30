@@ -287,5 +287,17 @@ namespace RetroTerm.Tests.Ibm3270
             Assert.Single(errors);
             Assert.Contains("Write Structured Field", errors[0], StringComparison.Ordinal);
         }
+
+        [Fact]
+        public void TheCodePage310DoubleBarsPrintAsTheBoxCharacters()
+        {
+            // GE X'81' (Double Vertical, Bar Graphic) and GE X'82' (Double Horizontal, Bar
+            // Graphic) between A and B. They used to print as nothing (docs\BUGS.md B24); Ronny
+            // chose ║ U+2551 and ═ U+2550 on 30 November 2026.
+            PrintJob job = Print(Record(Command3270.EraseWrite, Unformatted,
+                "A", Order3270.GraphicEscape, (byte)0x81, Order3270.GraphicEscape, (byte)0x82, "B", NL, EM));
+
+            Assert.Equal(new[] { "A║═B" }, Lines(job, 0));
+        }
     }
 }

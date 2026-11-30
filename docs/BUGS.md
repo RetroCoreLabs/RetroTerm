@@ -24,6 +24,16 @@ equalled another protocol's default, so an SSH connection on 3270 opened as 22).
 port that is not plugged in now is kept in the port list instead of being blanked. Tests:
 `ConnSave3270WindowTests` (every protocol, an old file, and IsDirty after each CONNSAVE round trip).
 
+B24 was fixed on 30 November 2026 and is gone from this file: the 3287 printed code page 310 X'81' and
+X'82' (the double bars) as nothing. Ronny chose the box characters: X'81' (Double Vertical, lines on the
+left and right cell edges) prints as ║ U+2551 and X'82' (Double Horizontal, top and bottom edges) as ═
+U+2550, in 3270 data and in SCS alike, through one rule (`AlternateCharacterText`) that the screen's copy
+text uses too. The PDF output used to turn every character above U+00FF into '?'; the job's lines now
+reach `PdfPrintSink.WriteLine` as Unicode. Tests: `Printer3287Tests` and `Printer3287ScsTests`
+`TheCodePage310DoubleBarsPrintAsTheBoxCharacters`, and
+`Ibm3287PdfPaperTests.TheDoubleBarsReachThePdfAsTheBoxCharactersNotAsQuestionMarks` (the PDF font's
+ToUnicode table names U+2551 and U+2550, plain and tractor sheets).
+
 B33 was fixed on 30 November 2026 and is gone from this file: `HostFilesTests` compared every `*.part`
 file in the machine's shared temp folder before and after View, so any other program turned it red.
 View receives into memory and is given no PC path, so it has no file of its own there to leave; the
@@ -415,30 +425,6 @@ test green; following master needs an s3270 built from master as the oracle.
 Seen once on 24 November 2026 in a Scenario10 run with s3270: PF3 from the ISPF primary menu showed
 "CLST020 LIST data set not allocated" instead of READY. It did not happen again and the cause is not
 known. If it comes back, keep the s3270 trace of that run.
-
-## B24 - 3270 printer: code page 310 X'81' and X'82' (the double bars) print as nothing
-
-`src\RetroTerm.Ibm3270\Printer3287.cs` line 607: a Graphic Escape byte goes through
-`CodePage.Cp310.ToUnicode`, which gives nothing for X'81' and X'82'. What the printer output then
-holds for them was not checked.
-
-- **The screen is fixed (24 November 2026).** `Ibm3270Emulator.CellFor` marks the cell with
-  `TerminalEmulatorBase.EdgeBarCharacterSet` and `SystemFontRenderer.DrawEdgeBars` draws the lines
-  on the cell edges, as GA27-2837-9 fig. 10-41 (p. 10-42) shows them: X'81' left and right, X'82'
-  top and bottom. Pixel tests `DoubleVerticalBarGraphicIsALineOnTheLeftAndRightCellEdges` and
-  `DoubleHorizontalBarGraphicIsALineOnTheTopAndBottomCellEdges` (`Ibm3270CodePage310GlyphTests`),
-  red with the fix broken, green with it.
-- **Why the printer is still open:** the printer's output is text, and no Unicode character has
-  either shape (║ ═ U+2016 are centred lines; U+258F, U+2595, U+2594, U+2581 are one edge each).
-  What a 3287 prints for them is not in the manuals held. Not seen from TK5 (EBCDIC.md, "TK5").
-- **Checked again 30 November 2026.** The manual that draws the shapes covers the printer as well:
-  GA27-2837-9 fig. 10-41 is titled "APL/Text Feature, 2-Byte I/O Interface Code (3274, 3179, 3278,
-  3279, and 3287 Model 1 or 2)" (list of figures, p. 10-42). So a 3287 prints the same lines on the
-  cell edges as the screen shows. The defect is therefore not a missing source but the output form:
-  `Printer3287` makes lines of TEXT (`Printable`, the SCS Graphic Escape case), and text has no
-  character for a line on a cell edge. Choosing what the text holds instead (the screen's copy
-  text ║ and ═, or a blank as now, or an output that draws, such as the planned PDF export) is
-  Ronny's call; nothing is changed until then.
 
 ## B23 - Binary IND$FILE: s3270 types one blank more than RetroTerm, so the file-transfer-binary oracle case is red
 

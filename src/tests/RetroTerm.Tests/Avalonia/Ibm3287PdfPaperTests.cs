@@ -308,6 +308,141 @@ public sealed class Ibm3287PdfPaperTests : IDisposable
         data.SaveTo(file);
     }
 
+    [Fact]
+    public void TheDoubleBarsReachThePdfAsTheBoxCharactersNotAsQuestionMarks()
+    {
+        // A job with GE X'81' and GE X'82' (docs\BUGS.md B24). The PDF writer used to turn every
+        // character above U+00FF into '?'. The PDF's font must now map a glyph to U+2551 and one
+        // to U+2550 (its ToUnicode table, read from the inflated streams), on both sheet kinds.
+        var printer = new Printer3287();
+        printer.ProcessRecord(Printer3287Tests.Record(Command3270.EraseWrite, 0x08,
+            "A", Order3270.GraphicEscape, (byte)0x81, Order3270.GraphicEscape, (byte)0x82, "B", (byte)0x15, (byte)0x19));
+        PrintJob? job = printer.TakeJob();
+        Assert.NotNull(job);
+
+        string plain = new PdfPrintJobOutput(_folder).Write(job, 1, DateTime.Now);
+        string tractor = new PdfPrintJobOutput(_folder, new PdfPaperOptions(null, true, null)).Write(job, 2, DateTime.Now);
+
+        string[] files = { plain, tractor };
+        for (int f = 0; f < files.Length; f++)
+        {
+            string streams = InflatedStreams(File.ReadAllBytes(files[f]));
+            HashSet<int> mapped = ToUnicodeCharacters(streams);
+            Assert.Contains(0x2551, mapped);
+            Assert.Contains(0x2550, mapped);
+            Assert.Contains((int)'A', mapped);
+            Assert.DoesNotContain((int)'?', mapped);
+        }
+    }
+
+    // The Unicode characters a PDF's ToUnicode tables name: every "<glyph> <unicode>" of a
+    // bfchar block and every "<first> <last> <unicode>" of a bfrange block (the range counts up
+    // from that character). SkiaSharp writes ranges, for example "<0151> <0152> <2550>" for ═ ║.
+    private static HashSet<int> ToUnicodeCharacters(string streams)
+    {
+        var found = new HashSet<int>();
+        string[] lines = streams.Split('\n');
+        bool inChar = false;
+        bool inRange = false;
+        for (int i = 0; i < lines.Length; i++)
+        {
+            string line = lines[i].Trim();
+            if (line.EndsWith("beginbfchar", StringComparison.Ordinal))
+            {
+                inChar = true;
+                continue;
+            }
+
+            if (line.EndsWith("beginbfrange", StringComparison.Ordinal))
+            {
+                inRange = true;
+                continue;
+            }
+
+            if (line == "endbfchar" || line == "endbfrange")
+            {
+                inChar = false;
+                inRange = false;
+                continue;
+            }
+
+            if (!inChar && !inRange)
+            {
+                continue;
+            }
+
+            string[] hex = line.Replace("<", string.Empty, StringComparison.Ordinal).Split('>', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (inChar && hex.Length == 2)
+            {
+                found.Add(Convert.ToInt32(hex[1], 16));
+            }
+            else if (inRange && hex.Length == 3)
+            {
+                int first = Convert.ToInt32(hex[0], 16);
+                int last = Convert.ToInt32(hex[1], 16);
+                int unicode = Convert.ToInt32(hex[2], 16);
+                for (int g = first; g <= last; g++)
+                {
+                    found.Add(unicode + (g - first));
+                }
+            }
+        }
+
+        return found;
+    }
+
+    // Every Flate stream of a PDF, inflated, one after another as Latin-1 text. Enough to read a
+    // font's ToUnicode table; not a PDF reader.
+    private static string InflatedStreams(byte[] pdf)
+    {
+        string raw = Encoding.Latin1.GetString(pdf);
+        var all = new StringBuilder();
+        int at = 0;
+        while ((at = raw.IndexOf("stream", at, StringComparison.Ordinal)) >= 0)
+        {
+            int start = at + "stream".Length;
+            if (at >= 3 && raw.Substring(at - 3, 3) == "end")
+            {
+                at = start;
+                continue;
+            }
+
+            if (start < raw.Length && raw[start] == '\r')
+            {
+                start++;
+            }
+
+            if (start < raw.Length && raw[start] == '\n')
+            {
+                start++;
+            }
+
+            int end = raw.IndexOf("endstream", start, StringComparison.Ordinal);
+            if (end < 0)
+            {
+                break;
+            }
+
+            try
+            {
+                using var input = new MemoryStream(pdf, start, end - start);
+                using var inflate = new System.IO.Compression.ZLibStream(input, System.IO.Compression.CompressionMode.Decompress);
+                using var output = new MemoryStream();
+                inflate.CopyTo(output);
+                all.Append(Encoding.Latin1.GetString(output.ToArray())).Append('\n');
+            }
+            catch (InvalidDataException)
+            {
+                // Not a Flate stream (an embedded font program, say): its bytes go in as they are.
+                all.Append(raw, start, end - start).Append('\n');
+            }
+
+            at = end + "endstream".Length;
+        }
+
+        return all.ToString();
+    }
+
     // "/Type /Page" not followed by "s": one per sheet.
     private static int PdfPageCount(byte[] pdf)
     {
