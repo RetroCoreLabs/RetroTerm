@@ -14,12 +14,10 @@ September audit were fixed on 8 October 2026).
 - [ ] The retroterm MCP refused connections from about 15:50 on 29 November 2026 while the published RetroTerm.exe was running (reported by the video session); find why the MCP server stopped listening, likely the same cause as B29 (needs a machine)
 - [ ] BUGS.md B29, the part still open: the 120 s terminal_send and the closed MCP connection. SEND on a locked 3270 keyboard now fails at once in words (fixed 29 November 2026); what held the MCP call is not known. Needs the steps (SENDKEY IBM.CLEAR on the ISPF menu, then SEND) on the published app against the TK5 test container with the MCP log open (needs a machine)
 
-## TDV character sets (Ronny, 30 November 2026: fix after the colour schemes)
+## TDV character sets
 
-- [ ] TDV text stores only the host's byte: give each cell the real Unicode character for the active character set (Greek, graphics, box drawing, national sets), so copy, paste and MCP screen reads return what the screen shows
-- [ ] TDV in the TrueType font ignores the character set (Greek, graphics and box drawing come out as plain ASCII); draws from the Unicode character once the item above is done
-- [ ] Check the TDV 2200 ROM picture: its Math and Greek sets look like US ASCII. Find out from the 2200 ROM and manual whether RetroTerm fails to switch sets there or the ROM has no such characters
-- [ ] Commit `src\tests\RetroTerm.Tests\Avalonia\CharacterSheetRenderTests.cs` (makes the character-sheet pictures) with these fixes
+- [ ] TDV 2200: find how a host selects ROM banks 3 to 7 (accents, raised letters, card suits, APL-like symbols); only banks 0-2 are reachable today. BUGS.md B32 (needs the 2200 firmware disassembly or a real terminal)
+- [ ] TDV 2215: does a bare SI end a locking shift (ESC n)? RetroTerm needs ESC SI. BUGS.md B32 (needs a manual or a real terminal)
 
 ## From the web3270 comparison (Ronny, 30 November 2026)
 
@@ -27,7 +25,7 @@ September audit were fixed on 8 October 2026).
 - [ ] Key map editor in Preferences for 3270: any 3270 key to any PC key, today's keys as the default, an "x3270/wc3270 style" preset (Escape = Reset, End = EraseEOF, a right-hand key = Enter); one key table so scripts and MCP see the same keys
 - [ ] Pick any installed monospaced font, or load a .ttf file, and a size, per connection, for every terminal type
 - [ ] New built-in colour schemes of RetroTerm's own, with web3270's other themes (Chalk, Earthsong, FunForrest, Kolorit, Ubuntu) only as inspiration; names entirely our own
-- [ ] Does a real 3279 draw extended underscore on a non-display (password) field? moshix's Forum3270 asks for underscore + green on its password fields; RetroTerm and web3270 draw none. Read GA23-0059-4 and GA33-3056 before changing anything
+- [ ] BUGS.md B31, settled by the manual (GA33-3056-0): stop brightening intensified 3270 cells in the renderer; intensify only picks the scheme's base colour. Also fix the page cited in `Ibm3270Emulator.CellFor` for non-display (p. 4-16, not 4-13)
 - [ ] moshix's host (www.moshix.tech port 2300, LU optional) as a second test host beside TK5, used from RetroTerm and s3270 directly
 
 **What this program is, in one line:** a Windows desktop terminal emulator (C#, Avalonia) that

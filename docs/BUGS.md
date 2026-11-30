@@ -24,6 +24,46 @@ equalled another protocol's default, so an SSH connection on 3270 opened as 22).
 port that is not plugged in now is kept in the port list instead of being blanked. Tests:
 `ConnSave3270WindowTests` (every protocol, an old file, and IsDirty after each CONNSAVE round trip).
 
+## B32 - TDV 2200: RetroTerm reaches three of the eight character sets in its ROM
+
+Found 30 November 2026 while checking why the TDV 2200 character sheet
+(`CharacterSheetRenderTests`) showed the sets RetroTerm calls Math and Greek as plain US ASCII.
+
+**What the ROM holds.** The TDV 2200 ROM in `src\RetroTerm.Core\Fonts\FontTDV2200.cs` has 1018
+glyphs, eight banks of 128. Printed as dots and read one by one:
+
+- bank 0: character set 1 (ASCII, with the national letters at 0x00-0x1F);
+- bank 1: Greek letters, mathematics, bars, box drawing, arrows - what the TDV-2200/9 User's Guide
+  (`docs\spec\TDV2200\OCR\TDV-2200_9-User-s_Guide-ND_combined.md`, section 10.2) calls character
+  set 2, "ESC A: the Greek alphabet, mathematical characters and graphic symbols";
+- bank 2: accented Latin letters (A-grave to z-dot, and loose accents);
+- bank 3: accent marks over small shapes (only codes 0x40-0x47 were looked at);
+- bank 4: small raised letters (0x40-0x47 looked at);
+- bank 5: card suits, outlined and filled (0x40-0x47 looked at);
+- bank 6: boxed and stroked symbols that look like APL (0x40-0x47 looked at);
+- bank 7: not looked at.
+
+**What RetroTerm reaches.** Font number 0 (bank 0), font number 2 (bank 1, by SS2, LS2 or the
+designation RetroTerm calls Graphics I) and font number 3 (bank 2, by SS3, LS3 or Graphics II).
+The designations RetroTerm numbers 3 to 9 (`ESC ( 3` ... `ESC ( 9`, its Math, Greek, Diacritics,
+Box, NIX, T and ND) all fall back to bank 0, which is why the sheet showed them as ASCII. Those
+numbers are RetroTerm's own; no manual in the repository gives them.
+
+**So the answer to the plan item:** the 2200 ROM does have Greek and mathematics, in bank 1, and
+RetroTerm shows them correctly when the host selects set 2 the way the manual says. The Math and
+Greek rows of the sheet were never real character sets. What is NOT known is how a host selects
+banks 3 to 7: the 2200/9 guide lists 15 sets with lead-ins ESC A to ESC L (and gives ESC A twice),
+and the bank order in the ROM does not follow that list (bank 2 is accented letters, but the guide
+calls set 3 "subscripts, superscripts"). No guess is made. To fix it needs the 2200 firmware
+(`docs\spec\TDV2200\DOC TDV2200\ROM-disassm.pdf`) read for the code that picks the bank, or a real
+terminal.
+
+Also open from the same work: a bare SI (0x0F) on the TDV 2215 does not end a locking shift
+(LS2, `ESC n`); only `ESC SI` does in `TDV2215Emulator`. Whether a real 2215 behaves so is not
+known - no manual in the repository describes SI on the 2215. And the 2215 ROM has raised and
+lowered digits at 0x00-0x1F of set 3, which no host byte reaches, since those codes are control
+codes on the wire.
+
 ## B31 - 3270 intensified fields are drawn brighter than their scheme colour
 
 Found 30 November 2026 while looking at the colour scheme pictures
@@ -40,6 +80,23 @@ schemes because it changes how IBM 3279 draws, which had to stay exactly as it w
 Ronny's decision and, before that, a check of what a 3278 (monochrome, where intensified IS
 brighter) and x3270 actually do. The scheme test checks the intensified base colours in the cells,
 not in the pixels, and says why.
+
+**Settled by the manual, 30 November 2026** (read from the PDFs in `docs\spec\IBM3270\IBM-manuals\`):
+- A 3279 shows intensify as a COLOUR, not as brighter. GA33-3056-0 p. 3-5 and 4-12: base colour
+  mode is protected+intensified = white, unprotected+intensified = red, protected = blue,
+  unprotected = green. p. 3-6 and 4-14: monochrome mode is green, intensified fields white. p. 3-2,
+  4-11, 5-7: with extended colour, an intensified field with no colour is white, and a field with a
+  colour is that colour. No held manual says a given colour is also drawn brighter.
+- A 3278 shows intensify as a brighter level (GA23-0059-4 p. 1-7; GA27-2890-4 p. 2-14, the
+  contrast knob on p. 2-9 sets how much), and ignores colour values (GA33-3056-0 p. 3-4).
+- So the fix: 3270 cells are not brightened by the renderer; intensify only picks the scheme's
+  base colour (the schemes already carry the four). Whether a "3278" connection should keep a
+  brighter level comes from the scheme too (Green screen two-tone already has a normal and a bright
+  green).
+- Related, also from the manual: a non-display field shows nothing at all, underscore and colour
+  included (GA23-0059-4 p. 4-16, "non-display ... will override any extended field or character
+  attribute"; p. 1-7). RetroTerm already does this; the comment in `Ibm3270Emulator.CellFor` cites
+  p. 4-13 and should cite p. 4-16.
 ## B30 - 3270 line 25 "blink" after Enter: measured, it is what the host sends (closed, not a defect)
 
 Reported 29 November 2026 by Ronny, by eye: some line-25 symbols go out for a few milliseconds around
