@@ -464,6 +464,49 @@ only the four cases above were measured.
 
 ---
 
+## 11. Can option negotiation loop? RetroIO against RFC 1143 (read 30 November 2026)
+
+The question: two telnet programs that each answer every request can bounce WILL/DO back and forth
+for ever. RFC 1143 ("The Q Method of Implementing TELNET Option Negotiation", `RFC/rfc1143.txt`)
+gives a state machine that cannot do that. Does the code RetroTerm's TN3270 uses follow it?
+
+**Answer: yes.** The option code is RetroIO's `TelnetOptionNegotiator`
+(`src/RetroIO.Protocols.Telnet/src/TelnetOptionNegotiator.cs` in the RetroIO repository, read only;
+RetroTerm's `Tn3270Protocol` uses it for every option). It was read line by line against RFC 1143
+section 7, "Example of Correct Implementation":
+
+- Each option keeps two states, ours and the other side's, each NO / YES / WANTNO / WANTYES, with a
+  one-entry queue (EMPTY / OPPOSITE): the RFC's `us`, `usq`, `him`, `himq`.
+- "Upon receipt of WILL" and "Upon receipt of WONT": all twelve cases match the RFC table, including
+  the two "Error: DONT answered by WILL" cases and the WONT in WANTYES that ends in NO without a
+  new request.
+- "If we decide to ask him to enable / disable": all cases match; the "Error" cases return false
+  and send nothing. Queueing is used (the RFC allows either).
+- DO, DONT and our own requests use the same tables with WILL/DO, WONT/DONT and him/us swapped, as
+  the RFC's last paragraph says.
+- The rule that stops the loop holds: a request for a state the option is already in (WILL for
+  YES, WONT for NO) is ignored and gets no answer.
+
+What RFC 1143 does not cover, and how RetroTerm handles it:
+
+- **Refusing an option in state NO sends WONT (or DONT) and stays NO.** A peer that keeps sending
+  DO for a refused option gets WONT each time; one answer per request, so it cannot grow, but
+  RetroTerm does not stop it either. RFC 1143 says the same thing in this state.
+- **Subnegotiation loops** (RFC 855: "Designers of options requiring subnegotiation must take great
+  care to avoid unending loops") are not RFC 1143's subject. TN3270E's own guard is RFC 2355
+  section 7.2.1 (never add back a function the other side removed), which `Tn3270Protocol` keeps:
+  the wanted list only shrinks within one negotiation.
+- **Subnegotiation for an option that is not on.** RFC 855 says subnegotiation takes place "once
+  the parties have agreed to use the option". `Tn3270Protocol` answered `SB TN3270E` and
+  `SB TERMINAL-TYPE SEND` whatever the option state until 30 November 2026; it now answers them
+  only while the option is on (see `Tn3270BrokenInputTests`).
+
+Not checked: the telnet console of RetroIO's X.25 switch (`TelnetCliServer`, `TelnetLineEditor`)
+does not use the negotiator. It sends WILL ECHO and WILL SUPPRESS-GO-AHEAD once and throws away
+every negotiation the client sends, so it cannot loop, but it also never answers a request.
+
+---
+
 ## Sources
 
 - RFC 1576 TN3270 Current Practices; RFC 2355 TN3270 Enhancements (replaces RFC 1647); RFC 1646
