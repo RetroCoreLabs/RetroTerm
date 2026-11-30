@@ -14,6 +14,13 @@ September audit were fixed on 8 October 2026).
 - [ ] The retroterm MCP refused connections from about 15:50 on 29 November 2026 while the published RetroTerm.exe was running (reported by the video session); find why the MCP server stopped listening, likely the same cause as B29 (needs a machine)
 - [ ] BUGS.md B29, the part still open: the 120 s terminal_send and the closed MCP connection. SEND on a locked 3270 keyboard now fails at once in words (fixed 29 November 2026); what held the MCP call is not known. Needs the steps (SENDKEY IBM.CLEAR on the ISPF menu, then SEND) on the published app against the TK5 test container with the MCP log open (needs a machine)
 
+## TDV character sets (Ronny, 30 November 2026: fix after the colour schemes)
+
+- [ ] TDV text stores only the host's byte: give each cell the real Unicode character for the active character set (Greek, graphics, box drawing, national sets), so copy, paste and MCP screen reads return what the screen shows
+- [ ] TDV in the TrueType font ignores the character set (Greek, graphics and box drawing come out as plain ASCII); draws from the Unicode character once the item above is done
+- [ ] Check the TDV 2200 ROM picture: its Math and Greek sets look like US ASCII. Find out from the 2200 ROM and manual whether RetroTerm fails to switch sets there or the ROM has no such characters
+- [ ] Commit `src\tests\RetroTerm.Tests\Avalonia\CharacterSheetRenderTests.cs` (makes the character-sheet pictures) with these fixes
+
 ## From the web3270 comparison (Ronny, 30 November 2026)
 
 - [ ] Special-keys bar between the tab and the screen (Ronny, 30 November 2026), shown or hidden PER CONNECTION (View menu / button, saved with the connection). Each terminal type declares its own keys in one place, and a button sends exactly what the real key sends through the normal key path (scripts and MCP use the same key names). 3270: PF1-PF24, PA1-PA3, Clear, Attn, SysReq, Reset, Erase EOF, Erase Input, Dup, Field Mark. TDV: the keys with no PC key (ROLL UP, DEL CHAR, ER LINE, ER PAGE, TAB LEFT ...). VT100/VT220: PF1-PF4, Break, Find, Select, Do, Help. Wraps to two rows on a narrow window. Built after the colour schemes (one building agent at a time)
