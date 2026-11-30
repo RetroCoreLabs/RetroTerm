@@ -89,11 +89,23 @@ public class TDVThreeCharacterSequenceFeature
     }
 
     /// <summary>
-    /// Handle three-character hash sequences (ESC # #)
+    /// Three-character hash sequences: ESC, then '#' and one more intermediate, then a final.
+    /// None is defined, so every one is reported as not handled.
     /// </summary>
-    private bool HandleThreeCharacterHashSequence(char final, char inter2)
+    /// <remarks>
+    /// Checked 30 November 2026 against every TDV manual held in docs/spec: the ND Display
+    /// Terminal 1200 manual (ND-12054-1, section 2, the ESC table: only ESC # 3, 4, 5 and 6), the
+    /// TDV 2215 manual (TDV2215.md: only ESC # 5 and 6) and the TDV 2200 guides. All of them define
+    /// ESC # with ONE byte after it, and that form is owned by TerminalEmulatorBase.HandleLineSize.
+    /// No manual defines a sequence with '#' followed by a second intermediate. So this returns
+    /// false on purpose: the caller then treats the sequence as one this terminal does not know,
+    /// instead of this method claiming it and doing something no manual describes.
+    /// </remarks>
+    /// <param name="final">The final byte of the sequence.</param>
+    /// <param name="inter2">The second intermediate byte, after '#'.</param>
+    /// <returns>Always false.</returns>
+    private static bool HandleThreeCharacterHashSequence(char final, char inter2)
     {
-        // TODO: Implement three-character hash sequences
         return false;
     }
 }

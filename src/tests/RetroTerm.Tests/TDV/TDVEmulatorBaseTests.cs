@@ -187,17 +187,16 @@ public class TDVEmulatorBaseTests
     }
 
     [Fact]
-    public void HandleVideoToggle_ShouldSwitchModesCorrectly()
+    public void CsiLessThanIsNotNdvideoAndIsCountedAsUnrecognised()
     {
-        // Arrange
-        var sequence = "\x1B[1<"; // Switch to graphics mode
+        // This used to be HandleVideoToggle_ShouldSwitchModesCorrectly, which asserted nothing.
+        // ND-12054-1 sections 2.8 and 5.59: NDVIDEO is CSI n DEL (hex 7F), "Alpha video on/off".
+        // CSI n followed by the less-than sign is in no TDV manual held, so the terminal must say
+        // it does not know it rather than swallow it (docs/BUGS.md B36).
+        _emulator.ProcessInput(TestTDVEmulatorBase.StringToBytes("\x1B[1<"));
 
-        // Act
-        _emulator.ProcessInput(TestTDVEmulatorBase.StringToBytes(sequence));
-
-        // Assert
-        // TODO: Verify that video mode was switched correctly
-        // This would involve checking the terminal state
+        // The bare test emulator has no TDV dispatch for this final, so the shared parser counts it by its shape.
+        Assert.True(_emulator.UnrecognisedSequences.ContainsKey("CSI <"));
     }
 
     [Fact]

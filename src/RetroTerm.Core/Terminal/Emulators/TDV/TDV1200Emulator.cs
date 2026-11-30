@@ -160,27 +160,8 @@ public class TDV1200Emulator : TDVEmulatorBase
     // exactly what the shared implementation does; TDV2200 carried a third copy. All that
     // distinguished them was TDV2200 clearing DoubleWidth twice on ESC # 5.
 
-    /// <summary>
-    /// Handles video toggle for graphics mode
-    /// </summary>
-    protected override void HandleVideoToggle(ReadOnlySpan<int> parameters)
-    {
-        if (parameters.Length < 1) return;
-
-        var mode = parameters[0];
-
-        switch (mode)
-        {
-            case 0: // Alpha mode
-                // TODO: Switch to text mode
-                break;
-
-            case 1: // Graphics mode
-                // TODO: Switch to graphics mode
-                // This would involve enabling graphics rendering
-                break;
-        }
-    }
+    // CSI n followed by the less-than sign (the old "NDVIDEO" here) is answered once, in
+    // TDVEmulatorBase.HandleVideoToggle, for every TDV model. See docs/BUGS.md B36.
 
     /// <summary>
     /// Gets the terminal type identifier

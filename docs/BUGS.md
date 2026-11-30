@@ -24,6 +24,42 @@ equalled another protocol's default, so an SSH connection on 3270 opened as 22).
 port that is not plugged in now is kept in the port list instead of being blanked. Tests:
 `ConnSave3270WindowTests` (every protocol, an old file, and IsDirty after each CONNSAVE round trip).
 
+## B36 - TDV NDVIDEO (alpha video on/off) is not built, and the code had it under the wrong byte
+
+Found 30 November 2026 while clearing the "TDV1200 alpha and graphics mode switching are empty
+cases" plan item. ND-12054-1 (ND Display Terminal 1200), section 2.8 and section 5.59: NDVIDEO is
+`CSI n DEL` (final byte hex 7F), default n=0, "0 Turn on alpha video, 1 Turn off alpha video". It
+hides or shows the TEXT picture; it is not a switch between an alpha mode and a graphics mode. The
+same manual's "Graphics video status" set-up switch (initial setting On) says whether graphics stay
+visible while working in alpha. The TDV 2200 table in `docs\spec\TDV2200\Testing2200_9S\nd_csi_sequences.md`
+gives the same `<7F>`.
+
+RetroTerm had it on the less-than sign (hex 3C) in the TDV1200, TDV2200 and TDV2215 dispatch, with
+two empty cases that silently swallowed it, and two tests (`TDV1200EmulatorTests`,
+`TDVEmulatorBaseTests`) that asserted nothing. Now `TDVEmulatorBase.HandleVideoToggle` counts the
+less-than form as an unrecognised sequence, and both tests check that.
+
+Not built, because it needs two things that do not exist: the shared parser
+(`EscapeSequenceParser`) has to take DEL as the final byte of a TDV CSI sequence (ECMA-48 ignores DEL
+inside a sequence, so this is a TDV-only rule), and the renderer has to be able to hide the text
+plane while leaving graphics on screen. Also still wrong: `EscapeSequenceDecoder` (the protocol trace)
+names the less-than final "NDVIDEO" (`EscapeSequenceDecoderTests` line 165), and the test server's
+demo screen sends `ESC [ ? 1 < 7F` as text. Open until the parser and renderer work is done.
+
+## B35 - TDV 2200 graphics extension operations: the manual that defines them is not held
+
+Found 30 November 2026 while clearing the plan item "TDV graphics extension operations do nothing,
+and the test says otherwise". `TDV2200Emulator.HandleGraphicsExtensionOperation` (three overloads)
+were empty bodies, and `TDV2200EmulatorTests.HandleGraphicsExtensionOperation_ShouldProcessCorrectly`
+called one and asserted nothing. Nothing in the program calls them: `CSI 1 >` goes to
+`HandleModeControl`, which counts it as unrecognised.
+
+The TDV 2200/9 User's Guide lists the manual that would define the graphics: "TDV 2200 S Reference
+Manual for Graphics", ND number 401616 (`docs\spec\TDV2200\OCR\TDV-2200_9-User-s_Guide-ND_combined.md`
+line 49). It is not in `docs\spec`, and no other document held says what a graphics extension
+operation is. So the three methods now throw `NotImplementedException` naming this entry, and the test
+is `HandleGraphicsExtensionOperation_IsNotImplementedYet`. Open until manual 401616 is found.
+
 ## B34 - SCREENSHOT area=window failed once on GitHub with "Index was outside the bounds of the array"; cause not found
 
 `ScreenshotCommandOnARealWindowTests.AreaWindowSavesTheWholeWindowWithTheTerminalInsideIt` failed once

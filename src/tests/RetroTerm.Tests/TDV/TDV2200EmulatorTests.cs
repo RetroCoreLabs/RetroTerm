@@ -156,19 +156,17 @@ public class TDV2200EmulatorTests
     }
 
     [Fact]
-    public void HandleGraphicsExtensionOperation_ShouldProcessCorrectly()
+    public void HandleGraphicsExtensionOperation_IsNotImplementedYet()
     {
-        // Arrange
-        _emulator.ProcessInput(TestTDVEmulatorBase.StringToBytes("\x1B[1>")); // Enable graphics extension
-        var operation = 1;
-        var parameters = new int[] { 10, 20, 30, 40 };
-
-        // Act
-        _emulator.HandleGraphicsExtensionOperation(operation, parameters);
-
-        // Assert
-        // TODO: Verify that the graphics extension operation was processed correctly
-        // This would involve checking the terminal state
+        // This used to be HandleGraphicsExtensionOperation_ShouldProcessCorrectly, which called
+        // the method and asserted nothing while its name claimed the opposite. The manual that
+        // defines the operations (TDV 2200 S Reference Manual for Graphics, ND 401616) is not held,
+        // so the methods throw rather than pretend (docs/BUGS.md B35). When the manual turns up and
+        // the operations are built, this test goes red and is replaced by real checks.
+        Assert.Throws<NotImplementedException>(
+            () => _emulator.HandleGraphicsExtensionOperation(1, new int[] { 10, 20, 30, 40 }));
+        Assert.Throws<NotImplementedException>(() => _emulator.HandleGraphicsExtensionOperation("op"));
+        Assert.Throws<NotImplementedException>(() => _emulator.HandleGraphicsExtensionOperation("op", "1;2"));
     }
 
     [Fact]

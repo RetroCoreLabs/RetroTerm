@@ -1266,15 +1266,26 @@ public abstract class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.Core.Ter
     }
 
     /// <summary>
-    /// Handles NDVIDEO - Alpha/Graphics toggle
+    /// Reached by CSI n followed by the less-than sign - which is NOT NDVIDEO. Counted as unrecognised.
     /// </summary>
+    /// <remarks>
+    /// <para><b>What the manual says, and why this does nothing (docs/BUGS.md B36)</b></para>
+    /// ND-12054-1 section 2.8 and section 5.59 give NDVIDEO as CSI n DEL (hex 7F), not CSI n
+    /// followed by the less-than sign (hex 3C), and it is "Alpha video on/off": 0 turns the alpha (text) picture
+    /// on, 1 turns it off. It is not a switch between an alpha and a graphics MODE, which is what
+    /// the old empty cases here claimed. Building it needs two things that do not exist yet: the
+    /// shared parser has to take DEL as a final byte inside a TDV CSI sequence, and the renderer
+    /// has to be able to hide the text plane. Until then this reports the less-than form as unknown
+    /// instead of pretending to handle it.
+    /// </remarks>
+    /// <param name="parameters">The sequence's parameters.</param>
     protected virtual void HandleVideoToggle(ReadOnlySpan<int> parameters)
     {
-        if (parameters.Length < 1) return;
-
-        var mode = parameters[0];
-        // Override in derived classes for graphics support
+        CountUnrecognisedSequence(parameters.Length == 0
+            ? "CSI <"
+            : "CSI " + parameters[0] + " <");
     }
+
 
     /// <summary>
     /// Handles escape sequences with intermediates (ESC # for double-width, ESC ( for character sets)

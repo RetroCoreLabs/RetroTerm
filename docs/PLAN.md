@@ -719,34 +719,11 @@ missing feature - and four of the candidates turned out to be exactly that.
 None of these is urgent and none is in anyone's way. They are written down so the next person does
 not have to do the search again, and so a stub cannot be mistaken for a feature.
 
-- [ ] **Private mode 12, start/stop blinking cursor, is ignored.** `CSI ? 12 h` and `CSI ? 12 l`
-      reach `HandlePrivateMode` in `TerminalEmulatorBase` and hit an empty case. The cursor DOES
-      blink - the renderer owns a timer for it - but a host has no way to turn that off or on, and
-      the request is swallowed without being counted as unhandled either. Small, self-contained,
-      and testable without a machine.
-
-- [ ] **TDV graphics extension operations do nothing, and the test says otherwise.**
-      `ESC [ 1 >` enables the extension, and all three `HandleGraphicsExtensionOperation` overloads
-      on `TDV2200Emulator` are empty bodies with a TODO.
-      **Worse than an empty feature: the only test covering it asserts NOTHING.**
-      `TDV2200EmulatorTests.HandleGraphicsExtensionOperation_ShouldProcessCorrectly` calls the
-      method and then says, in its own body, "TODO: Verify that the graphics extension operation was
-      processed correctly". It is green and it proves nothing, while its NAME claims the opposite -
-      the same shape as the M4.2c test that cost real time. The hollow-test sweep in `be6eec4`
-      missed this one.
-      **Do the test first**, per the standing call about UI questions: give it something real to
-      check, watch it go red, and only then decide whether the feature is worth building.
-
-- [ ] **TDV1200 alpha and graphics mode switching are empty cases.**
-      `HandleVideoToggle` is reached from the TDV1200 escape dispatch, and both arms - mode 0 alpha,
-      mode 1 graphics - are `// TODO` and fall through doing nothing. Reachable, so a TDV1200 host
-      switching modes is silently ignored.
-
-- [ ] **Three-character hash sequences return false.**
-      `TDVThreeCharacterSequenceFeature.HandleThreeCharacterHashSequence` is a stub. `ESC #` on its
-      own is handled elsewhere - `TerminalEmulatorBase.HandleLineSize` owns DECDHL/DECDWL/DECSWL -
-      so what this covers is the three-character form only. Least important of the four, and listed
-      mainly so it is not rediscovered as a surprise.
+All four items found then are closed (30 November 2026): private mode 12 is built (blink on and off,
+shape kept, DECRQM answers); the TDV 2200 graphics extension throws because its manual is not held
+(`BUGS.md` B35); NDVIDEO is `CSI n DEL` in the manual, not the less-than sign, and is not built yet
+(`BUGS.md` B36); and ESC # with a second intermediate is in no TDV manual, so it stays unhandled on
+purpose.
 
 **Four things that LOOK like missing features and are not - do not chase these again:**
 

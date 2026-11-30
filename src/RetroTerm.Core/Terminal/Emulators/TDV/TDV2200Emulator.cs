@@ -908,29 +908,55 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
 
         #region Graphics Extension Operations
 
+        // NOT IMPLEMENTED, on purpose, and it says so by throwing (docs/BUGS.md B35).
+        // The operations of the TDV 2200 graphics extension are defined in "TDV 2200 S Reference
+        // Manual for Graphics" (ND number 401616, listed in the TDV 2200/9 User's Guide's table of
+        // related manuals). That manual is not held in docs/spec, and nothing else held says what
+        // an operation number means. Nothing in the program calls these methods; CSI 1 > reaches
+        // HandleModeControl, which counts it as unrecognised. These used to be empty bodies that
+        // silently "succeeded", with a test that asserted nothing.
+
         /// <summary>
-        /// Handle graphics extension operation
+        /// A TDV 2200 graphics extension operation, by name. Not implemented: throws.
         /// </summary>
+        /// <param name="operation">The operation.</param>
+        /// <exception cref="NotImplementedException">
+        /// Always, until the graphics manual (ND 401616) is found; see docs/BUGS.md B35.
+        /// </exception>
         public void HandleGraphicsExtensionOperation(string operation)
         {
-            // TODO: Implement graphics extension operations
+            throw new NotImplementedException(GraphicsExtensionNotImplemented);
         }
 
         /// <summary>
-        /// Handle graphics extension operation with parameters
+        /// A TDV 2200 graphics extension operation, by name, with parameters. Not implemented: throws.
         /// </summary>
+        /// <param name="operation">The operation.</param>
+        /// <param name="parameters">Its parameters.</param>
+        /// <exception cref="NotImplementedException">
+        /// Always, until the graphics manual (ND 401616) is found; see docs/BUGS.md B35.
+        /// </exception>
         public void HandleGraphicsExtensionOperation(string operation, string parameters)
         {
-            // TODO: Implement graphics extension operations with parameters
+            throw new NotImplementedException(GraphicsExtensionNotImplemented);
         }
 
         /// <summary>
-        /// Handle graphics extension operation with int parameters
+        /// A TDV 2200 graphics extension operation, by number. Not implemented: throws.
         /// </summary>
+        /// <param name="operation">The operation number.</param>
+        /// <param name="parameters">Its parameters.</param>
+        /// <exception cref="NotImplementedException">
+        /// Always, until the graphics manual (ND 401616) is found; see docs/BUGS.md B35.
+        /// </exception>
         public void HandleGraphicsExtensionOperation(int operation, int[] parameters)
         {
-            // TODO: Implement graphics extension operations with int parameters
+            throw new NotImplementedException(GraphicsExtensionNotImplemented);
         }
+
+        private const string GraphicsExtensionNotImplemented =
+            "TDV 2200 graphics extension operations are not implemented: the manual that defines them "
+            + "(TDV 2200 S Reference Manual for Graphics, ND 401616) is not held. See docs/BUGS.md B35.";
 
         /// <summary>
         /// Get terminal type string

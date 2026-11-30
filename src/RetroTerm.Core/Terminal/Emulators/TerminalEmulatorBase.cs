@@ -1263,6 +1263,59 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
     }
 
     /// <summary>
+    /// Private mode 12, the blinking cursor of the AT and T 610 terminal: makes the cursor blink or stand still while
+    /// keeping its shape.
+    /// </summary>
+    /// <remarks>
+    /// xterm-ctlseqs (docs/spec/DEC/xterm-ctlseqs.txt) lists DECSET 12 as "Start blinking cursor"
+    /// and DECRST 12 as "Stop blinking cursor". DECSCUSR (see <see cref="SetCursorStyle"/>) sets the
+    /// shape and the blink together; this one sets only the blink, so a block stays a block, a bar
+    /// a bar, and the 3278 reverse image stays a reverse image.
+    /// </remarks>
+    /// <param name="blinking">True to make the cursor blink, false to make it steady.</param>
+    protected void SetCursorBlinking(bool blinking)
+    {
+        CursorStyle style = Cursor.Style;
+        CursorStyle next;
+        switch (style)
+        {
+            case CursorStyle.Block:
+            case CursorStyle.BlinkingBlock:
+                next = blinking ? CursorStyle.BlinkingBlock : CursorStyle.Block;
+                break;
+            case CursorStyle.Underline:
+            case CursorStyle.BlinkingUnderline:
+                next = blinking ? CursorStyle.BlinkingUnderline : CursorStyle.Underline;
+                break;
+            case CursorStyle.Bar:
+            case CursorStyle.BlinkingBar:
+                next = blinking ? CursorStyle.BlinkingBar : CursorStyle.Bar;
+                break;
+            case CursorStyle.ReverseImage:
+            case CursorStyle.BlinkingReverseImage:
+                next = blinking ? CursorStyle.BlinkingReverseImage : CursorStyle.ReverseImage;
+                break;
+            default:
+                return;
+        }
+
+        if (next == style) return;
+        Cursor.Style = next;
+        OnInvalidated();
+    }
+
+    /// <summary>
+    /// Whether a cursor style is one of the blinking ones, for DECRQM of private mode 12.
+    /// </summary>
+    /// <param name="style">The style to test.</param>
+    /// <returns>True for the four blinking styles.</returns>
+    protected static bool IsCursorStyleBlinking(CursorStyle style)
+    {
+        return style == CursorStyle.BlinkingBlock || style == CursorStyle.BlinkingUnderline
+            || style == CursorStyle.BlinkingBar || style == CursorStyle.BlinkingReverseImage;
+    }
+
+    /// <summary>
     /// DECSTR - the soft terminal reset.
     /// </summary>
     /// <remarks>
@@ -3731,8 +3784,10 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
                 ReverseWrapMode = enable;
                 break;
 
-            case 12: // Start/Stop Blinking Cursor
-                // TODO: Implement cursor blinking
+            case 12: // Start/Stop Blinking Cursor (AT&T 610). xterm-ctlseqs: "Ps = 1 2 -> Start
+                     // blinking cursor" under DECSET, "Stop blinking cursor" under DECRST. It changes
+                     // whether the cursor blinks and nothing else: the shape DECSCUSR chose stays.
+                SetCursorBlinking(enable);
                 break;
 
             case 25: // DECTCEM - Text Cursor Enable Mode
@@ -4649,6 +4704,7 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
             case 7: return AutoWrapMode;               // DECAWM
             case 45: return ReverseWrapMode;           // XTREVWRAP
             case 25: return Cursor.Visible;            // DECTCEM
+            case 12: return IsCursorStyleBlinking(Cursor.Style); // AT&T 610 blinking cursor
             case 47:
             case 1047:
             case 1049: return Buffer.IsUsingAlternateBuffer;

@@ -66,6 +66,49 @@ public class CursorStyleTests
         Assert.Equal(expected, emulator.GetCursor().Style);
     }
 
+    [Theory]
+    [InlineData(2, CursorStyle.BlinkingBlock)]
+    [InlineData(4, CursorStyle.BlinkingUnderline)]
+    [InlineData(6, CursorStyle.BlinkingBar)]
+    public void PrivateMode12SetStartsTheBlinkAndKeepsTheShape(int steadyShape, CursorStyle expected)
+    {
+        // xterm-ctlseqs, DECSET: "Ps = 1 2 -> Start blinking cursor (AT&T 610)."
+        var emulator = Build();
+        Feed(emulator, Esc + "[" + steadyShape + " q");
+
+        Feed(emulator, Esc + "[?12h");
+
+        Assert.Equal(expected, emulator.GetCursor().Style);
+    }
+
+    [Theory]
+    [InlineData(1, CursorStyle.Block)]
+    [InlineData(3, CursorStyle.Underline)]
+    [InlineData(5, CursorStyle.Bar)]
+    public void PrivateMode12ResetStopsTheBlinkAndKeepsTheShape(int blinkingShape, CursorStyle expected)
+    {
+        // xterm-ctlseqs, DECRST: "Ps = 1 2 -> Stop blinking cursor (AT&T 610)."
+        var emulator = Build();
+        Feed(emulator, Esc + "[" + blinkingShape + " q");
+
+        Feed(emulator, Esc + "[?12l");
+
+        Assert.Equal(expected, emulator.GetCursor().Style);
+    }
+
+    [Fact]
+    public void Decrqm12ReportsWhetherTheCursorBlinks()
+    {
+        var emulator = Build();
+        var replies = new StringBuilder();
+        emulator.DataToSend += bytes => replies.Append(Encoding.ASCII.GetString(bytes));
+
+        Feed(emulator, Esc + "[?12l" + Esc + "[?12$p");
+        Feed(emulator, Esc + "[?12h" + Esc + "[?12$p");
+
+        Assert.Equal(Esc + "[?12;2$y" + Esc + "[?12;1$y", replies.ToString());
+    }
+
     [Fact]
     public void NoParameterMeansTheDefault()
     {
