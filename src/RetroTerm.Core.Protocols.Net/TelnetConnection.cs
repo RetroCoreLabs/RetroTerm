@@ -20,7 +20,7 @@ namespace RetroTerm.Core.Protocols.Net;
 /// Telnet protocol implementation (RFC 854)
 /// Supports basic Telnet commands and option negotiation
 /// </summary>
-public class TelnetConnection : IConnection
+public class TelnetConnection : IConnection, IBreakConnection
 {
     // A plain socket rather than a TcpClient: TcpConnector picks it from every address the host
     // name resolves to (BUGS.md B12), and TcpClient cannot adopt a socket connected elsewhere.
@@ -40,6 +40,7 @@ public class TelnetConnection : IConnection
     private const byte WILL = 251; // Will do option
     private const byte SB = 250;   // Subnegotiation begin
     private const byte SE = 240;   // Subnegotiation end
+    private const byte BRK = 243;  // Break (RFC 854): the Break or Attention key
 
     // Telnet options (RFC 854, 1073, 1091, 1096)
     private const byte ECHO = 1;           // RFC 857
@@ -152,6 +153,26 @@ public class TelnetConnection : IConnection
             ErrorOccurred?.Invoke(ex);
             throw;
         }
+    }
+
+    /// <summary>
+    /// Sends the telnet BREAK command, IAC BRK (RFC 854: "NVT character BRK", the Break or
+    /// Attention key). Nothing is sent when the connection is not open.
+    /// </summary>
+    public void SendBreak()
+    {
+        var stream = _stream;
+        if (Status != ConnectionStatus.Connected || stream == null)
+        {
+            ApplicationLogger.Log(LogCategory.Network, LogLevel.Warn, "TelnetConnection",
+                $"Break not sent: the connection is {Status}");
+            return;
+        }
+
+        ReadOnlySpan<byte> command = stackalloc byte[] { IAC, BRK };
+        ApplicationLogger.Log(LogCategory.Network, LogLevel.Trace, "TelnetConnection", "write IAC BRK");
+        stream.Write(command);
+        stream.Flush();
     }
 
     public async Task DisconnectAsync()

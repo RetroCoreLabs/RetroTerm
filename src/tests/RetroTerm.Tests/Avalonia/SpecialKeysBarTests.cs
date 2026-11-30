@@ -69,7 +69,10 @@ public class SpecialKeysBarTests
             // A fresh terminal for each key, so a key that locks the keyboard cannot stop the next.
             var emulator = EmulatorFactory.CreateEmulator(terminal);
             using var session = new TerminalSession(emulator, "test");
-            var connection = new InMemoryConnection();
+
+            // A connection that can carry a break, so the VT Break key (IAC BRK on telnet) is
+            // pressed here too; where it is refused is BreakIsGreyedOutWhereTheConnectionCannotCarryIt.
+            var connection = new BreakableConnection();
             await session.ConnectAsync(connection, TestContext.Current.CancellationToken);
             if (emulator is RetroTerm.Ibm3270.Ibm3270Emulator)
             {
@@ -81,6 +84,69 @@ public class SpecialKeysBarTests
                 new CommandArgs().Set("key", keys[i].KeyName), TestContext.Current.CancellationToken);
             Assert.True(result.Success, terminal + " " + keys[i].KeyName + ": " + result.Error);
         }
+    }
+
+    [AvaloniaFact]
+    public async Task BreakIsGreyedOutWhereTheConnectionCannotCarryIt()
+    {
+        var window = new MainWindow();
+        try
+        {
+            window.Show();
+
+            // A connection with no break (SSH, a raw socket): the Break button is there but grey.
+            var plain = window.AddTabForTesting("raw", "VT220");
+            await plain.Session.ConnectAsync(new InMemoryConnection(), TestContext.Current.CancellationToken);
+            window.SelectTabForTesting(plain);
+            plain.ShowSpecialKeys = true;
+            Button? grey = FindKeyButton(window, "VT.BREAK");
+            Assert.NotNull(grey);
+            Assert.False(grey!.IsEnabled);
+
+            // A connection that carries a break (telnet): the button works and the break goes out.
+            var telnet = window.AddTabForTesting("telnet", "VT220");
+            var connection = new BreakableConnection();
+            await telnet.Session.ConnectAsync(connection, TestContext.Current.CancellationToken);
+            window.SelectTabForTesting(telnet);
+            telnet.ShowSpecialKeys = true;
+            Button? live = FindKeyButton(window, "VT.BREAK");
+            Assert.NotNull(live);
+            Assert.True(live!.IsEnabled);
+
+            Assert.True(window.SpecialKeysBarForTesting!.ClickForTesting("VT.BREAK"));
+            await window.LastSpecialKeyPressForTesting;
+            await telnet.Session.FlushAsync();
+            Assert.Equal(1, connection.Breaks);
+            Assert.Empty(connection.GetSentData());
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private static Button? FindKeyButton(MainWindow window, string keyName)
+    {
+        var panel = window.SpecialKeysBarForTesting!.ButtonPanel;
+        for (int i = 0; i < panel.Children.Count; i++)
+        {
+            if (panel.Children[i] is Button b && b.Name == "SpecialKey_" + keyName)
+            {
+                return b;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// An in-memory connection that can carry a break, as telnet can, and counts the breaks.
+    /// </summary>
+    private sealed class BreakableConnection : InMemoryConnection, IBreakConnection
+    {
+        public int Breaks { get; private set; }
+
+        public void SendBreak() => Breaks++;
     }
 
     [Fact]

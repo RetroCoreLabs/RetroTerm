@@ -81,6 +81,9 @@ public partial class MainWindow
             _specialKeysBuiltFor = emulator;
         }
 
+        // The Break key works only where the connection can carry a break (telnet).
+        _specialKeysBar.SetBreakAvailable(tab != null && tab.Session.CanSendBreak);
+
         bool wanted = tab != null && tab.ShowSpecialKeys;
         _specialKeysBar.IsVisible = wanted && _specialKeysBar.Keys.Count > 0;
 
@@ -107,6 +110,16 @@ public partial class MainWindow
                 RefreshSpecialKeysBar();
             }
         };
+
+        // A connect or reconnect can change the connection (and so whether Break works) and the
+        // terminal (and so the keys). Raised off the UI thread, so the refresh is posted there.
+        tab.Session.StatusChanged += _ => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (ReferenceEquals(tab, _activeTab))
+            {
+                RefreshSpecialKeysBar();
+            }
+        });
     }
 
     /// <summary>

@@ -1086,6 +1086,32 @@ public partial class TerminalSession : IDisposable
     public Task FlushAsync() => _pump.FlushAsync();
 
     /// <summary>
+    /// Gets whether this session's connection can carry a break (IBreakConnection): telnet and
+    /// TN3270 can, SSH, serial and a raw socket cannot.
+    /// </summary>
+    public bool CanSendBreak => _connection is IBreakConnection;
+
+    /// <summary>
+    /// Sends a break on the session thread, after any data already queued, so the host gets the
+    /// data first (the same order as OnEmulatorBreakRequested).
+    /// </summary>
+    /// <returns>
+    /// True when the break went to the connection; false when the connection cannot carry one or
+    /// is not open.
+    /// </returns>
+    public Task<bool> SendBreakAsync() => _pump.RunAsync(() =>
+    {
+        if (_connection is IBreakConnection breakConnection && _connection.IsConnected)
+        {
+            ApplicationLogger.Log(LogCategory.Session, LogLevel.Debug, "TerminalSession", "Break sent");
+            breakConnection.SendBreak();
+            return true;
+        }
+
+        return false;
+    });
+
+    /// <summary>
     /// Runs a job on the session pump thread, serialized with data processing.
     /// This is THE safe way to read or mutate the emulator/buffer from any other
     /// thread (UI snapshots, MCP screen reads, script wait checks).

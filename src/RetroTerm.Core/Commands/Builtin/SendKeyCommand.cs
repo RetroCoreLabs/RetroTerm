@@ -147,6 +147,19 @@ public sealed class SendKeyCommand : ISessionCommand
     /// </summary>
     private static async Task<CommandResult> PressVtKeyAsync(TerminalSession session, string keySpec, bool shift, CancellationToken cancellationToken)
     {
+        // VT.BREAK is not a key code: it is the connection's break, IAC BRK on telnet (RFC 854).
+        if (string.Equals(keySpec, VtNamedKeys.BreakName, StringComparison.OrdinalIgnoreCase))
+        {
+            if (!session.CanSendBreak)
+            {
+                return CommandResult.Fail("VT.BREAK needs a telnet connection; this connection cannot carry a break — nothing was sent");
+            }
+
+            return await session.SendBreakAsync().ConfigureAwait(false)
+                ? CommandResult.Ok("sent VT.BREAK (IAC BRK)")
+                : CommandResult.Fail("VT.BREAK not sent: the connection is not open");
+        }
+
         if (!VtNamedKeys.TryGetKeyCode(keySpec, out int keyCode))
         {
             return CommandResult.Fail("unknown VT key '" + keySpec + "' — the keys are: "

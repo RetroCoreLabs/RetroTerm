@@ -80,9 +80,28 @@ public sealed class SpecialKeysBar : Border
                 Name = "SpecialKey_" + name,
             };
             button.Classes.Add("SpecialKey");
+            button.Tag = _keys[i].SendsBreak;
             ToolTip.SetTip(button, name);
             button.Click += (_, _) => KeyPressed?.Invoke(name);
             _panel.Children.Add(button);
+        }
+    }
+
+    /// <summary>
+    /// Greys out, or brings back, every key that sends a break (VT.BREAK): it works only on a
+    /// connection that can carry a break (telnet), not on SSH or a raw socket.
+    /// </summary>
+    /// <param name="available">
+    /// True when the tab's connection can carry a break.
+    /// </param>
+    public void SetBreakAvailable(bool available)
+    {
+        for (int i = 0; i < _panel.Children.Count; i++)
+        {
+            if (_panel.Children[i] is Button b && b.Tag is bool sendsBreak && sendsBreak)
+            {
+                b.IsEnabled = available;
+            }
         }
     }
 

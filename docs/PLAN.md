@@ -645,8 +645,8 @@ Nothing here should be started to look busy.
       to the printer and double-width lines at double spacing.
 
 - [ ] **Control-mode keys on the virtual keyboard.** Ronny's notes name BREAK on Ctrl+SLUTT
-      (a real line break, which needs a `SendBreak` on the connection layer; nothing in `src`
-      has one today), CLEAR on Ctrl+F4 (reset the L1 to L4, WAIT, CAR and ERROR lamps), SI on
+      (a real line break; telnet carries one as IAC BRK through `IBreakConnection`, which the VT
+      bar's Break button uses since 30 November 2026, but a serial line has none yet), CLEAR on Ctrl+F4 (reset the L1 to L4, WAIT, CAR and ERROR lamps), SI on
       Ctrl+F2 (0x0F) and SO on Ctrl+F3 (0x0E), and Ctrl+End mapped to Ctrl+SLUTT. The registry
       disagrees on F2 and F3: it gives Ctrl+F52 `ESC[54_` and Ctrl+F53 `ESC[57_` (lines 350 to
       353). Settle it with the 2200 guide section 8 open before changing either.

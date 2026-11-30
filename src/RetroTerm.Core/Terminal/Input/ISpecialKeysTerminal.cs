@@ -24,11 +24,22 @@ namespace RetroTerm.Core.Terminal.Input
         /// <param name="keyName">
         /// The full key name, family included (IBM.PA1, TDV.HJELP, VT.PF1).
         /// </param>
-        public SpecialKey(string label, string keyName)
+        /// <param name="sendsBreak">
+        /// True for a key that sends a break rather than data (VT.BREAK); the bar greys it out on
+        /// a connection that cannot carry a break.
+        /// </param>
+        public SpecialKey(string label, string keyName, bool sendsBreak = false)
         {
             Label = label;
             KeyName = keyName;
+            SendsBreak = sendsBreak;
         }
+
+        /// <summary>
+        /// Gets whether the key sends a break to the connection rather than data, so it only works
+        /// on a connection that can carry one (telnet; not SSH or a raw socket).
+        /// </summary>
+        public bool SendsBreak { get; }
 
         /// <summary>
         /// Gets the text on the button.

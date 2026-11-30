@@ -59,9 +59,10 @@ namespace RetroTerm.Core.Terminal.Input
         /// </summary>
         /// <remarks>
         /// <para>
-        /// Break is left out on purpose. On a real VT it is not a character the terminal sends but a
-        /// line condition (a space held on the serial line), and SENDKEY has no VT key of that name,
-        /// so a button for it would send nothing.
+        /// Break (VT.BREAK) is not a character. On a real VT it is a line condition (a space held on
+        /// the serial line); here it is the telnet BREAK command, IAC BRK (RFC 854), so it works on
+        /// a telnet connection only and the bar greys it out elsewhere (Ronny, 30 November 2026).
+        /// SENDKEY handles it before the key codes below, which is why it is not in Names.
         /// </para>
         /// </remarks>
         private static readonly SpecialKey[] SpecialKeyList =
@@ -74,7 +75,14 @@ namespace RetroTerm.Core.Terminal.Input
             new("Select", "VT.SELECT"),
             new("Help", "VT.F15"),
             new("Do", "VT.F16"),
+            new("Break", "VT." + BreakName, sendsBreak: true),
         };
+
+        /// <summary>
+        /// The VT key name of the Break key (VT.BREAK), which sends the connection's break instead
+        /// of data: IAC BRK on telnet (RFC 854).
+        /// </summary>
+        public const string BreakName = "BREAK";
 
         /// <summary>
         /// The keys every VT terminal puts on the special-keys bar (VT100Emulator and
