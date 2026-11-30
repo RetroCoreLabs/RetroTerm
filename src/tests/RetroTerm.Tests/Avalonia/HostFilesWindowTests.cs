@@ -69,17 +69,17 @@ namespace RetroTerm.Tests.Avalonia
             try
             {
                 await window.ViewAsync();
-                Assert.Equal(HostFileTransfer.NotAtReadyMessage, window.StatusText);
+                Assert.Equal(HostFileTransfer.UnknownScreenMessage, window.StatusText);
                 Assert.Null(window.LastViewWindow);
 
                 await window.DownloadAsync(path + ".down");
-                Assert.Equal(HostFileTransfer.NotAtReadyMessage, window.StatusText);
+                Assert.Equal(HostFileTransfer.UnknownScreenMessage, window.StatusText);
                 Assert.False(File.Exists(path + ".down"));
 
                 await window.UploadAsync(path);
-                Assert.Equal(HostFileTransfer.NotAtReadyMessage, window.StatusText);
+                Assert.Equal(HostFileTransfer.UnknownScreenMessage, window.StatusText);
 
-                Assert.Equal("Go to the READY prompt first (press F3 until you see READY), then try again.", Find<TextBlock>(window, "StatusText")!.Text);
+                Assert.Equal("RetroTerm does not recognise this screen, so it typed nothing. Go to the READY prompt (press F3 until you see READY), then try again.", Find<TextBlock>(window, "StatusText")!.Text);
                 Assert.Empty(connection.GetSentData());
                 Assert.False(window.IsBusy);
                 Assert.True(Find<Button>(window, "UploadButton")!.IsEnabled);

@@ -190,9 +190,9 @@ namespace RetroTerm.Tests.Ibm3270
                 HostFilesOutcome down = await HostFileTransfer.DownloadAsync(session, "A.TEXT", false, path + ".down", false, 1000, token);
                 HostFilesOutcome up = await HostFileTransfer.UploadAsync(session, "A.TEXT", false, path, "", "", "", true, 1000, token);
 
-                Assert.Equal(HostFileTransfer.NotAtReadyMessage, view.Message);
-                Assert.Equal(HostFileTransfer.NotAtReadyMessage, down.Message);
-                Assert.Equal(HostFileTransfer.NotAtReadyMessage, up.Message);
+                Assert.Equal(HostFileTransfer.UnknownScreenMessage, view.Message);
+                Assert.Equal(HostFileTransfer.UnknownScreenMessage, down.Message);
+                Assert.Equal(HostFileTransfer.UnknownScreenMessage, up.Message);
                 Assert.False(view.Success || down.Success || up.Success);
                 Assert.Empty(connection.GetSentData());
                 Assert.False(File.Exists(path + ".down") || File.Exists(path + ".down.part"));

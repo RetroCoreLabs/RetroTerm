@@ -327,29 +327,42 @@ public static class HostFileTransfer
             return "This tab's terminal (" + session.Emulator.GetType().Name + ") has no host file transfer; it needs an IBM 3270 tab.";
         }
 
-        (bool ready, string? lockReason) = await ReadyStateAsync(session, acceptBlank: true).ConfigureAwait(false);
+        (bool ready, string? lockReason, HostScreen screen) = await ReadyStateAsync(session, acceptBlank: true).ConfigureAwait(false);
         if (ready)
         {
             return null;
         }
 
-        return lockReason != null
-            ? "The keyboard is locked (" + lockReason + "). Wait for the host, or press Reset, then try again."
-            : NotAtReadyMessage;
+        if (lockReason != null)
+        {
+            return "The keyboard is locked (" + lockReason + "). Wait for the host, or press Reset, then try again.";
+        }
+
+        // A screen RetroTerm cannot name stops the command with its own message (docs\PLAN.md,
+        // "Unknown state stops script and MCP host commands", 30 November 2026). A screen it can
+        // name but that is not READY keeps the advice to go to READY.
+        return screen == HostScreen.Unknown ? UnknownScreenMessage : NotAtReadyMessage;
     }
+
+    /// <summary>
+    /// What a host command says when RetroTerm does not recognise the screen
+    /// (<see cref="HostScreen.Unknown"/>).
+    /// </summary>
+    public const string UnknownScreenMessage = "RetroTerm does not recognise this screen, so it typed nothing. Go to the READY prompt (press F3 until you see READY), then try again.";
 
     private static async Task<bool> IsAtReadyAsync(TerminalSession session, bool acceptBlank)
     {
-        (bool ready, _) = await ReadyStateAsync(session, acceptBlank).ConfigureAwait(false);
+        (bool ready, _, _) = await ReadyStateAsync(session, acceptBlank).ConfigureAwait(false);
         return ready;
     }
 
-    // Whether the screen is at READY, and the keyboard lock's reason when it is locked.
-    private static async Task<(bool Ready, string? LockReason)> ReadyStateAsync(TerminalSession session, bool acceptBlank)
+    // Whether the screen is at READY, the keyboard lock's reason when it is locked, and what the
+    // screen is (HostScreenRecogniser).
+    private static async Task<(bool Ready, string? LockReason, HostScreen Screen)> ReadyStateAsync(TerminalSession session, bool acceptBlank)
     {
         if (session.Emulator is not IHostFileTransfer || session.Emulator is not IStatusLineTerminal terminal)
         {
-            return (false, null);
+            return (false, null, HostScreen.Unknown);
         }
 
         ScreenSnapshot snapshot = await session.ReadScreenAsync(stripTrailingBlanks: false).ConfigureAwait(false);
@@ -367,7 +380,7 @@ public static class HostFileTransfer
             rows.Add(all[r]);
         }
 
-        return (IsAtReady(rows, snapshot.CursorRow, locked, acceptBlank), lockReason);
+        return (IsAtReady(rows, snapshot.CursorRow, locked, acceptBlank), lockReason, HostScreenRecogniser.Recognise(rows, snapshot.CursorRow));
     }
 
     /// <summary>

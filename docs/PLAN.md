@@ -123,8 +123,11 @@ jobs, a service layer and recognising host screens are not.
 - [ ] Print preview
 
 **Phase 7, automation:**
-- [ ] Host screen recogniser with named states (logon, password, READY, running, more output, ISPF, RPF, RFE, console, transfer, unknown), tested on recorded screens
-- [ ] Unknown state stops script and MCP host commands with a plain message
+- Built 30 November 2026: `HostScreenRecogniser` names a 3270 screen from its text: logon, password, READY, more output (`***`), ISPF, RFE (with REVEDIT), RPF, blank, unknown. Each rule comes from the recorded TK5 screens (`HostScreenRecogniserTests` replays every recording). On an unknown screen HOSTSEND, HOSTRECEIVE (script and MCP) and the Host Files window stop with `UnknownScreenMessage`; plain SEND still types. Still open:
+  - [ ] Running (a command or job still working), the operator console and a file transfer in progress: no recorded screen shows them, so no rule; record them on TK5 (machine) first
+  - [ ] A blank screen after Clear at READY and the blank TSO shows for a moment between two writes look the same in text; tell them apart (both are "blank" today, and blank counts as READY for a transfer, as before)
+  - [ ] Job status (Phase 5) is not built yet, so it has no check to stop it; it must call the same check when it is
+  - [ ] NOT DECIDED (Ronny): how a script states the screen it expects before a step (no syntax added; a WAIT on a named screen, an EXPECT command, or a parameter on the host commands are all possible)
 - [ ] Opt-in hidden management session with a second user ID that never touches the visible one
 
 **Research (no machine needed unless said):**
