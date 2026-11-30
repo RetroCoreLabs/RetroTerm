@@ -116,29 +116,60 @@ public sealed class FontCommand : ISessionCommand
     {
         new CommandParameter("name", CommandParameterType.String, required: false, defaultValue: null,
             "The font: " + string.Join(", ", Configuration.TerminalFontChoices.AllNames)
-            + " (each terminal offers some of them; without a name the tab's choices are listed)",
-            allowedValues: Configuration.TerminalFontChoices.AllNames)
+            + " (each terminal offers some of them), any installed monospaced font by name (Consolas), or a font file "
+            + "loaded in Manage Connections (file:name.ttf). Without a name or a size the tab's font is shown"),
+
+        // The size (Ronny, 30 November 2026), the same rule as CONNECT's font_size.
+        Configuration.TerminalFontChoices.SizeParameter(),
     };
 
     public Task<CommandResult> ExecuteAsync(TerminalSession session, CommandArgs args, CancellationToken cancellationToken)
     {
         string terminal = session.Emulator.Profile.Name;
         string[] offered = Configuration.TerminalFontChoices.Offered(terminal);
-        if (!args.Contains("name"))
+        bool sizeGiven = args.Contains(Configuration.TerminalFontChoices.SizeArgument);
+        if (!args.Contains("name") && !sizeGiven)
         {
-            return Task.FromResult(CommandResult.Ok("font: " + session.Emulator.Font + " (" + terminal + " offers "
-                + string.Join(", ", offered) + "; the default is " + offered[0] + ")"));
+            string current = session.Emulator.Font;
+            string size = Configuration.TerminalFontChoices.IsDotFont(current)
+                ? "no size: drawn dot for dot"
+                : "size " + (session.Emulator.FontSize ?? Configuration.TerminalFontChoices.DefaultSize).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            string? missing = Configuration.TerminalFontChoices.MissingNote(terminal, session.Emulator.FontName);
+            return Task.FromResult(CommandResult.Ok("font: " + current + ", " + size + " (" + terminal + " offers "
+                + string.Join(", ", offered) + " and any installed monospaced font; the default is " + offered[0] + ")"
+                + (missing == null ? string.Empty : "; " + missing)));
         }
 
         // The tab's terminal decides; a font it does not offer is refused by name.
-        string? problem = Configuration.TerminalFontChoices.Check(terminal, args.GetString("name"), out string? font);
-        if (problem != null)
+        string? font = session.Emulator.FontName;
+        if (args.Contains("name"))
         {
-            return Task.FromResult(CommandResult.Fail(problem));
+            string? problem = Configuration.TerminalFontChoices.Check(terminal, args.GetString("name"), out font);
+            if (problem != null)
+            {
+                return Task.FromResult(CommandResult.Fail(problem));
+            }
+        }
+
+        // The size is checked against the font the tab will draw in, so a size for a dot font is
+        // refused by name. A font change alone keeps the size the tab had.
+        double? fontSize = session.Emulator.FontSize;
+        string resolved = Configuration.TerminalFontChoices.Resolve(terminal, font);
+        if (sizeGiven)
+        {
+            string? sizeProblem = Configuration.TerminalFontChoices.CheckSize(resolved, args.GetString(Configuration.TerminalFontChoices.SizeArgument), out fontSize);
+            if (sizeProblem != null)
+            {
+                return Task.FromResult(CommandResult.Fail(sizeProblem));
+            }
         }
 
         session.Emulator.FontName = font;
-        return Task.FromResult(CommandResult.Ok("font is now " + font));
+        session.Emulator.FontSize = fontSize;
+        return Task.FromResult(CommandResult.Ok("font is now " + resolved
+            + (Configuration.TerminalFontChoices.IsDotFont(resolved)
+                ? string.Empty
+                : ", size " + (fontSize ?? Configuration.TerminalFontChoices.DefaultSize).ToString(System.Globalization.CultureInfo.InvariantCulture))));
     }
 }
 

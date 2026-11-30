@@ -24,6 +24,10 @@ public partial class App : Application
         // Initialize theme manager — loads saved theme and applies it
         ThemeManager.Instance.Initialize();
 
+        // The installed monospaced fonts and the loaded font files a connection may draw in
+        // (Ronny, 30 November 2026); the core asks here when a font is not one of its own.
+        RetroTerm.Core.Configuration.TerminalFontChoices.Catalogue = RetroTerm.Desktop.Fonts.InstalledFonts.Default;
+
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             desktop.MainWindow = new MainWindow();

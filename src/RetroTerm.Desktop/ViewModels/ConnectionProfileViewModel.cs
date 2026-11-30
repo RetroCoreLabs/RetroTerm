@@ -57,6 +57,8 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     private string? _colourScheme;
     private string? _snapshotKeyMap;
     private string? _keyMap;
+    private double? _snapshotFontSize;
+    private double? _fontSize;
     private string? _snapshotCardReaderHost;
     private string? _cardReaderHost;
     private int? _snapshotCardReaderPort;
@@ -374,6 +376,15 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
 
 
     /// <summary>
+    /// The font size, or null for the default (TerminalFontChoices.DefaultSize).
+    /// </summary>
+    public double? FontSize
+    {
+        get => _fontSize;
+        set { if (_fontSize != value) { _fontSize = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsDirty)); } }
+    }
+
+    /// <summary>
     /// The 3270 key map by name (RetroTerm.Core.Configuration.Ibm3270KeyMaps), or null for
     /// RetroTerm default.
     /// </summary>
@@ -611,6 +622,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
                 || !string.Equals(_font, _snapshotFont, StringComparison.Ordinal)
                 || !string.Equals(_colourScheme, _snapshotColourScheme, StringComparison.Ordinal)
                 || !string.Equals(_keyMap, _snapshotKeyMap, StringComparison.Ordinal)
+                || _fontSize != _snapshotFontSize
                 || _cardReaderHost != _snapshotCardReaderHost
                 || _cardReaderPort != _snapshotCardReaderPort
                 || _printerOutput != _snapshotPrinterOutput
@@ -680,6 +692,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _font = config.Font;
         _colourScheme = config.ColourScheme;
         _keyMap = config.KeyMap;
+        _fontSize = config.FontSize;
         _cardReaderHost = config.CardReaderHost;
         _cardReaderPort = config.CardReaderPort;
         _printerOutput = config.PrinterOutput;
@@ -777,6 +790,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             Font = string.IsNullOrWhiteSpace(_font) ? null : _font,
             ColourScheme = string.IsNullOrWhiteSpace(_colourScheme) ? null : _colourScheme,
             KeyMap = string.IsNullOrWhiteSpace(_keyMap) ? null : _keyMap,
+            FontSize = _fontSize,
             CardReaderHost = string.IsNullOrWhiteSpace(_cardReaderHost) ? null : _cardReaderHost.Trim(),
             CardReaderPort = _cardReaderPort,
             PrinterOutput = _printerOutput,
@@ -836,6 +850,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             Font = string.IsNullOrWhiteSpace(_font) ? null : _font,
             ColourScheme = string.IsNullOrWhiteSpace(_colourScheme) ? null : _colourScheme,
             KeyMap = string.IsNullOrWhiteSpace(_keyMap) ? null : _keyMap,
+            FontSize = _fontSize,
             CardReaderHost = string.IsNullOrWhiteSpace(_cardReaderHost) ? null : _cardReaderHost.Trim(),
             CardReaderPort = _cardReaderPort,
             PrinterOutput = _printerOutput,
@@ -901,6 +916,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _snapshotFont = _font;
         _snapshotColourScheme = _colourScheme;
         _snapshotKeyMap = _keyMap;
+        _snapshotFontSize = _fontSize;
         _snapshotCardReaderHost = _cardReaderHost;
         _snapshotCardReaderPort = _cardReaderPort;
         _snapshotPrinterOutput = _printerOutput;

@@ -54,7 +54,15 @@ public static class TerminalEmulatorFontRendererExtensions
             // for the others). On a 3270 line 25 stays IBM's own dots (ibmLine25Dots).
             // A TDV 2200 or 2215 also hands over its ROM, for the pictures no Unicode character
             // draws (TdvCharacterGenerator).
-            _ => new SystemFontRenderer(SystemFontRenderer.DefaultFontFamily, 14, ibm3191: false, ibmLine25Dots: is3270Display)
+            //
+            // Any installed monospaced font, or a loaded font file, goes the same way, by the family
+            // RetroTerm.Desktop.Fonts.InstalledFonts gives it, at the connection's size (Ronny,
+            // 30 November 2026). The dot fonts above have no size: they are scaled by whole pixels.
+            _ => new SystemFontRenderer(
+                RetroTerm.Desktop.Fonts.InstalledFonts.Current.AvaloniaFamilyFor(emulator.Font),
+                emulator.FontSize ?? TerminalFontChoices.DefaultSize,
+                ibm3191: false,
+                ibmLine25Dots: is3270Display)
             {
                 SoftFont = emulator.SoftFont,
                 DotSymbols = emulator.DotSymbols,

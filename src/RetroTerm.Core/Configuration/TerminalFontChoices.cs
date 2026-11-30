@@ -135,8 +135,163 @@ public static class TerminalFontChoices
     {
         string[] offered = Offered(terminalType);
         int at = IndexOf(offered, stored);
-        return at >= 0 ? offered[at] : offered[0];
+        if (at >= 0)
+        {
+            return offered[at];
+        }
+
+        // Any installed monospaced font, or a font file loaded into RetroTerm's fonts folder
+        // (Ronny, 30 November 2026). One that is gone since (uninstalled, file deleted) draws
+        // in the terminal's default; MissingNote says so.
+        if (IsOtherFont(stored) && Catalogue != null && Catalogue.CheckFont(stored!.Trim(), out string? canonical) == null)
+        {
+            return canonical!;
+        }
+
+        return offered[0];
     }
+
+    /// <summary>
+    /// Gets or sets the installed fonts and the loaded font files, which only the desktop can
+    /// list (it measures them). Set once at start-up by the desktop; null where there is no
+    /// desktop, and then only the built-in fonts are offered.
+    /// </summary>
+    public static IInstalledFontCatalogue? Catalogue { get; set; }
+
+    /// <summary>
+    /// The prefix of a font loaded from a file, as a connection stores it: "file:" and the file's
+    /// name in RetroTerm's fonts folder (%APPDATA%\RetroTerm\fonts).
+    /// </summary>
+    public const string FilePrefix = "file:";
+
+    /// <summary>
+    /// The size an outline font is drawn at when the connection chose none, in device-independent
+    /// pixels. What every tab drew at before the setting existed.
+    /// </summary>
+    public const double DefaultSize = 14;
+
+    /// <summary>The smallest size a connection may choose.</summary>
+    public const double SmallestSize = 6;
+
+    /// <summary>The largest size a connection may choose.</summary>
+    public const double LargestSize = 72;
+
+    /// <summary>
+    /// The argument CONNECT, CONNSAVE, terminal_open and FONT take the size by.
+    /// </summary>
+    public const string SizeArgument = "font_size";
+
+    /// <summary>
+    /// Why the dot fonts have no size, in the words the window and the commands use.
+    /// </summary>
+    public const string DotFontsHaveNoSize =
+        "is drawn dot for dot from the terminal's own character ROM and scaled by whole pixels to fit the window, so it has no size of its own";
+
+    /// <summary>
+    /// Whether a font is one of the dot fonts (IBM 3191, TDV 2200 ROM, TDV 2215 ROM), which have
+    /// no size.
+    /// </summary>
+    /// <param name="font">
+    /// The font name, as <see cref="Resolve"/> gives it.
+    /// </param>
+    /// <returns>
+    /// True for a dot font.
+    /// </returns>
+    public static bool IsDotFont(string? font)
+        => string.Equals(font, Ibm3191, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(font, Tdv2200Rom, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(font, Tdv2215Rom, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// What to say when a connection's font is gone (uninstalled, or its file deleted) and the
+    /// tab draws in the default instead, or null when the font is there.
+    /// </summary>
+    /// <param name="terminalType">
+    /// The terminal type, as for <see cref="Offered"/>.
+    /// </param>
+    /// <param name="stored">
+    /// The connection's font, or null.
+    /// </param>
+    /// <returns>
+    /// The note, or null.
+    /// </returns>
+    public static string? MissingNote(string? terminalType, string? stored)
+    {
+        if (string.IsNullOrWhiteSpace(stored) || IndexOf(Offered(terminalType), stored) >= 0)
+        {
+            return null;
+        }
+
+        string resolved = Resolve(terminalType, stored);
+        if (!string.Equals(resolved, DefaultFor(terminalType), StringComparison.Ordinal)
+            || string.Equals(stored!.Trim(), resolved, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        string why = Catalogue == null ? "no font list here" : Catalogue.CheckFont(stored.Trim(), out _) ?? "not offered";
+        return "the font \"" + stored.Trim() + "\" cannot be used (" + why + "), so the screen is drawn in "
+            + resolved + ", the terminal's default";
+    }
+
+    /// <summary>
+    /// Checks a font size typed for a font.
+    /// </summary>
+    /// <param name="font">
+    /// The font it is for, as <see cref="Resolve"/> gives it.
+    /// </param>
+    /// <param name="text">
+    /// The size as typed; empty or null means the default.
+    /// </param>
+    /// <param name="size">
+    /// The size, or null for the default.
+    /// </param>
+    /// <returns>
+    /// Null when accepted, else what is wrong.
+    /// </returns>
+    public static string? CheckSize(string? font, string? text, out double? size)
+    {
+        size = null;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+
+        if (!double.TryParse(text!.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double value)
+            || value < SmallestSize || value > LargestSize)
+        {
+            return "'" + SizeArgument + "' must be a number from " + SmallestSize.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                + " to " + LargestSize.ToString(System.Globalization.CultureInfo.InvariantCulture) + ", got " + text;
+        }
+
+        if (IsDotFont(font))
+        {
+            return "'" + SizeArgument + "': the " + font + " font " + DotFontsHaveNoSize;
+        }
+
+        size = value;
+        return null;
+    }
+
+    /// <summary>
+    /// The declaration of the font size argument, shared by CONNECT, CONNSAVE, terminal_open and
+    /// FONT.
+    /// </summary>
+    /// <returns>
+    /// A new parameter description.
+    /// </returns>
+    public static CommandParameter SizeParameter()
+    {
+        return new CommandParameter(SizeArgument, CommandParameterType.String, required: false, defaultValue: null,
+            "The font size in pixels, " + SmallestSize.ToString(System.Globalization.CultureInfo.InvariantCulture) + " to "
+            + LargestSize.ToString(System.Globalization.CultureInfo.InvariantCulture) + " (default "
+            + DefaultSize.ToString(System.Globalization.CultureInfo.InvariantCulture) + "); empty for the default. Not for IBM 3191 "
+            + "or the TDV ROM fonts, which are drawn dot for dot and scaled by whole pixels");
+    }
+
+    // A name that is not one of the built-in fonts: an installed family or a loaded file.
+    private static bool IsOtherFont(string? name)
+        => !string.IsNullOrWhiteSpace(name) && IndexOf(AllNames, name) < 0;
 
     /// <summary>
     /// Checks a font name typed for a terminal.
@@ -163,6 +318,19 @@ public static class TerminalFontChoices
         {
             font = offered[at];
             return null;
+        }
+
+        // Any installed monospaced font or a loaded font file, on every terminal.
+        if (IsOtherFont(name) && Catalogue != null)
+        {
+            string? problem = Catalogue.CheckFont(name!.Trim(), out string? canonical);
+            if (problem == null)
+            {
+                font = canonical;
+                return null;
+            }
+
+            return "'" + FontArgument + "' " + name!.Trim() + ": " + problem;
         }
 
         return "'" + FontArgument + "' " + (name ?? "(none)") + " is not a font of "
@@ -200,8 +368,9 @@ public static class TerminalFontChoices
         return new CommandParameter(FontArgument, CommandParameterType.String, required: false, defaultValue: null,
             "The font the screen is drawn in. A 3270 display: TrueType (the default) or IBM 3191 (the 3191's own "
             + "character ROM); TDV2200: TDV 2200 ROM (the default) or TrueType; TDV2215: TDV 2215 ROM (the default) "
-            + "or TrueType; every other terminal: TrueType. Changes an open tab at once",
-            allowedValues: AllNames);
+            + "or TrueType; every other terminal: TrueType. Any terminal also takes any installed monospaced font by "
+            + "its name (Consolas, Cascadia Mono) or a font file loaded in Manage Connections (file:name.ttf). "
+            + "Changes an open tab at once");
     }
 
     // A 3270 display by any name it goes by: a stored model (IBM-3278-2), the name a tab's
@@ -250,4 +419,38 @@ public static class TerminalFontChoices
 
         return -1;
     }
+}
+
+/// <summary>
+/// The fonts installed on this computer and the font files loaded into RetroTerm, as the desktop
+/// lists them (Ronny, 30 November 2026). Only monospaced fonts are offered: a terminal draws on a
+/// grid of equal cells, and a proportional font would come out letter-spaced.
+/// </summary>
+public interface IInstalledFontCatalogue
+{
+    /// <summary>
+    /// Gets the installed monospaced font families, in name order.
+    /// </summary>
+    IReadOnlyList<string> MonospacedFamilies { get; }
+
+    /// <summary>
+    /// Gets the font files loaded into RetroTerm's fonts folder, each as a connection stores it
+    /// ("file:" and the file name).
+    /// </summary>
+    IReadOnlyList<string> LoadedFiles { get; }
+
+    /// <summary>
+    /// Checks a font that is not one of the built-in ones: an installed family by name, or a
+    /// loaded file ("file:name.ttf").
+    /// </summary>
+    /// <param name="name">
+    /// The name.
+    /// </param>
+    /// <param name="canonical">
+    /// The name in the catalogue's spelling, when usable.
+    /// </param>
+    /// <returns>
+    /// Null when the font is there and monospaced, else why not in plain words.
+    /// </returns>
+    string? CheckFont(string name, out string? canonical);
 }

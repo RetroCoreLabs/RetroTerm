@@ -34,7 +34,10 @@ public class FontBoxTests
         {
             window.LoadProfileForTesting(new HostConfiguration { Name = "tk5", Protocol = "TN3270", Host = "localhost", Port = 3270, EmulatorType = "IBM-3278-2" });
             ComboBox box = Find(window, "FontCombo");
-            Assert.Equal(new[] { TerminalFontChoices.TrueType, TerminalFontChoices.Ibm3191 }, (string[])box.ItemsSource!);
+            var listed = (string[])box.ItemsSource!;
+            // The terminal's own fonts come first; installed monospaced fonts follow them.
+            Assert.Equal(TerminalFontChoices.TrueType, listed[0]);
+            Assert.Equal(TerminalFontChoices.Ibm3191, listed[1]);
             Assert.Equal(TerminalFontChoices.TrueType, box.SelectedItem);
             Assert.False(window.ProfileForTesting.IsDirty);
 
@@ -60,7 +63,10 @@ public class FontBoxTests
 
             window.LoadProfileForTesting(new HostConfiguration { Name = "nd", Protocol = "Telnet", Host = "localhost", Port = 23, EmulatorType = "TDV2200", Width = 80, Height = 25 });
             ComboBox box = Find(window, "FontCombo");
-            Assert.Equal(new[] { TerminalFontChoices.Tdv2200Rom, TerminalFontChoices.TrueType }, (string[])box.ItemsSource!);
+            var listed = (string[])box.ItemsSource!;
+            Assert.Equal(TerminalFontChoices.Tdv2200Rom, listed[0]);
+            Assert.Equal(TerminalFontChoices.TrueType, listed[1]);
+            Assert.DoesNotContain(TerminalFontChoices.Ibm3191, listed);
             Assert.Equal(TerminalFontChoices.Tdv2200Rom, box.SelectedItem);
         });
     }

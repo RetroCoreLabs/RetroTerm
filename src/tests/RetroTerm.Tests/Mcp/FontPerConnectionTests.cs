@@ -214,7 +214,7 @@ public sealed class FontPerConnectionTests : IDisposable
 
         var listed = await registry.ExecuteAsync("FONT", session, new CommandArgs(), TestContext.Current.CancellationToken);
         Assert.True(listed.Success, listed.Error);
-        Assert.Equal("font: TDV 2200 ROM (TDV2200 offers TDV 2200 ROM, TrueType; the default is TDV 2200 ROM)", listed.Output);
+        Assert.Equal("font: TDV 2200 ROM, no size: drawn dot for dot (TDV2200 offers TDV 2200 ROM, TrueType and any installed monospaced font; the default is TDV 2200 ROM)", listed.Output);
 
         var changed = await registry.ExecuteAsync("FONT", session, new CommandArgs().Set("name", "TrueType"), TestContext.Current.CancellationToken);
         Assert.True(changed.Success, changed.Error);
@@ -253,7 +253,8 @@ public sealed class FontPerConnectionTests : IDisposable
             if (declared[i].Name == TerminalFontChoices.FontArgument)
             {
                 found = true;
-                Assert.Equal(TerminalFontChoices.AllNames, declared[i].AllowedValues);
+                // No fixed word list any more: any installed monospaced font is taken too (30 November 2026).
+                Assert.True(declared[i].AllowedValues == null || declared[i].AllowedValues!.Count == 0);
             }
         }
 

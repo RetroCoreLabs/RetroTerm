@@ -111,6 +111,11 @@ public class TestApp : Application
         // preferences file, and a test run must never touch it.
         RetroTerm.Desktop.Themes.ThemeManager.Instance.ApplyTheme(
             RetroTerm.Desktop.Themes.BuiltInThemes.Dark, persist: false);
+
+        // The installed fonts, as the app has them, but with a fonts folder of the run's own under
+        // %TEMP% (made only if a test loads a font file into it), never the user's real one.
+        RetroTerm.Core.Configuration.TerminalFontChoices.Catalogue = new RetroTerm.Desktop.Fonts.InstalledFonts(
+            System.IO.Path.Combine(System.IO.Path.GetTempPath(), "RetroTermTestFonts-" + System.Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture)));
         base.OnFrameworkInitializationCompleted();
     }
 }

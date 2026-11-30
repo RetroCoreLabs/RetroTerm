@@ -127,6 +127,13 @@ public class HostConfiguration
     public string? KeyMap { get; set; }
 
     /// <summary>
+    /// The size the outline font is drawn at, in pixels, or null for TerminalFontChoices.DefaultSize.
+    /// Ronny, 30 November 2026. Not used by the dot fonts (IBM 3191, the TDV ROMs), which are
+    /// scaled by whole pixels.
+    /// </summary>
+    public double? FontSize { get; set; }
+
+    /// <summary>
     /// The host of the card reader that SUBMIT sends a job to, or null for the connection's own
     /// host. Hercules has a card reader that listens on a TCP port (on TK5, device 00C, port
     /// 3505); the text that arrives there is read as a deck of cards and run by MVS as a job.
@@ -411,6 +418,7 @@ public class HostConfiguration
             Font = string.IsNullOrWhiteSpace(Font) ? null : Font!.Trim(),
             ColourScheme = string.IsNullOrWhiteSpace(ColourScheme) ? null : ColourScheme!.Trim(),
             KeyMap = string.IsNullOrWhiteSpace(KeyMap) ? null : KeyMap!.Trim(),
+            FontSize = FontSize,
             CardReaderHost = CardReaderHost,
             CardReaderPort = CardReaderPort,
             PrinterOutput = PrinterOutput,
@@ -475,6 +483,7 @@ public class HostConfiguration
             Font = string.IsNullOrWhiteSpace(Font) ? null : Font!.Trim(),
             ColourScheme = string.IsNullOrWhiteSpace(ColourScheme) ? null : ColourScheme!.Trim(),
             KeyMap = string.IsNullOrWhiteSpace(KeyMap) ? null : KeyMap!.Trim(),
+            FontSize = FontSize,
             CardReaderHost = string.IsNullOrWhiteSpace(CardReaderHost) ? null : CardReaderHost.Trim(),
             CardReaderPort = CardReaderPort,
             PrinterOutput = PrinterOutput,

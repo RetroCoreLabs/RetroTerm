@@ -7361,6 +7361,36 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
     /// </summary>
     public string Font => RetroTerm.Core.Configuration.TerminalFontChoices.Resolve(Profile.Name, FontName);
 
+    // The connection's font size; see FontSize. Stored as a long of the bits, so it can be read
+    // and written without a lock from the UI thread and the thread that applies a connection.
+    private long _fontSizeBits = BitConverter.DoubleToInt64Bits(double.NaN);
+
+    /// <summary>
+    /// The size the tab's outline font is drawn at, in device-independent pixels, as the
+    /// connection chose it (Ronny, 30 November 2026), or null for
+    /// RetroTerm.Core.Configuration.TerminalFontChoices.DefaultSize. The dot fonts (IBM 3191, the
+    /// TDV ROMs) have no size: they are drawn dot for dot and scaled by whole pixels to fit the
+    /// window, and ignore this. Setting a different value raises <see cref="FontChanged"/>.
+    /// </summary>
+    public double? FontSize
+    {
+        get
+        {
+            double value = BitConverter.Int64BitsToDouble(System.Threading.Interlocked.Read(ref _fontSizeBits));
+            return double.IsNaN(value) ? null : value;
+        }
+
+        set
+        {
+            long bits = BitConverter.DoubleToInt64Bits(value ?? double.NaN);
+            long old = System.Threading.Interlocked.Exchange(ref _fontSizeBits, bits);
+            if (old != bits)
+            {
+                FontChanged?.Invoke();
+            }
+        }
+    }
+
     /// <summary>
     /// Raised when <see cref="Font"/> changes, on the thread that set <see cref="FontName"/>; the
     /// desktop's canvas rebuilds its font renderer (on the UI thread) so the screen is redrawn in

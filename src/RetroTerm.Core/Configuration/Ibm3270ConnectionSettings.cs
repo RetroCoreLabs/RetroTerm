@@ -447,6 +447,7 @@ namespace RetroTerm.Core.Configuration
 
                 // The font, for every terminal type: the one rule is TerminalFontChoices.
                 TerminalFontChoices.FontParameter(),
+                TerminalFontChoices.SizeParameter(),
 
                 // The 3270 key map (Ronny, 30 November 2026): Ibm3270KeyMaps.
                 Ibm3270KeyMaps.KeyMapParameter()
@@ -653,6 +654,21 @@ namespace RetroTerm.Core.Configuration
                 choices.Font = font;
             }
 
+            // The size, checked against the font it is for (the one given, else the terminal's
+            // default): a dot font has no size and says why.
+            if (args.Contains(TerminalFontChoices.SizeArgument))
+            {
+                string resolved = TerminalFontChoices.Resolve(terminal, choices.Font);
+                string? sizeProblem = TerminalFontChoices.CheckSize(resolved, args.GetString(TerminalFontChoices.SizeArgument), out double? size);
+                if (sizeProblem != null)
+                {
+                    return sizeProblem;
+                }
+
+                choices.FontSizeGiven = true;
+                choices.FontSize = size;
+            }
+
             for (int i = 0; i < PrinterArgumentNames.Length; i++)
             {
                 if (!args.Contains(PrinterArgumentNames[i]))
@@ -791,6 +807,16 @@ namespace RetroTerm.Core.Configuration
             // its terminal's default and not in the font the tab had before. An open tab redraws
             // at once (TerminalEmulatorBase.FontChanged).
             session.Emulator.FontName = parameters?.Font;
+            session.Emulator.FontSize = parameters?.FontSize;
+
+            // A font that is gone since it was chosen (uninstalled, its file deleted): the tab
+            // draws in the terminal's default, and the log says so (FONT and the connection
+            // window say so too).
+            string? missing = TerminalFontChoices.MissingNote(session.Emulator.Profile.Name, parameters?.Font);
+            if (missing != null)
+            {
+                RetroTerm.Core.Logging.ApplicationLogger.Log(RetroTerm.Core.Logging.LogCategory.UI, RetroTerm.Core.Logging.LogLevel.Warn, "Fonts", missing);
+            }
 
             // The 3270 colour scheme (Ibm3270ColourSchemes.Choose), always set for the same reason:
             // a connection that chose none draws in the default and not in what the tab had. The
@@ -875,6 +901,12 @@ namespace RetroTerm.Core.Configuration
 
             sb.Append('\n');
 
+            // The size, only for an outline font, and only when one was chosen.
+            if (config.FontSize is double fontSize && !TerminalFontChoices.IsDotFont(TerminalFontChoices.Resolve(config.EmulatorType, config.Font)))
+            {
+                sb.Append("font size: ").Append(fontSize.ToString(CultureInfo.InvariantCulture)).Append('\n');
+            }
+
             if (protocol == ConnectionFactory.ProtocolType.Telnet || isTn3270)
             {
                 sb.Append("card reader: ");
@@ -921,6 +953,16 @@ namespace RetroTerm.Core.Configuration
         /// Whether keymap was given.
         /// </summary>
         public bool KeyMapGiven { get; set; }
+
+        /// <summary>
+        /// Whether font_size was given.
+        /// </summary>
+        public bool FontSizeGiven { get; set; }
+
+        /// <summary>
+        /// The font size, or null for the default.
+        /// </summary>
+        public double? FontSize { get; set; }
 
         /// <summary>
         /// The key map name, or null for RetroTerm default (Ibm3270KeyMaps).
@@ -1059,6 +1101,7 @@ namespace RetroTerm.Core.Configuration
             if (DoubleClickGiven) config.DoubleClickPressesEnter = DoubleClickPressesEnter;
             if (FontGiven) config.Font = Font;
             if (KeyMapGiven) config.KeyMap = KeyMap;
+            if (FontSizeGiven) config.FontSize = FontSize;
             if (ReaderPortGiven) config.CardReaderPort = ReaderPort;
             if (ReaderHostGiven) config.CardReaderHost = ReaderHost;
             if (PrinterOutputGiven) config.PrinterOutput = PrinterOutput;
@@ -1084,6 +1127,7 @@ namespace RetroTerm.Core.Configuration
             parameters.DoubleClickPressesEnter = DoubleClickPressesEnter;
             parameters.Font = Font;
             parameters.KeyMap = KeyMap;
+            parameters.FontSize = FontSize;
             parameters.CardReaderPort = ReaderPort;
             parameters.CardReaderHost = ReaderHost;
             parameters.PrinterOutput = PrinterOutput;

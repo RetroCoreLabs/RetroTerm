@@ -164,6 +164,16 @@ public partial class ManageConnectionsWindow : Window
 
     // True while RefreshFontBox refills the font box, so that is not taken as a choice.
     private bool _refreshingFontBox;
+
+    // The font size box, and the line under it (why a size is refused, why a dot font has none,
+    // or that the chosen font is gone).
+    private TextBox? _fontSizeBox;
+    private TextBlock? _fontNote;
+
+    /// <summary>
+    /// The font box's last entry: opens a file picker for a .ttf or .otf file.
+    /// </summary>
+    public const string LoadFontFileText = "Load font file...";
     private CheckBox? _deleteSendsDelCheck;
     private ComboBox? _newLineReceiveCombo;
     private ComboBox? _newLineTransmitCombo;
@@ -405,9 +415,17 @@ public partial class ManageConnectionsWindow : Window
         {
             _fontCombo.Name = "FontCombo";
             ToolTip.SetTip(_fontCombo, "The font the screen is drawn in. A 3270's line 25 keeps IBM's own symbols in either font.");
-            _fontCombo.SelectionChanged += (_, _) =>
+            _fontCombo.SelectionChanged += async (_, _) =>
             {
                 if (_refreshingFontBox || _suppressSelectionChange || _fontCombo.SelectedItem is not string font) return;
+
+                // The last entry opens a file picker; a font loaded there is selected, anything
+                // else puts the box back on the connection's font.
+                if (string.Equals(font, LoadFontFileText, StringComparison.Ordinal))
+                {
+                    await PickFontFileAsync();
+                    return;
+                }
 
                 // The terminal's default is stored as no choice (null), the way every other box
                 // stores its first entry, so a connection follows the default if it ever changes.
@@ -415,8 +433,24 @@ public partial class ManageConnectionsWindow : Window
                 profile.Font = string.Equals(font, TerminalFontChoices.DefaultFor(profile.EmulatorType), StringComparison.Ordinal)
                     ? null
                     : font;
+                RefreshFontSizeBox();
             };
         }
+
+        // The size (Ronny, 30 November 2026): empty is the default. Off for the dot fonts, with
+        // the reason under it.
+        var sizeRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 4, 0, 0) };
+        sizeRow.Children.Add(new TextBlock { Text = "Font size:", Foreground = TextPrimary, FontSize = 13, VerticalAlignment = VerticalAlignment.Center });
+        _fontSizeBox = new TextBox { Name = "FontSizeBox", Width = 80, PlaceholderText = TerminalFontChoices.DefaultSize.ToString(System.Globalization.CultureInfo.InvariantCulture) };
+        _fontSizeBox.PropertyChanged += (_, e) =>
+        {
+            // TextChanged does not fire on a programmatic set; TextProperty does.
+            if (e.Property == TextBox.TextProperty && !_refreshingFontBox && !_suppressSelectionChange) OnFontSizeTyped();
+        };
+        sizeRow.Children.Add(_fontSizeBox);
+        _terminalPanel.Children.Add(sizeRow);
+        _fontNote = new TextBlock { Name = "FontNote", FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.Parse("#E5A50A")), IsVisible = false };
+        _terminalPanel.Children.Add(_fontNote);
 
         _terminalPanel.Children.Add(CreateLabeledComboBox("Language", out _languageCombo,
             RetroTerm.Core.Terminal.Emulators.TDV.TDVLanguageOptions.DisplayNames()));
@@ -2147,22 +2181,153 @@ public partial class ManageConnectionsWindow : Window
         var profile = _viewModel.CurrentProfile;
         string terminal = profile.EmulatorType;
         string[] offered = TerminalFontChoices.Offered(terminal);
-        if (profile.Font != null && TerminalFontChoices.Check(terminal, profile.Font, out _) != null)
+
+        // Only a built-in font the terminal does not offer is cleared (the terminal was changed).
+        // An installed font or a loaded file that is gone is kept and the note says so, so
+        // reinstalling it brings the connection back as it was.
+        if (profile.Font != null && IndexOfName(TerminalFontChoices.AllNames, profile.Font) >= 0
+            && TerminalFontChoices.Check(terminal, profile.Font, out _) != null)
         {
             profile.Font = null;
         }
 
+        var items = new List<string>(offered);
+        IInstalledFontCatalogue? catalogue = TerminalFontChoices.Catalogue;
+        if (catalogue != null)
+        {
+            items.AddRange(catalogue.LoadedFiles);
+            items.AddRange(catalogue.MonospacedFamilies);
+        }
+
+        items.Add(LoadFontFileText);
         _refreshingFontBox = true;
         try
         {
-            _fontCombo.ItemsSource = offered;
+            _fontCombo.ItemsSource = items.ToArray();
             _fontCombo.SelectedItem = TerminalFontChoices.Resolve(terminal, profile.Font);
-            _fontCombo.IsEnabled = offered.Length > 1;
+            _fontCombo.IsEnabled = true;
         }
         finally
         {
             _refreshingFontBox = false;
         }
+
+        RefreshFontSizeBox();
+    }
+
+    // Shows the connection's size, off for a dot font, and the note line.
+    private void RefreshFontSizeBox()
+    {
+        if (_fontSizeBox == null || _fontNote == null) return;
+        var profile = _viewModel.CurrentProfile;
+        string font = TerminalFontChoices.Resolve(profile.EmulatorType, profile.Font);
+        bool dot = TerminalFontChoices.IsDotFont(font);
+        _refreshingFontBox = true;
+        try
+        {
+            _fontSizeBox.IsEnabled = !dot;
+            _fontSizeBox.Text = dot || profile.FontSize is not double size ? string.Empty : size.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+        finally
+        {
+            _refreshingFontBox = false;
+        }
+
+        string? note = TerminalFontChoices.MissingNote(profile.EmulatorType, profile.Font);
+        if (note == null && dot)
+        {
+            note = "No size: the " + font + " font " + TerminalFontChoices.DotFontsHaveNoSize + ".";
+        }
+
+        ShowFontNote(note);
+    }
+
+    private void OnFontSizeTyped()
+    {
+        var profile = _viewModel.CurrentProfile;
+        string font = TerminalFontChoices.Resolve(profile.EmulatorType, profile.Font);
+        string? problem = TerminalFontChoices.CheckSize(font, _fontSizeBox!.Text, out double? size);
+        if (problem != null)
+        {
+            // Half typed or out of range: nothing is stored until the box holds a size.
+            ShowFontNote(problem);
+            return;
+        }
+
+        profile.FontSize = size;
+        ShowFontNote(TerminalFontChoices.MissingNote(profile.EmulatorType, profile.Font));
+    }
+
+    private void ShowFontNote(string? note)
+    {
+        if (_fontNote == null) return;
+        _fontNote.Text = note ?? string.Empty;
+        _fontNote.IsVisible = note != null;
+    }
+
+    /// <summary>
+    /// Gets the line under the font size box, for the tests.
+    /// </summary>
+    internal string FontNoteShown => _fontNote != null && _fontNote.IsVisible ? _fontNote.Text ?? string.Empty : string.Empty;
+
+    /// <summary>
+    /// Loads a font file as the "Load font file..." entry does after the picker, for the tests and
+    /// for the picker itself: copied into the fonts folder, selected, or refused in the note line.
+    /// </summary>
+    /// <param name="path">
+    /// The .ttf or .otf file.
+    /// </param>
+    /// <returns>
+    /// True when loaded and chosen.
+    /// </returns>
+    internal bool LoadFontFile(string path)
+    {
+        var profile = _viewModel.CurrentProfile;
+        if (TerminalFontChoices.Catalogue is not RetroTerm.Desktop.Fonts.InstalledFonts fonts)
+        {
+            ShowFontNote("No font list here.");
+            return false;
+        }
+
+        string? problem = fonts.TryLoadFile(path, out string? stored);
+        if (problem != null)
+        {
+            RefreshFontBox();
+            ShowFontNote("Not loaded: " + problem + ".");
+            return false;
+        }
+
+        profile.Font = stored;
+        RefreshFontBox();
+        return true;
+    }
+
+    private async Task PickFontFileAsync()
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+        {
+            Title = "Load a monospaced font file",
+            AllowMultiple = false,
+            FileTypeFilter = new[] { new Avalonia.Platform.Storage.FilePickerFileType("Font files") { Patterns = new[] { "*.ttf", "*.otf" } } },
+        });
+        string? path = files.Count > 0 ? files[0].Path.LocalPath : null;
+        if (path == null)
+        {
+            RefreshFontBox();
+            return;
+        }
+
+        LoadFontFile(path);
+    }
+
+    private static int IndexOfName(string[] names, string name)
+    {
+        for (int i = 0; i < names.Length; i++)
+        {
+            if (string.Equals(names[i], name.Trim(), StringComparison.OrdinalIgnoreCase)) return i;
+        }
+
+        return -1;
     }
 
     // Shows why a typed size was refused under the size box, or hides the line.

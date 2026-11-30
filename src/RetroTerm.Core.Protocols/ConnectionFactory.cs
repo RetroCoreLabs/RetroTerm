@@ -206,6 +206,12 @@ public static class ConnectionFactory
         public string? KeyMap { get; set; }
 
         /// <summary>
+        /// The size an outline font is drawn at, or null for the default
+        /// (RetroTerm.Core.Configuration.TerminalFontChoices.DefaultSize).
+        /// </summary>
+        public double? FontSize { get; set; }
+
+        /// <summary>
         /// The host of the card reader SUBMIT sends to, or null for <see cref="Host"/>.
         /// </summary>
         public string? CardReaderHost { get; set; }
