@@ -2869,6 +2869,18 @@ namespace RetroTerm.Ibm3270
                 }
             }
 
+            // A 3278 or 3279 shows DUP and FM as an asterisk and a semicolon with a bar over them
+            // "in dual-case mode", and as a plain * and ; "in mono-case mode" (GA27-2837-9 fig.
+            // 10-1 note 2, p. 10-2; GA23-0059-4 p. 4-10 "overscore asterisk", "overscore
+            // semicolon"). RetroTerm has no mono-case switch, so the screen is always in dual-case
+            // mode and the bar is always drawn (TerminalEmulatorBase.OverscoreCharacterSet). Until
+            // 30 November 2026 both showed as blanks.
+            if (!Is3277 && !alternate && (code == FormatControl.Dup || code == FormatControl.FieldMark))
+            {
+                return new TerminalCell(code == FormatControl.Dup ? '*' : ';', flags, foreground, Background,
+                    TerminalEmulatorBase.OverscoreCharacterSet);
+            }
+
             if (c == '\0')
             {
                 c = ' ';

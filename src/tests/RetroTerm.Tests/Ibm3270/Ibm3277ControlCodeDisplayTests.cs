@@ -47,10 +47,26 @@ namespace RetroTerm.Tests.Ibm3270
             Assert.Equal("59<*;", Row0("IBM-3277-2"));
         }
 
+        /// <summary>
+        /// A 3278 shows NL, EM and FF as blanks (GA27-2837-9 fig. 10-1 note 1) and DUP and FM as
+        /// an asterisk and a semicolon with a bar over them (note 2): the cell holds * and ;, and
+        /// its character set tells the renderer to draw the bar
+        /// (Ibm3278DupFieldMarkRenderTests draws it).
+        /// </summary>
         [Fact]
-        public void A3278DoesNotShowThemThatWay()
+        public void A3278ShowsNlEmFfAsBlanksAndDupAndFmOverscored()
         {
-            Assert.Equal("     ", Row0("IBM-3278-2"));
+            Assert.Equal("   *;", Row0("IBM-3278-2"));
+            var emulator = new Ibm3270Emulator("IBM-3278-2");
+            emulator.ProcessData(new byte[]
+            {
+                Command3270.EraseWrite, 0xC3,
+                Order3270.SetBufferAddress, 0x40, 0x40,
+                FormatControl.Dup, FormatControl.FieldMark, 0x5C,
+            });
+            Assert.Equal(RetroTerm.Core.Terminal.Emulators.TerminalEmulatorBase.OverscoreCharacterSet, emulator.Buffer.GetCell(0, 0).CharacterSet);
+            Assert.Equal(RetroTerm.Core.Terminal.Emulators.TerminalEmulatorBase.OverscoreCharacterSet, emulator.Buffer.GetCell(0, 1).CharacterSet);
+            Assert.Equal(0, emulator.Buffer.GetCell(0, 2).CharacterSet);
         }
     }
 }

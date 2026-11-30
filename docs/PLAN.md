@@ -256,7 +256,7 @@ From now on every picture question goes to him WITH IBM's own figure beside ours
 **Settled without asking, because the rule is to do what the hardware did** (KEYBOARD.md section 9): a typing error locks the keyboard (IBM), keys pressed while locked are refused (IBM), Backspace erases left (wc3270; overruled by Ronny on 23 November 2026, the one place RetroTerm follows wc3270 rather than IBM), insert room is "one less than the blanks left in the field" (IBM), numeric-only checking follows the 3274 manual figure 6-2.
 
 - [ ] 3270 font from the IBM 3191 ROM (done 29 November 2026, `docs\spec\IBM3270\ROM-3191.md`), what is left: the 9th column is drawn as a copy of stored dot 8 on the LEFT, read from the boxes, not from a document; confirm against a photograph of a real 3191 screen
-- [ ] 3191 ROM: the 11 code page 037 characters the ROM lacks (® © ¼ ¾ × ¹ ² ³ ÷ and the two blanks) are drawn from the system font; and the ROM's Field Mark and DUP glyphs (X'9E', X'9F', named 29 November 2026 from x3270's table, ROM-3191.md) are not drawn for those two control characters
+- [ ] 3191 ROM: the 11 code page 037 characters the ROM lacks (® © ¼ ¾ × ¹ ² ³ ÷ and the two blanks) are drawn from the system font
 - [ ] 3191 ROM: a 3278 model 4 has a 9 x 12 cell, the ROM's glyphs are 16 rows; every model is drawn 9 x 16 today. Find what a 3191 does for model 4
 - [ ] 3191 ROM: character set 1 (base) and set 2 (Katakana) are not used; only set 3 (international). Decide whether a code page should pick the set
 

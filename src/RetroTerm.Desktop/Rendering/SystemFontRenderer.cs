@@ -338,6 +338,35 @@ public class SystemFontRenderer : IFontRenderer
                 DrawDotRows(drawingContext, ibmApl.Rows, x, y, brush);
             }
         }
+        else if (cell.CharacterSet == OverscoreCharacterSet && _ibm3191
+            && RetroTerm.Core.Fonts.Ibm3191Glyphs.ByCode(cell.Codepoint == '*' ? (byte)0x9F : (byte)0x9E) is RetroTerm.Core.Fonts.Ibm3191Glyph overscored)
+        {
+            // DUP or Field Mark on a 3270 tab drawn with the IBM 3191 dots: the ROM has both
+            // pictures, X'9F' DUP and X'9E' Field Mark, a heavy bar over an asterisk and a
+            // semicolon (docs\spec\IBM3270\ROM-3191.md). Same drawing as every other ROM glyph.
+            geometry = null;
+            using (drawingContext.PushRenderOptions(new RenderOptions { EdgeMode = EdgeMode.Aliased }))
+            {
+                DrawRomGlyph(drawingContext, overscored, x, y, brush);
+            }
+        }
+        else if (cell.CharacterSet == OverscoreCharacterSet)
+        {
+            // DUP or Field Mark in the system font: the font's own * or ;, and a bar above it
+            // (GA27-2837-9 fig. 10-1 note 2). The bar spans the glyph's ink from left to right and
+            // sits one line width above its top, as on the manual's page image; it never goes
+            // above the cell.
+            geometry = GetGlyph(cell.Codepoint, bold, italic);
+            fromSystemFont = true;
+            if (geometry != null)
+            {
+                Rect ink = geometry.Bounds;
+                double thickness = Math.Max(1, Math.Round(_charHeight / 16));
+                double top = Math.Max(0, Math.Floor(ink.Top - 2 * thickness));
+                drawingContext.FillRectangle(brush, new Rect(x + _fallbackOffsetX + Math.Floor(ink.Left), y + top,
+                    Math.Ceiling(ink.Right) - Math.Floor(ink.Left), thickness));
+            }
+        }
         else if (cell.CharacterSet == AplGlyphCharacterSet)
         {
             // One of the 50 code page 310 characters the font lacks: RetroTerm's own drawing.
@@ -660,6 +689,12 @@ public class SystemFontRenderer : IFontRenderer
     /// </summary>
     private const byte AplGlyphCharacterSet =
         RetroTerm.Core.Terminal.Emulators.TerminalEmulatorBase.AplGlyphCharacterSet;
+
+    /// <summary>
+    /// A character drawn with a bar above it, the 3270's DUP and Field Mark pictures.
+    /// </summary>
+    private const byte OverscoreCharacterSet =
+        RetroTerm.Core.Terminal.Emulators.TerminalEmulatorBase.OverscoreCharacterSet;
 
     /// <summary>
     /// The line width of RetroTerm's own APL drawings: about the stem of the screen font's

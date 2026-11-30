@@ -2344,6 +2344,21 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
     public const byte AplGlyphCharacterSet = 7;
 
     /// <summary>
+    /// The character-set number that means "draw this cell's character with a bar above it":
+    /// the 3278 and 3279 pictures of the DUP and Field Mark control codes.
+    /// </summary>
+    /// <remarks>
+    /// GA27-2837-9 fig. 10-1 note 2 (p. 10-2): "The DUP and FM control characters are
+    /// respectively displayed as" an asterisk and a semicolon, each with a bar over it, "in
+    /// dual-case mode". The page image shows the bar above the character with a gap between.
+    /// GA23-0059-4 p. 4-10 calls them "overscore asterisk" and "overscore semicolon". Unicode has
+    /// no such character, so the cell keeps the plain '*' or ';' (what a copy to the clipboard
+    /// gives, and what the manual says a printer prints) and the renderer adds the bar. 8
+    /// continues the run after <see cref="AplGlyphCharacterSet"/>.
+    /// </remarks>
+    public const byte OverscoreCharacterSet = 8;
+
+    /// <summary>
     /// Which G set a single shift has armed for the next character: 2 for SS2, 3 for SS3, 0 for
     /// none.
     /// </summary>
