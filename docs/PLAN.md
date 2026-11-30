@@ -102,7 +102,7 @@ jobs, a service layer and recognising host screens are not.
 - [ ] Research: does RetroIO's telnet option code follow RFC 1143 (no endless option ping-pong)?
 
 **Phase 3, services:**
-- [ ] Capability flags per connection that decide which Host Files actions appear
+- [ ] Capability flags per connection that decide which Host Files actions appear (needs Ronny, 30 November 2026: which flags, which actions they hide, whether they are ticks the user sets or found by asking the host, and how they relate to the mvsMF tick, are not written down)
 - [ ] Profile fields: host type, provider and base URL, credential reference, job filters
 - [ ] Secure credential store (Windows credential store), only once a login is ever saved
 
@@ -119,7 +119,7 @@ jobs, a service layer and recognising host screens are not.
 - [ ] Cancel and purge with confirmation
 
 **Phase 6, printing:**
-- [ ] Mark a job cut short by a disconnect or the quiet time as incomplete in its file
+- [ ] Mark a job cut short by a disconnect or the quiet time as incomplete in its file (needs Ronny, 30 November 2026: on TK5 and on every Hercules line printer the quiet time IS the normal end of a job, since Hercules sends no end-of-job mark, so marking quiet-time jobs would mark every TK5 job; which ends count as cut short, and how the mark looks in a text file and a PDF, a line on the paper or only the file name, is not decided)
 - [ ] Print preview
 
 **Phase 7, automation:**
