@@ -40,6 +40,7 @@ public class Ibm3270UnderscoreRenderTests
     private const int BlanksRow = 2;
     private const int NullsRow = 4;
     private const int NonDisplayRow = 6;
+    private const int ProtectedNullsRow = 8;
     private const int FirstColumn = 1;
     private const int ContentColumns = 10;
 
@@ -66,7 +67,8 @@ public class Ibm3270UnderscoreRenderTests
 
     /// <summary>
     /// An underscored field holding only blanks, and one holding only nulls (never written after the
-    /// Erase/Write), both draw NO bar in RetroTerm today.
+    /// Erase/Write), both draw NO bar in RetroTerm with the connection's "underline empty input
+    /// fields" setting off, which is the default (the setting on is the test after this one).
     /// </summary>
     /// <remarks>
     /// UNCONFIRMED BY IBM. GA23-0059-4 does not say what a null under an underscore attribute looks
@@ -92,6 +94,53 @@ public class Ibm3270UnderscoreRenderTests
     }
 
     /// <summary>
+    /// With the connection's "underline empty input fields" setting on (Ronny, 30 November 2026),
+    /// the empty underscored INPUT fields draw the bar across every position, blanks and nulls
+    /// alike; the protected one with the same attributes and the non-display one stay as they are.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData(TerminalFontChoices.TrueType)]
+    [InlineData(TerminalFontChoices.Ibm3191)]
+    public void WithTheSettingOnAnEmptyUnderscoredInputFieldDrawsTheBarAcrossItsWholeLength(string font)
+    {
+        using SKBitmap bitmap = Render(font, true, out double cellWidth, out double cellHeight, out int left);
+
+        for (int column = FirstColumn; column < FirstColumn + ContentColumns; column++)
+        {
+            Assert.True(HasBar(bitmap, left, cellWidth, cellHeight, BlanksRow, column),
+                font + ": no bar under the blank in column " + column);
+            Assert.True(HasBar(bitmap, left, cellWidth, cellHeight, NullsRow, column),
+                font + ": no bar under the null in column " + column);
+            Assert.True(HasBar(bitmap, left, cellWidth, cellHeight, LettersRow, column),
+                font + ": no bar under the letter in column " + column);
+
+            // Protected: unchanged, no bar on an empty position. Non-display: nothing at all.
+            Assert.Equal(0, InkInCell(bitmap, left, cellWidth, cellHeight, ProtectedNullsRow, column));
+            Assert.Equal(0, InkInCell(bitmap, left, cellWidth, cellHeight, NonDisplayRow, column));
+        }
+
+        // The bar still ends with the field.
+        Assert.False(HasBar(bitmap, left, cellWidth, cellHeight, NullsRow, FirstColumn + ContentColumns + 1),
+            font + ": a bar past the end of the empty underscored field");
+    }
+
+    /// <summary>
+    /// The setting off (the default) leaves the protected empty underscored field without a bar too.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData(TerminalFontChoices.TrueType)]
+    [InlineData(TerminalFontChoices.Ibm3191)]
+    public void WithTheSettingOffAProtectedEmptyUnderscoredFieldDrawsNoBar(string font)
+    {
+        using SKBitmap bitmap = Render(font, out double cellWidth, out double cellHeight, out int left);
+
+        for (int column = FirstColumn; column < FirstColumn + ContentColumns; column++)
+        {
+            Assert.Equal(0, InkInCell(bitmap, left, cellWidth, cellHeight, ProtectedNullsRow, column));
+        }
+    }
+
+    /// <summary>
     /// A non-display field with the same underscore and colour shows nothing at all.
     /// </summary>
     /// <remarks>
@@ -113,9 +162,15 @@ public class Ibm3270UnderscoreRenderTests
 
     // Renders the test screen in the font, IBM 3279 bright scheme, and saves the picture.
     private static SKBitmap Render(string font, out double cellWidth, out double cellHeight, out int left)
+        => Render(font, false, out cellWidth, out cellHeight, out left);
+
+    // The same, with the "underline empty input fields" setting on or off; the picture of the
+    // setting on is saved under its own name (ibm3270-underscore-empty-...).
+    private static SKBitmap Render(string font, bool underlineEmptyInputFields, out double cellWidth, out double cellHeight, out int left)
     {
         Ibm3270ColourScheme scheme = Ibm3270ColourSchemes.Ibm3279;
         var emulator = new Ibm3270Emulator();
+        emulator.UnderlineEmptyInputFields = underlineEmptyInputFields;
         emulator.FontName = font;
         emulator.ChooseColourScheme(scheme, null);
         emulator.RepaintInColourScheme();
@@ -123,7 +178,8 @@ public class Ibm3270UnderscoreRenderTests
 
         var (fg, bg) = Ibm3270ColourSchemes.ScreenColours(scheme, null);
         return Ibm3270ColourSchemeTests.RenderWide(emulator, fg, bg,
-            "ibm3270-underscore-" + font.Replace(' ', '-').ToLowerInvariant(), out cellWidth, out cellHeight, out left);
+            (underlineEmptyInputFields ? "ibm3270-underscore-empty-" : "ibm3270-underscore-") + font.Replace(' ', '-').ToLowerInvariant(),
+            out cellWidth, out cellHeight, out left);
     }
 
     // The test screen. Each field is a Start Field Extended with three pairs: the field attribute
@@ -133,6 +189,7 @@ public class Ibm3270UnderscoreRenderTests
     //   row 2: ten blanks (X'40')  unprotected, normal
     //   row 4: nothing written     unprotected, normal - the positions stay nulls
     //   row 6: "SECRETWORD"        unprotected, NON-DISPLAY (X'4C')
+    //   row 8: nothing written     PROTECTED, normal (X'60') - nulls under an underscore
     private static byte[] Screen()
     {
         var bytes = new List<byte> { Command3270.EraseWrite, 0xC3 };
@@ -140,6 +197,7 @@ public class Ibm3270UnderscoreRenderTests
         Field(bytes, BlanksRow, 0x40, "          ");
         Field(bytes, NullsRow, 0x40, null);
         Field(bytes, NonDisplayRow, 0x4C, "SECRETWORD");
+        Field(bytes, ProtectedNullsRow, 0x60, null);
         return bytes.ToArray();
     }
 

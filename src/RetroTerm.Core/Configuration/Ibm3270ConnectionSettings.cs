@@ -398,6 +398,12 @@ namespace RetroTerm.Core.Configuration
         /// </summary>
         public const string MvsMfUserArgument = "mvsmf_user";
 
+        /// <summary>
+        /// The name of the argument that draws the underscore across the empty positions of an
+        /// underlined input field (HostConfiguration.Ibm3270UnderlineEmptyInputFields).
+        /// </summary>
+        public const string UnderlineEmptyFieldsArgument = "underline_empty_fields";
+
         // RFC 2355 7.1.1: "The length of device-names and resource-names should not exceed 8
         // bytes", NVT ASCII.
         private const int LuNameLength = 8;
@@ -520,7 +526,13 @@ namespace RetroTerm.Core.Configuration
                     + "empty means none (the default)"),
                 new CommandParameter(MvsMfUserArgument, CommandParameterType.String, required: false, defaultValue: null,
                     "TN3270 display only: the user ID mvsMF logs in with; no password is ever saved, it is asked for when mvsMF is used. "
-                    + "Empty means none (the default)")
+                    + "Empty means none (the default)"),
+
+                // Underline empty input fields (Ronny, 30 November 2026): declared here with the
+                // others so CONNECT, CONNSAVE and terminal_open take it from one place.
+                new CommandParameter(UnderlineEmptyFieldsArgument, CommandParameterType.Bool, required: false, defaultValue: null,
+                    "TN3270 display only: true draws the underscore across the empty (blank or null) positions of an unprotected field "
+                    + "the host marked underscored, not only under its characters; protected fields are unchanged. False draws it under characters only (the default)")
             };
         }
 
@@ -863,6 +875,23 @@ namespace RetroTerm.Core.Configuration
                 }
             }
 
+            if (args.Contains(UnderlineEmptyFieldsArgument))
+            {
+                if (!isTn3270)
+                {
+                    return "'" + UnderlineEmptyFieldsArgument + "' only applies with protocol=tn3270";
+                }
+
+                if (isPrinter)
+                {
+                    return "'" + UnderlineEmptyFieldsArgument + "' is for a 3278 display, not the " + ConnectionFactory.Ibm3287 + " printer";
+                }
+
+                // Stored the way the window's tick stores it: unticked is null.
+                choices.UnderlineEmptyFieldsGiven = true;
+                choices.UnderlineEmptyFields = args.GetBool(UnderlineEmptyFieldsArgument, false) ? true : null;
+            }
+
             if (args.Contains(MvsMfArgument))
             {
                 // Stored the way the window's tick stores it: unticked is null.
@@ -1035,6 +1064,19 @@ namespace RetroTerm.Core.Configuration
                 pointer.DoubleClickPressesEnter = parameters?.DoubleClickPressesEnter ?? true;
             }
 
+            // Underline empty input fields: always set, so a connection that does not ask turns it
+            // off. It changes what the screen shows, so the repaint runs on the session thread
+            // (SessionPump.cs, the thread rule).
+            if (session.Emulator is RetroTerm.Core.Terminal.Emulators.IUnderlineEmptyInputTerminal underline)
+            {
+                bool wanted = parameters?.Ibm3270UnderlineEmptyInputFields ?? false;
+                if (underline.UnderlineEmptyInputFields != wanted)
+                {
+                    underline.UnderlineEmptyInputFields = wanted;
+                    _ = session.RunOnSessionThreadAsync(underline.RepaintForUnderlineSetting);
+                }
+            }
+
             // The font, for every terminal: always set, so a connection that chose none draws in
             // its terminal's default and not in the font the tab had before. An open tab redraws
             // at once (TerminalEmulatorBase.FontChanged).
@@ -1148,6 +1190,7 @@ namespace RetroTerm.Core.Configuration
                     sb.Append("mvsMF: ").Append(config.MvsMfEnabled == true ? "yes" : "no")
                       .Append(", address ").Append(config.MvsMfUrl ?? "none")
                       .Append(", user ID ").Append(config.MvsMfUser ?? "none").Append('\n');
+                    sb.Append("underline empty input fields: ").Append(config.Ibm3270UnderlineEmptyInputFields == true ? "yes" : "no").Append('\n');
                 }
             }
 
@@ -1384,6 +1427,16 @@ namespace RetroTerm.Core.Configuration
         public string? MvsMfUser { get; set; }
 
         /// <summary>
+        /// Whether underline_empty_fields was given.
+        /// </summary>
+        public bool UnderlineEmptyFieldsGiven { get; set; }
+
+        /// <summary>
+        /// True when empty positions of an underlined input field draw the underscore, null when not.
+        /// </summary>
+        public bool? UnderlineEmptyFields { get; set; }
+
+        /// <summary>
         /// Puts what was given on a stored connection, leaving the rest as it is (CONNSAVE).
         /// </summary>
         /// <param name="config">
@@ -1411,6 +1464,7 @@ namespace RetroTerm.Core.Configuration
             if (MvsMfGiven) config.MvsMfEnabled = MvsMfEnabled;
             if (MvsMfUrlGiven) config.MvsMfUrl = MvsMfUrl;
             if (MvsMfUserGiven) config.MvsMfUser = MvsMfUser;
+            if (UnderlineEmptyFieldsGiven) config.Ibm3270UnderlineEmptyInputFields = UnderlineEmptyFields;
         }
 
         /// <summary>
@@ -1442,6 +1496,7 @@ namespace RetroTerm.Core.Configuration
             parameters.MvsMfEnabled = MvsMfEnabled == true;
             parameters.MvsMfUrl = MvsMfUrl;
             parameters.MvsMfUser = MvsMfUser;
+            parameters.Ibm3270UnderlineEmptyInputFields = UnderlineEmptyFields == true;
         }
     }
 }

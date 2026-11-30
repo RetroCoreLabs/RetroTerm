@@ -293,6 +293,12 @@ public static class ConnectionFactory
         public string? MvsMfUser { get; set; }
 
         /// <summary>
+        /// TN3270 display only: whether the empty positions of an underlined input field draw
+        /// the underscore too (HostConfiguration.Ibm3270UnderlineEmptyInputFields). Off by default.
+        /// </summary>
+        public bool Ibm3270UnderlineEmptyInputFields { get; set; }
+
+        /// <summary>
         /// Whether the Delete key sends DEL (0x7F) rather than its terminal's own sequence.
         /// </summary>
         public bool DeleteSendsDel { get; set; }

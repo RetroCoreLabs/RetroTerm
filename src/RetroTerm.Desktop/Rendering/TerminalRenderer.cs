@@ -1445,8 +1445,14 @@ public class TerminalRenderer
                 // ? box while not connected and the clock's right half sit on blanks of line 25's
                 // text (StatusLine3270 writes one stand-in per picture), and skipping them as
                 // spaces left both undrawn (Ibm3270StatusLineLockTests, 29 November 2026).
+                //
+                // NOR IS AN EMPTY POSITION OF AN UNDERLINED 3270 INPUT FIELD when the connection asks
+                // for its underscore (IUnderlineEmptyInputTerminal): the glyph is a blank, but the
+                // font renderer draws the bar with it, in the cell's colour and at the same place as
+                // under a letter.
                 bool drawEvenIfSpace =
                     cell.CharacterSet == RetroTerm.Core.Terminal.Emulators.TerminalEmulatorBase.SoftFontCharacterSet
+                    || cell.CharacterSet == RetroTerm.Core.Terminal.Emulators.TerminalEmulatorBase.UnderlinedBlankCharacterSet
                     || RetroTerm.Core.Fonts.OiaPictures.FromCharacterSet(cell.CharacterSet) != RetroTerm.Core.Fonts.OiaPicture.None;
 
                 if (cell.Codepoint != 0 && (cell.Codepoint != ' ' || drawEvenIfSpace)

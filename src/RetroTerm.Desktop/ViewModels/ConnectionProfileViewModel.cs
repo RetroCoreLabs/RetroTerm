@@ -95,6 +95,8 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     private string? _snapshotMvsMfUrl;
     private string? _mvsMfUrl;
     private string? _snapshotMvsMfUser;
+    private bool? _snapshotUnderlineEmptyInputFields;
+    private bool? _underlineEmptyInputFields;
     private string? _mvsMfUser;
     private string? _ibm3270LuName;
     private bool _snapshotDeleteSendsDel;
@@ -520,6 +522,16 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
+    /// TN3270 display: true draws the underscore across the empty positions of an underlined
+    /// input field (HostConfiguration.Ibm3270UnderlineEmptyInputFields); null is off.
+    /// </summary>
+    public bool? Ibm3270UnderlineEmptyInputFields
+    {
+        get => _underlineEmptyInputFields;
+        set { if (_underlineEmptyInputFields != value) { _underlineEmptyInputFields = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsDirty)); } }
+    }
+
+    /// <summary>
     /// 3287 printer, PDF only: true draws each sheet as tractor feed paper.
     /// </summary>
     public bool? PrinterTractorPaper
@@ -690,6 +702,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
                 || _mvsMfEnabled != _snapshotMvsMfEnabled
                 || _mvsMfUrl != _snapshotMvsMfUrl
                 || _mvsMfUser != _snapshotMvsMfUser
+                || _underlineEmptyInputFields != _snapshotUnderlineEmptyInputFields
                 || _deleteSendsDel != _snapshotDeleteSendsDel
                 || _newLineReceive != _snapshotNewLineReceive
                 || _newLineTransmit != _snapshotNewLineTransmit
@@ -764,6 +777,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _mvsMfEnabled = config.MvsMfEnabled;
         _mvsMfUrl = config.MvsMfUrl;
         _mvsMfUser = config.MvsMfUser;
+        _underlineEmptyInputFields = config.Ibm3270UnderlineEmptyInputFields;
         _deleteSendsDel = config.DeleteSendsDel;
         // A file written before these existed has null here, and the fallbacks are the
         // behaviour that build had - so an old connection opens behaving exactly as it did.
@@ -866,6 +880,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             MvsMfEnabled = _mvsMfEnabled,
             MvsMfUrl = _mvsMfUrl,
             MvsMfUser = _mvsMfUser,
+            Ibm3270UnderlineEmptyInputFields = _underlineEmptyInputFields,
             DeleteSendsDel = _deleteSendsDel,
             NewLineReceive = _newLineReceive,
             NewLineTransmit = _newLineTransmit,
@@ -927,6 +942,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             PrinterAssociate = _printerAssociate,
             PlainTn3270Only = _plainTn3270Only == true,
             Ibm3270LuName = _ibm3270LuName,
+            Ibm3270UnderlineEmptyInputFields = _underlineEmptyInputFields == true,
             DeleteSendsDel = _deleteSendsDel,
             NewLineReceive = _newLineReceive,
             NewLineTransmit = _newLineTransmit,
@@ -995,6 +1011,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _snapshotMvsMfEnabled = _mvsMfEnabled;
         _snapshotMvsMfUrl = _mvsMfUrl;
         _snapshotMvsMfUser = _mvsMfUser;
+        _snapshotUnderlineEmptyInputFields = _underlineEmptyInputFields;
         _snapshotPrinterTractorPaper = _printerTractorPaper;
         _snapshotPrinterTractorColour = _printerTractorColour;
         _snapshotDeleteSendsDel = _deleteSendsDel;

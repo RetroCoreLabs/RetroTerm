@@ -455,9 +455,13 @@ public class SystemFontRenderer : IFontRenderer
             }
             else
             {
-                var pen = new Pen(brush, 1);
-                var underlineY = y + _charHeight - 2;
-                drawingContext.DrawLine(pen, new Point(x, underlineY), new Point(x + _charWidth, underlineY));
+                // The system font: the same fault. A cell's top is often a fraction of a pixel
+                // (the row times a fractional cell height), so the pen line landed between two
+                // pixel rows and came out as two dim rows - measured 30 November 2026 as two rows
+                // of (25,102,25) for the 3279's green (50,205,50) in Ibm3270UnderscoreRenderTests.
+                // One whole pixel row, snapped, as for the 3191.
+                double underlineY = Math.Round(y + _charHeight - 2);
+                drawingContext.FillRectangle(brush, new Rect(x, underlineY, _charWidth, 1));
             }
         }
 

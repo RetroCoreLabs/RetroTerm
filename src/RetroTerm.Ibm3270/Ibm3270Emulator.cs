@@ -46,7 +46,7 @@ namespace RetroTerm.Ibm3270
     /// 80 to the host.
     /// </para>
     /// </remarks>
-    public sealed class Ibm3270Emulator : TerminalEmulatorBase, ILocalKeyboard, INamedKeyTerminal, IHasOnScreenKeyboards, IConnectionStatusAware, IBreakSource, IStatusLineTerminal, IPointerCursorTerminal, IFieldPaste, IFieldScreen, IHostFileTransfer, ICodePageTerminal, ITn3270EAware, IRuledRowTerminal, IHostRecordOutcomeTerminal, IModelScreenTerminal, IIndicatorLampTerminal, IWindowStatusTerminal, RetroTerm.Core.Logging.IHiddenInputRedaction, IColourSchemeTerminal, ISpecialKeysTerminal, IKeyMapTerminal
+    public sealed class Ibm3270Emulator : TerminalEmulatorBase, ILocalKeyboard, INamedKeyTerminal, IHasOnScreenKeyboards, IConnectionStatusAware, IBreakSource, IStatusLineTerminal, IPointerCursorTerminal, IFieldPaste, IFieldScreen, IHostFileTransfer, ICodePageTerminal, ITn3270EAware, IRuledRowTerminal, IHostRecordOutcomeTerminal, IModelScreenTerminal, IIndicatorLampTerminal, IWindowStatusTerminal, RetroTerm.Core.Logging.IHiddenInputRedaction, IColourSchemeTerminal, ISpecialKeysTerminal, IKeyMapTerminal, IUnderlineEmptyInputTerminal
     {
         // The 3279 colours as x3270 draws them in RGB mode: Common\c3270\cscreen.c, rgbmap (the
         // table wc3270 also takes its blue from, remap_blue in wc3270\screen.c). Fixed RGB, not
@@ -292,6 +292,26 @@ namespace RetroTerm.Ibm3270
             LoadSchemeColours();
             Paint();
         }
+
+        // The connection's "underline empty input fields" setting; stored on any thread, read by
+        // CellFor on the session thread.
+        private volatile bool _underlineEmptyInputFields;
+
+        /// <summary>
+        /// Gets or sets whether the blank and null positions of an unprotected field with the
+        /// underscore highlight draw the underscore too (IUnderlineEmptyInputTerminal). Off by
+        /// default. Takes effect at the next paint; RepaintForUnderlineSetting paints at once.
+        /// </summary>
+        public bool UnderlineEmptyInputFields
+        {
+            get => _underlineEmptyInputFields;
+            set => _underlineEmptyInputFields = value;
+        }
+
+        /// <summary>
+        /// Paints the screen again with the current underline setting. Call on the session thread.
+        /// </summary>
+        public void RepaintForUnderlineSetting() => Paint();
 
         // Copies the chosen scheme into the colour tables the cells are drawn from, and gives the
         // programmed symbol planes the same colours.
@@ -2885,6 +2905,17 @@ namespace RetroTerm.Ibm3270
             if (c == '\0')
             {
                 c = ' ';
+            }
+
+            // "Underline empty input fields" (the connection's setting, IUnderlineEmptyInputTerminal;
+            // off by default): a blank or null in an UNPROTECTED field with the underscore
+            // highlight keeps its bar. The renderer draws no glyph for a blank, and the bar goes
+            // with the glyph, so the cell is marked to be drawn anyway. A protected field is not
+            // changed; a non-display field never reaches here (p. 4-16, above).
+            if (c == ' ' && _underlineEmptyInputFields && (flags & CharacterAttributes.Underline) != 0
+                && fa >= 0 && !FieldAttribute.IsProtected(attribute))
+            {
+                return new TerminalCell(' ', flags, foreground, Background, TerminalEmulatorBase.UnderlinedBlankCharacterSet);
             }
 
             // The 50 code page 310 characters the screen font lacks are drawn by RetroTerm itself,

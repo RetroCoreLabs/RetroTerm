@@ -212,6 +212,14 @@ public class HostConfiguration
     public string? MvsMfUser { get; set; }
 
     /// <summary>
+    /// TN3270 displays only: true draws the underscore across the empty (blank or null) positions
+    /// of an unprotected field whose highlight is underscore, not only under its characters
+    /// (Ronny, 30 November 2026; Ibm3270Emulator, IUnderlineEmptyInputTerminal). Protected fields
+    /// are unchanged. Null, the default, is off, so an older saved connection draws as before.
+    /// </summary>
+    public bool? Ibm3270UnderlineEmptyInputFields { get; set; }
+
+    /// <summary>
     /// IBM 3287 printer connections, PDF only: a new sheet after this many lines as well as on a
     /// Form Feed; null for a new sheet only on a Form Feed. TK5 needs 56 (Ronny, 23 November 2026).
     /// </summary>
@@ -460,6 +468,7 @@ public class HostConfiguration
             MvsMfEnabled = MvsMfEnabled,
             MvsMfUrl = MvsMfUrl,
             MvsMfUser = MvsMfUser,
+            Ibm3270UnderlineEmptyInputFields = Ibm3270UnderlineEmptyInputFields,
             NewLineReceive = NewLineReceive,
             NewLineTransmit = NewLineTransmit,
             LocalEcho = LocalEcho,
@@ -529,6 +538,7 @@ public class HostConfiguration
             MvsMfEnabled = MvsMfEnabled == true,
             MvsMfUrl = string.IsNullOrWhiteSpace(MvsMfUrl) ? null : MvsMfUrl.Trim(),
             MvsMfUser = string.IsNullOrWhiteSpace(MvsMfUser) ? null : MvsMfUser.Trim(),
+            Ibm3270UnderlineEmptyInputFields = Ibm3270UnderlineEmptyInputFields == true,
             NewLineReceive = string.IsNullOrWhiteSpace(NewLineReceive) ? "AUTO" : NewLineReceive,
             NewLineTransmit = string.IsNullOrWhiteSpace(NewLineTransmit) ? "CR" : NewLineTransmit,
             LocalEcho = LocalEcho,

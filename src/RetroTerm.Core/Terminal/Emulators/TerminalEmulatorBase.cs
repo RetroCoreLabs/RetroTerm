@@ -2359,6 +2359,19 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
     public const byte OverscoreCharacterSet = 8;
 
     /// <summary>
+    /// The character-set number that means "a blank that still draws its underscore": an empty
+    /// position of an underlined 3270 input field, when the connection's "underline empty input
+    /// fields" setting is on (IUnderlineEmptyInputTerminal).
+    /// </summary>
+    /// <remarks>
+    /// The renderer draws no glyph for a blank or a null, and the underscore is drawn with the
+    /// glyph, so without this mark the bar is missing on every empty position. The cell keeps a
+    /// plain blank, so a copy to the clipboard and a read of the screen are unchanged. 9 continues
+    /// the run after <see cref="OverscoreCharacterSet"/>.
+    /// </remarks>
+    public const byte UnderlinedBlankCharacterSet = 9;
+
+    /// <summary>
     /// Which G set a single shift has armed for the next character: 2 for SS2, 3 for SS3, 0 for
     /// none.
     /// </summary>

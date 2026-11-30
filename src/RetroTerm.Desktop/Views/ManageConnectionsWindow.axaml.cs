@@ -1818,6 +1818,12 @@ public partial class ManageConnectionsWindow : Window
     }
 
     /// <summary>
+    /// The text of the tick that draws the underscore across the empty positions of an
+    /// underlined input field (TN3270 displays only).
+    /// </summary>
+    public const string UnderlineEmptyFieldsText = "Underline empty input fields   (an input field the host marks underlined shows the line across its whole length, empty positions too)";
+
+    /// <summary>
     /// The text of the tick that makes a TN3270 connection refuse TN3270E.
     /// </summary>
     public const string PlainTn3270Text = "Plain TN3270 only, never TN3270E   (for a host whose TN3270E is broken: its offer is refused with WONT TN3270E)";
@@ -1844,6 +1850,28 @@ public partial class ManageConnectionsWindow : Window
             _viewModel.CurrentProfile.PlainTn3270Only = plain.IsChecked == true ? true : null;
         };
         _protocolPanel.Children.Add(plain);
+
+        // Underline empty input fields (CONNSAVE underline_empty_fields; Ronny, 30 November 2026):
+        // a display setting only, so the 3287 printer does not get the tick.
+        if (!string.Equals(_viewModel.CurrentProfile.EmulatorType, ConnectionFactory.Ibm3287, StringComparison.OrdinalIgnoreCase))
+        {
+            var underline = new CheckBox
+            {
+                Name = "UnderlineEmptyFieldsCheck",
+                Content = UnderlineEmptyFieldsText,
+                Foreground = TextPrimary,
+                FontSize = 13,
+                IsChecked = _viewModel.CurrentProfile.Ibm3270UnderlineEmptyInputFields == true,
+            };
+            underline.IsCheckedChanged += (_, _) =>
+            {
+                if (_suppressSelectionChange) return;
+
+                // Stored the way the other ticks are: unticked is null.
+                _viewModel.CurrentProfile.Ibm3270UnderlineEmptyInputFields = underline.IsChecked == true ? true : null;
+            };
+            _protocolPanel.Children.Add(underline);
+        }
 
         // The LU or device asked for (CONNSAVE lu_name): sent as type@name, RFC 1646, and in
         // TN3270E as CONNECT. A refused name is said under the box, and the stored name stays.
