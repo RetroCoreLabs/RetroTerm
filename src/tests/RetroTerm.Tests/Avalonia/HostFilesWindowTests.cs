@@ -304,7 +304,7 @@ namespace RetroTerm.Tests.Avalonia
                 global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
                 Assert.Equal("TRANS03   File transfer complete", window.StatusText);
-                Assert.Equal("HELLO FROM RETROTERM\r\nLINE TWO OF THE TEST\r\n", File.ReadAllText(path, Encoding.ASCII));
+                Assert.Equal("HELLO FROM RETROTERM" + Environment.NewLine + "LINE TWO OF THE TEST" + Environment.NewLine, File.ReadAllText(path, Encoding.ASCII));
             }
             finally
             {

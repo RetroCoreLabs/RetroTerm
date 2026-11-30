@@ -32,7 +32,9 @@ namespace RetroTerm.Core.Commands.Builtin;
 /// </para>
 /// <para>
 /// ASCII mode adds ASCII and CRLF to the host command; the host translates and adds the line
-/// ends (section 2.4 and 6.1). Binary mode adds nothing and moves the bytes unchanged.
+/// ends (section 2.4 and 6.1). The PC's own side of the line ends is HostTextLineEnds: CR LF on
+/// the way up, this computer's line end on the way down. Binary mode adds nothing and moves the
+/// bytes unchanged.
 /// </para>
 /// </remarks>
 public static class HostFileTransfer
@@ -599,12 +601,19 @@ public static class HostFileTransfer
     /// <param name="cancellationToken">
     /// Stops the wait.
     /// </param>
+    /// <param name="text">
+    /// True for a text (ASCII) transfer: every line end is sent as CR LF
+    /// (<see cref="HostTextLineEnds.ToHost"/>). False sends the bytes unchanged.
+    /// </param>
     /// <returns>
     /// What <see cref="RunAsync"/> returned.
     /// </returns>
-    public static Task<(bool Success, string Message, bool TimedOut)> SendFileAsync(TerminalSession session, string path, string command, int timeoutMs, CancellationToken cancellationToken)
+    public static Task<(bool Success, string Message, bool TimedOut)> SendFileAsync(TerminalSession session, string path, string command, int timeoutMs, CancellationToken cancellationToken, bool text)
     {
-        Stream file = File.OpenRead(path);
+        // Text: the whole file is read and its line ends made CR LF before the host sees a byte
+        // (bug B1 in docs\WEB3270-FILE-TRANSFER-OPTIONS.md). Until 30 November 2026 the bytes went
+        // up as they were, so a file with LF-only line ends reached the host with no record ends.
+        Stream file = text ? new MemoryStream(HostTextLineEnds.ToHost(File.ReadAllBytes(path)), writable: false) : File.OpenRead(path);
         return RunAsync(session, true, file, command, timeoutMs, cancellationToken);
     }
 
@@ -635,10 +644,15 @@ public static class HostFileTransfer
     /// <param name="cancellationToken">
     /// Stops the wait.
     /// </param>
+    /// <param name="text">
+    /// True for a text (ASCII) transfer: the file is written with this computer's own line ends
+    /// and without a trailing end-of-file byte (<see cref="HostTextLineEnds.ToPc"/>). False writes
+    /// the bytes unchanged.
+    /// </param>
     /// <returns>
     /// What <see cref="RunAsync"/> returned.
     /// </returns>
-    public static async Task<(bool Success, string Message, bool TimedOut)> ReceiveFileAsync(TerminalSession session, string path, string command, int timeoutMs, CancellationToken cancellationToken)
+    public static async Task<(bool Success, string Message, bool TimedOut)> ReceiveFileAsync(TerminalSession session, string path, string command, int timeoutMs, CancellationToken cancellationToken, bool text)
     {
         string part = path + ".part";
         Stream file = new FileStream(part, FileMode.Create, FileAccess.Write);
@@ -682,8 +696,18 @@ public static class HostFileTransfer
 
         if (outcome.Success)
         {
-            // netstandard2.1 has no File.Move with overwrite.
-            File.Copy(part, path, overwrite: true);
+            if (text)
+            {
+                // Bug B2 in docs\WEB3270-FILE-TRANSFER-OPTIONS.md: the host ends each record with
+                // CR LF (FTTERM p.4-53), which is right on Windows only. Until 30 November 2026
+                // the file was written as the host sent it.
+                File.WriteAllBytes(path, HostTextLineEnds.ToPc(File.ReadAllBytes(part), Environment.NewLine));
+            }
+            else
+            {
+                // netstandard2.1 has no File.Move with overwrite.
+                File.Copy(part, path, overwrite: true);
+            }
         }
 
         File.Delete(part);
@@ -778,7 +802,7 @@ public static class HostFileTransfer
         }
 
         string command = Command(false, name, binary ? "binary" : "ascii", string.Empty);
-        return AtReadyAsync(session, () => ReceiveFileAsync(session, path, command, timeoutMs, cancellationToken), cancellationToken);
+        return AtReadyAsync(session, () => ReceiveFileAsync(session, path, command, timeoutMs, cancellationToken, !binary), cancellationToken);
     }
 
     /// <summary>
@@ -840,7 +864,7 @@ public static class HostFileTransfer
         }
 
         string command = Command(true, name, binary ? "binary" : "ascii", options);
-        return AtReadyAsync(session, () => SendFileAsync(session, path, command, timeoutMs, cancellationToken), cancellationToken);
+        return AtReadyAsync(session, () => SendFileAsync(session, path, command, timeoutMs, cancellationToken, !binary), cancellationToken);
     }
 
     // A member takes only ASCII and CRLF (IND-FILE-TRANSFER.md section 2.1).
@@ -966,6 +990,134 @@ public static class HostFileTransfer
 }
 
 /// <summary>
+/// The PC's side of the line ends in a text (ASCII CRLF) transfer.
+/// </summary>
+/// <remarks>
+/// <para>
+/// With CRLF, on a SEND "carriage return/line feed characters [are] regarded as the ends of
+/// logical records at the host", and on a RECEIVE they are "inserted at the ends of logical
+/// records" (IBM PC/HOST File Transfer and Terminal Emulator Program User's Guide, September
+/// 1986, p.4-53). So the host needs CR LF going up, and it sends CR LF coming down.
+/// </para>
+/// <para>
+/// A PC file may end its lines with LF only (Linux, macOS, many editors) or CR only (old Mac
+/// files). Until 30 November 2026 such a file reached the host with no record ends at all (bug B1
+/// in docs\WEB3270-FILE-TRANSFER-OPTIONS.md). x3270 adds the CR on its side too (its Cr option,
+/// "add", Common/ft_dft.c); that is one other emulator agreeing, not the authority. IBM's text
+/// above is.
+/// </para>
+/// <para>
+/// Coming down, each CR LF becomes the line end of the computer RetroTerm runs on, and 0x1A
+/// bytes at the very end, the old PC end-of-file mark, are dropped (bug B2, Ronny's decision of 30
+/// November 2026). IBM's DFT documents do not mention 0x1A; whether TK5 ever sends one has not
+/// been measured.
+/// </para>
+/// </remarks>
+public static class HostTextLineEnds
+{
+    private const byte Cr = 0x0D;
+    private const byte Lf = 0x0A;
+    private const byte EndOfFile = 0x1A;
+
+    /// <summary>
+    /// Makes every line end CR LF: an LF with no CR before it gets one, and a CR with no LF after
+    /// it gets one. A CR LF stays as it is.
+    /// </summary>
+    /// <param name="data">
+    /// The PC file's bytes.
+    /// </param>
+    /// <returns>
+    /// The bytes to send; the same array when nothing had to change.
+    /// </returns>
+    public static byte[] ToHost(byte[] data)
+    {
+        int extra = 0;
+        for (int i = 0; i < data.Length; i++)
+        {
+            if (IsLoneLf(data, i) || IsLoneCr(data, i))
+            {
+                extra++;
+            }
+        }
+
+        if (extra == 0)
+        {
+            return data;
+        }
+
+        byte[] result = new byte[data.Length + extra];
+        int o = 0;
+        for (int i = 0; i < data.Length; i++)
+        {
+            if (IsLoneLf(data, i) || IsLoneCr(data, i))
+            {
+                result[o++] = Cr;
+                result[o++] = Lf;
+            }
+            else
+            {
+                result[o++] = data[i];
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Turns the host's CR LF line ends into <paramref name="newLine"/> and drops the 0x1A bytes
+    /// at the very end. A CR or an LF on its own is data and stays.
+    /// </summary>
+    /// <param name="data">
+    /// The bytes the host sent.
+    /// </param>
+    /// <param name="newLine">
+    /// This computer's line end (Environment.NewLine): CR LF on Windows, LF elsewhere. Each of its
+    /// characters is written as one byte.
+    /// </param>
+    /// <returns>
+    /// The bytes to write to the PC file.
+    /// </returns>
+    public static byte[] ToPc(byte[] data, string newLine)
+    {
+        int end = data.Length;
+        while (end > 0 && data[end - 1] == EndOfFile)
+        {
+            end--;
+        }
+
+        var result = new MemoryStream(end);
+        for (int i = 0; i < end; i++)
+        {
+            if (data[i] == Cr && i + 1 < end && data[i + 1] == Lf)
+            {
+                for (int c = 0; c < newLine.Length; c++)
+                {
+                    result.WriteByte((byte)newLine[c]);
+                }
+
+                i++;
+            }
+            else
+            {
+                result.WriteByte(data[i]);
+            }
+        }
+
+        return result.ToArray();
+    }
+
+    private static bool IsLoneLf(byte[] data, int i)
+    {
+        return data[i] == Lf && (i == 0 || data[i - 1] != Cr);
+    }
+
+    private static bool IsLoneCr(byte[] data, int i)
+    {
+        return data[i] == Cr && (i + 1 == data.Length || data[i + 1] != Lf);
+    }
+}
+
+/// <summary>
 /// What one action of the IBM Host Files window came to: the line for the window's status
 /// line, and for View the data set's text.
 /// </summary>
@@ -1065,7 +1217,7 @@ public sealed class HostSendCommand : ISessionCommand
         }
 
         string command = HostFileTransfer.Command(true, dataSet, mode, options);
-        var outcome = await HostFileTransfer.SendFileAsync(session, path, command, args.GetInt("timeout", HostFileTransfer.DefaultTimeoutMs), cancellationToken).ConfigureAwait(false);
+        var outcome = await HostFileTransfer.SendFileAsync(session, path, command, args.GetInt("timeout", HostFileTransfer.DefaultTimeoutMs), cancellationToken, mode == "ascii").ConfigureAwait(false);
         return HostFileTransfer.Result(outcome, clock);
     }
 }
@@ -1134,7 +1286,7 @@ public sealed class HostReceiveCommand : ISessionCommand
         }
 
         string command = HostFileTransfer.Command(false, dataSet, mode, (args.GetString("options") ?? string.Empty).Trim());
-        var outcome = await HostFileTransfer.ReceiveFileAsync(session, path, command, args.GetInt("timeout", HostFileTransfer.DefaultTimeoutMs), cancellationToken).ConfigureAwait(false);
+        var outcome = await HostFileTransfer.ReceiveFileAsync(session, path, command, args.GetInt("timeout", HostFileTransfer.DefaultTimeoutMs), cancellationToken, mode == "ascii").ConfigureAwait(false);
         return HostFileTransfer.Result(outcome, clock);
     }
 }

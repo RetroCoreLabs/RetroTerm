@@ -223,7 +223,7 @@ namespace RetroTerm.Tests.Ibm3270
                 CommandResult result = await ReceiveAsync(path, "TRANS03   File transfer complete");
 
                 Assert.True(result.Success, result.Error);
-                Assert.Equal("HELLO FROM RETROTERM\r\nLINE TWO OF THE TEST\r\n", File.ReadAllText(path, Encoding.ASCII));
+                Assert.Equal("HELLO FROM RETROTERM" + Environment.NewLine + "LINE TWO OF THE TEST" + Environment.NewLine, File.ReadAllText(path, Encoding.ASCII));
                 Assert.False(File.Exists(path + ".part"));
             }
             finally
@@ -316,6 +316,122 @@ namespace RetroTerm.Tests.Ibm3270
 
             Assert.False(result.Success);
             Assert.Contains("mode must be ascii or binary, not 'text'", result.Error);
+        }
+
+        // HOSTSEND of a file with the given bytes, played against TK5's upload records; returns
+        // the file bytes that went up in the Data buffer.
+        private static async Task<byte[]> UploadedBytesAsync(byte[] content, string mode)
+        {
+            var (session, connection, _) = await Open(HostFilesTests.Ready);
+            string path = Path.Combine(Path.GetTempPath(), "rtt-hostsend-" + Guid.NewGuid().ToString("N") + ".txt");
+            File.WriteAllBytes(path, content);
+            try
+            {
+                Task<CommandResult> run = new HostSendCommand().ExecuteAsync(session,
+                    new CommandArgs().Set("path", path).Set("dataset", "RTTFT.TEXT").Set("mode", mode).Set("options", "").Set("timeout", "10000").Set("overwrite", "yes"),
+                    TestContext.Current.CancellationToken);
+                await HostFilesTests.WaitForSentAsync(connection, 1);
+                byte[][] records = Tk5Upload();
+                for (int i = 0; i < records.Length; i++)
+                {
+                    connection.SimulateReceive(records[i]);
+                    await session.FlushAsync();
+                }
+
+                CommandResult result = await run;
+                Assert.True(result.Success, result.Error);
+                var sent = connection.GetSentData();
+                for (int i = 0; i < sent.Count; i++)
+                {
+                    if (sent[i].Length > 4 && sent[i][3] == 0xD0 && sent[i][4] == 0x46 && sent[i][5] == 0x05)
+                    {
+                        return sent[i].AsSpan(17).ToArray();
+                    }
+                }
+
+                Assert.Fail("no upload data buffer was sent");
+                return Array.Empty<byte>();
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        [Fact]
+        public async Task ATextUploadSendsEveryLineEndAsCrLf()
+        {
+            // Bug B1 (docs\WEB3270-FILE-TRANSFER-OPTIONS.md): the host ends a record only at CR LF
+            // (FTTERM p.4-53). LF-only and CR-only line ends must go up as CR LF.
+            byte[] up = await UploadedBytesAsync(Encoding.ASCII.GetBytes("ONE\nTWO\rTHREE\r\n"), "ascii");
+
+            Assert.Equal("ONE\r\nTWO\r\nTHREE\r\n", Encoding.ASCII.GetString(up));
+        }
+
+        [Fact]
+        public async Task ABinaryUploadSendsTheBytesUnchanged()
+        {
+            byte[] up = await UploadedBytesAsync(new byte[] { 0x41, 0x0A, 0x0D, 0x42, 0x1A }, "binary");
+
+            Assert.Equal(new byte[] { 0x41, 0x0A, 0x0D, 0x42, 0x1A }, up);
+        }
+
+        [Fact]
+        public void LineEndsGoUpAsCrLfAndComeDownAsThisComputersOwn()
+        {
+            Assert.Equal("A\r\nB\r\n", Encoding.ASCII.GetString(HostTextLineEnds.ToHost(Encoding.ASCII.GetBytes("A\nB\r"))));
+            Assert.Equal("\r\n\r\n", Encoding.ASCII.GetString(HostTextLineEnds.ToHost(Encoding.ASCII.GetBytes("\n\r\n"))));
+            Assert.Equal("A\nB\n", Encoding.ASCII.GetString(HostTextLineEnds.ToPc(Encoding.ASCII.GetBytes("A\r\nB\r\n\u001A"), "\n")));
+            Assert.Equal("A\r\nB", Encoding.ASCII.GetString(HostTextLineEnds.ToPc(Encoding.ASCII.GetBytes("A\r\nB\u001A\u001A"), "\r\n")));
+
+            // A lone CR or LF coming down is data; only a 0x1A at the very end is dropped.
+            Assert.Equal("A\rB\nC\u001AD", Encoding.ASCII.GetString(HostTextLineEnds.ToPc(Encoding.ASCII.GetBytes("A\rB\nC\u001AD"), "\n")));
+        }
+
+        [Fact]
+        public async Task ATextDownloadIsWrittenWithThisComputersLineEndsAndNoEndOfFileByte()
+        {
+            // Bug B2: TK5's records with a 0x1A put after the last CR LF.
+            string path = Path.Combine(Path.GetTempPath(), "rtt-hostreceive-" + Guid.NewGuid().ToString("N") + ".txt");
+            try
+            {
+                var (session, connection, _) = await Open(HostFilesTests.Ready);
+                Task<CommandResult> run = new HostReceiveCommand().ExecuteAsync(session,
+                    new CommandArgs().Set("path", path).Set("dataset", "RTTFT.TEXT").Set("mode", "ascii").Set("options", "").Set("timeout", "10000").Set("overwrite", "yes"),
+                    TestContext.Current.CancellationToken);
+                await HostFilesTests.WaitForSentAsync(connection, 1);
+                byte[][] records = Tk5Download("TRANS03   File transfer complete");
+                records[3] = WithEndOfFileByte(records[3]);
+                for (int i = 0; i < records.Length; i++)
+                {
+                    connection.SimulateReceive(records[i]);
+                    await session.FlushAsync();
+                }
+
+                CommandResult result = await run;
+                Assert.True(result.Success, result.Error);
+                Assert.Equal("HELLO FROM RETROTERM" + Environment.NewLine + "LINE TWO OF THE TEST" + Environment.NewLine, File.ReadAllText(path, Encoding.ASCII));
+            }
+            finally
+            {
+                File.Delete(path);
+                File.Delete(path + ".part");
+            }
+        }
+
+        // TK5's Data to Insert record with one more data byte, 0x1A, at its end: the second
+        // structured field's length (low byte at offset 18) and the data header's length (low byte
+        // at offset 26) grow by one.
+        private static byte[] WithEndOfFileByte(byte[] record)
+        {
+            byte[] longer = new byte[record.Length + 1];
+            record.CopyTo(longer, 0);
+            longer[record.Length] = 0x1A;
+            Assert.Equal(0x36, longer[18]);
+            Assert.Equal(0x31, longer[26]);
+            longer[18]++;
+            longer[26]++;
+            return longer;
         }
 
         [Fact]
