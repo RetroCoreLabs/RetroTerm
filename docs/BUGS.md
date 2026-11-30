@@ -24,6 +24,24 @@ equalled another protocol's default, so an SSH connection on 3270 opened as 22).
 port that is not plugged in now is kept in the port list instead of being blanked. Tests:
 `ConnSave3270WindowTests` (every protocol, an old file, and IsDirty after each CONNSAVE round trip).
 
+## B34 - SCREENSHOT area=window failed once on GitHub with "Index was outside the bounds of the array"; cause not found
+
+`ScreenshotCommandOnARealWindowTests.AreaWindowSavesTheWholeWindowWithTheTerminalInsideIt` failed once
+on GitHub (run 46334172846, commit 21b238a, 30 November 2026) with `render failed: Index was outside the
+bounds of the array.` `MainWindow.RenderVisualToPng` kept only `ex.Message`, so the failing line is
+unknown. It now returns `ex.ToString()`, so the next failure names the line.
+
+What was looked at and ruled out, by reading (not proved):
+- `TerminalCanvas.Render` and `TerminalRenderer.Render` / `TryRenderFromCache` / `RepaintDirtyRows` /
+  `DrawRow`: each takes `LatestFrame` once and indexes only that frame; the row cache is rebuilt when
+  the frame's width or height changes, so a cache sized from one frame is not indexed with another.
+  `DrawRowRule` and `DrawIndicatorLamps` read `LatestFrame` again, but bound-check against that frame.
+- The test is a VT100 tab, so the 3270 lamp and rule code does not run in it.
+
+Tried to reproduce: 15 runs of the screenshot test class, then 25 runs of the screenshot and window
+render classes with every core kept busy. 0 failures. Not yet read: Avalonia's own window render
+path, the status bar and the special-keys bar (added after the failing commit, so not the cause of
+that run). Open until a run with the full stack trace shows the line.
 ## B33 - HostFilesTests.ViewReturnsTheTextAndLeavesNoFile watches the whole shared temp folder
 
 Found 30 November 2026 in a full-suite run. The test failed once and passed alone.

@@ -419,7 +419,9 @@ public partial class MainWindow
         }
         catch (Exception ex)
         {
-            return "render failed: " + ex.Message;
+            // The whole exception, stack trace included: a one-line message ("Index was outside
+            // the bounds of the array", seen once on GitHub) says nothing about WHERE it failed.
+            return "render failed: " + ex.ToString();
         }
     }
 
