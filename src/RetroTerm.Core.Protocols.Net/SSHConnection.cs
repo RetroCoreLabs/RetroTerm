@@ -107,6 +107,44 @@ public class SSHConnection : IConnection
         _status = ConnectionStatus.Disconnected;
     }
 
+    /// <summary>
+    /// Finds which address of <paramref name="host"/> answers on <paramref name="port"/>, by
+    /// connecting with <see cref="TcpConnector"/> (IPv6 and IPv4 tried together, RFC 8305), and
+    /// returns that address as text for SSH.NET to connect to.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The cost: the host sees one extra TCP connection that is opened and closed before any SSH
+    /// data is sent (an SSH server logs it as a connection closed before the banner). SSH.NET then
+    /// connects again, straight to the address that answered, so it never waits on one that
+    /// refuses. An IP literal is returned unchanged without a probe.
+    /// </para>
+    /// </remarks>
+    /// <param name="host">
+    /// The host name or IP address literal the user gave.
+    /// </param>
+    /// <param name="port">
+    /// The SSH port.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// Cancels the resolve and the connect attempts.
+    /// </param>
+    /// <returns>
+    /// The IP address that answered, as text.
+    /// </returns>
+    internal static async Task<string> ResolveAnsweringAddressAsync(string host, int port, CancellationToken cancellationToken)
+    {
+        if (System.Net.IPAddress.TryParse(host, out _))
+            return host;
+
+        using var probe = await TcpConnector.ConnectAsync(host, port, cancellationToken).ConfigureAwait(false);
+        var remote = (System.Net.IPEndPoint)probe.RemoteEndPoint!;
+        System.Net.IPAddress ip = remote.Address;
+        if (ip.IsIPv4MappedToIPv6)
+            ip = ip.MapToIPv4();
+        return ip.ToString();
+    }
+
     public async Task ConnectAsync(CancellationToken cancellationToken = default)
     {
         if (Status != ConnectionStatus.Disconnected)
@@ -135,7 +173,13 @@ public class SSHConnection : IConnection
                 authMethod = new PasswordAuthenticationMethod(_username, _password ?? "");
             }
 
-            var connectionInfo = new ConnectionInfo(_host, _port, _username, authMethod);
+            // BUGS.md B12: SSH.NET opens its own socket from the host name and tries the
+            // addresses one after the other, so "localhost" against an IPv4-only listener waited
+            // about 2 s for Windows to report the refused ::1. SSH.NET 2026.0.0 has no public way
+            // to take a socket connected elsewhere, so the address that answers is found here with
+            // the same IPv6+IPv4 race every other connection uses, and SSH.NET is given that IP.
+            string address = await ResolveAnsweringAddressAsync(_host, _port, cancellationToken).ConfigureAwait(false);
+            var connectionInfo = new ConnectionInfo(address, _port, _username, authMethod);
 
             // Create and connect SSH client
             _client = new SshClient(connectionInfo);

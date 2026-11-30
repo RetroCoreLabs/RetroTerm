@@ -30,6 +30,15 @@ View receives into memory and is given no PC path, so it has no file of its own 
 comparison is gone and the test (now `ViewReturnsTheTextReceivedIntoMemory`) checks the text that
 comes back.
 
+B12 was fixed on 30 November 2026 and is gone from this file: SSH to "localhost" waited about 2 s
+against an IPv4-only listener, because SSH.NET opens its own socket from the host name and tries
+::1 before 127.0.0.1, and Windows reports the refused ::1 only after about 2 s. SSH.NET 2026.0.0
+cannot be handed a socket (its only constructor that takes a service factory is internal), so
+`SSHConnection.ResolveAnsweringAddressAsync` finds the address that answers with `TcpConnector`
+(IPv6 and IPv4 together) and SSH.NET is given that IP. The cost: the SSH server sees one extra
+TCP connection, opened and closed before its banner. `SshConnectAddressTests` asserts on the
+address handed to SSH.NET, not on time.
+
 ## B36 - TDV NDVIDEO (alpha video on/off) is not built, and the code had it under the wrong byte
 
 Found 30 November 2026 while clearing the "TDV1200 alpha and graphics mode switching are empty
@@ -400,24 +409,6 @@ Why the bytes differ: x3270's `Common\kybd.c` Attn_action, plain TN3270 case, re
 No IBM manual held here describes Attn on a plain TN3270 connection, so neither version is the
 spec. Open: which one RetroTerm should follow is Ronny's decision. Following 4.5ga6 makes the
 test green; following master needs an s3270 built from master as the oracle.
-
-## B12 - SSH to "localhost" still waits about 2 seconds when the host listens only on IPv4
-
-"localhost" resolves to ::1 first and 127.0.0.1 second here, and Windows reports a refused
-connect to ::1 only after about 2 s. Every connection RetroTerm opens itself now goes through
-`src\RetroTerm.Core.Protocols\TcpConnector.cs`, which tries IPv6 and IPv4 with a 100 ms head start
-each (RFC 8305) and keeps the first that answers: telnet, TN3270 (and the 3287 printer, which uses
-the same connection), SUBMIT's card reader and the RETH Ethernet backend. Measured 23 November
-2026 against TK5 on `localhost`: 3270 and 3505 took 2015 to 2069 ms before and 107 to 141 ms after
-(127.0.0.1 directly: under 1 ms both before and after).
-
-What is left is SSH. `src\RetroTerm.Core.Protocols.Net\SSHConnection.cs` hands the host name to
-SSH.NET, which opens the socket itself, and SSH.NET 2026.0.0 has no public way to give it a socket
-connected elsewhere (its constructors take only a ConnectionInfo or host, port and credentials).
-Measured the same day: SSH.NET against `localhost:3270` (an IPv4-only listener) failed after
-5083 and 5032 ms, against `127.0.0.1:3270` after 3015 and 3011 ms, with a 3 s read timeout set in
-both - the 2 s difference is the connect. Fixing it means either a change in SSH.NET or connecting
-the socket in RetroTerm and running SSH over it; neither is done.
 
 ## B22 - Once, PF3 from TK5's ISPF menu under s3270 showed CLST020 instead of READY
 

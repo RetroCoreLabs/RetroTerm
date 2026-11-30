@@ -180,7 +180,6 @@ From now on every picture question goes to him WITH IBM's own figure beside ours
 - [ ] JRP console screen differs from what it should be? (BUGS.md B11): compare RetroTerm and s3270 on the same JRP keys
 - [ ] Move the 3287 printer code to RetroIO together with the rest of RetroTerm's 3270 code, in one planned step (Ronny, 23 November 2026: keep it in RetroTerm until then)
 - [ ] Hercules line printer (built 29 November 2026, `docs\spec\IBM3270\LINE-PRINTER.md`), still open: run it against Ronny's own TK5 once he has changed a printer line to `sockdev` (only the test container has been measured); a Hercules `CODEPAGE` other than the default (RetroTerm reads code page 437 and has no setting for another); an overprinted pass that falls on ink is lost in the text and PDF files (a PDF could draw both passes); two jobs printed within the quiet time go into one file
-- [ ] BUGS.md B12: SSH to "localhost" still waits about 2 s, because SSH.NET opens its own socket; every other connection now tries IPv6 and IPv4 together
 - [ ] Implicit TLS on port 992 (low priority)
 - [ ] Move RetroIO's X.25 telnet PAD and switch command line onto the telnet library
 - [ ] Publish the packages; RetroTerm takes them as NuGet packages
