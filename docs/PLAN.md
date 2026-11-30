@@ -121,7 +121,6 @@ jobs, a service layer and recognising host screens are not.
 **Phase 6, printing:**
 - [ ] Mark a job cut short by a disconnect or the quiet time as incomplete in its file
 - [ ] Print preview
-- [ ] Tests: printer reconnect; two printer sessions at once
 
 **Phase 7, automation:**
 - [ ] Host screen recogniser with named states (logon, password, READY, running, more output, ISPF, RPF, RFE, console, transfer, unknown), tested on recorded screens
