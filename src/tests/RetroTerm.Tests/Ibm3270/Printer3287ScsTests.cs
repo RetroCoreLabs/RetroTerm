@@ -299,6 +299,23 @@ namespace RetroTerm.Tests.Ibm3270
         }
 
         /// <summary>
+        /// ESP, X'E1', the expanded space, prints as a normal space on this fixed-pitch printer
+        /// (pp. 150-151; Figure 1-3, p. 155).
+        /// </summary>
+        [Fact]
+        public void AnExpandedSpacePrintsAsASpace()
+        {
+            var (p, errors) = Create();
+
+            // ESP, X'E1': Figure 1-3 (p. 155) default "space"; on code page 037 X'E1' is not one.
+            p.ProcessScs(Hex("C1 E1 C2 15"));
+
+            Assert.Empty(errors);
+            PrintJob job = Assert.IsType<PrintJob>(p.TakeJob());
+            Assert.Equal(new[] { "A B" }, Lines(job, 0));
+        }
+
+        /// <summary>
         /// SHY, X'CA', "prints as a normal hyphen (X'60')" (pp. 150-151); on code page 037 X'CA'
         /// itself is a different character.
         /// </summary>

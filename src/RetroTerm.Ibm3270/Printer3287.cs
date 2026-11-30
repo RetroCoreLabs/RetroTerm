@@ -934,6 +934,17 @@ namespace RetroTerm.Ibm3270
                     // lists no SCS meaning for it. SHY, X'CA', is "a graphic that prints as a
                     // normal hyphen (X'60')" (SNA LU SCS chapter, pp. 150-151), so it is printed
                     // as the code page's X'60', not as the code page's own X'CA' character.
+                    // ESP, X'E1', is an expanded space for proportional spacing; "Nonproportional-
+                    // space devices may recognize this control as a normal space" (pp. 150-151),
+                    // and Figure 1-3 (p. 155) gives it the default "space". The 3287 is a
+                    // fixed-pitch printer, so it prints a space, not the code page's X'E1'.
+                    if (b == ScsExpandedSpace)
+                    {
+                        ScsPrint(' ');
+                        i++;
+                        continue;
+                    }
+
                     ScsPrint(_codePage.ToUnicode(b == ScsSyllableHyphen ? ScsHyphen : b));
                     i++;
                     continue;
@@ -1174,6 +1185,7 @@ namespace RetroTerm.Ibm3270
         private const byte ScsChainImageOrTranslationTable = 0xD1; // 2B D1: SCI and STT, pp. 141, 144
         private const byte ScsSyllableHyphen = 0xCA;               // SHY, pp. 150-151
         private const byte ScsHyphen = 0x60;                       // the hyphen SHY prints as
+        private const byte ScsExpandedSpace = 0xE1;                // ESP, pp. 150-151
 
         // The second bytes after X'04' that are not VCS (p. 130).
         private const byte ScsSecureStringIdReader = 0x50;         // 04 50: SSR, p. 138

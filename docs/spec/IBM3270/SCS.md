@@ -119,8 +119,8 @@ what the defaults say for a fixed-pitch printer:
 | CA | SHY | Syllable Hyphen | "a graphic that prints as a normal hyphen (X'60')"; may be dropped in adjust-text mode | Hyphen |
 | E1 | ESP | Expanded Space | Large fixed space for proportional spacing; "Nonproportional-space devices may recognize this control as a normal space" | Space |
 
-RetroTerm prints SHY as the code page's X'60' hyphen (30 November 2026). X'41' and X'E1' still
-go through the code page; on code page 37 X'E1' is not a space, which the default asks for.
+RetroTerm prints SHY as the code page's X'60' hyphen (30 November 2026). ESP X'E1' prints as a space,
+the default Figure 1-3 gives it (30 November 2026). X'41' still goes through the code page.
 
 ## The parameter controls in detail
 
