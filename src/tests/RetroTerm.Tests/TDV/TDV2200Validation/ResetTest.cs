@@ -73,24 +73,16 @@ public class ResetTest : TDV2200ValidationTestBase
         }
 
         // Reset the tracking flags
-        Emulator.ResetWasCalled = false;
         Emulator.LastEscapeFinalByte = null;
-        Emulator.OnEscapeDispatchInvoked = false;
 
         // Act - Send RIS sequence as single call
         Emulator.ProcessInput(new byte[] { 0x1B, 0x63 }); // ESC c
-
-        // Verify OnEscapeDispatch was invoked
-        Assert.True(Emulator.OnEscapeDispatchInvoked, "OnEscapeDispatch should be invoked");
 
         // Verify HandleEscapeSequence was called
         Assert.NotNull(Emulator.LastEscapeFinalByte);
         Assert.Equal('c', Emulator.LastEscapeFinalByte!.Value);
 
-        // Assert - Reset() should have been called
-        Assert.True(Emulator.ResetWasCalled, "Reset() should be called when RIS sequence is sent");
-
-        // Assert - Buffer should be cleared
+        // Assert - Reset() ran: the buffer is cleared and the cursor is home
         var cellAfter = GetCell(0, 0);
         Assert.NotNull(cellAfter);
         if (cellAfter.HasValue)
@@ -134,9 +126,7 @@ public class ResetTest : TDV2200ValidationTestBase
     {
         // Arrange - Reset tracking and parser state
         Emulator.GetParser().Reset(); // CRITICAL: Reset parser to Ground state
-        Emulator.ResetWasCalled = false;
         Emulator.LastEscapeFinalByte = null;
-        Emulator.OnEscapeDispatchInvoked = false;
 
         // Act - Send a simple escape sequence (DECSC - Save Cursor) byte by byte
         // Use raw bytes, not UTF-8 encoded strings - terminal emulators process raw bytes!
@@ -157,9 +147,6 @@ public class ResetTest : TDV2200ValidationTestBase
         // Process second byte ('7')
         Emulator.ProcessInput(sevenByte);
         var stateAfter7 = Emulator.GetParser().State;
-
-        // Verify OnEscapeDispatch was invoked
-        Assert.True(Emulator.OnEscapeDispatchInvoked, $"OnEscapeDispatch should be invoked. Parser state after '7': {stateAfter7}");
 
         // Assert - HandleEscapeSequence should be called
         Assert.NotNull(Emulator.LastEscapeFinalByte);

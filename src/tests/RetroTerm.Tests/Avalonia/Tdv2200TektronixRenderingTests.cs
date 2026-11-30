@@ -194,12 +194,14 @@ public class Tdv2200TektronixRenderingTests
     {
         // The clash, from the text side. Outside graph mode ESC c must still reach the terminal
         // reset that ND software uses - it must NOT be swallowed as a line type.
+        // The reset is seen by what it does: the text written before it is gone.
         var emulator = Terminal();
-        emulator.ResetWasCalled = false;
+        Feed(emulator, "X");
+        Assert.Equal('X', (char)emulator.GetBuffer()[0, 0].Codepoint);
 
         Feed(emulator, new byte[] { Esc, (byte)'c' });
 
-        Assert.True(emulator.ResetWasCalled, "ESC c outside graph mode is the terminal reset");
+        Assert.True(emulator.GetBuffer()[0, 0].IsEmpty, "ESC c outside graph mode is the terminal reset");
     }
 
     [AvaloniaFact]
@@ -207,15 +209,16 @@ public class Tdv2200TektronixRenderingTests
     {
         // And the same escape from the graphics side, in the same test file so the pair cannot
         // drift apart.
+        // A reset would clear the text written before graph mode, so the text staying is the proof.
         var emulator = Terminal();
-        emulator.ResetWasCalled = false;
+        Feed(emulator, "X");
 
         Feed(emulator, Gs);
         Feed(emulator, Point(100, 400));
         Feed(emulator, new byte[] { Esc, (byte)'c' });
 
         Assert.Equal(LinePattern.ShortDash, emulator.GraphicsModule!.Pattern);
-        Assert.False(emulator.ResetWasCalled, "ESC c in graph mode must not reset the terminal");
+        Assert.Equal('X', (char)emulator.GetBuffer()[0, 0].Codepoint);
     }
 
     [AvaloniaFact]

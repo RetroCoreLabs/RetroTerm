@@ -60,14 +60,8 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         // Keyboard mapping
         private TDVKeyboardMapper _keyboardMapper;
 
-        // Test support: Track if Reset() was called (used by unit tests)
-        public bool ResetWasCalled { get; set; }
-
         // Test support: Track if HandleEscapeSequence was called and what final byte it received (used by unit tests)
         public char? LastEscapeFinalByte { get; set; }
-
-        // Test support: Track if OnEscapeDispatch was invoked (used by unit tests)
-        public bool OnEscapeDispatchInvoked { get; set; }
 
         public TDV2200Emulator(int width = 80, int height = 24, int maxScrollback = 1000) : base(width, height, maxScrollback)
         {
@@ -83,12 +77,6 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
 
             // Initialize keyboard mapper
             _keyboardMapper = new TDVKeyboardMapper(CompatibilityHandler.Is2115CompatibilityMode);
-
-            // Test support: Wire up handler to track OnEscapeDispatch (used by unit tests)
-            Parser.OnEscapeDispatch += (parser) =>
-            {
-                OnEscapeDispatchInvoked = true;
-            };
 
             InitialiseGraphics();
         }
@@ -387,8 +375,6 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         /// </summary>
         public override void Reset()
         {
-            ResetWasCalled = true; // Test support: Track that Reset() was called
-
             // The graphics side has its own state - a drawing, plane visibility, the vector
             // decoder's mode - and RIS clears all of it.
             _graphicsModule?.Reset();

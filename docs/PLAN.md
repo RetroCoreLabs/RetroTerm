@@ -620,11 +620,6 @@ Nothing here should be started to look busy.
       (the Pcss paragraph near line 135) says that was fixed on 17 August. One of the two is stale.
       Read `SoftFont` and the renderer and correct whichever is wrong.
 
-- [ ] **Two test-only properties on `TDV2200Emulator`.** `ResetWasCalled` and
-      `OnEscapeDispatchInvoked`, `TDV2200Emulator.cs` lines 57 to 63, exist for tests alone.
-      `Tdv2200TektronixRenderingTests` lines 191 to 211 assert on `ResetWasCalled`, so taking them
-      out needs a test change first. Small and self-contained.
-
 - [ ] **`SessionPreflightTests` was recommended on 26 August and never built.** One test per
       by-hand session, checking before Ronny is asked anything that every picture the session shows
       him exists and carries ink, that every case names its terminal type, machine and build, and
