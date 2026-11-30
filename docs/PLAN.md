@@ -25,7 +25,6 @@ September audit were fixed on 8 October 2026).
 - [ ] Key map editor in Preferences for 3270: any 3270 key to any PC key, today's keys as the default, an "x3270/wc3270 style" preset (Escape = Reset, End = EraseEOF, a right-hand key = Enter); one key table so scripts and MCP see the same keys
 - [ ] Pick any installed monospaced font, or load a .ttf file, and a size, per connection, for every terminal type
 - [ ] New built-in colour schemes of RetroTerm's own, with web3270's other themes (Chalk, Earthsong, FunForrest, Kolorit, Ubuntu) only as inspiration; names entirely our own
-- [ ] Rendered test of 3270 underscore (X'41' X'F4' + green): bar under every letter in both fonts, the same field empty with blanks and with nulls (IBM silent on nulls - record what RetroTerm does, marked unconfirmed), and a non-display field with the same attributes showing nothing (GA23-0059-4 p. 4-16); look at the PNGs
 - [ ] moshix's host (www.moshix.tech port 2300, LU optional) as a second test host beside TK5, used from RetroTerm and s3270 directly
 
 **What this program is, in one line:** a Windows desktop terminal emulator (C#, Avalonia) that

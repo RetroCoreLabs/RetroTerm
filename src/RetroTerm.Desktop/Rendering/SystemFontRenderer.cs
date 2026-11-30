@@ -380,9 +380,20 @@ public class SystemFontRenderer : IFontRenderer
         // they stay outside the cache — folding them in would multiply every glyph by four.
         if (cell.Attributes.HasAttribute(CharacterAttributes.Underline))
         {
-            var pen = new Pen(brush, 1);
-            var underlineY = y + _charHeight - 2;
-            drawingContext.DrawLine(pen, new Point(x, underlineY), new Point(x + _charWidth, underlineY));
+            // On the IBM 3191 dot font the bar is one dot row, filled like the dots themselves. A
+            // one-unit pen line at y + height - 2 is CENTRED on that whole coordinate, so it
+            // straddled two dot rows and came out as two rows of 40 per cent green - a smeared
+            // bar under crisp letters (measured 30 November 2026, Ibm3270UnderscoreRenderTests).
+            if (DrawsIbm3191)
+            {
+                drawingContext.FillRectangle(brush, new Rect(x, y + _charHeight - 2, _charWidth, 1));
+            }
+            else
+            {
+                var pen = new Pen(brush, 1);
+                var underlineY = y + _charHeight - 2;
+                drawingContext.DrawLine(pen, new Point(x, underlineY), new Point(x + _charWidth, underlineY));
+            }
         }
 
         if (cell.Attributes.HasAttribute(CharacterAttributes.Strikethrough))
