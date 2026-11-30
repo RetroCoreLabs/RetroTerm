@@ -1389,6 +1389,12 @@ namespace RetroTerm.Ibm3270
                             // RFC 2355 section 11: "the client should transmit a Telnet IP".
                             if (_bound)
                             {
+                                // The Attn key locks the keyboard with the clock until the host
+                                // answers with a keyboard restore (GA27-2890-4 p. 3-32,
+                                // GA23-0059-4 p. 3-20). In TN3270E the key itself goes out as
+                                // telnet IP and never reaches Display3270.Attn, so the lock is
+                                // set here without sending anything.
+                                _display.LockForAttention();
                                 Tn3270EKeyPressed?.Invoke(Tn3270EKey.Attention);
                             }
                             else

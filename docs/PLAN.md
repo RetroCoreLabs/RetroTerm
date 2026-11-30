@@ -2,11 +2,7 @@
 
 **Full path:** `docs\PLAN.md`
 **Updated:** 30 November 2026
-**Next:** parked on 11 September 2026 at Ronny's call - "these are not very important right now".
-When it resumes, the TDV thread's next step is the GRM rendered test (Phase 4), and everything
-else needs Ronny or a machine. The open code defects are in `BUGS.md` at the repo root (B3 to B5,
-all about the TDV rectangle, Origin Mode and SGR details the manuals leave open; B1 and B2 from the
-September audit were fixed on 8 October 2026).
+**Next:** the 3270 work: the RetroIO IND$FILE record size item, then a VM/370 test host and the s3270 screen-for-screen comparison (both need a machine).
 
 ## Line-25 blink on 3270 tabs (Ronny, 29 November 2026)
 
@@ -26,8 +22,6 @@ September audit were fixed on 8 October 2026).
 
 ## From the Vista TN3270 comparison (Ronny, 30 November 2026; `docs\VISTA-TN3270-ANALYSIS.md` section 7)
 
-- [ ] RetroIO item (the keyboard lock lives in RetroIO's Display3270, so it is not built here): Attn on an UNLOCKED keyboard locks it with the clock (TWAIT, "X" and the clock on line 25) until the host answers. GA27-2890-4 p. 3-32: *"While your display station is signaling the program, the Time [symbol: X and the clock; garbled in the OCR] message comes on in the Operator Information Area, disabling your keyboard. Most programs, when responding to this key, turn off the Time message. However, this is up to the program."* "The host answers" in data stream terms is GA23-0059-4 p. 3-20: *"TWAIT is removed by a write with keyboard restore to any partition or by any transmission that after processing leaves the display in SEND or CONTENTION state."* Reset does not clear it (p. 3-20: TWAIT and PWAIT cannot be cleared by the operator). Today `Display3270.Attn()` (line 2751, RetroIO `9524be7`) sends the PA1 short read and leaves the lock as it was; the TN3270E Attn (telnet IP) does not reach Display3270 at all. Needs: the wait lock set in `Attn()`, and a Display3270 call for the TN3270E case that sets it without sending; then RetroTerm calls that one in `Ibm3270Emulator` (ATTN, the `_inTn3270E && _bound` branch) and adds a test. The same page also says ATTN is operative only with the SNA owner symbol showing and gives Minus Function otherwise (OCR of the page, symbols garbled; not checked against the picture)
-- [ ] RetroIO item (both checks live in RetroIO's Display3270): a reserved extended highlight value is refused as a protocol error, exactly as a reserved character set value already is (`CheckCharacterSetValue`, line 5501, ending "is reserved (p. 4-19: all others reserved)"). GA23-0059-4 p. 4-18: *"Following are valid settings for the highlighting value byte: X'00' Default, X'F0' Normal, X'F1' Blink, X'F2' Reverse video, X'F4' Underscore. All others reserved."* Today the value is stored without a check at SFE/MF (line 5461) and SA (line 5550). X'F8' (intensify) is reserved by p. 4-18 even though p. 6-56 lists it as a value a Query Reply may offer; RetroIO does not offer it, so it is refused too. Then a RetroTerm test that a host record with X'F8' is refused
 - [ ] VM/370 (VM/CMS) on Hercules as a test host, in a container like the TK5 test container, never Ronny's machines (needs a machine, or Ronny to set it up). Once it exists:
   - [ ] The VM/370 logon screen test (`docs\VISTA-TN3270-ANALYSIS.md` section 2.4, Vista P0846: the logon screen ends with an order that needs an address right before IAC EOR); check the screen is drawn right and say whether RetroTerm's "Buffer address cut short" refusal is what a real 3278 would do
   - [ ] CMS file transfer (IND$FILE on CMS, `docs\spec\IBM3270\IND-FILE-TRANSFER.md` section 2.2). Built 30 November 2026 from the FTTERM manual alone and tested only on constructed screens (`HostFileTransferHostTypeTests`); on the VM/370 host, with a connection set to `transfer_host=cms`, check each of these and fix or record what differs:

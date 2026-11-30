@@ -325,6 +325,86 @@ namespace RetroTerm.Tests.Ibm3270
             Assert.Equal("SYSREQ", Ibm3270Emulator.PcKeyToName("S", shift: false, control: false, alt: true));
         }
 
+        [Fact]
+        public async Task InTn3270eAttnLocksTheKeyboardWithTheClockUntilAKeyboardRestore()
+        {
+            // The Attn key turns on the clock until the host answers (GA27-2890-4 p. 3-32,
+            // GA23-0059-4 p. 3-20). In TN3270E the key goes out as telnet IP (RFC 2355 section 11)
+            // and never reaches Display3270.Attn, so the emulator must set the lock itself.
+            var emulator = new Ibm3270Emulator();
+            var session = new TerminalSession(emulator, "Test");
+            var connection = new Tn3270ECountingConnection();
+            await session.ConnectAsync(connection, TestContext.Current.CancellationToken);
+            connection.Agree(true, bindImage: true);
+            connection.Host(Tn3270EHostMessage.BindImage, IbmModel2Bind);
+            connection.SimulateReceive(Screen);
+            await session.FlushAsync();
+            Assert.Equal(KeyboardLock.None, emulator.Display.Lock);
+            connection.ClearSentData();
+
+            Assert.Equal(NamedKeyResult.Pressed, emulator.PressNamedKey("ATTN", out _));
+            await session.FlushAsync();
+
+            Assert.Equal(1, connection.Attentions);
+            Assert.Empty(connection.GetSentData());
+            Assert.Equal(KeyboardLock.WaitingForHost, emulator.Display.Lock);
+            Assert.Contains("X " + StatusLine3270.ClockSymbol, await RowAsync(session, 24), System.StringComparison.Ordinal);
+
+            // Reset does not clear it (GA27-2890-4 p. 3-32).
+            Assert.Equal(NamedKeyResult.Pressed, emulator.PressNamedKey("RESET", out _));
+            await session.FlushAsync();
+            Assert.Equal(KeyboardLock.WaitingForHost, emulator.Display.Lock);
+
+            // A Write with keyboard restore in the WCC (GA23-0059-4 p. 3-5) ends it.
+            connection.SimulateReceive(new byte[] { Command3270.Write, 0x02 });
+            await session.FlushAsync();
+            Assert.Equal(KeyboardLock.None, emulator.Display.Lock);
+            Assert.DoesNotContain(StatusLine3270.ClockSymbol.ToString(), await RowAsync(session, 24), System.StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public async Task InPlainTn3270AttnOnAnUnlockedKeyboardLocksItWithTheClock()
+        {
+            // Plain TN3270: Attn is the PA1 short read and a telnet break, and the keyboard
+            // waits for the host (GA27-2890-4 p. 3-32).
+            var emulator = new Ibm3270Emulator();
+            var session = new TerminalSession(emulator, "Test");
+            var connection = new BreakCountingConnection();
+            await session.ConnectAsync(connection, TestContext.Current.CancellationToken);
+            connection.SimulateReceive(Screen);
+            await session.FlushAsync();
+            Assert.Equal(KeyboardLock.None, emulator.Display.Lock);
+
+            Assert.Equal(NamedKeyResult.Pressed, emulator.PressNamedKey("ATTN", out _));
+            await session.FlushAsync();
+
+            Assert.Equal(1, connection.Breaks);
+            Assert.Equal(KeyboardLock.WaitingForHost, emulator.Display.Lock);
+            Assert.Contains("X " + StatusLine3270.ClockSymbol, await RowAsync(session, 24), System.StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public async Task AReservedHighlightValueIsReportedAsAProtocolError()
+        {
+            // GA23-0059-4 p. 4-18: extended highlighting takes X'00', X'F0', X'F1', X'F2' and
+            // X'F4'; every other value is reserved and the record is refused. X'F8' in a Set
+            // Attribute order must reach the emulator's ProtocolError like any other refusal.
+            var emulator = new Ibm3270Emulator();
+            var session = new TerminalSession(emulator, "Test");
+            var connection = new InMemoryConnection();
+            var errors = new System.Collections.Generic.List<string>();
+            emulator.ProtocolError += errors.Add;
+            await session.ConnectAsync(connection, TestContext.Current.CancellationToken);
+            connection.SimulateReceive(Screen);
+            await session.FlushAsync();
+            Assert.Empty(errors);
+
+            connection.SimulateReceive(new byte[] { Command3270.Write, 0x02, Order3270.SetAttribute, 0x41, 0xF8 });
+            await session.FlushAsync();
+
+            Assert.Single(errors);
+        }
+
         // GA23-0061-2 p. 5-61, "Bind Default": the LU type 1 table with the LU type 2 changes
         // (byte 9 X'00', byte 10 X'87', byte 14 X'02', byte 18 X'00', byte 24 X'02' model 2).
         private static readonly byte[] IbmModel2Bind =

@@ -24,7 +24,7 @@
 
   <ItemGroup>
     <!-- From GitHub Packages (src\nuget.config); the version is the RetroIO tag it was published from. -->
-    <PackageReference Include="RetroIO.Protocols.Tn3270" Version="0.1.0-alpha.5" />
+    <PackageReference Include="RetroIO.Protocols.Tn3270" Version="0.1.0-alpha.6" />
   </ItemGroup>
 
 </Project>
