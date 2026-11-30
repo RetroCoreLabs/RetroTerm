@@ -39,6 +39,45 @@ namespace RetroTerm.Ibm3270
         }
 
         /// <summary>
+        /// The last line of a job the connection cut short, as it is printed on the paper (text
+        /// and PDF alike). Ronny's wording, 30 November 2026.
+        /// </summary>
+        public const string IncompleteLine = "*** connection closed, job incomplete ***";
+
+        /// <summary>
+        /// Gets a value indicating whether the connection closed while this job was still
+        /// arriving, so the host may not have sent all of it. Its file name then carries
+        /// "-incomplete" (<see cref="PrintJobFiles.NewPath(string?, DateTime, int, string, bool)"/>)
+        /// and its last line is <see cref="IncompleteLine"/>.
+        /// </summary>
+        /// <remarks>
+        /// Only a closed connection marks a job. The quiet time does not: on TK5 and on every
+        /// Hercules line printer it IS the normal end of a job, because Hercules sends no
+        /// end-of-job mark, so marking it would mark every job (Ronny, 30 November 2026).
+        /// </remarks>
+        public bool Incomplete { get; private set; }
+
+        /// <summary>
+        /// Marks this job as cut short by the connection closing: <see cref="Incomplete"/> becomes
+        /// true and <see cref="IncompleteLine"/> is added as the last line of the last page.
+        /// </summary>
+        internal void MarkIncomplete()
+        {
+            if (Incomplete)
+            {
+                return;
+            }
+
+            Incomplete = true;
+            if (_pages.Count == 0)
+            {
+                _pages.Add(new List<string>());
+            }
+
+            _pages[_pages.Count - 1].Add(IncompleteLine);
+        }
+
+        /// <summary>
         /// Gets the number of pages.
         /// </summary>
         public int PageCount => _pages.Count;

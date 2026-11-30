@@ -119,7 +119,7 @@ jobs, a service layer and recognising host screens are not.
 - [ ] Cancel and purge with confirmation
 
 **Phase 6, printing:**
-- [ ] Mark a job cut short by a disconnect or the quiet time as incomplete in its file (needs Ronny, 30 November 2026: on TK5 and on every Hercules line printer the quiet time IS the normal end of a job, since Hercules sends no end-of-job mark, so marking quiet-time jobs would mark every TK5 job; which ends count as cut short, and how the mark looks in a text file and a PDF, a line on the paper or only the file name, is not decided)
+- Decided and built 30 November 2026 (Ronny): only a job cut short by the CONNECTION closing is marked, on the 3287 and the Hercules line printer; the quiet time is the normal end of a Hercules job and marks nothing. The mark is "-incomplete" in the file name and a last line "*** connection closed, job incomplete ***" in the text and PDF outputs (`PrintJob.MarkIncomplete`). Open: a Hercules printer that closes its socket less than the quiet time after a job's last line gets that job marked even if it was whole; nothing in the stream tells the two apart
 - [ ] Print preview
 
 **Phase 7, automation:**

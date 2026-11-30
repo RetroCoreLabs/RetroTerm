@@ -391,6 +391,27 @@ public sealed class Ibm3287PdfPaperTests : IDisposable
         return found;
     }
 
+    [Fact]
+    public void AJobCutShortByTheConnectionIsMarkedInThePdfNameAndOnItsLastLine()
+    {
+        // Ronny, 30 November 2026: "-incomplete" in the file name, and a last line on the paper.
+        var printer = new Ibm3287PrinterEmulator();
+        printer.Configure(new PdfPrintJobOutput(_folder), 0);
+        printer.ConnectionStatusChanged(RetroTerm.Core.Protocols.ConnectionStatus.Connected);
+        printer.ProcessData(Printer3287Tests.Record(Command3270.EraseWrite, 0x08, "HALF A JOB", (byte)0x19));
+        printer.ConnectionStatusChanged(RetroTerm.Core.Protocols.ConnectionStatus.Disconnected);
+
+        string pdf = Assert.Single(Directory.GetFiles(_folder));
+        Assert.EndsWith("-001-incomplete.pdf", pdf, StringComparison.Ordinal);
+
+        // The sheets the PDF is drawn from end with the mark.
+        PrintedJob listed = Assert.Single(printer.Jobs);
+        Assert.Equal(pdf, listed.Result);
+        HashSet<int> mapped = ToUnicodeCharacters(InflatedStreams(File.ReadAllBytes(pdf)));
+        Assert.Contains((int)'*', mapped);
+        Assert.Contains((int)'j', mapped);
+    }
+
     // Every Flate stream of a PDF, inflated, one after another as Latin-1 text. Enough to read a
     // font's ToUnicode table; not a PDF reader.
     private static string InflatedStreams(byte[] pdf)

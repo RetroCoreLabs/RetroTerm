@@ -73,10 +73,39 @@ namespace RetroTerm.Ibm3270
         /// </returns>
         public static string NewPath(string? folder, DateTime localTime, int number, string extension)
         {
+            return NewPath(folder, localTime, number, extension, false);
+        }
+
+        /// <summary>
+        /// A new file path for a job, as <see cref="NewPath(string?, DateTime, int, string)"/>,
+        /// with "-incomplete" after the number for a job the connection cut short:
+        /// "print-20261130-164001-003-incomplete.txt" (Ronny, 30 November 2026).
+        /// </summary>
+        /// <param name="folder">
+        /// The output folder, or null or empty for <see cref="DefaultFolder"/>.
+        /// </param>
+        /// <param name="localTime">
+        /// When the job ended.
+        /// </param>
+        /// <param name="number">
+        /// The job number in this session.
+        /// </param>
+        /// <param name="extension">
+        /// The file extension with its dot, for example ".pdf".
+        /// </param>
+        /// <param name="incomplete">
+        /// True for a job the connection cut short (<see cref="PrintJob.Incomplete"/>).
+        /// </param>
+        /// <returns>
+        /// The full path; no file exists there yet.
+        /// </returns>
+        public static string NewPath(string? folder, DateTime localTime, int number, string extension, bool incomplete)
+        {
             string directory = string.IsNullOrWhiteSpace(folder) ? DefaultFolder : folder;
             Directory.CreateDirectory(directory);
             string stem = "print-" + localTime.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)
-                + "-" + number.ToString("000", CultureInfo.InvariantCulture);
+                + "-" + number.ToString("000", CultureInfo.InvariantCulture)
+                + (incomplete ? "-incomplete" : string.Empty);
             string path = Path.Combine(directory, stem + extension);
             for (int n = 2; File.Exists(path); n++)
             {
@@ -112,7 +141,7 @@ namespace RetroTerm.Ibm3270
         public string Write(PrintJob job, int number, DateTime localTime)
         {
             ArgumentNullException.ThrowIfNull(job);
-            string path = PrintJobFiles.NewPath(_folder, localTime, number, ".txt");
+            string path = PrintJobFiles.NewPath(_folder, localTime, number, ".txt", job.Incomplete);
             File.WriteAllText(path, job.ToText(Environment.NewLine), new UTF8Encoding(false));
             return path;
         }

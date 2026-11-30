@@ -84,7 +84,7 @@ namespace RetroTerm.Tests.Ibm3270
             }
 
             await WaitUntilAsync(session, () => printer.Jobs.Count == 1, token);
-            Assert.Equal("the connection closed", printer.Jobs[0].EndedBy);
+            Assert.Equal("the connection closed, job incomplete", printer.Jobs[0].EndedBy);
 
             // Reconnect the way the Reconnect menu does: the same tab, so the same session and
             // printer, with a new connection to the same host and port.
@@ -111,7 +111,10 @@ namespace RetroTerm.Tests.Ibm3270
             // Each job holds its own line only: nothing of the first leaks into the second.
             List<PrintJob> written = output.Jobs();
             Assert.Equal(2, written.Count);
-            Assert.Equal("BEFORE" + "\n", written[0].ToText("\n"));
+            // The first job was cut short by the host closing: marked, with the last line added.
+            Assert.True(written[0].Incomplete);
+            Assert.Equal("BEFORE" + "\n" + PrintJob.IncompleteLine + "\n", written[0].ToText("\n"));
+            Assert.False(written[1].Incomplete);
             Assert.Equal("AFTER" + "\n", written[1].ToText("\n"));
 
             await session.DisconnectAsync();

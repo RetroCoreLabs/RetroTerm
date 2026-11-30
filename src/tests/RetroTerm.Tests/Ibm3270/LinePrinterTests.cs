@@ -202,9 +202,9 @@ namespace RetroTerm.Tests.Ibm3270
             printer.ProcessData(Bytes(WriteAndSpace("JOB 2", 1)));
             printer.ConnectionStatusChanged(ConnectionStatus.Disconnected);
 
-            Assert.Equal(new[] { "JOB 1\n", "JOB 2\n" }, output.Texts.ToArray());
+            Assert.Equal(new[] { "JOB 1\n", "JOB 2\n" + PrintJob.IncompleteLine + "\n" }, output.Texts.ToArray());
             Assert.Equal("5 seconds with no data", printer.Jobs[0].EndedBy);
-            Assert.Equal("the connection closed", printer.Jobs[1].EndedBy);
+            Assert.Equal("the connection closed, job incomplete", printer.Jobs[1].EndedBy);
         }
 
         [Fact]
@@ -238,7 +238,8 @@ namespace RetroTerm.Tests.Ibm3270
             Assert.True(printer.RetryWhenNotReady(now.AddSeconds(PrintJobQueue.NotReadyRetrySeconds)));
             Assert.True(printer.IsReady);
             Assert.Null(printer.LastProblem);
-            Assert.Equal(new[] { "KEEP ME\n" }, output.Texts.ToArray());
+            // The connection closed with the job open, so it is marked incomplete.
+            Assert.Equal(new[] { "KEEP ME\n" + PrintJob.IncompleteLine + "\n" }, output.Texts.ToArray());
         }
 
         [Fact]
@@ -281,10 +282,10 @@ namespace RetroTerm.Tests.Ibm3270
             string text = await output.Written.Task.WaitAsync(Deadline, token);
             await session.FlushAsync();
 
-            Assert.Equal("J E S 2  JOB LOG\n\nIEF142I STEP1 - STEP WAS EXECUTED\n\fPAGE TWO\n", text);
+            Assert.Equal("J E S 2  JOB LOG\n\nIEF142I STEP1 - STEP WAS EXECUTED\n\fPAGE TWO\n" + PrintJob.IncompleteLine + "\n", text);
             PrintedJob job = Assert.Single(printer.Jobs);
             Assert.Equal(2, job.Pages);
-            Assert.Equal("the connection closed", job.EndedBy);
+            Assert.Equal("the connection closed, job incomplete", job.EndedBy);
             Assert.Equal(1, ((LinePrinterConnection)connection).BytesNotSent);
 
             await session.DisconnectAsync();

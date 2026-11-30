@@ -108,7 +108,11 @@ namespace RetroTerm.Tests.Ibm3270
             Assert.Empty(Files());
 
             Assert.True(printer.CheckQuietTime(Start.AddSeconds(5)));
-            Assert.Single(Files());
+            // The quiet time is the normal end of a job (Hercules sends no end-of-job mark), so the
+            // job is NOT marked incomplete: no "-incomplete" and no extra last line.
+            string file = Assert.Single(Files());
+            Assert.EndsWith("-001.txt", file, StringComparison.Ordinal);
+            Assert.Equal("QUIET" + Environment.NewLine, File.ReadAllText(file));
             Assert.Equal("5 seconds with no data", printer.Jobs[0].EndedBy);
         }
 
@@ -157,8 +161,12 @@ namespace RetroTerm.Tests.Ibm3270
 
             printer.ConnectionStatusChanged(ConnectionStatus.Disconnected);
 
-            Assert.Single(Files());
-            Assert.Equal("the connection closed", printer.Jobs[0].EndedBy);
+            // Cut short by the connection: "-incomplete" in the file name and a last line saying
+            // so (Ronny, 30 November 2026).
+            string file = Assert.Single(Files());
+            Assert.EndsWith("-001-incomplete.txt", file, StringComparison.Ordinal);
+            Assert.Equal("BYE" + Environment.NewLine + PrintJob.IncompleteLine + Environment.NewLine, File.ReadAllText(file));
+            Assert.Equal("the connection closed, job incomplete", printer.Jobs[0].EndedBy);
         }
 
         [Fact]
@@ -384,8 +392,8 @@ namespace RetroTerm.Tests.Ibm3270
             await session.FlushAsync();
 
             Assert.Single(Files());
-            Assert.Equal("OPEN AT CLOSE" + Environment.NewLine, File.ReadAllText(Files()[0]));
-            Assert.Equal("the connection closed", printer.Jobs[0].EndedBy);
+            Assert.Equal("OPEN AT CLOSE" + Environment.NewLine + PrintJob.IncompleteLine + Environment.NewLine, File.ReadAllText(Files()[0]));
+            Assert.Equal("the connection closed, job incomplete", printer.Jobs[0].EndedBy);
             session.Dispose();
         }
 

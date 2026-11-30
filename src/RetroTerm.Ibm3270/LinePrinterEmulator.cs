@@ -186,7 +186,9 @@ namespace RetroTerm.Ibm3270
             _connection = status;
             if (status == ConnectionStatus.Disconnected || status == ConnectionStatus.Error)
             {
-                EndJob("the connection closed");
+                // A job still arriving when the connection closes was cut short: the host may not
+                // have sent all of it. It is marked (PrintJob.MarkIncomplete, Ronny 30 November 2026).
+                EndJob("the connection closed, job incomplete", incomplete: true);
             }
 
             Repaint();
@@ -241,13 +243,18 @@ namespace RetroTerm.Ibm3270
             return ready;
         }
 
-        private void EndJob(string endedBy)
+        private void EndJob(string endedBy, bool incomplete = false)
         {
             int overprinted = _paper.OverprintedLines;
             PrintJob? job = _paper.TakeJob();
             if (job == null)
             {
                 return;
+            }
+
+            if (incomplete)
+            {
+                job.MarkIncomplete();
             }
 
             _overprintedLines += overprinted;

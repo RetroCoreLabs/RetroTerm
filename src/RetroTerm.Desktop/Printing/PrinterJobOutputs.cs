@@ -63,7 +63,7 @@ public sealed class PdfPrintJobOutput : IPrintJobOutput
     public string Write(PrintJob job, int number, DateTime localTime)
     {
         ArgumentNullException.ThrowIfNull(job);
-        string path = PrintJobFiles.NewPath(_folder, localTime, number, ".pdf");
+        string path = PrintJobFiles.NewPath(_folder, localTime, number, ".pdf", job.Incomplete);
         WritePdf(job, path, _paper);
         return path;
     }
@@ -284,7 +284,7 @@ public sealed class SystemPrinterJobOutput : IPrintJobOutput
     public string Write(PrintJob job, int number, DateTime localTime)
     {
         ArgumentNullException.ThrowIfNull(job);
-        string path = PrintJobFiles.NewPath(_folder, localTime, number, ".pdf");
+        string path = PrintJobFiles.NewPath(_folder, localTime, number, ".pdf", job.Incomplete);
         PdfPrintJobOutput.WritePdf(job, path, _paper);
 
         // Started here so a missing print program fails this job, where the status screen lists it.
