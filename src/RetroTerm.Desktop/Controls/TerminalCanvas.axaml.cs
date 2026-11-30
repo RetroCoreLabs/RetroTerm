@@ -1648,6 +1648,15 @@ public partial class TerminalCanvas : Control
 
         if (_emulator == null || _keyboardMapper == null) return;
 
+        // A block-mode terminal's keys never reach the mapper: what it did not take (RetroTerm's
+        // own shortcuts, which its key map can never hold, and the keys it leaves for text input)
+        // is left unhandled, so it bubbles to the window (Ctrl+T, Ctrl+W, Ctrl+Tab) and comes
+        // back as text. The mapper would turn a Ctrl key into a C0 byte, which is no 3270 key.
+        if (_emulator is RetroTerm.Core.Terminal.Input.ILocalKeyboard)
+        {
+            return;
+        }
+
         // The connection's "Transmit DEL by" choice, asked BEFORE the mapper because it overrides
         // what the terminal would otherwise send for these two keys. Which of BS and DEL a host
         // wants is a property of its line discipline, not of the terminal type, so the mapper - which

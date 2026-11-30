@@ -155,6 +155,10 @@ public partial class ManageConnectionsWindow : Window
     private ComboBox? _codePageCombo;
     private ComboBox? _doubleClickCombo;
 
+    // The 3270 key map (Ibm3270KeyMaps), and the user's own maps it lists beside the built-in ones.
+    private ComboBox? _keyMapCombo;
+    private readonly Ibm3270KeyMapStore _keyMapStore = Ibm3270KeyMapStore.Default;
+
     // The font the screen is drawn in; its entries follow the terminal (TerminalFontChoices).
     private ComboBox? _fontCombo;
 
@@ -805,6 +809,43 @@ public partial class ManageConnectionsWindow : Window
             _viewModel.CurrentProfile.DoubleClickPressesEnter = _doubleClickCombo.SelectedIndex == 1 ? false : null;
         };
         _keyboardPanel.Children.Add(_doubleClickCombo);
+
+        // The 3270 key map (Ronny, 30 November 2026): which PC key presses which 3270 key.
+        // The first entry is RetroTerm default, stored as no choice (null). Maps are made and
+        // changed in Preferences, 3270 key maps.
+        _keyboardPanel.Children.Add(new TextBlock
+        {
+            Text = "IBM 3270 key map (which PC key presses which 3270 key; make your own in Preferences):",
+            Foreground = TextPrimary,
+            FontSize = 13,
+            FontWeight = FontWeight.SemiBold,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 8, 0, 0)
+        });
+        _keyMapCombo = new ComboBox { Name = "KeyMapCombo", MinWidth = 280 };
+        _keyMapCombo.ItemsSource = Ibm3270KeyMaps.Names(_keyMapStore);
+        _keyMapCombo.SelectedIndex = 0;
+        _keyMapCombo.SelectionChanged += (_, _) =>
+        {
+            if (_suppressSelectionChange || _keyMapCombo.SelectedItem is not string name) return;
+            _viewModel.CurrentProfile.KeyMap = string.Equals(name, Ibm3270KeyMaps.RetroTermDefaultName, StringComparison.Ordinal) ? null : name;
+        };
+        _keyboardPanel.Children.Add(_keyMapCombo);
+    }
+
+    /// <summary>
+    /// Shows a connection's key map in the key map box, the list read again so a map made in
+    /// Preferences since shows. A map that is gone shows as RetroTerm default, which is what the
+    /// tab uses (Ibm3270KeyMaps.Choose).
+    /// </summary>
+    /// <param name="profile">
+    /// The connection.
+    /// </param>
+    private void RefreshKeyMapBox(ConnectionProfileViewModel profile)
+    {
+        if (_keyMapCombo == null) return;
+        _keyMapCombo.ItemsSource = Ibm3270KeyMaps.Names(_keyMapStore);
+        _keyMapCombo.SelectedItem = Ibm3270KeyMaps.Choose(profile.KeyMap, _keyMapStore).Name;
     }
 
     /// <summary>
@@ -1889,6 +1930,7 @@ public partial class ManageConnectionsWindow : Window
         if (_backspaceSendsDelCheck != null) _backspaceSendsDelCheck.IsChecked = profile.BackspaceSendsDel;
         if (_codePageCombo != null) _codePageCombo.SelectedIndex = CodePageIndex(profile.CodePage);
         if (_doubleClickCombo != null) _doubleClickCombo.SelectedIndex = profile.DoubleClickPressesEnter == false ? 1 : 0;
+        RefreshKeyMapBox(profile);
         if (_deleteSendsDelCheck != null) _deleteSendsDelCheck.IsChecked = profile.DeleteSendsDel;
         if (_newLineReceiveCombo != null) _newLineReceiveCombo.SelectedItem = profile.NewLineReceive;
         if (_newLineTransmitCombo != null) _newLineTransmitCombo.SelectedItem = profile.NewLineTransmit;

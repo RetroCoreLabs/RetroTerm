@@ -195,6 +195,14 @@ public partial class PreferencesWindow : Window
     }
 
     /// <summary>
+    /// Opens the 3270 key map editor. A connection picks its map in Manage Connections.
+    /// </summary>
+    private async void OnKeyMapsClick(object? sender, RoutedEventArgs e)
+    {
+        await Ibm3270KeyMapEditorWindow.ShowAsync(this);
+    }
+
+    /// <summary>
     /// Shows the saved colour of the KB 3270 Plus PF1 to PF12 keys, without writing anything back.
     /// </summary>
     private void LoadKb3270PlusPfColour()

@@ -564,6 +564,48 @@ the terminal after a click.
 | VT100 to VT420, xterm, ANSI | PF1 to PF4, Find, Select, Help (F15), Do (F16), from `VtNamedKeys`. Break is not there: on a real VT it is a line condition, not a key code, and SENDKEY has no VT key of that name. |
 | VT52, Tektronix | No bar (they do not list keys). |
 
+### 8.4 Key maps (built 30 November 2026)
+
+Which PC key presses which 3270 key is now a **key map**, chosen per connection (Manage
+Connections, Keyboard tab, "IBM 3270 key map"; `keymap=` on CONNECT, CONNSAVE and
+terminal_open; saved as `KeyMap` in the connection; CONNSHOW prints it). Code:
+`src\RetroTerm.Core\Configuration\Ibm3270KeyMaps.cs`.
+
+- **One key table.** Every 3270 key name is in `Ibm3270KeyNames.All`. A map presses those names,
+  SENDKEY `IBM.name` and MCP `terminal_sendkey` take them, and the on-screen keyboard and the
+  special-keys bar send them. A test (`Ibm3270KeyMapTests`) checks every map and every on-screen
+  key against the list.
+- **Two built-in maps, read-only.** "RetroTerm default" is the section 8 table above exactly as it
+  was built (every connection gets it unless it chose another). "x3270 / wc3270 style" is
+  wc3270's own default keys, read from the x3270 source: the keys `wc3270\screen.c` handles itself
+  (arrows, Home, Tab, Delete, Backspace, Enter, F1 to F24 as PF1 to PF24) and `Common\fb-c3270`
+  `keymap.base` and `keymap.base.3270` for Windows (Alt+1/2/3 PA1-3, Shift+F1-F12 PF13-24, End
+  end of field, Shift+End and Alt+E Erase EOF, Ctrl+A and Alt+A Attn, Alt+C Clear, Ctrl+D and Alt+D
+  Dup, Ctrl+F and Alt+F Field Mark, Ctrl+H erase left, Ctrl+I Tab, Ctrl+J New Line, Ctrl+M Enter,
+  Ctrl+R and Alt+R Reset, Insert, Alt+I insert, Shift+Tab Back Tab). **What the source does NOT
+  say:** in wc3270 Escape is not Reset (it opens wc3270's own prompt) and End is not Erase EOF
+  (End is end of field, Shift+End is Erase EOF). Escape = Reset is in x3270's `ibm-xterm` keymap
+  for an IBM X terminal (`x3270\fb-x3270`), not in wc3270's default, so it is not in this map.
+  Left out because RetroTerm has no 3270 key for them: PageUp/PageDown (wc3270 scrolls its own
+  window), Ctrl+U (delete field), the clipboard keys, Alt+K (keypad), Ctrl+L (redraw).
+- **The user's own maps** are made in Preferences, Appearance, "3270 key maps...", always as a copy
+  of another map. One readable JSON file per map in `%APPDATA%\RetroTerm\3270-key-maps\`:
+  `{ "name": "My keys", "keys": { "ENTER": [ "Enter", "Ctrl+M" ], "PF1": [ "F1" ] } }`. A key is
+  written with its modifiers first: `Ctrl+Shift+PageUp`, `Alt+1`, `Shift+End`. In the editor a key
+  is given by clicking "Add key" and pressing it.
+- **Refused, with a message naming both keys:** a PC key that already presses another 3270 key
+  (one PC key presses one 3270 key; one 3270 key may have several PC keys), and RetroTerm's own
+  keys: Ctrl with + or - or 0 (zoom), Ctrl+Shift+C, V, A, F, N (copy, paste, select all, find,
+  quick connect), Ctrl+Tab and Ctrl+Shift+Tab (next and previous tab), Ctrl+T, Ctrl+W (new tab,
+  close tab), and Windows' Alt+F4 and Alt+Tab. A 3270 tab never takes these keys, so they reach
+  the window (before 30 November 2026 Ctrl+T, Ctrl+W and Ctrl+Tab were swallowed on a 3270 tab).
+- **A file edited by hand** is read entry by entry; an unknown 3270 key, a PC key that cannot be
+  read, a refused PC key or a second claim on a PC key is left out and named in the editor's notes
+  and the log. A connection whose map was deleted uses RetroTerm default.
+- **Shift:** a key pressed with Shift (and without Ctrl) that has no Shift entry of its own presses
+  what the key alone presses, so Shift+Home is Home. This is how the keys behaved before maps
+  existed, and how wc3270's built-in keys ignore Shift.
+
 ---
 
 ## 9. Open questions

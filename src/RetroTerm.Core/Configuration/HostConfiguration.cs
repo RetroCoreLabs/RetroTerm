@@ -120,6 +120,13 @@ public class HostConfiguration
     public string? ColourScheme { get; set; }
 
     /// <summary>
+    /// The 3270 key map, which PC key presses which 3270 key, by its name in Ibm3270KeyMaps
+    /// ("RetroTerm default", "x3270 / wc3270 style", or a user map), or null for RetroTerm
+    /// default. Ronny, 30 November 2026. Ignored by every other terminal.
+    /// </summary>
+    public string? KeyMap { get; set; }
+
+    /// <summary>
     /// The host of the card reader that SUBMIT sends a job to, or null for the connection's own
     /// host. Hercules has a card reader that listens on a TCP port (on TK5, device 00C, port
     /// 3505); the text that arrives there is read as a deck of cards and run by MVS as a job.
@@ -403,6 +410,7 @@ public class HostConfiguration
             DoubleClickPressesEnter = DoubleClickPressesEnter,
             Font = string.IsNullOrWhiteSpace(Font) ? null : Font!.Trim(),
             ColourScheme = string.IsNullOrWhiteSpace(ColourScheme) ? null : ColourScheme!.Trim(),
+            KeyMap = string.IsNullOrWhiteSpace(KeyMap) ? null : KeyMap!.Trim(),
             CardReaderHost = CardReaderHost,
             CardReaderPort = CardReaderPort,
             PrinterOutput = PrinterOutput,
@@ -466,6 +474,7 @@ public class HostConfiguration
             DoubleClickPressesEnter = DoubleClickPressesEnter,
             Font = string.IsNullOrWhiteSpace(Font) ? null : Font!.Trim(),
             ColourScheme = string.IsNullOrWhiteSpace(ColourScheme) ? null : ColourScheme!.Trim(),
+            KeyMap = string.IsNullOrWhiteSpace(KeyMap) ? null : KeyMap!.Trim(),
             CardReaderHost = string.IsNullOrWhiteSpace(CardReaderHost) ? null : CardReaderHost.Trim(),
             CardReaderPort = CardReaderPort,
             PrinterOutput = PrinterOutput,

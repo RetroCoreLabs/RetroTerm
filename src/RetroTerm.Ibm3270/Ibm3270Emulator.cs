@@ -46,7 +46,7 @@ namespace RetroTerm.Ibm3270
     /// 80 to the host.
     /// </para>
     /// </remarks>
-    public sealed class Ibm3270Emulator : TerminalEmulatorBase, ILocalKeyboard, INamedKeyTerminal, IHasOnScreenKeyboards, IConnectionStatusAware, IBreakSource, IStatusLineTerminal, IPointerCursorTerminal, IFieldPaste, IFieldScreen, IHostFileTransfer, ICodePageTerminal, ITn3270EAware, IRuledRowTerminal, IHostRecordOutcomeTerminal, IModelScreenTerminal, IIndicatorLampTerminal, IWindowStatusTerminal, RetroTerm.Core.Logging.IHiddenInputRedaction, IColourSchemeTerminal, ISpecialKeysTerminal
+    public sealed class Ibm3270Emulator : TerminalEmulatorBase, ILocalKeyboard, INamedKeyTerminal, IHasOnScreenKeyboards, IConnectionStatusAware, IBreakSource, IStatusLineTerminal, IPointerCursorTerminal, IFieldPaste, IFieldScreen, IHostFileTransfer, ICodePageTerminal, ITn3270EAware, IRuledRowTerminal, IHostRecordOutcomeTerminal, IModelScreenTerminal, IIndicatorLampTerminal, IWindowStatusTerminal, RetroTerm.Core.Logging.IHiddenInputRedaction, IColourSchemeTerminal, ISpecialKeysTerminal, IKeyMapTerminal
     {
         // The 3279 colours as x3270 draws them in RGB mode: Common\c3270\cscreen.c, rgbmap (the
         // table wc3270 also takes its blue from, remap_blue in wc3270\screen.c). Fixed RGB, not
@@ -929,9 +929,24 @@ namespace RetroTerm.Ibm3270
         /// </summary>
         public event Ibm3270Message? KeyNotBuilt;
 
+        // The connection's key map (Ronny, 30 November 2026); see KeyMap.
+        private Ibm3270KeyMap _keyMap = Ibm3270KeyMaps.RetroTermDefault;
+
         /// <summary>
-        /// A PC key press: turned into a 3270 key name (PcKeyToName) and pressed through the one
-        /// name table (PressNamedKey) that SENDKEY, MCP and the on-screen keyboard also use.
+        /// Gets or sets the key map the PC keyboard goes through: which PC key presses which 3270
+        /// key. The connection chooses it (Ibm3270KeyMaps.Choose); RetroTerm default unless it
+        /// chose another. Read at every key press, so a change takes effect at the next key.
+        /// </summary>
+        public Ibm3270KeyMap KeyMap
+        {
+            get => System.Threading.Volatile.Read(ref _keyMap);
+            set => System.Threading.Volatile.Write(ref _keyMap, value ?? Ibm3270KeyMaps.RetroTermDefault);
+        }
+
+        /// <summary>
+        /// A PC key press: turned into a 3270 key name through the key map (<see cref="KeyMap"/>)
+        /// and pressed through the one name table (PressNamedKey) that SENDKEY, MCP and the
+        /// on-screen keyboard also use.
         /// </summary>
         /// <param name="keyName">
         /// The Avalonia key name.
@@ -950,10 +965,19 @@ namespace RetroTerm.Ibm3270
         /// </returns>
         public bool HandleKey(string keyName, bool shift, bool control, bool alt)
         {
-            string? name = PcKeyToName(keyName, shift, control, alt);
+            // RetroTerm's own keys (zoom, copy, paste, find, the tab keys) are never the 3270's,
+            // whatever the map says: left untaken, so they reach the canvas and the window.
+            // Before 30 November 2026 Ctrl+T, Ctrl+W and Ctrl+Tab were swallowed here on a 3270
+            // tab (taken as an unused Ctrl key), so they did nothing there.
+            if (Ibm3270KeyMaps.IsReserved(new PcKeyChord(keyName, shift, control, alt), out _))
+            {
+                return false;
+            }
+
+            string? name = KeyMap.Resolve(keyName, shift, control, alt);
 
             // Ctrl+Shift belongs to RetroTerm itself (copy, paste, find, previous tab), except the
-            // three partition keys PcKeyToName gives a 3270 name (jump, scroll up, scroll down;
+            // keys the map gives a 3270 name (the default map: jump, scroll up, scroll down;
             // Ronny, 29 November 2026). Any other Ctrl+Shift key is left untaken.
             if (control && shift && name == null)
             {
@@ -962,9 +986,8 @@ namespace RetroTerm.Ibm3270
 
             if (name == null)
             {
-                // Taken but unused: a Ctrl or Alt key left untaken would let the canvas turn it into
-                // a C0 byte and put it in the 3270 data stream. Untaken plain keys (letters, digits)
-                // come back through HandleText.
+                // Taken but unused: a Ctrl or Alt key is not typed text. Untaken plain keys
+                // (letters, digits) come back through HandleText.
                 return control || alt;
             }
 
@@ -977,9 +1000,10 @@ namespace RetroTerm.Ibm3270
         }
 
         /// <summary>
-        /// The PC key to 3270 key-name table. Source: docs\spec\IBM3270\KEYBOARD.md section 7 (what
-        /// x3270 and tnz map), with Ronny's choices of 22 November 2026: Alt+letter gives 3270 keys
-        /// as in x3270, and PgUp/PgDn are PF7/PF8 as in tnz.
+        /// The 3270 key a PC key gives in the RetroTerm default map (Ibm3270KeyMaps.RetroTermDefault:
+        /// docs\spec\IBM3270\KEYBOARD.md section 7, what x3270 and tnz map, with Ronny's choices of
+        /// 22 November 2026: Alt+letter gives 3270 keys as in x3270, and PgUp/PgDn are PF7/PF8 as
+        /// in tnz). A tab goes through its own map (<see cref="KeyMap"/>).
         /// </summary>
         /// <param name="keyName">
         /// The Avalonia key name.
@@ -997,88 +1021,7 @@ namespace RetroTerm.Ibm3270
         /// The 3270 key name, or null when the PC key is not a 3270 key.
         /// </returns>
         public static string? PcKeyToName(string keyName, bool shift, bool control, bool alt)
-        {
-            // The partition keys (Ronny's choice, 29 November 2026). Ctrl+Shift, because every
-            // plain, Shift and Alt combination of these keys is taken already and Alt+Tab belongs
-            // to Windows. PgUp shows the rows above, as on a PC: that is IBM's Scroll Down key
-            // (the window moves up the presentation space, GA23-0059-4 p. 7-17), and PgDn shows
-            // the rows below, IBM's Scroll Up (p. 7-16, 7-17).
-            if (control && shift && !alt)
-            {
-                switch (keyName)
-                {
-                    case "Right": return "JUMP";
-                    case "PageUp": return "SCROLLDOWN";
-                    case "PageDown": return "SCROLLUP";
-                    default: return null;
-                }
-            }
-
-            if (alt && !control)
-            {
-                switch (keyName)
-                {
-                    case "D1": return "PA1";
-                    case "D2": return "PA2";
-                    case "D3": return "PA3";
-                    case "C": return "CLEAR";
-                    case "R": return "RESET";
-                    case "A": return "ATTN";
-                    // CURSR BLINK and, with Shift as the 3278's ALT, ALT CURSR: the two legends of
-                    // one key (GA27-2890-4 p. 3-36). No oracle has a key for either.
-                    case "B": return shift ? "ALTCURSOR" : "CURSORBLINK";
-                    case "S": return "SYSREQ"; // KEYBOARD.md section 8: PC SysRq is Alt+PrintScreen, which Windows takes
-                    case "D": return "DUP";
-                    case "F": return "FIELDMARK";
-                    case "E": return "ERASEEOF";
-                    case "I": return "INSERT";
-                    default: return null;
-                }
-            }
-
-            if (control || alt)
-            {
-                return null;
-            }
-
-            if (keyName.Length >= 2 && keyName[0] == 'F' && int.TryParse(keyName.AsSpan(1), out int f) && f >= 1 && f <= 12)
-            {
-                return "PF" + (shift ? f + 12 : f).ToString(System.Globalization.CultureInfo.InvariantCulture);
-            }
-
-            switch (keyName)
-            {
-                case "Enter":
-                case "Return":
-                    return "ENTER";
-                case "PageUp":
-                    return "PF7";
-                case "PageDown":
-                    return "PF8";
-                case "Tab":
-                    return shift ? "BACKTAB" : "TAB";
-                case "Home":
-                    return "HOME";
-                case "Left":
-                    return "LEFT";
-                case "Right":
-                    return "RIGHT";
-                case "Up":
-                    return "UP";
-                case "Down":
-                    return "DOWN";
-                case "Back":
-                    return "BACKSPACE";
-                case "Delete":
-                    return "DELETE";
-                case "Insert":
-                    return "INSERT";
-                case "End":
-                    return "END";
-                default:
-                    return null;
-            }
-        }
+            => Ibm3270KeyMaps.RetroTermDefault.Resolve(keyName, shift, control, alt);
 
         /// <summary>
         /// Whether a 3270 key goes to the host (an attention key: Enter, Clear, PA, PF, Attn, Sys Req,
@@ -1116,9 +1059,9 @@ namespace RetroTerm.Ibm3270
         /// </summary>
         public static IReadOnlyList<string> AllKeyNamesForReference => AllKeyNames;
 
-        // Every 3270 key RetroTerm knows by name. The names are the legends on the IBM 3278 keyboard
-        // (GA27-2890-4), written without spaces: ERASE EOF is ERASEEOF.
-        private static readonly string[] AllKeyNames = BuildKeyNames();
+        // Every 3270 key RetroTerm knows by name: the one list in Core (Ibm3270KeyNames), which
+        // the key maps and the key map editor use too.
+        private static readonly IReadOnlyList<string> AllKeyNames = Ibm3270KeyNames.All;
 
         /// <summary>
         /// The 3270 keys for the special-keys bar (Ronny, 30 November 2026): the AID keys
@@ -1158,36 +1101,6 @@ namespace RetroTerm.Ibm3270
             keys[33] = new SpecialKey("Dup", "IBM.DUP");
             keys[34] = new SpecialKey("Field Mark", "IBM.FIELDMARK");
             return keys;
-        }
-
-        private static string[] BuildKeyNames()
-        {
-            string[] fixedNames =
-            {
-                "ENTER", "CLEAR", "PA1", "PA2", "PA3", "RESET", "TAB", "BACKTAB", "HOME", "LEFT",
-                "RIGHT", "UP", "DOWN", "NEWLINE", "BACKSPACE", "DELETE", "INSERT", "END", "ERASEEOF",
-                "ERASEINPUT", "DUP", "FIELDMARK", "ATTN", "SYSREQ", "CURSORSELECT",
-
-                // The partition keys: Jump (GA23-0059-4 p. 2-5) and the two scroll keys
-                // (p. 7-16, 7-17).
-                "JUMP", "SCROLLUP", "SCROLLDOWN",
-
-                // The cursor keys of the 3278 (GA27-2890-4 p. 3-36): CURSR BLINK, and ALT CURSR
-                // (the same key with ALT held). Local only.
-                "CURSORBLINK", "ALTCURSOR",
-            };
-            var names = new string[fixedNames.Length + 24];
-            for (int i = 0; i < fixedNames.Length; i++)
-            {
-                names[i] = fixedNames[i];
-            }
-
-            for (int i = 1; i <= 24; i++)
-            {
-                names[fixedNames.Length + i - 1] = "PF" + i.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            }
-
-            return names;
         }
 
         /// <summary>

@@ -55,6 +55,8 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     private string? _font;
     private string? _snapshotColourScheme;
     private string? _colourScheme;
+    private string? _snapshotKeyMap;
+    private string? _keyMap;
     private string? _snapshotCardReaderHost;
     private string? _cardReaderHost;
     private int? _snapshotCardReaderPort;
@@ -370,6 +372,16 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         set { if (!string.Equals(_colourScheme, value, StringComparison.Ordinal)) { _colourScheme = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsDirty)); } }
     }
 
+
+    /// <summary>
+    /// The 3270 key map by name (RetroTerm.Core.Configuration.Ibm3270KeyMaps), or null for
+    /// RetroTerm default.
+    /// </summary>
+    public string? KeyMap
+    {
+        get => _keyMap;
+        set { if (!string.Equals(_keyMap, value, StringComparison.Ordinal)) { _keyMap = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsDirty)); } }
+    }
     /// <summary>
     /// The host of the card reader SUBMIT sends to; null is the connection's own host.
     /// </summary>
@@ -598,6 +610,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
                 || _doubleClickPressesEnter != _snapshotDoubleClickPressesEnter
                 || !string.Equals(_font, _snapshotFont, StringComparison.Ordinal)
                 || !string.Equals(_colourScheme, _snapshotColourScheme, StringComparison.Ordinal)
+                || !string.Equals(_keyMap, _snapshotKeyMap, StringComparison.Ordinal)
                 || _cardReaderHost != _snapshotCardReaderHost
                 || _cardReaderPort != _snapshotCardReaderPort
                 || _printerOutput != _snapshotPrinterOutput
@@ -666,6 +679,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _doubleClickPressesEnter = config.DoubleClickPressesEnter;
         _font = config.Font;
         _colourScheme = config.ColourScheme;
+        _keyMap = config.KeyMap;
         _cardReaderHost = config.CardReaderHost;
         _cardReaderPort = config.CardReaderPort;
         _printerOutput = config.PrinterOutput;
@@ -762,6 +776,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             DoubleClickPressesEnter = _doubleClickPressesEnter,
             Font = string.IsNullOrWhiteSpace(_font) ? null : _font,
             ColourScheme = string.IsNullOrWhiteSpace(_colourScheme) ? null : _colourScheme,
+            KeyMap = string.IsNullOrWhiteSpace(_keyMap) ? null : _keyMap,
             CardReaderHost = string.IsNullOrWhiteSpace(_cardReaderHost) ? null : _cardReaderHost.Trim(),
             CardReaderPort = _cardReaderPort,
             PrinterOutput = _printerOutput,
@@ -820,6 +835,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             DoubleClickPressesEnter = _doubleClickPressesEnter,
             Font = string.IsNullOrWhiteSpace(_font) ? null : _font,
             ColourScheme = string.IsNullOrWhiteSpace(_colourScheme) ? null : _colourScheme,
+            KeyMap = string.IsNullOrWhiteSpace(_keyMap) ? null : _keyMap,
             CardReaderHost = string.IsNullOrWhiteSpace(_cardReaderHost) ? null : _cardReaderHost.Trim(),
             CardReaderPort = _cardReaderPort,
             PrinterOutput = _printerOutput,
@@ -884,6 +900,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _snapshotDoubleClickPressesEnter = _doubleClickPressesEnter;
         _snapshotFont = _font;
         _snapshotColourScheme = _colourScheme;
+        _snapshotKeyMap = _keyMap;
         _snapshotCardReaderHost = _cardReaderHost;
         _snapshotCardReaderPort = _cardReaderPort;
         _snapshotPrinterOutput = _printerOutput;

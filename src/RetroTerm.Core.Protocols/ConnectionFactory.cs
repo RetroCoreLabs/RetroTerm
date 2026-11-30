@@ -200,6 +200,12 @@ public static class ConnectionFactory
         public string? ColourScheme { get; set; }
 
         /// <summary>
+        /// The 3270 key map by name (RetroTerm.Core.Configuration.Ibm3270KeyMaps), or null for
+        /// RetroTerm default.
+        /// </summary>
+        public string? KeyMap { get; set; }
+
+        /// <summary>
         /// The host of the card reader SUBMIT sends to, or null for <see cref="Host"/>.
         /// </summary>
         public string? CardReaderHost { get; set; }

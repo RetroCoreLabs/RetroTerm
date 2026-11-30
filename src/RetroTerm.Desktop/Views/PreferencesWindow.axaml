@@ -131,6 +131,14 @@
                                            Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12"
                                            TextWrapping="Wrap" VerticalAlignment="Center"/>
                             </StackPanel>
+                            <!-- The user's own 3270 key maps: which PC key presses which 3270 key (30 November 2026) -->
+                            <StackPanel Orientation="Horizontal" Spacing="8" Margin="4,8,4,0">
+                                <Button Name="KeyMapsButton" Classes="Secondary" Content="3270 key maps..." FontSize="12"
+                                        Click="OnKeyMapsClick"/>
+                                <TextBlock Text="Choose which PC key presses which 3270 key: RetroTerm default, x3270 / wc3270 style, or a copy of your own."
+                                           Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12"
+                                           TextWrapping="Wrap" VerticalAlignment="Center"/>
+                            </StackPanel>
                         </StackPanel>
                     </Border>
                 </StackPanel>

@@ -446,7 +446,10 @@ namespace RetroTerm.Core.Configuration
                     "Telnet or TN3270: the card reader's host; empty means the connection's own host (the default)"),
 
                 // The font, for every terminal type: the one rule is TerminalFontChoices.
-                TerminalFontChoices.FontParameter()
+                TerminalFontChoices.FontParameter(),
+
+                // The 3270 key map (Ronny, 30 November 2026): Ibm3270KeyMaps.
+                Ibm3270KeyMaps.KeyMapParameter()
             };
         }
 
@@ -607,6 +610,32 @@ namespace RetroTerm.Core.Configuration
                 string? host = args.GetString(ReaderHostArgument);
                 choices.ReaderHostGiven = true;
                 choices.ReaderHost = string.IsNullOrWhiteSpace(host) ? null : host!.Trim();
+            }
+
+            // The key map: a TN3270 display only, and a map that exists (built in or the user's).
+            // Stored in the map's own spelling; RetroTerm default is stored as no choice (null).
+            if (args.Contains(Ibm3270KeyMaps.KeyMapArgument))
+            {
+                if (!isTn3270)
+                {
+                    return "'" + Ibm3270KeyMaps.KeyMapArgument + "' only applies with protocol=tn3270";
+                }
+
+                if (isPrinter)
+                {
+                    return "'" + Ibm3270KeyMaps.KeyMapArgument + "' is for a 3278 display, not the " + ConnectionFactory.Ibm3287 + " printer";
+                }
+
+                string? wanted = args.GetString(Ibm3270KeyMaps.KeyMapArgument);
+                Ibm3270KeyMap? map = Ibm3270KeyMaps.Find(wanted);
+                if (map == null)
+                {
+                    return "'" + Ibm3270KeyMaps.KeyMapArgument + "' " + (wanted ?? "(none)") + " is not a key map; there are "
+                        + string.Join(", ", Ibm3270KeyMaps.Names());
+                }
+
+                choices.KeyMapGiven = true;
+                choices.KeyMap = ReferenceEquals(map, Ibm3270KeyMaps.RetroTermDefault) ? null : map.Name;
             }
 
             // The font: any terminal, held to the fonts that terminal offers (TerminalFontChoices).
@@ -771,6 +800,13 @@ namespace RetroTerm.Core.Configuration
                 Ibm3270ColourScheme scheme = Ibm3270ColourSchemes.Choose(parameters?.ColourScheme, parameters?.BackgroundColor);
                 _ = Ibm3270ColourSchemeApplier.ApplyAsync(session, scheme, parameters?.BackgroundColor);
             }
+
+            // The 3270 key map, always set for the same reason. A plain reference the UI thread
+            // reads at every key press, so it is set directly like the double-click choice.
+            if (session.Emulator is IKeyMapTerminal keyMapTerminal)
+            {
+                keyMapTerminal.KeyMap = Ibm3270KeyMaps.Choose(parameters?.KeyMap);
+            }
         }
 
         /// <summary>
@@ -812,6 +848,15 @@ namespace RetroTerm.Core.Configuration
                 if (scheme.UsesConnectionBackground)
                 {
                     sb.Append(" (background ").Append(Ibm3270ColourSchemes.ScreenColours(scheme, config.BackgroundColor).Background).Append(')');
+                }
+
+                sb.Append('\n');
+
+                Ibm3270KeyMap keyMap = Ibm3270KeyMaps.Choose(config.KeyMap);
+                sb.Append("key map: ").Append(keyMap.Name);
+                if (!string.IsNullOrWhiteSpace(config.KeyMap) && Ibm3270KeyMaps.Find(config.KeyMap) == null)
+                {
+                    sb.Append(" (\"").Append(config.KeyMap!.Trim()).Append("\" is gone)");
                 }
 
                 sb.Append('\n');
@@ -872,6 +917,16 @@ namespace RetroTerm.Core.Configuration
     /// </summary>
     public sealed class Ibm3270Choices
     {
+        /// <summary>
+        /// Whether keymap was given.
+        /// </summary>
+        public bool KeyMapGiven { get; set; }
+
+        /// <summary>
+        /// The key map name, or null for RetroTerm default (Ibm3270KeyMaps).
+        /// </summary>
+        public string? KeyMap { get; set; }
+
         /// <summary>
         /// Whether doubleclick was given.
         /// </summary>
@@ -1003,6 +1058,7 @@ namespace RetroTerm.Core.Configuration
             if (config == null) throw new ArgumentNullException(nameof(config));
             if (DoubleClickGiven) config.DoubleClickPressesEnter = DoubleClickPressesEnter;
             if (FontGiven) config.Font = Font;
+            if (KeyMapGiven) config.KeyMap = KeyMap;
             if (ReaderPortGiven) config.CardReaderPort = ReaderPort;
             if (ReaderHostGiven) config.CardReaderHost = ReaderHost;
             if (PrinterOutputGiven) config.PrinterOutput = PrinterOutput;
@@ -1027,6 +1083,7 @@ namespace RetroTerm.Core.Configuration
             if (parameters == null) throw new ArgumentNullException(nameof(parameters));
             parameters.DoubleClickPressesEnter = DoubleClickPressesEnter;
             parameters.Font = Font;
+            parameters.KeyMap = KeyMap;
             parameters.CardReaderPort = ReaderPort;
             parameters.CardReaderHost = ReaderHost;
             parameters.PrinterOutput = PrinterOutput;
