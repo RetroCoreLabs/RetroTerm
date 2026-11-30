@@ -59,8 +59,11 @@ public class TerminalSessionQueryResponseFlowTests
         var query = new byte[] { 0x1B, 0x5B, 0x63 }; // ESC [ c
         connection.SimulateReceive(query);
 
-        // Wait for processing
-        System.Threading.Thread.Sleep(200);
+        // Wait until the session pump has handled the query. FlushAsync completes once every
+        // chunk posted before it has run, and the emulator hands its reply to the connection
+        // on the pump thread, so the reply is there when it returns. A 200 ms sleep stood
+        // here before and failed on the slower GitHub runner.
+        await session.FlushAsync();
 
         // Assert - Response MUST be sent if event is wired
         var sentData = connection.GetSentData();
