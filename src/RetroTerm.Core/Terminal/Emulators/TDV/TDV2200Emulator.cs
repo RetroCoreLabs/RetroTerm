@@ -60,9 +60,6 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         // Keyboard mapping
         private TDVKeyboardMapper _keyboardMapper;
 
-        // Test support: Track if HandleEscapeSequence was called and what final byte it received (used by unit tests)
-        public char? LastEscapeFinalByte { get; set; }
-
         public TDV2200Emulator(int width = 80, int height = 24, int maxScrollback = 1000) : base(width, height, maxScrollback)
         {
             // Initialize character sets in base class per TDV spec
@@ -459,9 +456,6 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         {
             var final = (char)parser.FinalByte;
             var intermediates = parser.Intermediates;
-
-            // Test support: Track what final byte we received
-            LastEscapeFinalByte = final;
 
             // TEKTRONIX LINE TYPES, AND ONLY WHILE THE BEAM IS ON.
             //

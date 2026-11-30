@@ -72,15 +72,8 @@ public class ResetTest : TDV2200ValidationTestBase
             Assert.Equal('T', (char)cellBefore.Value.Codepoint);
         }
 
-        // Reset the tracking flags
-        Emulator.LastEscapeFinalByte = null;
-
         // Act - Send RIS sequence as single call
         Emulator.ProcessInput(new byte[] { 0x1B, 0x63 }); // ESC c
-
-        // Verify HandleEscapeSequence was called
-        Assert.NotNull(Emulator.LastEscapeFinalByte);
-        Assert.Equal('c', Emulator.LastEscapeFinalByte!.Value);
 
         // Assert - Reset() ran: the buffer is cleared and the cursor is home
         var cellAfter = GetCell(0, 0);
@@ -124,9 +117,10 @@ public class ResetTest : TDV2200ValidationTestBase
     [Fact]
     public void ProcessInput_ShouldInvokeHandleEscapeSequence()
     {
-        // Arrange - Reset tracking and parser state
+        // Arrange - put the cursor somewhere other than home, so DECSC has a position to save
+        // that is visible afterwards, then reset the parser to Ground state
+        SendSequence("[5;10H");
         Emulator.GetParser().Reset(); // CRITICAL: Reset parser to Ground state
-        Emulator.LastEscapeFinalByte = null;
 
         // Act - Send a simple escape sequence (DECSC - Save Cursor) byte by byte
         // Use raw bytes, not UTF-8 encoded strings - terminal emulators process raw bytes!
@@ -148,12 +142,15 @@ public class ResetTest : TDV2200ValidationTestBase
         Emulator.ProcessInput(sevenByte);
         var stateAfter7 = Emulator.GetParser().State;
 
-        // Assert - HandleEscapeSequence should be called
-        Assert.NotNull(Emulator.LastEscapeFinalByte);
-        Assert.Equal('7', Emulator.LastEscapeFinalByte!.Value);
-
         // Parser should be back in Ground state after processing escape sequence
         Assert.Equal(ParserState.Ground, stateAfter7);
+
+        // Assert - DECSC really ran: move home, restore with DECRC (ESC 8), and the cursor is
+        // back where ESC 7 saved it (row 5, column 10, zero-based 4 and 9)
+        SendSequence("[H");
+        Assert.Equal((0, 0), GetCursorPosition());
+        Emulator.ProcessInput(new byte[] { 0x1B, 0x38 }); // ESC 8
+        Assert.Equal((4, 9), GetCursorPosition());
     }
 }
 
