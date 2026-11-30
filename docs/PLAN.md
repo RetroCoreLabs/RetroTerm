@@ -140,7 +140,7 @@ jobs, a service layer and recognising host screens are not.
 - Terminal path first (TSO screens: LISTCAT, LISTDS, STATUS, OUTPUT), on stock TK5. Then mvsMF as a
   second route, tested against the `ghcr.io/mvslovers/tk5` Docker container (Docker Desktop is on
   this PC). His TK5 is not changed.
-- [ ] mvsMF on the connection: a checkbox in the connection setup with the mvsMF address (and login reference), plus auto-discovery (try `/zosmf/info` on the host's usual ports, bounded, never a port scan)
+- [ ] mvsMF on the connection, what is left: the tick, address, user ID and Find button are on the Protocol tab of Manage Connections (30 November 2026, `MvsMfDiscovery`: /zosmf/info on ports 8080 and 80, plain HTTP, 2 s each). Nothing uses the setting yet (RetroIO's `RetroIO.Protocols.Zosmf` is not published as a package); CONNSAVE and terminal_open have no mvsMF arguments; z/OSMF on HTTPS is not tried
 - The container was measured on 28 November 2026: `docs\spec\IBM3270\MVSMF.md` (HTTPD 4.3.0, mvsMF
   1.3.0, every route tried answers, a wrong password is refused; the differences from z/OSMF the
   client must handle are listed there)

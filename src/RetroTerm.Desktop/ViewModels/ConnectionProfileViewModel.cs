@@ -89,6 +89,15 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
 
     // TN3270: the LU or device asked for (type@name), or null for any free one.
     private string? _snapshotIbm3270LuName;
+
+    // TN3270 display: mvsMF beside the terminal (tick, address, login user ID). Set on the
+    // Protocol tab.
+    private bool? _snapshotMvsMfEnabled;
+    private bool? _mvsMfEnabled;
+    private string? _snapshotMvsMfUrl;
+    private string? _mvsMfUrl;
+    private string? _snapshotMvsMfUser;
+    private string? _mvsMfUser;
     private string? _ibm3270LuName;
     private bool _snapshotDeleteSendsDel;
     private string _snapshotNewLineReceive = ConnectionFactory.NewLineModes.Auto;
@@ -495,6 +504,33 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
+    /// TN3270 display: true when the host also has mvsMF for files and jobs; null when not.
+    /// </summary>
+    public bool? MvsMfEnabled
+    {
+        get => _mvsMfEnabled;
+        set { if (_mvsMfEnabled != value) { _mvsMfEnabled = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsDirty)); } }
+    }
+
+    /// <summary>
+    /// TN3270 display: the mvsMF address (scheme, host and port), or null.
+    /// </summary>
+    public string? MvsMfUrl
+    {
+        get => _mvsMfUrl;
+        set { if (_mvsMfUrl != value) { _mvsMfUrl = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsDirty)); } }
+    }
+
+    /// <summary>
+    /// TN3270 display: the user ID mvsMF logs in with (no password is kept), or null.
+    /// </summary>
+    public string? MvsMfUser
+    {
+        get => _mvsMfUser;
+        set { if (_mvsMfUser != value) { _mvsMfUser = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsDirty)); } }
+    }
+
+    /// <summary>
     /// 3287 printer, PDF only: true draws each sheet as tractor feed paper.
     /// </summary>
     public bool? PrinterTractorPaper
@@ -663,6 +699,9 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
                 || _printerAssociate != _snapshotPrinterAssociate
                 || _plainTn3270Only != _snapshotPlainTn3270Only
                 || _ibm3270LuName != _snapshotIbm3270LuName
+                || _mvsMfEnabled != _snapshotMvsMfEnabled
+                || _mvsMfUrl != _snapshotMvsMfUrl
+                || _mvsMfUser != _snapshotMvsMfUser
                 || _deleteSendsDel != _snapshotDeleteSendsDel
                 || _newLineReceive != _snapshotNewLineReceive
                 || _newLineTransmit != _snapshotNewLineTransmit
@@ -735,6 +774,9 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _printerAssociate = config.PrinterAssociate;
         _plainTn3270Only = config.PlainTn3270Only;
         _ibm3270LuName = config.Ibm3270LuName;
+        _mvsMfEnabled = config.MvsMfEnabled;
+        _mvsMfUrl = config.MvsMfUrl;
+        _mvsMfUser = config.MvsMfUser;
         _deleteSendsDel = config.DeleteSendsDel;
         // A file written before these existed has null here, and the fallbacks are the
         // behaviour that build had - so an old connection opens behaving exactly as it did.
@@ -835,6 +877,9 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             PrinterAssociate = _printerAssociate,
             PlainTn3270Only = _plainTn3270Only,
             Ibm3270LuName = _ibm3270LuName,
+            MvsMfEnabled = _mvsMfEnabled,
+            MvsMfUrl = _mvsMfUrl,
+            MvsMfUser = _mvsMfUser,
             DeleteSendsDel = _deleteSendsDel,
             NewLineReceive = _newLineReceive,
             NewLineTransmit = _newLineTransmit,
@@ -963,6 +1008,9 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _snapshotPrinterAssociate = _printerAssociate;
         _snapshotPlainTn3270Only = _plainTn3270Only;
         _snapshotIbm3270LuName = _ibm3270LuName;
+        _snapshotMvsMfEnabled = _mvsMfEnabled;
+        _snapshotMvsMfUrl = _mvsMfUrl;
+        _snapshotMvsMfUser = _mvsMfUser;
         _snapshotPrinterTractorPaper = _printerTractorPaper;
         _snapshotPrinterTractorColour = _printerTractorColour;
         _snapshotDeleteSendsDel = _deleteSendsDel;

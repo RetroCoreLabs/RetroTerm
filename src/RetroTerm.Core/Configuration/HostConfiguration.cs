@@ -193,6 +193,25 @@ public class HostConfiguration
     public string? Ibm3270LuName { get; set; }
 
     /// <summary>
+    /// TN3270 display connections only: true when this host also has mvsMF (the z/OSMF-style REST
+    /// service for MVS 3.8J, docs\spec\IBM3270\MVSMF.md) for files and jobs; null when it has not.
+    /// Stored as true or null, the way the window's other ticks are.
+    /// </summary>
+    public bool? MvsMfEnabled { get; set; }
+
+    /// <summary>
+    /// The mvsMF address, for example http://localhost:8080 (the scheme, host and port only, no
+    /// path); null when none is set.
+    /// </summary>
+    public string? MvsMfUrl { get; set; }
+
+    /// <summary>
+    /// The user ID mvsMF logs in with. Only the name is kept: no password is ever saved here, it is
+    /// asked for when mvsMF is used. Null when none is set.
+    /// </summary>
+    public string? MvsMfUser { get; set; }
+
+    /// <summary>
     /// IBM 3287 printer connections, PDF only: a new sheet after this many lines as well as on a
     /// Form Feed; null for a new sheet only on a Form Feed. TK5 needs 56 (Ronny, 23 November 2026).
     /// </summary>
@@ -445,6 +464,9 @@ public class HostConfiguration
             PrinterAssociate = PrinterAssociate,
             PlainTn3270Only = PlainTn3270Only,
             Ibm3270LuName = Ibm3270LuName,
+            MvsMfEnabled = MvsMfEnabled,
+            MvsMfUrl = MvsMfUrl,
+            MvsMfUser = MvsMfUser,
             NewLineReceive = NewLineReceive,
             NewLineTransmit = NewLineTransmit,
             LocalEcho = LocalEcho,

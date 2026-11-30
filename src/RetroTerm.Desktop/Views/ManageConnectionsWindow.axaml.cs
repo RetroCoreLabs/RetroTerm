@@ -1890,7 +1890,156 @@ public partial class ManageConnectionsWindow : Window
             if (problem == null)
                 _viewModel.CurrentProfile.Ibm3270LuName = lu;
         };
+
+        AddMvsMfBoxes();
     }
+
+    /// <summary>
+    /// The text of the tick that says a TN3270 host also has mvsMF.
+    /// </summary>
+    public const string MvsMfText = "This host also has mvsMF (the z/OSMF-style REST service of MVS 3.8J) for files and jobs";
+
+    /// <summary>
+    /// The label above the mvsMF address box.
+    /// </summary>
+    public const string MvsMfUrlLabel = "mvsMF address (e.g. http://localhost:8080)";
+
+    /// <summary>
+    /// The label above the mvsMF user ID box.
+    /// </summary>
+    public const string MvsMfUserLabel = "mvsMF user ID (the password is asked for when mvsMF is used; none is saved)";
+
+    // The ports the Find button tries. A test points it at its own in-process listener.
+    private IReadOnlyList<int> _mvsMfDiscoveryPorts = MvsMfDiscovery.DefaultPorts;
+
+    // The search the Find button started last, so a test can wait for it.
+    private Task _mvsMfDiscovery = Task.CompletedTask;
+
+    // mvsMF on a TN3270 connection (PLAN.md, Ronny's decisions of 28 November 2026): a tick, the
+    // address, the user ID, and a Find button that asks /zosmf/info on a short fixed list of ports
+    // of the connection's host (MvsMfDiscovery; never a port scan).
+    private void AddMvsMfBoxes()
+    {
+        if (_protocolPanel == null) return;
+        var profile = _viewModel.CurrentProfile;
+        var tick = new CheckBox
+        {
+            Name = "MvsMfCheck",
+            Content = MvsMfText,
+            Foreground = TextPrimary,
+            FontSize = 13,
+            IsChecked = profile.MvsMfEnabled == true,
+        };
+        tick.IsCheckedChanged += (_, _) =>
+        {
+            if (_suppressSelectionChange) return;
+
+            // Stored the way the other ticks are: unticked is null.
+            _viewModel.CurrentProfile.MvsMfEnabled = tick.IsChecked == true ? true : null;
+        };
+        _protocolPanel.Children.Add(tick);
+
+        StackPanel urlPanel = CreateLabeledTextBox(MvsMfUrlLabel, out var urlBox, "http://localhost:8080");
+        StackPanel userPanel = CreateLabeledTextBox(MvsMfUserLabel, out var userBox, "");
+        if (urlBox == null || userBox == null) return;
+        urlBox.Name = "MvsMfUrlBox";
+        urlBox.Width = 320;
+        urlBox.HorizontalAlignment = HorizontalAlignment.Left;
+        userBox.Name = "MvsMfUserBox";
+        userBox.Width = 160;
+        userBox.HorizontalAlignment = HorizontalAlignment.Left;
+        urlBox.Text = profile.MvsMfUrl ?? "";
+        userBox.Text = profile.MvsMfUser ?? "";
+
+        // Watched through the property: TextChanged does not fire on a set from code.
+        urlBox.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != TextBox.TextProperty || _suppressSelectionChange) return;
+            string text = (urlBox.Text ?? "").Trim();
+            _viewModel.CurrentProfile.MvsMfUrl = text.Length == 0 ? null : text;
+        };
+        userBox.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != TextBox.TextProperty || _suppressSelectionChange) return;
+            string text = (userBox.Text ?? "").Trim();
+            _viewModel.CurrentProfile.MvsMfUser = text.Length == 0 ? null : text;
+        };
+
+        var result = new TextBlock
+        {
+            Name = "MvsMfFindResult",
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = TextSecondary,
+            IsVisible = false,
+        };
+        var find = new Button
+        {
+            Name = "MvsMfFindButton",
+            Content = "Find mvsMF on this host",
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        find.Click += (_, _) =>
+        {
+            _mvsMfDiscovery = FindMvsMfAsync(find, tick, urlBox, result);
+        };
+
+        _protocolPanel.Children.Add(urlPanel);
+        _protocolPanel.Children.Add(userPanel);
+        _protocolPanel.Children.Add(find);
+        _protocolPanel.Children.Add(result);
+    }
+
+    // Runs the search on the connection's host. When found, the address box is filled and the
+    // tick set; either way every port tried is listed under the button.
+    private async Task FindMvsMfAsync(Button find, CheckBox tick, TextBox urlBox, TextBlock result)
+    {
+        string host = (_viewModel.CurrentProfile.Host ?? "").Trim();
+        if (host.Length == 0)
+        {
+            result.Text = "Set the host first.";
+            result.IsVisible = true;
+            return;
+        }
+
+        find.IsEnabled = false;
+        result.Text = "Asking " + host + " for /zosmf/info ...";
+        result.IsVisible = true;
+        try
+        {
+            MvsMfDiscoveryResult found = await MvsMfDiscovery.DiscoverAsync(host, _mvsMfDiscoveryPorts, MvsMfDiscovery.DefaultTimeoutPerPortMs, default);
+            var text = new System.Text.StringBuilder();
+            text.Append(found.FoundUrl != null ? "Found mvsMF at " + found.FoundUrl + "." : "No mvsMF found on " + host + ".");
+            for (int i = 0; i < found.Tried.Count; i++)
+            {
+                text.Append(Environment.NewLine).Append("port ").Append(found.Tried[i]);
+            }
+
+            result.Text = text.ToString();
+            if (found.FoundUrl != null)
+            {
+                urlBox.Text = found.FoundUrl;
+                tick.IsChecked = true;
+            }
+        }
+        finally
+        {
+            find.IsEnabled = true;
+        }
+    }
+
+    /// <summary>
+    /// Points the Find mvsMF button at other ports (a test's own listener).
+    /// </summary>
+    /// <param name="ports">
+    /// The ports to try, in order.
+    /// </param>
+    internal void SetMvsMfDiscoveryPortsForTesting(IReadOnlyList<int> ports) => _mvsMfDiscoveryPorts = ports;
+
+    /// <summary>
+    /// The search the Find mvsMF button started last.
+    /// </summary>
+    internal Task MvsMfDiscoveryForTesting => _mvsMfDiscovery;
 
     /// <summary>
     /// The label above the LU or device name box of a TN3270 connection.
