@@ -1374,7 +1374,15 @@ public sealed class HostSendCommand : ISessionCommand
             return CommandResult.Fail("file not found: " + path);
         }
 
-        string dataSet = args.GetString("dataset") ?? string.Empty;
+        // Bug B4 (docs\WEB3270-FILE-TRANSFER-OPTIONS.md): the same name check as the IBM Host
+        // Files window. Until 30 November 2026 "A B" went out as IND$FILE PUT A B, and the host
+        // took B as an option.
+        string? badName = HostFileTransfer.CheckDataSetName(args.GetString("dataset"), out string dataSet);
+        if (badName != null)
+        {
+            return CommandResult.Fail(badName);
+        }
+
         string options = (args.GetString("options") ?? string.Empty).Trim();
         string? replaced = HostFileTransfer.WhatWouldBeReplaced(true, dataSet, path, options);
         if (replaced != null && !args.GetBool("overwrite", false))
@@ -1447,7 +1455,13 @@ public sealed class HostReceiveCommand : ISessionCommand
             return CommandResult.Fail("folder not found for: " + path);
         }
 
-        string dataSet = args.GetString("dataset") ?? string.Empty;
+        // Bug B4: the same name check as the IBM Host Files window (HOSTSEND has the same).
+        string? badName = HostFileTransfer.CheckDataSetName(args.GetString("dataset"), out string dataSet);
+        if (badName != null)
+        {
+            return CommandResult.Fail(badName);
+        }
+
         string options = (args.GetString("options") ?? string.Empty).Trim();
         string? refused = HostFileTransfer.ExistingPcFileChoice(path, args.GetString("exists"), args.GetBool("overwrite", false), options, out ExistingPcFile ifExists);
         if (refused != null)

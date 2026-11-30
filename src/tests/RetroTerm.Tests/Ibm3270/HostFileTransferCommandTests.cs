@@ -435,6 +435,34 @@ namespace RetroTerm.Tests.Ibm3270
         }
 
         [Fact]
+        public async Task HostSendAndHostReceiveCheckTheNameAsTheWindowDoes()
+        {
+            // Bug B4: "A B" used to go out as IND$FILE PUT A B, with B taken by TSO as an option.
+            var (session, connection, _) = await Open(HostFilesTests.Ready);
+            string path = Path.Combine(Path.GetTempPath(), "rtt-hostsend-" + Guid.NewGuid().ToString("N") + ".txt");
+            File.WriteAllText(path, "X", Encoding.ASCII);
+            try
+            {
+                CommandResult send = await new HostSendCommand().ExecuteAsync(session,
+                    new CommandArgs().Set("path", path).Set("dataset", "A B").Set("mode", "ascii").Set("options", "").Set("timeout", "1000").Set("overwrite", "yes"),
+                    TestContext.Current.CancellationToken);
+                CommandResult receive = await new HostReceiveCommand().ExecuteAsync(session,
+                    new CommandArgs().Set("path", path + ".down").Set("dataset", "A B").Set("mode", "ascii").Set("options", "").Set("timeout", "1000"),
+                    TestContext.Current.CancellationToken);
+
+                Assert.False(send.Success);
+                Assert.Equal(HostFileTransfer.CheckDataSetName("A B", out _), send.Error);
+                Assert.False(receive.Success);
+                Assert.Equal("A data set name has no blanks in it: A B", receive.Error);
+                Assert.Empty(connection.GetSentData());
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        [Fact]
         public void TheHostCommandIsBuiltFromTheParameters()
         {
             Assert.Equal("IND$FILE PUT HELLO.TEXT ASCII CRLF", HostFileTransfer.Command(true, "HELLO.TEXT", "ascii", ""));
