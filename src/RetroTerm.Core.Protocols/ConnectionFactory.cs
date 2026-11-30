@@ -299,6 +299,12 @@ public static class ConnectionFactory
         public bool Ibm3270UnderlineEmptyInputFields { get; set; }
 
         /// <summary>
+        /// TN3270 display only: the IND$FILE transfer buffer size in bytes
+        /// (HostConfiguration.Ibm3270TransferBufferSize). 16384 unless the connection sets one.
+        /// </summary>
+        public int Ibm3270TransferBufferSize { get; set; } = 16384;
+
+        /// <summary>
         /// TN3270 display only: whether keys typed while the keyboard waits on the host are kept
         /// and typed when it unlocks (HostConfiguration.Ibm3270KeepKeysTypedWhileLocked). Off by
         /// default: they are thrown away, as on a real 3278.

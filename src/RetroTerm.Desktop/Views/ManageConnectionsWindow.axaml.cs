@@ -1927,7 +1927,71 @@ public partial class ManageConnectionsWindow : Window
                 _viewModel.CurrentProfile.Ibm3270LuName = lu;
         };
 
+        AddTransferBufferSizeBox();
         AddMvsMfBoxes();
+    }
+
+    /// <summary>
+    /// The label above the IND$FILE transfer buffer size box.
+    /// </summary>
+    public const string TransferBufferSizeLabel = "File transfer buffer size in bytes (IND$FILE; 2048 to 32639, empty is 16384)";
+
+    // The IND$FILE transfer buffer size (CONNSAVE transfer_buffer_size; Ronny, 30 November 2026),
+    // displays only: the 3287 printer moves no files. A refused number is said under the box,
+    // and the stored size stays as it was.
+    private void AddTransferBufferSizeBox()
+    {
+        if (_protocolPanel == null || string.Equals(_viewModel.CurrentProfile.EmulatorType, ConnectionFactory.Ibm3287, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        StackPanel panel = CreateLabeledTextBox(TransferBufferSizeLabel, out var box, "");
+        if (box == null) return;
+        box.Name = "TransferBufferSizeBox";
+        box.Width = 120;
+        box.HorizontalAlignment = HorizontalAlignment.Left;
+        box.PlaceholderText = RetroTerm.Core.Transfer.HostFileTransferSettings.DefaultBufferSize.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var problem = new TextBlock
+        {
+            Name = "TransferBufferSizeProblem",
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = new SolidColorBrush(Color.Parse("#E5A50A")),
+            IsVisible = false,
+        };
+        panel.Children.Add(problem);
+        _protocolPanel.Children.Add(panel);
+        int? stored = _viewModel.CurrentProfile.Ibm3270TransferBufferSize;
+        box.Text = stored.HasValue ? stored.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
+        box.PropertyChanged += (_, e) =>
+        {
+            // Watched through the property: TextChanged does not fire on a set from code.
+            if (e.Property != TextBox.TextProperty || _suppressSelectionChange) return;
+            string text = (box.Text ?? string.Empty).Trim();
+            string? refused = null;
+            int? size = null;
+            if (text.Length > 0)
+            {
+                if (int.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int number))
+                {
+                    refused = RetroTerm.Core.Transfer.HostFileTransferSettings.CheckBufferSize(number);
+                    size = number;
+                }
+                else
+                {
+                    refused = "The transfer buffer size must be a number of bytes, not " + text + ".";
+                }
+            }
+
+            problem.Text = refused ?? string.Empty;
+            problem.IsVisible = refused != null;
+            if (refused == null)
+            {
+                // Stored the way the other settings are: the default is null.
+                _viewModel.CurrentProfile.Ibm3270TransferBufferSize = size == RetroTerm.Core.Transfer.HostFileTransferSettings.DefaultBufferSize ? null : size;
+            }
+        };
     }
 
     /// <summary>

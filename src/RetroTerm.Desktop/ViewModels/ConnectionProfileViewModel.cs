@@ -101,6 +101,8 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     // TN3270 display: true keeps keys typed while the keyboard is locked; null throws them away.
     private bool? _snapshotKeepKeysTypedWhileLocked;
     private bool? _keepKeysTypedWhileLocked;
+    private int? _snapshotTransferBufferSize;
+    private int? _transferBufferSize;
     private string? _mvsMfUser;
     private string? _ibm3270LuName;
     private bool _snapshotDeleteSendsDel;
@@ -546,6 +548,16 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
+    /// TN3270 display only: the IND$FILE transfer buffer size in bytes
+    /// (HostConfiguration.Ibm3270TransferBufferSize); null is the default, 16384.
+    /// </summary>
+    public int? Ibm3270TransferBufferSize
+    {
+        get => _transferBufferSize;
+        set { if (_transferBufferSize != value) { _transferBufferSize = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsDirty)); } }
+    }
+
+    /// <summary>
     /// 3287 printer, PDF only: true draws each sheet as tractor feed paper.
     /// </summary>
     public bool? PrinterTractorPaper
@@ -718,6 +730,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
                 || _mvsMfUser != _snapshotMvsMfUser
                 || _underlineEmptyInputFields != _snapshotUnderlineEmptyInputFields
                 || _keepKeysTypedWhileLocked != _snapshotKeepKeysTypedWhileLocked
+                || _transferBufferSize != _snapshotTransferBufferSize
                 || _deleteSendsDel != _snapshotDeleteSendsDel
                 || _newLineReceive != _snapshotNewLineReceive
                 || _newLineTransmit != _snapshotNewLineTransmit
@@ -794,6 +807,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _mvsMfUser = config.MvsMfUser;
         _underlineEmptyInputFields = config.Ibm3270UnderlineEmptyInputFields;
         _keepKeysTypedWhileLocked = config.Ibm3270KeepKeysTypedWhileLocked;
+        _transferBufferSize = config.Ibm3270TransferBufferSize;
         _deleteSendsDel = config.DeleteSendsDel;
         // A file written before these existed has null here, and the fallbacks are the
         // behaviour that build had - so an old connection opens behaving exactly as it did.
@@ -898,6 +912,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             MvsMfUser = _mvsMfUser,
             Ibm3270UnderlineEmptyInputFields = _underlineEmptyInputFields,
             Ibm3270KeepKeysTypedWhileLocked = _keepKeysTypedWhileLocked,
+            Ibm3270TransferBufferSize = _transferBufferSize,
             DeleteSendsDel = _deleteSendsDel,
             NewLineReceive = _newLineReceive,
             NewLineTransmit = _newLineTransmit,
@@ -961,6 +976,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             Ibm3270LuName = _ibm3270LuName,
             Ibm3270UnderlineEmptyInputFields = _underlineEmptyInputFields == true,
             Ibm3270KeepKeysTypedWhileLocked = _keepKeysTypedWhileLocked == true,
+            Ibm3270TransferBufferSize = _transferBufferSize ?? RetroTerm.Core.Transfer.HostFileTransferSettings.DefaultBufferSize,
             DeleteSendsDel = _deleteSendsDel,
             NewLineReceive = _newLineReceive,
             NewLineTransmit = _newLineTransmit,
@@ -1031,6 +1047,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _snapshotMvsMfUser = _mvsMfUser;
         _snapshotUnderlineEmptyInputFields = _underlineEmptyInputFields;
         _snapshotKeepKeysTypedWhileLocked = _keepKeysTypedWhileLocked;
+        _snapshotTransferBufferSize = _transferBufferSize;
         _snapshotPrinterTractorPaper = _printerTractorPaper;
         _snapshotPrinterTractorColour = _printerTractorColour;
         _snapshotDeleteSendsDel = _deleteSendsDel;

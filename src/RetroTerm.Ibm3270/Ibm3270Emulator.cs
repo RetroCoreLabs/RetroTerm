@@ -46,7 +46,7 @@ namespace RetroTerm.Ibm3270
     /// 80 to the host.
     /// </para>
     /// </remarks>
-    public sealed class Ibm3270Emulator : TerminalEmulatorBase, ILocalKeyboard, INamedKeyTerminal, IHasOnScreenKeyboards, IConnectionStatusAware, IBreakSource, IStatusLineTerminal, IPointerCursorTerminal, IFieldPaste, IFieldScreen, IHostFileTransfer, ICodePageTerminal, ITn3270EAware, IRuledRowTerminal, IHostRecordOutcomeTerminal, IModelScreenTerminal, IIndicatorLampTerminal, IWindowStatusTerminal, RetroTerm.Core.Logging.IHiddenInputRedaction, IColourSchemeTerminal, ISpecialKeysTerminal, IKeyMapTerminal, IUnderlineEmptyInputTerminal, ITypeAheadTerminal
+    public sealed class Ibm3270Emulator : TerminalEmulatorBase, ILocalKeyboard, INamedKeyTerminal, IHasOnScreenKeyboards, IConnectionStatusAware, IBreakSource, IStatusLineTerminal, IPointerCursorTerminal, IFieldPaste, IFieldScreen, IHostFileTransfer, ICodePageTerminal, ITn3270EAware, IRuledRowTerminal, IHostRecordOutcomeTerminal, IModelScreenTerminal, IIndicatorLampTerminal, IWindowStatusTerminal, RetroTerm.Core.Logging.IHiddenInputRedaction, IColourSchemeTerminal, ISpecialKeysTerminal, IKeyMapTerminal, IUnderlineEmptyInputTerminal, ITypeAheadTerminal, RetroTerm.Core.Transfer.IHostFileTransferSettings
     {
         // The 3279 colours as x3270 draws them in RGB mode: Common\c3270\cscreen.c, rgbmap (the
         // table wc3270 also takes its blue from, remap_blue in wc3270\screen.c). Fixed RGB, not
@@ -95,8 +95,9 @@ namespace RetroTerm.Ibm3270
 
         private readonly TerminalProfile _profile;
 
-        // The largest file transfer structured field, both ways (Display3270.FileTransferLimit).
-        private const int FileTransferBufferSize = 16384;
+        // The largest file transfer structured field, both ways (Display3270.FileTransferLimit):
+        // the connection's setting (IHostFileTransferSettings), 16384 until one is applied.
+        private volatile int _fileTransferBufferSize = RetroTerm.Core.Transfer.HostFileTransferSettings.DefaultBufferSize;
 
         // The local ID the Character Sets query reply gives code page 310, the Graphic Escape set
         // (RetroIO Display3270, QueryCode.CharacterSets: "SET 1, flags 0, local ID X'F1'").
@@ -291,6 +292,24 @@ namespace RetroTerm.Ibm3270
         {
             LoadSchemeColours();
             Paint();
+        }
+
+        /// <summary>
+        /// Gets or sets the IND$FILE transfer buffer size in bytes (IHostFileTransferSettings), the
+        /// LIMIN and LIMOUT of the DDM Query Reply. The caller checks it first
+        /// (HostFileTransferSettings.CheckBufferSize). The host reads it at its next Read Partition
+        /// Query; TK5 sends one when IND$FILE starts, so a change counts from the next transfer.
+        /// </summary>
+        public int TransferBufferSize
+        {
+            get => _fileTransferBufferSize;
+            set
+            {
+                // One int, written whole: the session thread reads it when it builds the query
+                // reply. Display3270 keeps it from here on, also across a model change.
+                _fileTransferBufferSize = value;
+                _display.FileTransferLimit = value;
+            }
         }
 
         // The connection's "underline empty input fields" setting; stored on any thread, read by
@@ -538,8 +557,9 @@ namespace RetroTerm.Ibm3270
 
             // File transfer on: the Query Reply then carries DDM, which is what makes IND$FILE
             // pick DFT mode (docs/spec/IBM3270/IND-FILE-TRANSFER.md sections 1.3 and 5; TK5 uses
-            // DFT, measured 22 November 2026). 16384 is the default size of section 9 item 1.
-            display.FileTransferLimit = FileTransferBufferSize;
+            // DFT, measured 22 November 2026). 16384 is the default size of section 9 item 1;
+            // since 30 November 2026 a connection may set its own (TransferBufferSize).
+            display.FileTransferLimit = _fileTransferBufferSize;
 
             // The character cell, which the Usable Area query reply gives as AW x AH and the
             // Character Sets reply as the programmed symbol slot SDW x SDH (GA23-0059-4 p. 6-87,

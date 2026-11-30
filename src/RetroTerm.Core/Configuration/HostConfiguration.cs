@@ -220,6 +220,13 @@ public class HostConfiguration
     public bool? Ibm3270UnderlineEmptyInputFields { get; set; }
 
     /// <summary>
+    /// TN3270 displays only: the IND$FILE transfer buffer size in bytes, 2048 to 32639
+    /// (HostFileTransferSettings; Ronny, 30 November 2026). Null, the default, is 16384, what
+    /// RetroTerm always used before it was a setting.
+    /// </summary>
+    public int? Ibm3270TransferBufferSize { get; set; }
+
+    /// <summary>
     /// TN3270 displays only: true keeps the keys typed while the keyboard waits on the host and
     /// types them, in order, when it unlocks (Ronny, 30 November 2026; Ibm3270Emulator,
     /// ITypeAheadTerminal). Null, the default, throws them away as a real 3278 does, so an older
@@ -477,6 +484,7 @@ public class HostConfiguration
             MvsMfUrl = MvsMfUrl,
             MvsMfUser = MvsMfUser,
             Ibm3270UnderlineEmptyInputFields = Ibm3270UnderlineEmptyInputFields,
+            Ibm3270TransferBufferSize = Ibm3270TransferBufferSize,
             Ibm3270KeepKeysTypedWhileLocked = Ibm3270KeepKeysTypedWhileLocked,
             NewLineReceive = NewLineReceive,
             NewLineTransmit = NewLineTransmit,
@@ -548,6 +556,7 @@ public class HostConfiguration
             MvsMfUrl = string.IsNullOrWhiteSpace(MvsMfUrl) ? null : MvsMfUrl.Trim(),
             MvsMfUser = string.IsNullOrWhiteSpace(MvsMfUser) ? null : MvsMfUser.Trim(),
             Ibm3270UnderlineEmptyInputFields = Ibm3270UnderlineEmptyInputFields == true,
+            Ibm3270TransferBufferSize = Ibm3270TransferBufferSize ?? RetroTerm.Core.Transfer.HostFileTransferSettings.DefaultBufferSize,
             Ibm3270KeepKeysTypedWhileLocked = Ibm3270KeepKeysTypedWhileLocked == true,
             NewLineReceive = string.IsNullOrWhiteSpace(NewLineReceive) ? "AUTO" : NewLineReceive,
             NewLineTransmit = string.IsNullOrWhiteSpace(NewLineTransmit) ? "CR" : NewLineTransmit,

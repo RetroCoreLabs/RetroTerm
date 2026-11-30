@@ -22,6 +22,7 @@ September audit were fixed on 8 October 2026).
 ## From the web3270 comparison (Ronny, 30 November 2026)
 
 - [ ] moshix's host (www.moshix.tech port 2300, LU optional) as a second test host beside TK5, used from RetroTerm and s3270 directly
+- [ ] RetroIO item (`RetroIO.Protocols.Tn3270`, owned by the retroio session; bugs B5 and B6 in `docs\WEB3270-FILE-TRANSFER-OPTIONS.md`): (1) `IndFileTransfer.Open` reads only the Open's length and offset 14; for the long form (0x29 bytes) it should also read the host's record size at offsets 30-31, "(LIMIN - 17)" (SS-HCS12-1372-00 p.28, Figures 32 and 34), keep it for the transfer, and fill each upload block in the Get handler (today `room = limit - 1 - UploadHeader` from `_display.FileTransferLimit`) to no more than that size. Today the two agree because the host derives the value from RetroTerm's own LIMIN; it matters when a host lowers it. (2) `Display3270.FileTransferLimit` accepts 1 to 32767; IBM gives 2K to 32K (SS-HCS12-1372-00 p.24) and TK5 lost an upload block at 32767 (IND-FILE-TRANSFER.md Open question 2), so it should refuse below 2048 and above 32639 like RetroTerm's `HostFileTransferSettings.CheckBufferSize` (0, "off", stays allowed). Then RetroTerm takes the new package and adds a test with a long Open carrying a smaller record size
 
 ## From the Vista TN3270 comparison (Ronny, 30 November 2026; `docs\VISTA-TN3270-ANALYSIS.md` section 7)
 
