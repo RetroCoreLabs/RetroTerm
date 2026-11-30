@@ -276,6 +276,10 @@ public class SystemFontRenderer : IFontRenderer
         // Only a character from the system font is moved to the middle of a 3191 cell; RetroTerm's
         // own drawings (APL, soft font) are laid out for the cell already.
         bool fromSystemFont = false;
+
+        // Where a DUP or Field Mark character goes inside its cell when it was moved under its
+        // bar; null when it is drawn where the font puts it.
+        Matrix? overscoredPlacement = null;
         if (TdvRomFont != null
             && RetroTerm.Core.Terminal.Emulators.TDV.TdvCharacterGenerator.HasRomCode(cell)
             && (RetroTerm.Core.Terminal.Emulators.TDV.TdvCharacterGenerator.IsWithoutUnicode(cell.Codepoint)
@@ -362,6 +366,27 @@ public class SystemFontRenderer : IFontRenderer
             {
                 Rect ink = geometry.Bounds;
                 double thickness = Math.Max(1, Math.Round(_charHeight / 16));
+
+                // The bar needs a line width of dark above it inside the cell, the bar, and a
+                // line width of dark under it: the character's ink must start 3 line widths down.
+                // A system font's asterisk sits high (Consolas: its top ink row is row 2 of a
+                // 14-pixel cell), which put the DUP bar on the cell's top pixel row, touching the
+                // row above (Ronny, 30 November 2026). GA27-2837-9 fig. 10-1 draws the DUP
+                // asterisk smaller than a plain one and lower, under the bar. So a character
+                // that starts too high is drawn at OverscoredGlyphScale of its size, centred
+                // where it was across, with its top at that 3-line-width mark. The semicolon of
+                // Field Mark starts low enough in the fonts measured and is left as it is.
+                double needed = 3 * thickness;
+                if (ink.Top < needed)
+                {
+                    double centreX = (ink.Left + ink.Right) / 2;
+                    overscoredPlacement = Matrix.CreateTranslation(-centreX, -ink.Top)
+                        * Matrix.CreateScale(OverscoredGlyphScale, OverscoredGlyphScale)
+                        * Matrix.CreateTranslation(centreX, needed);
+                    double half = (ink.Right - ink.Left) * OverscoredGlyphScale / 2;
+                    ink = new Rect(centreX - half, needed, 2 * half, ink.Height * OverscoredGlyphScale);
+                }
+
                 double top = Math.Max(0, Math.Floor(ink.Top - 2 * thickness));
                 drawingContext.FillRectangle(brush, new Rect(x + _fallbackOffsetX + Math.Floor(ink.Left), y + top,
                     Math.Ceiling(ink.Right) - Math.Floor(ink.Left), thickness));
@@ -400,8 +425,19 @@ public class SystemFontRenderer : IFontRenderer
             using (drawingContext.PushTransform(Matrix.CreateTranslation(fromSystemFont ? x + _fallbackOffsetX : x, y)))
             {
                 // DrawGeometry with an explicit brush, so the colour is applied rather than
-                // inherited from the FormattedText the outline came out of.
-                drawingContext.DrawGeometry(brush, null, geometry);
+                // inherited from the FormattedText the outline came out of. A DUP asterisk that
+                // was moved under its bar is drawn smaller and lower inside the cell (above).
+                if (overscoredPlacement is Matrix placement)
+                {
+                    using (drawingContext.PushTransform(placement))
+                    {
+                        drawingContext.DrawGeometry(brush, null, geometry);
+                    }
+                }
+                else
+                {
+                    drawingContext.DrawGeometry(brush, null, geometry);
+                }
             }
         }
 
@@ -695,6 +731,14 @@ public class SystemFontRenderer : IFontRenderer
     /// </summary>
     private const byte OverscoreCharacterSet =
         RetroTerm.Core.Terminal.Emulators.TerminalEmulatorBase.OverscoreCharacterSet;
+
+    /// <summary>
+    /// The size a DUP or Field Mark character is drawn at, against the plain character, when it
+    /// sits too high in the cell for the bar to fit above it. GA27-2837-9 fig. 10-1 shows the
+    /// DUP asterisk smaller than a plain one but gives no measure; three quarters is our choice,
+    /// judged by eye on the rendered picture (30 November 2026).
+    /// </summary>
+    private const double OverscoredGlyphScale = 0.75;
 
     /// <summary>
     /// The line width of RetroTerm's own APL drawings: about the stem of the screen font's

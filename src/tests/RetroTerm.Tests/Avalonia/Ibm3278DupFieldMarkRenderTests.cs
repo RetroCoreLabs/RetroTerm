@@ -61,6 +61,83 @@ public class Ibm3278DupFieldMarkRenderTests
         AssertBarAbove(bitmap, left, cellWidth, cellHeight, FieldMarkColumn, SemicolonColumn, font + ", FM");
     }
 
+    [AvaloniaTheory]
+    [InlineData(DupColumn, AsteriskColumn, "DUP")]
+    [InlineData(FieldMarkColumn, SemicolonColumn, "FM")]
+    public void InTheSystemFontTheBarHasADarkRowAboveItInsideTheCell(int pictureColumn, int plainColumn, string what)
+    {
+        // Ronny, 30 November 2026: with the system font the DUP bar sat on the cell's top pixel
+        // row, because the font's asterisk is high, so it touched the row above. The asterisk is
+        // now drawn smaller and lower (GA27-2837-9 fig. 10-1). Field Mark gets the same check.
+        using SKBitmap bitmap = Render(TerminalFontChoices.TrueType, out double cellWidth, out double cellHeight, out int left);
+        int x0 = left + (int)System.Math.Ceiling(pictureColumn * cellWidth);
+        int x1 = left + (int)System.Math.Floor((pictureColumn + 1) * cellWidth);
+        int px0 = left + (int)System.Math.Ceiling(plainColumn * cellWidth);
+        int px1 = left + (int)System.Math.Floor((plainColumn + 1) * cellWidth);
+        int y0 = (int)System.Math.Ceiling(Row * cellHeight);
+        int y1 = (int)System.Math.Floor((Row + 1) * cellHeight);
+
+        int barTop = TopInkRow(bitmap, x0, x1, y0, y1);
+        Assert.True(barTop > y0, what + ": the bar is on the cell's top pixel row " + y0);
+
+        // The bar and the gap under it, then the character: never taller than the plain one.
+        int y = barTop;
+        while (y < y1 && GreenInRow(bitmap, x0, x1, y) > 0)
+        {
+            y++;
+        }
+
+        int characterTop = TopInkRow(bitmap, x0, x1, y, y1);
+        Assert.True(characterTop > y, what + ": no gap between the bar and the character");
+        // Heights count every lit pixel, the smoothed edge included: the plain asterisk is mostly
+        // smoothed pixels, so counting full green only gave it two rows.
+        int characterHeight = LitBottomRow(bitmap, x0, x1, characterTop, y1) - LitTopRow(bitmap, x0, x1, y, y1) + 1;
+        int plainTop = LitTopRow(bitmap, px0, px1, y0, y1);
+        int plainHeight = LitBottomRow(bitmap, px0, px1, plainTop, y1) - plainTop + 1;
+        Assert.True(characterHeight <= plainHeight, what + ": the character under the bar is " + characterHeight
+            + " rows, taller than the plain one's " + plainHeight);
+    }
+
+    private static int LitTopRow(SKBitmap bitmap, int x0, int x1, int y0, int y1)
+    {
+        for (int y = y0; y < y1; y++)
+        {
+            if (RowIsLit(bitmap, x0, x1, y))
+            {
+                return y;
+            }
+        }
+
+        return -1;
+    }
+
+    private static int LitBottomRow(SKBitmap bitmap, int x0, int x1, int y0, int y1)
+    {
+        for (int y = y1 - 1; y >= y0; y--)
+        {
+            if (RowIsLit(bitmap, x0, x1, y))
+            {
+                return y;
+            }
+        }
+
+        return -1;
+    }
+
+    // Any pixel with some green in it: ink, or the smoothed edge of ink, on the black screen.
+    private static bool RowIsLit(SKBitmap bitmap, int x0, int x1, int y)
+    {
+        for (int x = x0; x < x1; x++)
+        {
+            if (bitmap.GetPixel(x, y).Green > 40)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     // The picture's top ink row is above the plain character's top, it is a bar (a run of green
     // at least half the plain character's width), and a dark row separates it from the character.
     private static void AssertBarAbove(SKBitmap bitmap, int left, double cellWidth, double cellHeight,
