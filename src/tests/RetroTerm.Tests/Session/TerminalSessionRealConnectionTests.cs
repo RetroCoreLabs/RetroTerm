@@ -40,11 +40,49 @@ public class TerminalSessionRealConnectionTests : IDisposable
     public void Dispose()
     {
         _cts.Cancel();
-        _serverTask?.Wait(TimeSpan.FromSeconds(1));
+        WaitForServerToStop();
         _serverStream?.Close();
         _client?.Close();
         _server?.Stop();
         _cts.Dispose();
+    }
+
+    /// <summary>
+    /// Waits for the server task to finish after its token was cancelled, and fails if it does not.
+    /// </summary>
+    /// <remarks>
+    /// The server task ends in one of two ways once the token is cancelled, and both are normal:
+    /// <para>
+    /// Ran to completion: the delegate was running. The accept and the read both take the token,
+    /// so cancelling ends whichever one is waiting, and the delegate's own catch ends it quietly.
+    /// </para>
+    /// <para>
+    /// Cancelled: the token was cancelled before the thread pool started the delegate, so Task.Run
+    /// never ran it. Task.Wait throws an AggregateException holding a TaskCanceledException for
+    /// that, which is accepted here and nothing else is. Any other exception, or a server that has
+    /// not stopped within the second, fails the test.
+    /// </para>
+    /// Until 30 November 2026 the accept did not take the token, so a server nobody connected to
+    /// sat in it until the one-second wait ran out, and the cancelled case threw out of Dispose.
+    /// </remarks>
+    private void WaitForServerToStop()
+    {
+        if (_serverTask == null)
+        {
+            return;
+        }
+
+        try
+        {
+            if (!_serverTask.Wait(TimeSpan.FromSeconds(1)))
+            {
+                throw new TimeoutException("the test server did not stop within one second of being cancelled");
+            }
+        }
+        catch (AggregateException ex) when (_serverTask.IsCanceled && ex.InnerExceptions.Count == 1 && ex.InnerExceptions[0] is TaskCanceledException)
+        {
+            // Cancelled before it started: the expected end, see the remarks.
+        }
     }
 
     /// <summary>
@@ -59,7 +97,7 @@ public class TerminalSessionRealConnectionTests : IDisposable
         {
             try
             {
-                _client = await _server.AcceptTcpClientAsync();
+                _client = await _server.AcceptTcpClientAsync(_cts.Token);
                 _serverStream = _client.GetStream();
 
                 // Continuously read responses
@@ -449,6 +487,26 @@ public class TerminalSessionRealConnectionTests : IDisposable
         {
             Assert.Empty(_receivedResponses);
         }
+    }
+
+    /// <summary>
+    /// The clean-up must accept a server that was cancelled before its task ever started.
+    /// </summary>
+    /// <remarks>
+    /// Found on GitHub, 30 November 2026: TerminalSession_ShouldNotSendResponse_WhenNotConnected
+    /// failed in Dispose with "A task was canceled". That test is over in microseconds, so Dispose
+    /// could cancel the token before the thread pool had started the Task.Run delegate; Task.Run
+    /// then ends the task as Canceled without running it, and Task.Wait throws for a cancelled
+    /// task. Cancelling first makes that order certain here. Dispose (run by xUnit after this
+    /// method) is what is being tested.
+    /// </remarks>
+    [Fact]
+    public async Task DisposeAcceptsAServerCancelledBeforeItStarted()
+    {
+        _cts.Cancel();
+        await StartResponseReceiverServerAsync(9988);
+
+        Assert.True(_serverTask!.IsCanceled, "the server task must end cancelled without running");
     }
 }
 
