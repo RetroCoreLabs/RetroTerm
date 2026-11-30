@@ -349,4 +349,46 @@ public static class PrinterJobOutputFactory
             _ => new TextPrintJobOutput(folder),
         };
     }
+
+    /// <summary>
+    /// The output for a printed 3270 screen (PRINTSCREEN, the View menu and the host's WCC Start
+    /// Print): the same classes a 3287 job goes through, into the connection's printer folder.
+    /// </summary>
+    /// <remarks>
+    /// Always plain sheets: a screen is one page, and the connection's lines-per-page and tractor
+    /// paper settings describe a 3287's paper, not a copy of the screen.
+    /// </remarks>
+    /// <param name="output">
+    /// pdf, printer or text.
+    /// </param>
+    /// <param name="parameters">
+    /// The connection, for its printer folder and "Delete the PDF after printing"; null for the
+    /// default folder.
+    /// </param>
+    /// <param name="command">
+    /// The print command for printer output; null for the system's own.
+    /// </param>
+    /// <returns>
+    /// The output, or null for a word that is not one of the three.
+    /// </returns>
+    public static IPrintJobOutput? ForScreenPrint(string output, ConnectionFactory.ConnectionParameters? parameters, ISystemPrintCommand? command = null)
+    {
+        string? folder = string.IsNullOrWhiteSpace(parameters?.PrinterFolder) ? null : parameters!.PrinterFolder;
+        if (string.Equals(output, "pdf", StringComparison.OrdinalIgnoreCase))
+        {
+            return new PdfPrintJobOutput(folder, PdfPaperOptions.Plain);
+        }
+
+        if (string.Equals(output, "printer", StringComparison.OrdinalIgnoreCase))
+        {
+            return new SystemPrinterJobOutput(folder, command ?? new SystemPrintCommand(), parameters?.PrinterDeletePdf == true, PdfPaperOptions.Plain);
+        }
+
+        if (string.Equals(output, "text", StringComparison.OrdinalIgnoreCase))
+        {
+            return new TextPrintJobOutput(folder);
+        }
+
+        return null;
+    }
 }

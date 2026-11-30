@@ -162,6 +162,13 @@ in practice (TSO, CICS, VM on Hercules); see section 7.
   screen). Only the 3287 printer acts on it (`Printer3287.cs` line 529); the display ignores it.
   Vista added this in 2017 (C0948). The data stream manual's text on that bit for a display
   was not read for this document.
+- **Built, 30 November 2026.** GA23-0059-4 p. 3-3 (Table 3-2, bit 4): *"Start-printer bit. When set to 1,
+  initiates a local-copy operation of the display surface at the completion of the write operation. When no
+  printer is available, a negative response (0801) is returned."* Page 8-3: the copy is *"a replica of the
+  screen"*, *"Display lines containing all nulls are suppressed"*, and *"If the write-type command includes
+  data, the screen will be updated prior to print execution."* The display now prints its screen after such a
+  write, to a PDF in the connection's printer folder; PRINTSCREEN and the View menu print it on demand. A
+  partitioned screen (p. 8-6, 8-7) is not built and is said as an error (PLAN.md).
 - **Fix size.** Medium: a print action and settings, using the existing PDF path.
 
 ### 2.9 Screen save as text exists; as HTML it does not

@@ -46,7 +46,7 @@ namespace RetroTerm.Ibm3270
     /// 80 to the host.
     /// </para>
     /// </remarks>
-    public sealed class Ibm3270Emulator : TerminalEmulatorBase, ILocalKeyboard, INamedKeyTerminal, IHasOnScreenKeyboards, IConnectionStatusAware, IBreakSource, IStatusLineTerminal, IPointerCursorTerminal, IFieldPaste, IFieldScreen, IHostFileTransfer, ICodePageTerminal, ITn3270EAware, IRuledRowTerminal, IHostRecordOutcomeTerminal, IModelScreenTerminal, IIndicatorLampTerminal, IWindowStatusTerminal, RetroTerm.Core.Logging.IHiddenInputRedaction, IColourSchemeTerminal, ISpecialKeysTerminal, IKeyMapTerminal, IUnderlineEmptyInputTerminal, ITypeAheadTerminal, RetroTerm.Core.Transfer.IHostFileTransferSettings
+    public sealed class Ibm3270Emulator : TerminalEmulatorBase, ILocalKeyboard, INamedKeyTerminal, IHasOnScreenKeyboards, IConnectionStatusAware, IBreakSource, IStatusLineTerminal, IPointerCursorTerminal, IFieldPaste, IFieldScreen, IHostFileTransfer, ICodePageTerminal, ITn3270EAware, IRuledRowTerminal, IHostRecordOutcomeTerminal, IModelScreenTerminal, IIndicatorLampTerminal, IWindowStatusTerminal, RetroTerm.Core.Logging.IHiddenInputRedaction, IColourSchemeTerminal, ISpecialKeysTerminal, IKeyMapTerminal, IUnderlineEmptyInputTerminal, ITypeAheadTerminal, RetroTerm.Core.Transfer.IHostFileTransferSettings, IScreenPrintTerminal
     {
         // The 3279 colours as x3270 draws them in RGB mode: Common\c3270\cscreen.c, rgbmap (the
         // table wc3270 also takes its blue from, remap_blue in wc3270\screen.c). Fixed RGB, not
@@ -783,11 +783,210 @@ namespace RetroTerm.Ibm3270
                 // keys kept while it was locked are typed now, before the screen is drawn.
                 DrainTypeAhead();
                 Paint();
+
+                // The WCC Start Print bit: "initiates a local-copy operation of the display
+                // surface at the completion of the write operation" (GA23-0059-4 p. 3-3, Table
+                // 3-2 bit 4), and "the screen will be updated prior to print execution" (p. 8-3),
+                // so it is printed here, after Paint, from what the screen now shows. A rejected
+                // record prints nothing: the write did not complete.
+                if (applied && AsksForLocalCopy(data))
+                {
+                    LocalCopy();
+                }
+
                 OnInvalidated();
             }
             finally
             {
                 EndBatch();
+            }
+        }
+
+        /// <summary>
+        /// Gets or sets what each print screen output word (pdf, printer, text) writes to. Set by
+        /// the window from the connection's printer folder (the PDF writer lives in the desktop
+        /// project); null, or null for a word, leaves only text, written by
+        /// <see cref="TextPrintJobOutput"/> into <see cref="PrintJobFiles.DefaultFolder"/>.
+        /// </summary>
+        public Func<string, IPrintJobOutput?>? ScreenPrintOutputs { get; set; }
+
+        /// <summary>
+        /// Gets or sets where the heading text of a local copy comes from (the tab's name and
+        /// host); null prints "IBM 3270 local copy".
+        /// </summary>
+        public Func<string>? ScreenPrintHeading { get; set; }
+
+        /// <summary>
+        /// Gets or sets the output a host's Start Print goes to: pdf by default, so the host never
+        /// reaches a real printer unless the user chose that.
+        /// </summary>
+        public string LocalCopyOutput { get; set; } = "pdf";
+
+        /// <summary>
+        /// Prints the screen as one page (IScreenPrintTerminal): the heading line with the date
+        /// and time, a blank line, then every screen line except those holding only nulls,
+        /// which a local copy leaves out (GA23-0059-4 p. 8-3: "Display lines containing all
+        /// nulls are suppressed"). The characters are the ones drawn, so a hidden field prints
+        /// blank, as it shows. Line 25 (the operator information area) is not part of the
+        /// display surface the host wrote and is not printed.
+        /// </summary>
+        /// <param name="output">
+        /// pdf, printer or text.
+        /// </param>
+        /// <param name="heading">
+        /// The heading text.
+        /// </param>
+        /// <param name="localTime">
+        /// The time in the heading and the file name.
+        /// </param>
+        /// <returns>
+        /// What the output wrote, normally the full path of the file.
+        /// </returns>
+        /// <exception cref="InvalidOperationException">
+        /// No output exists for the word here (pdf and printer need the window).
+        /// </exception>
+        public string PrintScreen(string output, string heading, DateTime localTime)
+        {
+            IPrintJobOutput? target = ScreenPrintOutputs?.Invoke(output);
+            if (target == null)
+            {
+                if (!string.Equals(output, "text", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException("printing to " + output + " needs the RetroTerm window; this session can print the screen only to text");
+                }
+
+                target = new TextPrintJobOutput(null);
+            }
+
+            PrintJob job = ScreenPrint.BuildJob(heading, localTime, LocalCopyLines());
+            _screenPrintNumber++;
+            return target.Write(job, _screenPrintNumber, localTime);
+        }
+
+        /// <summary>
+        /// The screen's lines as a local copy prints them: every row of the host's screen as drawn,
+        /// leaving out a row that holds only nulls (GA23-0059-4 p. 8-3).
+        /// </summary>
+        /// <returns>
+        /// The lines, top to bottom.
+        /// </returns>
+        internal List<string> LocalCopyLines()
+        {
+            int rows = _display.Rows;
+            int columns = _display.Columns;
+            var lines = new List<string>(rows);
+            var line = new System.Text.StringBuilder(columns);
+            for (int row = 0; row < rows; row++)
+            {
+                bool allNulls = true;
+                line.Clear();
+                for (int column = 0; column < columns; column++)
+                {
+                    int address = (row * columns) + column;
+                    if (_display.IsFieldAttribute(address) || _display.GetByte(address) != FormatControl.Null)
+                    {
+                        allNulls = false;
+                    }
+
+                    // A cell drawn as nothing (an empty string) still takes its column on paper.
+                    string drawn = Buffer.GetCell(row, column).GetString();
+                    line.Append(drawn.Length == 0 ? " " : drawn);
+                }
+
+                if (!allNulls)
+                {
+                    lines.Add(line.ToString());
+                }
+            }
+
+            return lines;
+        }
+
+        // How many screens this terminal has printed, for the job number in the file name.
+        private int _screenPrintNumber;
+
+        /// <summary>
+        /// Whether a record carries the WCC Start Print bit (X'08'): a Write, an Erase/Write or an
+        /// Erase/Write Alternate (WCC in byte 1, GA23-0059-4 p. 3-3), or a Write Structured Field
+        /// holding an Outbound 3270DS structured field (L L X'40' PID, then the command and the
+        /// WCC, p. 5-46) for one of those three. Erase All Unprotected has no WCC.
+        /// </summary>
+        /// <param name="record">
+        /// The record, command byte first.
+        /// </param>
+        /// <returns>
+        /// True when the host asked for a local copy.
+        /// </returns>
+        public static bool AsksForLocalCopy(ReadOnlySpan<byte> record)
+        {
+            if (record.Length < 2)
+            {
+                return false;
+            }
+
+            byte command = record[0];
+            if (command == Command3270.Write || command == Command3270.EraseWrite || command == Command3270.EraseWriteAlternate)
+            {
+                return (record[1] & Wcc.StartPrinter) != 0;
+            }
+
+            if (command != Command3270.WriteStructuredField)
+            {
+                return false;
+            }
+
+            // The structured fields one after another; a length of 0 means "to the end of the
+            // record".
+            int i = 1;
+            while (i + 3 <= record.Length)
+            {
+                int length = (record[i] << 8) | record[i + 1];
+                if (length == 0)
+                {
+                    length = record.Length - i;
+                }
+
+                if (length < 3 || i + length > record.Length)
+                {
+                    return false;
+                }
+
+                if (record[i + 2] == 0x40 && length >= 6)
+                {
+                    byte inner = record[i + 4];
+                    if ((inner == Command3270.Write || inner == Command3270.EraseWrite || inner == Command3270.EraseWriteAlternate)
+                        && (record[i + 5] & Wcc.StartPrinter) != 0)
+                    {
+                        return true;
+                    }
+                }
+
+                i += length;
+            }
+
+            return false;
+        }
+
+        // The host's Start Print. On a partitioned screen a local copy prints one partition's
+        // viewport (GA23-0059-4 p. 8-6 and 8-7); that is not built, so it is said, not guessed.
+        // A failed print is said too: the host does not hear about it here (a real display answers
+        // X'0801' when no printer is available, p. 3-3), so the user must.
+        private void LocalCopy()
+        {
+            if (_display.ExplicitPartitioned)
+            {
+                ProtocolError?.Invoke("The host asked for a local copy (WCC Start Print, GA23-0059-4 p. 3-3) on a partitioned screen; printing one partition's viewport (p. 8-6, 8-7) is not built, so nothing was printed.");
+                return;
+            }
+
+            try
+            {
+                string heading = ScreenPrintHeading?.Invoke() ?? "IBM 3270 local copy";
+                PrintScreen(LocalCopyOutput, heading, DateTime.Now);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException || ex is System.IO.IOException || ex is UnauthorizedAccessException || ex is System.ComponentModel.Win32Exception)
+            {
+                ProtocolError?.Invoke("The host asked for a local copy (WCC Start Print, GA23-0059-4 p. 3-3) and the screen could not be printed: " + ex.Message);
             }
         }
 

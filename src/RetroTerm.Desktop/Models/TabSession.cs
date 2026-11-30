@@ -105,6 +105,16 @@ public sealed class TabSession : IDisposable
             // and CONNECT use.
             Core.Configuration.Ibm3270ConnectionSettings.ApplyToSession(Session, value);
 
+            // A 3270 display: where a printed screen goes (PRINTSCREEN, the View menu, and the
+            // host's WCC Start Print), into the connection's printer folder, and the heading it
+            // carries. Set for every display, with or without parameters, so the menu works on any
+            // 3270 tab. Read on the session thread; a reference assignment needs no lock.
+            if (Session.Emulator is RetroTerm.Ibm3270.Ibm3270Emulator display)
+            {
+                display.ScreenPrintOutputs = word => Printing.PrinterJobOutputFactory.ForScreenPrint(word, value);
+                display.ScreenPrintHeading = () => Core.Commands.Builtin.PrintScreenCommand.HeadingFor(Session);
+            }
+
             // A 3287 printer connection: where its jobs go and when a job ends, from the
             // connection's Printer tab. Applied on the session thread, like the code page.
             if (value != null && Session.Emulator is RetroTerm.Ibm3270.Ibm3287PrinterEmulator printer)

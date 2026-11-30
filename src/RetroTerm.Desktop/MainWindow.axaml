@@ -98,6 +98,12 @@
                 <MenuItem Header="Save Screen as HTML..."
                           Name="SaveScreenAsHtmlMenuItem"
                           Click="OnSaveScreenAsHtmlClick"/>
+                <MenuItem Header="Print Screen to PDF"
+                          Name="PrintScreenToPdfMenuItem"
+                          Click="OnPrintScreenToPdfClick"/>
+                <MenuItem Header="Print Screen to Printer"
+                          Name="PrintScreenToPrinterMenuItem"
+                          Click="OnPrintScreenToPrinterClick"/>
             </MenuItem>
             <MenuItem Header="Connection">
                 <MenuItem Header="Quick Connect..."
