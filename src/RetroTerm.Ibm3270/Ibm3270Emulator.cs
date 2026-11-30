@@ -17,6 +17,7 @@ using RetroTerm.Core.Terminal.Buffer;
 using RetroTerm.Core.Terminal.Emulators;
 using RetroTerm.Core.Terminal.Input;
 using RetroTerm.Core.Terminal.Input.Keyboards;
+using RetroTerm.Core.Terminal.Printing;
 using RetroTerm.Core.Terminal.Profiles;
 using RetroTerm.Core.Transfer;
 
@@ -46,7 +47,7 @@ namespace RetroTerm.Ibm3270
     /// 80 to the host.
     /// </para>
     /// </remarks>
-    public sealed class Ibm3270Emulator : TerminalEmulatorBase, ILocalKeyboard, INamedKeyTerminal, IHasOnScreenKeyboards, IConnectionStatusAware, IBreakSource, IStatusLineTerminal, IPointerCursorTerminal, IFieldPaste, IFieldScreen, IHostFileTransfer, ICodePageTerminal, ITn3270EAware, IRuledRowTerminal, IHostRecordOutcomeTerminal, IModelScreenTerminal, IIndicatorLampTerminal, IWindowStatusTerminal, RetroTerm.Core.Logging.IHiddenInputRedaction, IColourSchemeTerminal, ISpecialKeysTerminal, IKeyMapTerminal, IUnderlineEmptyInputTerminal, ITypeAheadTerminal, RetroTerm.Core.Transfer.IHostFileTransferSettings, IScreenPrintTerminal
+    public sealed class Ibm3270Emulator : TerminalEmulatorBase, ILocalKeyboard, INamedKeyTerminal, IHasOnScreenKeyboards, IConnectionStatusAware, IBreakSource, IStatusLineTerminal, IPointerCursorTerminal, IFieldPaste, IFieldScreen, IHostFileTransfer, ICodePageTerminal, ITn3270EAware, IRuledRowTerminal, IHostRecordOutcomeTerminal, IModelScreenTerminal, IIndicatorLampTerminal, IWindowStatusTerminal, RetroTerm.Core.Logging.IHiddenInputRedaction, IColourSchemeTerminal, ISpecialKeysTerminal, IKeyMapTerminal, IUnderlineEmptyInputTerminal, ITypeAheadTerminal, RetroTerm.Core.Transfer.IHostFileTransferSettings, ILocalCopyTerminal
     {
         // The 3279 colours as x3270 draws them in RGB mode: Common\c3270\cscreen.c, rgbmap (the
         // table wc3270 also takes its blue from, remap_blue in wc3270\screen.c). Fixed RGB, not
@@ -803,74 +804,23 @@ namespace RetroTerm.Ibm3270
         }
 
         /// <summary>
-        /// Gets or sets what each print screen output word (pdf, printer, text) writes to. Set by
-        /// the window from the connection's printer folder (the PDF writer lives in the desktop
-        /// project); null, or null for a word, leaves only text, written by
-        /// <see cref="TextPrintJobOutput"/> into <see cref="PrintJobFiles.DefaultFolder"/>.
+        /// Gets or sets what prints the screen when the host's WCC asks for a local copy
+        /// (ILocalCopyTerminal). The session sets it to the one shared print path
+        /// (ScreenPrinter), so a host's print and the user's print are the same print.
         /// </summary>
-        public Func<string, IPrintJobOutput?>? ScreenPrintOutputs { get; set; }
-
-        /// <summary>
-        /// Gets or sets where the heading text of a local copy comes from (the tab's name and
-        /// host); null prints "IBM 3270 local copy".
-        /// </summary>
-        public Func<string>? ScreenPrintHeading { get; set; }
-
-        /// <summary>
-        /// Gets or sets the output a host's Start Print goes to: pdf by default, so the host never
-        /// reaches a real printer unless the user chose that.
-        /// </summary>
-        public string LocalCopyOutput { get; set; } = "pdf";
-
-        /// <summary>
-        /// Prints the screen as one page (IScreenPrintTerminal): the heading line with the date
-        /// and time, a blank line, then every screen line except those holding only nulls,
-        /// which a local copy leaves out (GA23-0059-4 p. 8-3: "Display lines containing all
-        /// nulls are suppressed"). The characters are the ones drawn, so a hidden field prints
-        /// blank, as it shows. Line 25 (the operator information area) is not part of the
-        /// display surface the host wrote and is not printed.
-        /// </summary>
-        /// <param name="output">
-        /// pdf, printer or text.
-        /// </param>
-        /// <param name="heading">
-        /// The heading text.
-        /// </param>
-        /// <param name="localTime">
-        /// The time in the heading and the file name.
-        /// </param>
-        /// <returns>
-        /// What the output wrote, normally the full path of the file.
-        /// </returns>
-        /// <exception cref="InvalidOperationException">
-        /// No output exists for the word here (pdf and printer need the window).
-        /// </exception>
-        public string PrintScreen(string output, string heading, DateTime localTime)
-        {
-            IPrintJobOutput? target = ScreenPrintOutputs?.Invoke(output);
-            if (target == null)
-            {
-                if (!string.Equals(output, "text", StringComparison.OrdinalIgnoreCase))
-                {
-                    throw new InvalidOperationException("printing to " + output + " needs the RetroTerm window; this session can print the screen only to text");
-                }
-
-                target = new TextPrintJobOutput(null);
-            }
-
-            PrintJob job = ScreenPrint.BuildJob(heading, localTime, LocalCopyLines());
-            _screenPrintNumber++;
-            return target.Write(job, _screenPrintNumber, localTime);
-        }
+        public Func<string>? LocalCopyPrinter { get; set; }
 
         /// <summary>
         /// The screen's lines as a local copy prints them: every row of the host's screen as drawn,
-        /// leaving out a row that holds only nulls (GA23-0059-4 p. 8-3).
+        /// leaving out a row that holds only nulls (GA23-0059-4 p. 8-3: "Display lines containing
+        /// all nulls are suppressed"). The characters are the ones drawn, so a hidden field prints
+        /// blank, as it shows. Line 25 (the operator information area) is not part of the display
+        /// surface the host wrote and is not printed.
         /// </summary>
         /// <returns>
         /// The lines, top to bottom.
         /// </returns>
-        internal List<string> LocalCopyLines()
+        public override List<string> PrintableScreenLines()
         {
             int rows = _display.Rows;
             int columns = _display.Columns;
@@ -901,9 +851,6 @@ namespace RetroTerm.Ibm3270
 
             return lines;
         }
-
-        // How many screens this terminal has printed, for the job number in the file name.
-        private int _screenPrintNumber;
 
         /// <summary>
         /// Whether a record carries the WCC Start Print bit (X'08'): a Write, an Erase/Write or an
@@ -979,10 +926,16 @@ namespace RetroTerm.Ibm3270
                 return;
             }
 
+            Func<string>? printer = LocalCopyPrinter;
+            if (printer == null)
+            {
+                ProtocolError?.Invoke("The host asked for a local copy (WCC Start Print, GA23-0059-4 p. 3-3); this terminal is not in a session that can print, so nothing was printed.");
+                return;
+            }
+
             try
             {
-                string heading = ScreenPrintHeading?.Invoke() ?? "IBM 3270 local copy";
-                PrintScreen(LocalCopyOutput, heading, DateTime.Now);
+                printer();
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is System.IO.IOException || ex is UnauthorizedAccessException || ex is System.ComponentModel.Win32Exception)
             {

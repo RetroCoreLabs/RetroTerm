@@ -11,6 +11,7 @@ using System.Text;
 
 using RetroIO.Protocols.Tn3270;
 using RetroTerm.Core.Protocols;
+using RetroTerm.Core.Terminal.Printing;
 
 namespace RetroTerm.Ibm3270
 {

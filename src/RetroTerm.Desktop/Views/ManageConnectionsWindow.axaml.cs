@@ -19,6 +19,7 @@ using RetroTerm.Core.Protocols;
 using RetroTerm.Core.Protocols.WebSocket.Gateway;
 using RetroTerm.Desktop.Helpers;
 using RetroTerm.Desktop.ViewModels;
+using RetroTerm.Core.Terminal.Printing;
 
 namespace RetroTerm.Desktop.Views;
 
@@ -53,6 +54,7 @@ public partial class ManageConnectionsWindow : Window
     private ComboBox? _printerOutputCombo;
     private TextBox? _printerFolderBox;
     private CheckBox? _printerDeletePdfCheck;
+    private ComboBox? _printActionCombo;
     private TextBox? _printerQuietBox;
     private TextBox? _printerLinesPerPageBox;
     private StackPanel? _printerAssociatePanel;
@@ -938,6 +940,22 @@ public partial class ManageConnectionsWindow : Window
             TextWrapping = TextWrapping.Wrap
         });
 
+        // Every connection, not only printers: any tab can print its screen (View, Print Screen
+        // to PDF; PRINTSCREEN), and this says what happens once the PDF is made (Ronny, 30
+        // November 2026). Ask, the first entry, is stored as nothing.
+        _printerPanel.Children.Add(CreateLabeledComboBox("After a print PDF is made (every connection)", out _printActionCombo, ConnectionFactory.PrintActions.Labels));
+        if (_printActionCombo != null)
+        {
+            _printActionCombo.Name = "PrintActionCombo";
+            _printActionCombo.MinWidth = 280;
+            _printActionCombo.SelectionChanged += (_, _) =>
+            {
+                if (_suppressSelectionChange) return;
+                int index = _printActionCombo.SelectedIndex;
+                _viewModel.CurrentProfile.PrintAction = index <= 0 ? null : ConnectionFactory.PrintActions.Choices[index];
+            };
+        }
+
         _printerPanel.Children.Add(CreateLabeledComboBox("Output", out _printerOutputCombo, new[] { PrinterOutputTextText, PrinterOutputPdfText, PrinterOutputPrinterText }));
         if (_printerOutputCombo != null)
         {
@@ -952,7 +970,7 @@ public partial class ManageConnectionsWindow : Window
             };
         }
 
-        _printerPanel.Children.Add(CreateLabeledTextBox("Output folder (empty: " + RetroTerm.Ibm3270.PrintJobFiles.DefaultFolder + ")", out _printerFolderBox));
+        _printerPanel.Children.Add(CreateLabeledTextBox("Output folder (empty: " + RetroTerm.Core.Terminal.Printing.PrintJobFiles.DefaultFolder + ")", out _printerFolderBox));
         if (_printerFolderBox != null)
         {
             _printerFolderBox.Name = "PrinterFolderBox";
@@ -2454,6 +2472,11 @@ public partial class ManageConnectionsWindow : Window
             _printerOutputCombo.SelectedIndex = System.Array.IndexOf(ConnectionFactory.PrinterOutputs.Choices, ConnectionFactory.PrinterOutputs.Normalise(profile.PrinterOutput));
         if (_printerFolderBox != null) _printerFolderBox.Text = profile.PrinterFolder ?? "";
         if (_printerDeletePdfCheck != null) _printerDeletePdfCheck.IsChecked = profile.PrinterDeletePdf == true;
+        if (_printActionCombo != null)
+        {
+            string action = ConnectionFactory.PrintActions.Normalise(profile.PrintAction);
+            _printActionCombo.SelectedIndex = Array.IndexOf(ConnectionFactory.PrintActions.Choices, action);
+        }
         if (_printerQuietBox != null)
             _printerQuietBox.Text = profile.PrinterQuietSeconds?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "";
         if (_printerLinesPerPageBox != null)

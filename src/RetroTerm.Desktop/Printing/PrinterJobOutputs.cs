@@ -14,7 +14,7 @@ using System.Threading.Tasks;
 
 using RetroTerm.Core.Logging;
 using RetroTerm.Core.Protocols;
-using RetroTerm.Ibm3270;
+using RetroTerm.Core.Terminal.Printing;
 
 using SkiaSharp;
 
@@ -35,6 +35,7 @@ public sealed class PdfPrintJobOutput : IPrintJobOutput
 {
     private readonly string? _folder;
     private readonly PdfPaperOptions _paper;
+    private readonly string? _source;
 
     /// <summary>
     /// Creates the output.
@@ -45,10 +46,14 @@ public sealed class PdfPrintJobOutput : IPrintJobOutput
     /// <param name="paper">
     /// Where the sheets break and how they look; null for <see cref="PdfPaperOptions.Plain"/>.
     /// </param>
-    public PdfPrintJobOutput(string? folder, PdfPaperOptions? paper = null)
+    /// <param name="source">
+    /// The connection name or host, for the file names; null for <see cref="PrintJobFiles.NoSource"/>.
+    /// </param>
+    public PdfPrintJobOutput(string? folder, PdfPaperOptions? paper = null, string? source = null)
     {
         _folder = folder;
         _paper = paper ?? PdfPaperOptions.Plain;
+        _source = source;
     }
 
     /// <summary>
@@ -63,7 +68,7 @@ public sealed class PdfPrintJobOutput : IPrintJobOutput
     public string Write(PrintJob job, int number, DateTime localTime)
     {
         ArgumentNullException.ThrowIfNull(job);
-        string path = PrintJobFiles.NewPath(_folder, localTime, number, ".pdf", job.Incomplete);
+        string path = PrintJobFiles.NewPath(_folder, _source, localTime, job.Kind, ".pdf", job.Incomplete);
         WritePdf(job, path, _paper);
         return path;
     }
@@ -247,6 +252,7 @@ public sealed class SystemPrinterJobOutput : IPrintJobOutput
     private readonly ISystemPrintCommand _command;
     private readonly bool _deletePdf;
     private readonly PdfPaperOptions _paper;
+    private readonly string? _source;
 
     /// <summary>
     /// Creates the output.
@@ -263,9 +269,13 @@ public sealed class SystemPrinterJobOutput : IPrintJobOutput
     /// <param name="paper">
     /// Where the sheets break and how they look; null for <see cref="PdfPaperOptions.Plain"/>.
     /// </param>
-    public SystemPrinterJobOutput(string? folder, ISystemPrintCommand command, bool deletePdf, PdfPaperOptions? paper = null)
+    /// <param name="source">
+    /// The connection name or host, for the file names; null for <see cref="PrintJobFiles.NoSource"/>.
+    /// </param>
+    public SystemPrinterJobOutput(string? folder, ISystemPrintCommand command, bool deletePdf, PdfPaperOptions? paper = null, string? source = null)
     {
         _paper = paper ?? PdfPaperOptions.Plain;
+        _source = source;
         _folder = folder;
         _command = command ?? throw new ArgumentNullException(nameof(command));
         _deletePdf = deletePdf;
@@ -284,7 +294,7 @@ public sealed class SystemPrinterJobOutput : IPrintJobOutput
     public string Write(PrintJob job, int number, DateTime localTime)
     {
         ArgumentNullException.ThrowIfNull(job);
-        string path = PrintJobFiles.NewPath(_folder, localTime, number, ".pdf", job.Incomplete);
+        string path = PrintJobFiles.NewPath(_folder, _source, localTime, job.Kind, ".pdf", job.Incomplete);
         PdfPrintJobOutput.WritePdf(job, path, _paper);
 
         // Started here so a missing print program fails this job, where the status screen lists it.
@@ -322,12 +332,100 @@ public sealed class SystemPrinterJobOutput : IPrintJobOutput
 }
 
 /// <summary>
-/// Picks the output a 3287 printer connection asked for.
+/// After a PDF is made: nothing more, send it to the system printer, or ask (Ronny, 30 November
+/// 2026). Wraps the PDF output of every kind of print - a printer job, a printed screen, a 3270
+/// host's Start Print - so the setting means the same thing for all of them.
+/// </summary>
+/// <remarks>
+/// Write runs on the session thread and never waits for a person or a printer: "ask" hands the
+/// path to <paramref name="ask"/>, which the window posts to the UI thread, and "print" starts the
+/// print command and lets it finish on its own. A print that was not asked for by a person here
+/// (a script or MCP run) never asks: for it Ask is PDF only.
+/// </remarks>
+/// <param name="inner">
+/// The PDF output.
+/// </param>
+/// <param name="action">
+/// ConnectionFactory.PrintActions: Ask, PdfOnly or PdfAndPrint.
+/// </param>
+/// <param name="byPerson">
+/// True when a person asked for this print or is watching its tab; false for scripts and MCP.
+/// </param>
+/// <param name="ask">
+/// Shows the after-print window for a path; null when there is no window (then Ask is PDF only).
+/// </param>
+/// <param name="command">
+/// The system print command, for PdfAndPrint.
+/// </param>
+public sealed class AfterPdfOutput(IPrintJobOutput inner, string action, bool byPerson, Action<string>? ask, ISystemPrintCommand command) : IPrintJobOutput
+{
+    /// <summary>
+    /// Gets the PDF output this one wraps.
+    /// </summary>
+    public IPrintJobOutput Inner { get; } = inner;
+
+    /// <summary>
+    /// Gets the action this output takes: Ask, PdfOnly or PdfAndPrint.
+    /// </summary>
+    public string Action { get; } = ConnectionFactory.PrintActions.Normalise(action);
+
+    /// <summary>
+    /// Gets the task of the last print command, for the tests.
+    /// </summary>
+    internal Task LastPrint { get; private set; } = Task.CompletedTask;
+
+    /// <inheritdoc/>
+    public string Description => Inner.Description + Action switch
+    {
+        ConnectionFactory.PrintActions.PdfAndPrint => ", each sent to the system printer",
+        ConnectionFactory.PrintActions.PdfOnly => string.Empty,
+        _ => ", then asks: Open, Print or Cancel",
+    };
+
+    /// <inheritdoc/>
+    public string Write(PrintJob job, int number, DateTime localTime)
+    {
+        string path = Inner.Write(job, number, localTime);
+        if (Action == ConnectionFactory.PrintActions.PdfAndPrint)
+        {
+            LastPrint = PrintedFiles.PrintAsync(command, path);
+            return path + " (sent to the printer)";
+        }
+
+        if (Action == ConnectionFactory.PrintActions.Ask && byPerson && ask != null)
+        {
+            ask(path);
+        }
+
+        return path;
+    }
+}
+
+/// <summary>
+/// Picks the output a printer connection asked for, and the outputs of a printed screen.
 /// </summary>
 public static class PrinterJobOutputFactory
 {
     /// <summary>
-    /// The output for a connection's printer settings.
+    /// The source word for a connection's print file names: its stored name, else its host
+    /// (PrintJobFiles.SafeSource makes it safe).
+    /// </summary>
+    /// <param name="parameters">
+    /// The connection, or null.
+    /// </param>
+    /// <returns>
+    /// The name or host, or null when there is neither.
+    /// </returns>
+    public static string? SourceFor(ConnectionFactory.ConnectionParameters? parameters)
+    {
+        if (parameters == null) return null;
+        if (!string.IsNullOrWhiteSpace(parameters.ConnectionName)) return parameters.ConnectionName;
+        if (!string.IsNullOrWhiteSpace(parameters.Host)) return parameters.Host;
+        return string.IsNullOrWhiteSpace(parameters.PortName) ? null : parameters.PortName;
+    }
+
+    /// <summary>
+    /// The output for a printer connection's jobs (a 3287 or a line printer).
     /// </summary>
     /// <param name="parameters">
     /// The connection.
@@ -335,58 +433,77 @@ public static class PrinterJobOutputFactory
     /// <param name="command">
     /// The print command for printer output; null for the system's own.
     /// </param>
+    /// <param name="ask">
+    /// Shows the after-print window; null for none. A job's PDF counts as seen by a person: the
+    /// host prints on a tab someone opened.
+    /// </param>
     /// <returns>
     /// The output.
     /// </returns>
-    public static IPrintJobOutput Create(ConnectionFactory.ConnectionParameters parameters, ISystemPrintCommand? command = null)
+    public static IPrintJobOutput Create(ConnectionFactory.ConnectionParameters parameters, ISystemPrintCommand? command = null, Action<string>? ask = null)
     {
         ArgumentNullException.ThrowIfNull(parameters);
         string? folder = string.IsNullOrWhiteSpace(parameters.PrinterFolder) ? null : parameters.PrinterFolder;
+        string? source = SourceFor(parameters);
+        ISystemPrintCommand print = command ?? new SystemPrintCommand();
         return ConnectionFactory.PrinterOutputs.Normalise(parameters.PrinterOutput) switch
         {
-            ConnectionFactory.PrinterOutputs.Pdf => new PdfPrintJobOutput(folder, PdfPaperOptions.From(parameters)),
-            ConnectionFactory.PrinterOutputs.Printer => new SystemPrinterJobOutput(folder, command ?? new SystemPrintCommand(), parameters.PrinterDeletePdf == true, PdfPaperOptions.From(parameters)),
-            _ => new TextPrintJobOutput(folder),
+            ConnectionFactory.PrinterOutputs.Pdf => new AfterPdfOutput(new PdfPrintJobOutput(folder, PdfPaperOptions.From(parameters), source),
+                parameters.PrintAction ?? ConnectionFactory.PrintActions.Ask, true, ask, print),
+            ConnectionFactory.PrinterOutputs.Printer => new SystemPrinterJobOutput(folder, print, parameters.PrinterDeletePdf == true, PdfPaperOptions.From(parameters), source),
+            _ => new TextPrintJobOutput(folder, source),
         };
     }
 
     /// <summary>
-    /// The output for a printed 3270 screen (PRINTSCREEN, the View menu and the host's WCC Start
-    /// Print): the same classes a 3287 job goes through, into the connection's printer folder.
+    /// The output for a printed screen of any terminal (PRINTSCREEN, the View menu and a 3270
+    /// host's Start Print): the same classes a printer job goes through, into the connection's
+    /// printer folder, named after the connection.
     /// </summary>
     /// <remarks>
     /// Always plain sheets: a screen is one page, and the connection's lines-per-page and tractor
-    /// paper settings describe a 3287's paper, not a copy of the screen.
+    /// paper settings describe a printer's paper, not a copy of the screen. A pdf goes through
+    /// the after-print setting; printer and text do what their word says and nothing more.
     /// </remarks>
     /// <param name="output">
     /// pdf, printer or text.
     /// </param>
     /// <param name="parameters">
-    /// The connection, for its printer folder and "Delete the PDF after printing"; null for the
-    /// default folder.
+    /// The connection, for its printer folder, name and after-print setting; null for the
+    /// defaults.
+    /// </param>
+    /// <param name="byPerson">
+    /// True when a person asked for it; false for a script or MCP run, which never asks.
+    /// </param>
+    /// <param name="ask">
+    /// Shows the after-print window; null for none.
     /// </param>
     /// <param name="command">
-    /// The print command for printer output; null for the system's own.
+    /// The print command; null for the system's own.
     /// </param>
     /// <returns>
     /// The output, or null for a word that is not one of the three.
     /// </returns>
-    public static IPrintJobOutput? ForScreenPrint(string output, ConnectionFactory.ConnectionParameters? parameters, ISystemPrintCommand? command = null)
+    public static IPrintJobOutput? ForScreenPrint(string output, ConnectionFactory.ConnectionParameters? parameters, bool byPerson = false,
+        Action<string>? ask = null, ISystemPrintCommand? command = null)
     {
         string? folder = string.IsNullOrWhiteSpace(parameters?.PrinterFolder) ? null : parameters!.PrinterFolder;
+        string? source = SourceFor(parameters);
+        ISystemPrintCommand print = command ?? new SystemPrintCommand();
         if (string.Equals(output, "pdf", StringComparison.OrdinalIgnoreCase))
         {
-            return new PdfPrintJobOutput(folder, PdfPaperOptions.Plain);
+            return new AfterPdfOutput(new PdfPrintJobOutput(folder, PdfPaperOptions.Plain, source),
+                parameters?.PrintAction ?? ConnectionFactory.PrintActions.Ask, byPerson, ask, print);
         }
 
         if (string.Equals(output, "printer", StringComparison.OrdinalIgnoreCase))
         {
-            return new SystemPrinterJobOutput(folder, command ?? new SystemPrintCommand(), parameters?.PrinterDeletePdf == true, PdfPaperOptions.Plain);
+            return new SystemPrinterJobOutput(folder, print, parameters?.PrinterDeletePdf == true, PdfPaperOptions.Plain, source);
         }
 
         if (string.Equals(output, "text", StringComparison.OrdinalIgnoreCase))
         {
-            return new TextPrintJobOutput(folder);
+            return new TextPrintJobOutput(folder, source);
         }
 
         return null;

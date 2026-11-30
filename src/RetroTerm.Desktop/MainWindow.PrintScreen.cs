@@ -34,6 +34,21 @@ public partial class MainWindow
         => LastScreenPrintForTesting = PrintScreenAsync("printer");
 
     /// <summary>
+    /// Gets the Printed Files window the last menu click opened, for the tests.
+    /// </summary>
+    internal Views.PrintedFilesWindow? LastPrintedFilesWindowForTesting { get; private set; }
+
+    // View, Printed Files: the PDFs in the active tab's printer folder (the default folder when
+    // the tab's connection names none).
+    private void OnPrintedFilesClick(object? sender, RoutedEventArgs e)
+    {
+        string? folder = _activeTab?.LastConnectionParameters?.PrinterFolder;
+        var window = new Views.PrintedFilesWindow(string.IsNullOrWhiteSpace(folder) ? null : folder, new Printing.PrintedFiles());
+        LastPrintedFilesWindowForTesting = window;
+        window.Show(this);
+    }
+
+    /// <summary>
     /// Prints the active tab's screen and says on the status bar where it went, or why not.
     /// </summary>
     /// <param name="output">
@@ -47,7 +62,7 @@ public partial class MainWindow
         var tab = _activeTab;
         if (tab == null) return;
 
-        var result = await PrintScreenCommand.PrintAsync(tab.Session, output);
+        var result = await PrintScreenCommand.PrintAsync(tab.Session, output, true);
         if (_statusText != null)
         {
             _statusText.Text = result.Success ? result.Output : "Screen not printed: " + result.Error;

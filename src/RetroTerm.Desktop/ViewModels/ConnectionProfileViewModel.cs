@@ -67,6 +67,8 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     private string? _printerFolder;
     private bool? _snapshotPrinterDeletePdf;
     private bool? _printerDeletePdf;
+    private string? _snapshotPrintAction;
+    private string? _printAction;
     private int? _snapshotPrinterQuietSeconds;
     private int? _printerQuietSeconds;
     private int? _snapshotPrinterLinesPerPage;
@@ -458,6 +460,15 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
+    /// What happens once a print PDF is made (Ask, PdfOnly, PdfAndPrint); null for Ask.
+    /// </summary>
+    public string? PrintAction
+    {
+        get => _printAction;
+        set { if (_printAction != value) { _printAction = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsDirty)); } }
+    }
+
+    /// <summary>
     /// 3287 printer with printer output: true deletes the PDF after printing.
     /// </summary>
     public bool? PrinterDeletePdf
@@ -772,6 +783,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
                 || _printerOutput != _snapshotPrinterOutput
                 || _printerFolder != _snapshotPrinterFolder
                 || _printerDeletePdf != _snapshotPrinterDeletePdf
+                || _printAction != _snapshotPrintAction
                 || _printerQuietSeconds != _snapshotPrinterQuietSeconds
                 || _printerLinesPerPage != _snapshotPrinterLinesPerPage
                 || _printerTractorPaper != _snapshotPrinterTractorPaper
@@ -853,6 +865,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _printerOutput = config.PrinterOutput;
         _printerFolder = config.PrinterFolder;
         _printerDeletePdf = config.PrinterDeletePdf;
+        _printAction = config.PrintAction;
         _printerQuietSeconds = config.PrinterQuietSeconds;
         _printerLinesPerPage = config.PrinterLinesPerPage;
         _printerTractorPaper = config.PrinterTractorPaper;
@@ -962,6 +975,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             PrinterOutput = _printerOutput,
             PrinterFolder = _printerFolder,
             PrinterDeletePdf = _printerDeletePdf,
+            PrintAction = _printAction,
             PrinterQuietSeconds = _printerQuietSeconds,
             PrinterLinesPerPage = _printerLinesPerPage,
             PrinterTractorPaper = _printerTractorPaper,
@@ -1033,6 +1047,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             PrinterOutput = _printerOutput,
             PrinterFolder = _printerFolder,
             PrinterDeletePdf = _printerDeletePdf,
+            PrintAction = _printAction,
             PrinterQuietSeconds = _printerQuietSeconds,
             PrinterLinesPerPage = _printerLinesPerPage,
             PrinterTractorPaper = _printerTractorPaper,
@@ -1107,6 +1122,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _snapshotPrinterOutput = _printerOutput;
         _snapshotPrinterFolder = _printerFolder;
         _snapshotPrinterDeletePdf = _printerDeletePdf;
+        _snapshotPrintAction = _printAction;
         _snapshotPrinterQuietSeconds = _printerQuietSeconds;
         _snapshotPrinterLinesPerPage = _printerLinesPerPage;
         _snapshotPrinterAssociate = _printerAssociate;

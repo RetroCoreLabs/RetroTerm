@@ -9,17 +9,18 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 
-namespace RetroTerm.Ibm3270
+namespace RetroTerm.Core.Terminal.Printing
 {
     /// <summary>
-    /// A printed 3270 screen (print screen, and the local copy the host asks for with the WCC
-    /// Start Print bit) as a one-page <see cref="PrintJob"/>, so it goes out through the same text,
-    /// PDF and system printer outputs as a 3287 job (<see cref="IPrintJobOutput"/>).
+    /// A printed screen of any terminal (PRINTSCREEN, the View menu, and a 3270 host's local copy
+    /// asked for with the WCC Start Print bit) as a one-page <see cref="PrintJob"/>, so it goes out
+    /// through the same text, PDF and system printer outputs as a printer job
+    /// (<see cref="IPrintJobOutput"/>).
     /// </summary>
     /// <remarks>
     /// The page is a heading line, a blank line, then the screen's lines. The heading is RetroTerm's
     /// own addition (Ronny's PLAN item: "a date and time header"); a real local copy has none
-    /// (GA23-0059-4 p. 8-3: "the resultant hard copy is a replica of the screen").
+    /// (GA23-0059-4 p. 8-3, for the 3270: "the resultant hard copy is a replica of the screen").
     /// </remarks>
     public static class ScreenPrint
     {
@@ -61,7 +62,7 @@ namespace RetroTerm.Ibm3270
         /// </returns>
         public static PrintJob BuildJob(string? heading, DateTime localTime, IReadOnlyList<string> screenLines)
         {
-            ArgumentNullException.ThrowIfNull(screenLines);
+            if (screenLines == null) throw new ArgumentNullException(nameof(screenLines));
             var page = new List<string>(screenLines.Count + 2)
             {
                 HeadingLine(heading, localTime),
@@ -72,7 +73,7 @@ namespace RetroTerm.Ibm3270
                 page.Add(screenLines[i].TrimEnd(' '));
             }
 
-            return new PrintJob(new List<List<string>> { page }, 0);
+            return new PrintJob(new List<List<string>> { page }, 0, PrintJob.KindScreen);
         }
     }
 }

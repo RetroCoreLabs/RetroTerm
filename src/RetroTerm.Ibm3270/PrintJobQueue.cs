@@ -8,6 +8,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using RetroTerm.Core.Terminal.Printing;
 
 namespace RetroTerm.Ibm3270
 {

@@ -55,6 +55,13 @@ public partial class TerminalSession : IDisposable
     public TerminalEmulatorBase Emulator { get; private set; }
 
     /// <summary>
+    /// Gets or sets where this session's prints go, per output word (pdf, printer, text). Set by
+    /// the window from the connection's printer settings; null leaves only text, in the default
+    /// printer folder. Read on the session thread; a reference assignment needs no lock.
+    /// </summary>
+    public Terminal.Printing.PrintOutputChooser? PrintOutputs { get; set; }
+
+    /// <summary>
     /// Gets whether the session is currently connected
     /// </summary>
     public bool IsConnected => _connection?.IsConnected ?? false;
@@ -385,6 +392,13 @@ public partial class TerminalSession : IDisposable
     {
         Emulator.DataToSend -= OnEmulatorDataToSend;
         Emulator.DataToSend += OnEmulatorDataToSend;
+
+        // A terminal whose host can ask for a print (the 3270's Start Print) prints through the
+        // one shared path, to a PDF, as a print a person sees happen on their tab.
+        if (Emulator is Terminal.Printing.ILocalCopyTerminal localCopy)
+        {
+            localCopy.LocalCopyPrinter = () => Terminal.Printing.ScreenPrinter.Print(this, Terminal.Printing.ScreenPrinter.HostPrintOutput, true, DateTime.Now);
+        }
 
         // A block-mode emulator (the IBM 3270) changes its own screen on key presses, which arrive
         // on the UI thread. Hand it the pump, the only thread allowed to change an emulator.

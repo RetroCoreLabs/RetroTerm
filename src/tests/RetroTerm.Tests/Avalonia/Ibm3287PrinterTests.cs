@@ -24,6 +24,7 @@ using RetroTerm.Ibm3270;
 using RetroTerm.Tests.Ibm3270;
 
 using Xunit;
+using RetroTerm.Core.Terminal.Printing;
 
 namespace RetroTerm.Tests.Avalonia;
 
@@ -82,7 +83,7 @@ public sealed class Ibm3287PrinterTests : IDisposable
         string first = output.Write(TwoPageJob(), 1, new DateTime(2026, 11, 23, 16, 40, 1));
         string second = output.Write(TwoPageJob(), 2, new DateTime(2026, 11, 23, 16, 40, 1));
 
-        Assert.Equal(Path.Combine(Path.GetFullPath(_folder), "print-20261123-164001-001.pdf"), first);
+        Assert.Equal(Path.Combine(Path.GetFullPath(_folder), "print-2026-11-23-1640-job.pdf"), first);
         Assert.NotEqual(first, second);
         byte[] pdf = File.ReadAllBytes(first);
         Assert.Equal((byte)'%', pdf[0]);
@@ -126,7 +127,7 @@ public sealed class Ibm3287PrinterTests : IDisposable
         Assert.IsType<TextPrintJobOutput>(PrinterJobOutputFactory.Create(parameters));
 
         parameters.PrinterOutput = ConnectionFactory.PrinterOutputs.Pdf;
-        Assert.IsType<PdfPrintJobOutput>(PrinterJobOutputFactory.Create(parameters));
+        Assert.IsType<PdfPrintJobOutput>(Assert.IsType<AfterPdfOutput>(PrinterJobOutputFactory.Create(parameters)).Inner);
 
         parameters.PrinterOutput = ConnectionFactory.PrinterOutputs.Printer;
         Assert.IsType<SystemPrinterJobOutput>(PrinterJobOutputFactory.Create(parameters, new RecordingPrintCommand()));

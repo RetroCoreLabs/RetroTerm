@@ -19,6 +19,7 @@ using RetroTerm.Desktop.Printing;
 using RetroTerm.Ibm3270;
 
 using Xunit;
+using RetroTerm.Core.Terminal.Printing;
 
 namespace RetroTerm.Tests.Hercules
 {

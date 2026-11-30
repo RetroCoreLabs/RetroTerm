@@ -104,6 +104,9 @@
                 <MenuItem Header="Print Screen to Printer"
                           Name="PrintScreenToPrinterMenuItem"
                           Click="OnPrintScreenToPrinterClick"/>
+                <MenuItem Header="Printed Files..."
+                          Name="PrintedFilesMenuItem"
+                          Click="OnPrintedFilesClick"/>
             </MenuItem>
             <MenuItem Header="Connection">
                 <MenuItem Header="Quick Connect..."

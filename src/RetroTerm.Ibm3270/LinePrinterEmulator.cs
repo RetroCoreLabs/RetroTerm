@@ -14,6 +14,7 @@ using RetroTerm.Core.Protocols;
 using RetroTerm.Core.Terminal.Buffer;
 using RetroTerm.Core.Terminal.Emulators;
 using RetroTerm.Core.Terminal.Profiles;
+using RetroTerm.Core.Terminal.Printing;
 
 namespace RetroTerm.Ibm3270
 {

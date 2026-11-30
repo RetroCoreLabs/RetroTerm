@@ -167,6 +167,13 @@ public class HostConfiguration
     public bool? PrinterDeletePdf { get; set; }
 
     /// <summary>
+    /// What happens once a print PDF is made, for every terminal type: Ask (a window offers Open,
+    /// Print and Cancel), PdfOnly or PdfAndPrint (ConnectionFactory.PrintActions). Null is Ask, the
+    /// default (Ronny, 30 November 2026).
+    /// </summary>
+    public string? PrintAction { get; set; }
+
+    /// <summary>
     /// IBM 3287 printer connections only: seconds with no data that end a print job (as pr3287
     /// -eojtimeout); null for 5, 0 for never.
     /// </summary>
@@ -502,6 +509,7 @@ public class HostConfiguration
             PrinterOutput = PrinterOutput,
             PrinterFolder = PrinterFolder,
             PrinterDeletePdf = PrinterDeletePdf,
+            PrintAction = PrintAction,
             PrinterQuietSeconds = PrinterQuietSeconds,
             PrinterLinesPerPage = PrinterLinesPerPage,
             PrinterTractorPaper = PrinterTractorPaper,
@@ -554,6 +562,7 @@ public class HostConfiguration
             // only the Connect button in Manage Connections (which builds its parameters from the
             // form) honoured it.
             FollowWindowSize = FollowWindowSize,
+            ConnectionName = Name,
             PortName = PortName,
             BaudRate = BaudRate,
             DataBits = DataBits,
@@ -578,6 +587,7 @@ public class HostConfiguration
             PrinterOutput = PrinterOutput,
             PrinterFolder = PrinterFolder,
             PrinterDeletePdf = PrinterDeletePdf,
+            PrintAction = PrintAction,
             PrinterQuietSeconds = PrinterQuietSeconds,
             PrinterLinesPerPage = PrinterLinesPerPage,
             PrinterTractorPaper = PrinterTractorPaper,

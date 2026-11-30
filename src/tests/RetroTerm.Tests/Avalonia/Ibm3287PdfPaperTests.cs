@@ -19,6 +19,7 @@ using RetroTerm.Tests.Ibm3270;
 using SkiaSharp;
 
 using Xunit;
+using RetroTerm.Core.Terminal.Printing;
 
 namespace RetroTerm.Tests.Avalonia;
 
@@ -162,7 +163,7 @@ public sealed class Ibm3287PdfPaperTests : IDisposable
 
         // The PDF outputs take the settings.
         parameters.PrinterOutput = ConnectionFactory.PrinterOutputs.Pdf;
-        var pdf = Assert.IsType<PdfPrintJobOutput>(PrinterJobOutputFactory.Create(parameters));
+        var pdf = Assert.IsType<PdfPrintJobOutput>(Assert.IsType<AfterPdfOutput>(PrinterJobOutputFactory.Create(parameters)).Inner);
         Assert.Equal(56, pdf.Paper.LinesPerPage);
         Assert.True(pdf.Paper.TractorPaper);
     }
@@ -402,7 +403,7 @@ public sealed class Ibm3287PdfPaperTests : IDisposable
         printer.ConnectionStatusChanged(RetroTerm.Core.Protocols.ConnectionStatus.Disconnected);
 
         string pdf = Assert.Single(Directory.GetFiles(_folder));
-        Assert.EndsWith("-001-incomplete.pdf", pdf, StringComparison.Ordinal);
+        Assert.EndsWith("-job-incomplete.pdf", pdf, StringComparison.Ordinal);
 
         // The sheets the PDF is drawn from end with the mark.
         PrintedJob listed = Assert.Single(printer.Jobs);

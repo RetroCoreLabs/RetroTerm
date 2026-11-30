@@ -348,6 +348,12 @@ namespace RetroTerm.Core.Configuration
         public const string PrinterDeletePdfArgument = "printer_delete_pdf";
 
         /// <summary>
+        /// The name of the argument for what happens once a print PDF is made (every terminal
+        /// type): Ask, PdfOnly or PdfAndPrint.
+        /// </summary>
+        public const string PrintActionArgument = "print_action";
+
+        /// <summary>
         /// The name of the argument for the seconds with no data that end a print job.
         /// </summary>
         public const string PrinterQuietSecondsArgument = "printer_quiet_seconds";
@@ -699,6 +705,24 @@ namespace RetroTerm.Core.Configuration
         }
 
         /// <summary>
+        /// What CONNSHOW says for a stored print action: "ask (Open, Print or Cancel)", "PDF only"
+        /// or "PDF and print".
+        /// </summary>
+        /// <param name="stored">
+        /// The stored value; null is Ask.
+        /// </param>
+        /// <returns>
+        /// The words.
+        /// </returns>
+        public static string PrintActionWords(string? stored)
+        {
+            string action = ConnectionFactory.PrintActions.Normalise(stored);
+            if (action == ConnectionFactory.PrintActions.PdfOnly) return "PDF only";
+            if (action == ConnectionFactory.PrintActions.PdfAndPrint) return "PDF and print";
+            return "ask (Open, Print or Cancel)";
+        }
+
+        /// <summary>
         /// The IBM 3287 printer settings, the window's Printer tab. CONNECT does not take them:
         /// see <see cref="PrinterArgumentNames"/>.
         /// </summary>
@@ -718,6 +742,12 @@ namespace RetroTerm.Core.Configuration
                 new CommandParameter(PrinterDeletePdfArgument, CommandParameterType.Bool, required: false, defaultValue: null,
                     "Printer only (IBM-3287-1 or a line printer), with printer_output=Printer: true deletes the PDF once it has been "
                     + "handed to the printer; false keeps it (the default)"),
+                new CommandParameter(PrintActionArgument, CommandParameterType.String, required: false, defaultValue: null,
+                    "Any connection: what happens once a print PDF is made (PRINTSCREEN or the View menu, a 3270 host's Start Print, "
+                    + "a printer job written as PDF) - Ask (a small window offers Open, Print and Cancel; the default), "
+                    + "PdfOnly (keep the PDF), or PdfAndPrint (keep it and send it to the system printer). "
+                    + "Scripts and MCP never see the window: for them Ask is PdfOnly",
+                    allowedValues: ConnectionFactory.PrintActions.Choices),
                 new CommandParameter(PrinterQuietSecondsArgument, CommandParameterType.Int, required: false, defaultValue: null,
                     "Printer only (IBM-3287-1 or a line printer): seconds with no data from the host that end a print job, 0 for never; "
                     + "the default is 5"),
@@ -1217,6 +1247,15 @@ namespace RetroTerm.Core.Configuration
                 choices.PrinterFolder = string.IsNullOrWhiteSpace(folder) ? null : folder!.Trim();
             }
 
+            // Every terminal can print its screen, so this one is not a printer-only setting and
+            // is taken on any connection. Stored the window's way: Ask, the default, is null.
+            if (args.Contains(PrintActionArgument))
+            {
+                string action = ConnectionFactory.PrintActions.Normalise(args.GetString(PrintActionArgument));
+                choices.PrintActionGiven = true;
+                choices.PrintAction = action == ConnectionFactory.PrintActions.Ask ? null : action;
+            }
+
             if (args.Contains(PrinterDeletePdfArgument))
             {
                 choices.PrinterDeletePdfGiven = true;
@@ -1529,6 +1568,8 @@ namespace RetroTerm.Core.Configuration
                 sb.Append('\n');
             }
 
+            sb.Append("after a print PDF is made: ").Append(PrintActionWords(config.PrintAction)).Append('\n');
+
             if (isPrinter)
             {
                 sb.Append("printer output: ").Append(ConnectionFactory.PrinterOutputs.Normalise(config.PrinterOutput)).Append('\n');
@@ -1665,6 +1706,16 @@ namespace RetroTerm.Core.Configuration
         /// True to delete the PDF after printing, null to keep it.
         /// </summary>
         public bool? PrinterDeletePdf { get; set; }
+
+        /// <summary>
+        /// Whether print_action was given.
+        /// </summary>
+        public bool PrintActionGiven { get; set; }
+
+        /// <summary>
+        /// What happens once a print PDF is made; null for Ask.
+        /// </summary>
+        public string? PrintAction { get; set; }
 
         /// <summary>
         /// Whether printer_quiet_seconds was given.
@@ -1863,6 +1914,7 @@ namespace RetroTerm.Core.Configuration
             if (PrinterOutputGiven) config.PrinterOutput = PrinterOutput;
             if (PrinterFolderGiven) config.PrinterFolder = PrinterFolder;
             if (PrinterDeletePdfGiven) config.PrinterDeletePdf = PrinterDeletePdf;
+            if (PrintActionGiven) config.PrintAction = PrintAction;
             if (PrinterQuietSecondsGiven) config.PrinterQuietSeconds = PrinterQuietSeconds;
             if (PrinterLinesPerPageGiven) config.PrinterLinesPerPage = PrinterLinesPerPage;
             if (PrinterTractorGiven) config.PrinterTractorPaper = PrinterTractorPaper;
@@ -1910,6 +1962,7 @@ namespace RetroTerm.Core.Configuration
             parameters.PrinterOutput = PrinterOutput;
             parameters.PrinterFolder = PrinterFolder;
             parameters.PrinterDeletePdf = PrinterDeletePdf;
+            parameters.PrintAction = PrintAction;
             parameters.PrinterQuietSeconds = PrinterQuietSeconds;
             parameters.PrinterLinesPerPage = PrinterLinesPerPage;
             parameters.PrinterTractorPaper = PrinterTractorPaper;

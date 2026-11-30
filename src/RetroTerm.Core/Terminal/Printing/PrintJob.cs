@@ -9,10 +9,10 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 
-namespace RetroTerm.Ibm3270
+namespace RetroTerm.Core.Terminal.Printing
 {
     /// <summary>
-    /// One finished print job from a 3287: its pages, each a list of printed lines. A page ends where
+    /// One finished print, from a printer the host writes to (a 3287, a line printer) or a printed screen: its pages, each a list of printed lines. A page ends where
     /// the host sent a Form Feed.
     /// </summary>
     /// <remarks>
@@ -32,11 +32,45 @@ namespace RetroTerm.Ibm3270
         /// <param name="bytesReceived">
         /// How many record bytes the host sent for this job.
         /// </param>
-        internal PrintJob(List<List<string>> pages, long bytesReceived)
+        public PrintJob(List<List<string>> pages, long bytesReceived)
+            : this(pages, bytesReceived, KindJob)
+        {
+        }
+
+        /// <summary>
+        /// Creates a print of a given kind from its pages.
+        /// </summary>
+        /// <param name="pages">
+        /// The pages, in print order. The list is taken over, not copied.
+        /// </param>
+        /// <param name="bytesReceived">
+        /// How many record bytes the host sent for this job; 0 for a printed screen.
+        /// </param>
+        /// <param name="kind">
+        /// <see cref="KindJob"/> or <see cref="KindScreen"/>; it goes into the file name.
+        /// </param>
+        public PrintJob(List<List<string>> pages, long bytesReceived, string kind)
         {
             _pages = pages;
             BytesReceived = bytesReceived;
+            Kind = kind ?? KindJob;
         }
+
+        /// <summary>
+        /// The kind of a print job the host sent to a printer (a 3287 or a line printer).
+        /// </summary>
+        public const string KindJob = "job";
+
+        /// <summary>
+        /// The kind of a printed screen (PRINTSCREEN, the View menu, a host's local copy).
+        /// </summary>
+        public const string KindScreen = "screen";
+
+        /// <summary>
+        /// Gets what this print is, <see cref="KindJob"/> or <see cref="KindScreen"/>, for the file
+        /// name.
+        /// </summary>
+        public string Kind { get; }
 
         /// <summary>
         /// The last line of a job the connection cut short, as it is printed on the paper (text
@@ -47,7 +81,7 @@ namespace RetroTerm.Ibm3270
         /// <summary>
         /// Gets a value indicating whether the connection closed while this job was still
         /// arriving, so the host may not have sent all of it. Its file name then carries
-        /// "-incomplete" (<see cref="PrintJobFiles.NewPath(string?, DateTime, int, string, bool)"/>)
+        /// "-incomplete" (<see cref="PrintJobFiles.NewPath"/>)
         /// and its last line is <see cref="IncompleteLine"/>.
         /// </summary>
         /// <remarks>
@@ -61,7 +95,7 @@ namespace RetroTerm.Ibm3270
         /// Marks this job as cut short by the connection closing: <see cref="Incomplete"/> becomes
         /// true and <see cref="IncompleteLine"/> is added as the last line of the last page.
         /// </summary>
-        internal void MarkIncomplete()
+        public void MarkIncomplete()
         {
             if (Incomplete)
             {
@@ -110,7 +144,7 @@ namespace RetroTerm.Ibm3270
         /// </returns>
         public string ToText(string newLine)
         {
-            ArgumentNullException.ThrowIfNull(newLine);
+            if (newLine == null) throw new ArgumentNullException(nameof(newLine));
             var text = new StringBuilder();
             for (int page = 0; page < _pages.Count; page++)
             {

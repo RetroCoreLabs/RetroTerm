@@ -235,6 +235,17 @@ public static class ConnectionFactory
         public bool? PrinterDeletePdf { get; set; }
 
         /// <summary>
+        /// What happens once a print PDF is made (<see cref="PrintActions"/>); null for Ask.
+        /// </summary>
+        public string? PrintAction { get; set; }
+
+        /// <summary>
+        /// The stored connection's name, when the connection came from one; null for a connection
+        /// typed in. Print file names start with it (PrintJobFiles), or with the host when it is null.
+        /// </summary>
+        public string? ConnectionName { get; set; }
+
+        /// <summary>
         /// Seconds with no data from the host that end a 3287 print job; null for 5, 0 for never.
         /// </summary>
         public int? PrinterQuietSeconds { get; set; }
@@ -1019,6 +1030,61 @@ public static class ConnectionFactory
             }
 
             return Text;
+        }
+    }
+
+    /// <summary>
+    /// What happens once a print PDF is made - a printed 3270 screen, a host's Start Print, or a
+    /// 3287 job written as PDF (Ronny, 30 November 2026).
+    /// </summary>
+    public static class PrintActions
+    {
+        /// <summary>
+        /// A small window asks: Open, Print or Cancel. The default.
+        /// </summary>
+        public const string Ask = "Ask";
+
+        /// <summary>
+        /// The PDF is kept and nothing else happens.
+        /// </summary>
+        public const string PdfOnly = "PdfOnly";
+
+        /// <summary>
+        /// The PDF is kept and also sent to the system printer.
+        /// </summary>
+        public const string PdfAndPrint = "PdfAndPrint";
+
+        /// <summary>
+        /// The choices in the order the connection form lists them.
+        /// </summary>
+        public static readonly string[] Choices = { Ask, PdfOnly, PdfAndPrint };
+
+        /// <summary>
+        /// The words the connection form shows for <see cref="Choices"/>, in the same order.
+        /// </summary>
+        public static readonly string[] Labels = { "Ask", "PDF only", "PDF and print" };
+
+        /// <summary>
+        /// The stored value for any text: one of <see cref="Choices"/>, or <see cref="Ask"/> for
+        /// null or anything else.
+        /// </summary>
+        /// <param name="value">
+        /// The stored or typed value; case does not matter.
+        /// </param>
+        /// <returns>
+        /// One of <see cref="Choices"/>.
+        /// </returns>
+        public static string Normalise(string? value)
+        {
+            for (int i = 0; i < Choices.Length; i++)
+            {
+                if (string.Equals(value, Choices[i], StringComparison.OrdinalIgnoreCase))
+                {
+                    return Choices[i];
+                }
+            }
+
+            return Ask;
         }
     }
 

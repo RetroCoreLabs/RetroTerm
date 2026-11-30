@@ -10,6 +10,7 @@ using RetroTerm.Core.Logging;
 using RetroTerm.Core.Protocols;
 using RetroTerm.Core.Session;
 using RetroTerm.Desktop.Controls;
+using RetroTerm.Core.Terminal.Printing;
 
 namespace RetroTerm.Desktop.Models;
 
@@ -105,21 +106,18 @@ public sealed class TabSession : IDisposable
             // and CONNECT use.
             Core.Configuration.Ibm3270ConnectionSettings.ApplyToSession(Session, value);
 
-            // A 3270 display: where a printed screen goes (PRINTSCREEN, the View menu, and the
-            // host's WCC Start Print), into the connection's printer folder, and the heading it
-            // carries. Set for every display, with or without parameters, so the menu works on any
-            // 3270 tab. Read on the session thread; a reference assignment needs no lock.
-            if (Session.Emulator is RetroTerm.Ibm3270.Ibm3270Emulator display)
-            {
-                display.ScreenPrintOutputs = word => Printing.PrinterJobOutputFactory.ForScreenPrint(word, value);
-                display.ScreenPrintHeading = () => Core.Commands.Builtin.PrintScreenCommand.HeadingFor(Session);
-            }
+            // Every tab, whatever its terminal: where a printed screen goes (PRINTSCREEN, the View
+            // menu, a 3270 host's Start Print), into the connection's printer folder, named after
+            // the connection, and what happens after a PDF is made (its print setting). The
+            // after-print window is posted to the UI thread and never waited on.
+            Session.PrintOutputs = (word, byPerson) =>
+                Printing.PrinterJobOutputFactory.ForScreenPrint(word, value, byPerson, ShowAfterPrint);
 
             // A 3287 printer connection: where its jobs go and when a job ends, from the
             // connection's Printer tab. Applied on the session thread, like the code page.
             if (value != null && Session.Emulator is RetroTerm.Ibm3270.Ibm3287PrinterEmulator printer)
             {
-                RetroTerm.Ibm3270.IPrintJobOutput output = Printing.PrinterJobOutputFactory.Create(value);
+                IPrintJobOutput output = Printing.PrinterJobOutputFactory.Create(value, null, ShowAfterPrint);
                 int? quietSeconds = value.PrinterQuietSeconds;
                 _ = Session.RunOnSessionThreadAsync(() => printer.Configure(output, quietSeconds));
                 StartQuietTimeCheck(printer.RetryWhenNotReady, printer.CheckQuietTime);
@@ -128,7 +126,7 @@ public sealed class TabSession : IDisposable
             // A Hercules line printer on a socket: the same Printer tab settings, the same rule.
             if (value != null && Session.Emulator is RetroTerm.Ibm3270.LinePrinterEmulator linePrinter)
             {
-                RetroTerm.Ibm3270.IPrintJobOutput output = Printing.PrinterJobOutputFactory.Create(value);
+                IPrintJobOutput output = Printing.PrinterJobOutputFactory.Create(value, null, ShowAfterPrint);
                 int? quietSeconds = value.PrinterQuietSeconds;
                 _ = Session.RunOnSessionThreadAsync(() => linePrinter.Configure(output, quietSeconds));
                 StartQuietTimeCheck(linePrinter.RetryWhenNotReady, linePrinter.CheckQuietTime);
@@ -137,6 +135,10 @@ public sealed class TabSession : IDisposable
     }
 
     private ConnectionFactory.ConnectionParameters? _lastConnectionParameters;
+
+    // The after-print window for a PDF this tab just made (print setting Ask). Called on the
+    // session thread; the window is posted to the UI thread and nothing waits for it.
+    private static void ShowAfterPrint(string path) => Views.PrintedPdfWindow.ShowFor(path, new Printing.PrintedFiles());
 
     // Ticks once a second while this tab is a printer (3287 or line printer), so a print job ends
     // after the quiet time. A thread-pool timer: it only posts the check to the session thread,
@@ -205,6 +207,10 @@ public sealed class TabSession : IDisposable
         // session reports its own failures through ErrorOccurred. The control only asks when the
         // terminal follows the window (TerminalSizeChoices.FollowsWindow).
         Control.TerminalResizeRequested += OnTerminalResizeRequested;
+
+        // Until a connection says otherwise (LastConnectionParameters), prints go to the default
+        // printer folder with the default print setting, so the View menu works on every tab.
+        Session.PrintOutputs = (word, byPerson) => Printing.PrinterJobOutputFactory.ForScreenPrint(word, null, byPerson, ShowAfterPrint);
     }
 
     private void OnTerminalResizeRequested(int columns, int rows) => _ = Session.ResizeAsync(columns, rows);

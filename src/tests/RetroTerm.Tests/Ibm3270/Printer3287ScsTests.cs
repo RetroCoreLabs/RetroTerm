@@ -12,6 +12,7 @@ using RetroTerm.Core.Protocols;
 using RetroTerm.Ibm3270;
 
 using Xunit;
+using RetroTerm.Core.Terminal.Printing;
 
 namespace RetroTerm.Tests.Ibm3270
 {

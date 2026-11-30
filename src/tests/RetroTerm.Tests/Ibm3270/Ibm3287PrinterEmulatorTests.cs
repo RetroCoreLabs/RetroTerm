@@ -19,6 +19,7 @@ using RetroTerm.Ibm3270;
 using RetroTerm.Tests.TDV;
 
 using Xunit;
+using RetroTerm.Core.Terminal.Printing;
 
 namespace RetroTerm.Tests.Ibm3270
 {
@@ -83,8 +84,8 @@ namespace RetroTerm.Tests.Ibm3270
             Assert.Equal("SECOND" + Environment.NewLine, File.ReadAllText(files[1]));
             Assert.Equal(2, printer.Jobs.Count);
             Assert.Equal(files[0], printer.Jobs[0].Result);
-            Assert.EndsWith("-001.txt", files[0], StringComparison.Ordinal);
-            Assert.EndsWith("-002.txt", files[1], StringComparison.Ordinal);
+            Assert.EndsWith("-job.txt", files[0], StringComparison.Ordinal);
+            Assert.EndsWith("-job_2.txt", files[1], StringComparison.Ordinal);
         }
 
         [Fact]
@@ -111,7 +112,7 @@ namespace RetroTerm.Tests.Ibm3270
             // The quiet time is the normal end of a job (Hercules sends no end-of-job mark), so the
             // job is NOT marked incomplete: no "-incomplete" and no extra last line.
             string file = Assert.Single(Files());
-            Assert.EndsWith("-001.txt", file, StringComparison.Ordinal);
+            Assert.EndsWith("-job.txt", file, StringComparison.Ordinal);
             Assert.Equal("QUIET" + Environment.NewLine, File.ReadAllText(file));
             Assert.Equal("5 seconds with no data", printer.Jobs[0].EndedBy);
         }
@@ -164,7 +165,7 @@ namespace RetroTerm.Tests.Ibm3270
             // Cut short by the connection: "-incomplete" in the file name and a last line saying
             // so (Ronny, 30 November 2026).
             string file = Assert.Single(Files());
-            Assert.EndsWith("-001-incomplete.txt", file, StringComparison.Ordinal);
+            Assert.EndsWith("-job-incomplete.txt", file, StringComparison.Ordinal);
             Assert.Equal("BYE" + Environment.NewLine + PrintJob.IncompleteLine + Environment.NewLine, File.ReadAllText(file));
             Assert.Equal("the connection closed, job incomplete", printer.Jobs[0].EndedBy);
         }
@@ -328,7 +329,7 @@ namespace RetroTerm.Tests.Ibm3270
             string screen = ScreenText(printer);
             Assert.Contains("Connection: connected", screen, StringComparison.Ordinal);
             Assert.Contains("Jobs printed: 1", screen, StringComparison.Ordinal);
-            Assert.Contains("-001.txt", screen, StringComparison.Ordinal);
+            Assert.Contains("-job.txt", screen, StringComparison.Ordinal);
         }
 
         [Fact]

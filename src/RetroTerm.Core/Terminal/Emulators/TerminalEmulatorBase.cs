@@ -3441,6 +3441,40 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
     }
 
     /// <summary>
+    /// The screen's lines as the shared print path prints them (PRINTSCREEN, the View menu's
+    /// print items; Printing.ScreenPrinter): every row of the screen as drawn, top to bottom.
+    /// </summary>
+    /// <remarks>
+    /// The whole screen, whatever DECPEX says: this is the user's print of what they see, not the
+    /// host's media copy above, which keeps its own rules and its own printer port. A terminal
+    /// with its own rule for what a copy holds overrides this (the 3270 leaves out lines of only
+    /// nulls, GA23-0059-4 p. 8-3). Called on the session thread.
+    /// </remarks>
+    /// <returns>
+    /// The lines; trailing blanks are left for the print to take off.
+    /// </returns>
+    public virtual List<string> PrintableScreenLines()
+    {
+        var lines = new List<string>(Height);
+        var line = new StringBuilder(Width);
+        for (int row = 0; row < Height; row++)
+        {
+            line.Clear();
+            for (int col = 0; col < Width; col++)
+            {
+                // A cell drawn as nothing (the second half of a wide character) still takes its
+                // column on paper.
+                string drawn = Buffer.GetCell(row, col).GetString();
+                line.Append(drawn.Length == 0 ? " " : drawn);
+            }
+
+            lines.Add(line.ToString());
+        }
+
+        return lines;
+    }
+
+    /// <summary>
     /// Prints the screen, honouring DECPEX and DECPFF.
     /// </summary>
     /// <remarks>
