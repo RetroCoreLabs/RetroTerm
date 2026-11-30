@@ -149,17 +149,37 @@ public partial class MainWindow : Window
     /// <param name="background">Background hex.</param>
     /// <param name="singlePhosphor">Whether the sixteen ANSI colours collapse onto one hue.</param>
     /// <param name="name">A name for the theme. Display only.</param>
+    /// <param name="ansiColours">
+    /// The sixteen ANSI colours of a user's colour scheme, or null for the canonical palette.
+    /// Single phosphor wins over them: a one-colour screen has no other hues to show.
+    /// </param>
     internal static RetroTerm.Core.Terminal.Buffer.TerminalTheme BuildTerminalTheme(
-        string foreground, string background, bool singlePhosphor, string name = "")
+        string foreground, string background, bool singlePhosphor, string name = "",
+        IReadOnlyList<string>? ansiColours = null)
     {
         var fg = Color.Parse(foreground);
         var bg = Color.Parse(background);
         var fgRgb = (fg.R, fg.G, fg.B);
         var bgRgb = (bg.R, bg.G, bg.B);
 
-        return singlePhosphor
-            ? RetroTerm.Core.Terminal.Buffer.TerminalTheme.Monochrome(name, fgRgb, bgRgb)
-            : RetroTerm.Core.Terminal.Buffer.TerminalTheme.Colour(name, fgRgb, bgRgb);
+        if (singlePhosphor)
+        {
+            return RetroTerm.Core.Terminal.Buffer.TerminalTheme.Monochrome(name, fgRgb, bgRgb);
+        }
+
+        if (ansiColours != null && ansiColours.Count == 16)
+        {
+            var colours = new (byte R, byte G, byte B)[16];
+            for (int i = 0; i < 16; i++)
+            {
+                var c = Color.Parse(ansiColours[i]);
+                colours[i] = (c.R, c.G, c.B);
+            }
+
+            return RetroTerm.Core.Terminal.Buffer.TerminalTheme.Custom(name, fgRgb, bgRgb, colours);
+        }
+
+        return RetroTerm.Core.Terminal.Buffer.TerminalTheme.Colour(name, fgRgb, bgRgb);
     }
 
     /// <summary>
@@ -196,7 +216,7 @@ public partial class MainWindow : Window
         try
         {
             tab.Control.SetTheme(BuildTerminalTheme(
-                resolved.Foreground, resolved.Background, resolved.SinglePhosphor, parameters?.DisplayName ?? ""));
+                resolved.Foreground, resolved.Background, resolved.SinglePhosphor, parameters?.DisplayName ?? "", resolved.AnsiColours));
             tab.CurrentColours = resolved;
         }
         catch
@@ -662,7 +682,7 @@ public partial class MainWindow : Window
         if (tab.Session.Emulator is RetroTerm.Core.Configuration.IColourSchemeTerminal schemeTerminal)
         {
             string current3270 = schemeTerminal.ColourScheme.Name;
-            string[] names = RetroTerm.Core.Configuration.Ibm3270ColourSchemes.Names;
+            string[] names = RetroTerm.Core.Configuration.ColourSchemeCatalogue.Names(RetroTerm.Core.Configuration.ColourSchemeFamily.Ibm3270);
             for (int i = 0; i < names.Length; i++)
             {
                 string name = names[i];
@@ -731,7 +751,7 @@ public partial class MainWindow : Window
             var now = tab.CurrentColours;
             if (now == null) return;
             tab.TabColourOverride = new Themes.ResolvedTerminalColours(
-                now.Foreground, now.Background, !now.SinglePhosphor, Themes.TerminalColourSource.Tab);
+                now.Foreground, now.Background, !now.SinglePhosphor, Themes.TerminalColourSource.Tab, now.AnsiColours);
             ApplyTerminalColours(tab, tab.LastConnectionParameters);
         };
         menu.Items.Add(phosphorItem);
@@ -797,8 +817,12 @@ public partial class MainWindow : Window
     private void SetTabColours(TabSession tab, string foreground, string background, string presetName)
     {
         var mono = tab.CurrentColours?.SinglePhosphor ?? false;
+
+        // A user's own text scheme brings its sixteen ANSI colours along.
+        var scheme = RetroTerm.Core.Configuration.ColourSchemeCatalogue.Find(
+            RetroTerm.Core.Configuration.ColourSchemeFamily.Text, presetName);
         tab.TabColourOverride = new Themes.ResolvedTerminalColours(
-            foreground, background, mono, Themes.TerminalColourSource.Tab);
+            foreground, background, mono, Themes.TerminalColourSource.Tab, scheme?.AnsiColoursIfChanged());
         tab.ColorPreset = presetName;
         ApplyTerminalColours(tab, tab.LastConnectionParameters);
     }

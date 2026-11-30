@@ -39,8 +39,13 @@ public enum TerminalColourSource
 /// <param name="Background">Background hex.</param>
 /// <param name="SinglePhosphor">Whether the sixteen ANSI colours collapse onto the one hue.</param>
 /// <param name="Source">The rule that decided.</param>
+/// <param name="AnsiColours">
+/// The sixteen ANSI colours of a user's colour scheme when they differ from the canonical palette,
+/// or null to draw the canonical palette (every built-in scheme and every plain pair).
+/// </param>
 public sealed record ResolvedTerminalColours(
-    string Foreground, string Background, bool SinglePhosphor, TerminalColourSource Source);
+    string Foreground, string Background, bool SinglePhosphor, TerminalColourSource Source,
+    IReadOnlyList<string>? AnsiColours = null);
 
 /// <summary>
 /// Decides which colours a terminal gets. In order, the first that applies wins:
@@ -89,18 +94,26 @@ public static class TerminalColourResolver
     /// <param name="colourScheme">
     /// A 3270's colour scheme by name, or null. For a 3270 type the scheme decides both colours
     /// (Ibm3270ColourSchemes.Choose and ScreenColours), ahead of the connection's own pair:
-    /// only "Background only" takes the connection's background.
+    /// only "Background only" takes the connection's background. For any other type a text
+    /// scheme of that name (ColourSchemeCatalogue, built-in or the user's own) decides the two
+    /// colours and the sixteen ANSI colours, ahead of the connection's own pair; a name that no
+    /// longer exists (the scheme was deleted) is passed over, and the connection's pair, the
+    /// Preferences default or the theme decides, as for a connection that chose no scheme.
+    /// </param>
+    /// <param name="store">
+    /// The user's own schemes; null for ColourSchemeStore.Default. Tests pass their own.
     /// </param>
     public static ResolvedTerminalColours Resolve(
         string? connectionForeground, string? connectionBackground, bool connectionSinglePhosphor,
         string? defaultForeground, string? defaultBackground, bool defaultSinglePhosphor,
-        ThemeDefinition theme, string? emulatorType = null, string? colourScheme = null)
+        ThemeDefinition theme, string? emulatorType = null, string? colourScheme = null,
+        ColourSchemeStore? store = null)
     {
         // A 3270 is drawn in its colour scheme (Ronny, 30 November 2026). The connection's
         // foreground is never used: a 3270 draws its text in the scheme's host colours.
         if (TerminalSizeChoices.Is3270Display(emulatorType))
         {
-            Ibm3270ColourScheme scheme = Ibm3270ColourSchemes.Choose(colourScheme, connectionBackground);
+            Ibm3270ColourScheme scheme = Ibm3270ColourSchemes.Choose(colourScheme, connectionBackground, store);
             var (schemeForeground, schemeBackground) = Ibm3270ColourSchemes.ScreenColours(scheme, connectionBackground);
             return new ResolvedTerminalColours(
                 schemeForeground,
@@ -109,6 +122,18 @@ public static class TerminalColourResolver
                 scheme.UsesConnectionBackground && TerminalColourMath.TryParseHex(connectionBackground, out _)
                     ? TerminalColourSource.Connection
                     : TerminalColourSource.TerminalType);
+        }
+
+        // A text terminal's colour scheme, built-in or the user's own (Ronny, 30 November 2026).
+        ColourScheme? textScheme = ColourSchemeCatalogue.Find(ColourSchemeFamily.Text, colourScheme, store);
+        if (textScheme != null)
+        {
+            return new ResolvedTerminalColours(
+                textScheme.Foreground,
+                textScheme.Background,
+                connectionSinglePhosphor,
+                TerminalColourSource.Connection,
+                textScheme.AnsiColoursIfChanged());
         }
 
         // Both colours must be present AND valid. Half a pair, or a hand-edited value that is not

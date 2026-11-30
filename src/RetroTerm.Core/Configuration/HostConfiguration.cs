@@ -112,8 +112,8 @@ public class HostConfiguration
     public string? Font { get; set; }
 
     /// <summary>
-    /// The colour scheme a 3270 display is drawn in, by its name in Ibm3270ColourSchemes ("IBM 3279",
-    /// "Reverse", "Green screen", "Amber", "Background only"), or null for the rule in
+    /// The colour scheme a 3270 display is drawn in, by its name in Ibm3270ColourSchemes ("IBM 3279 bright", "IBM 3279 soft",
+    /// "Reverse", "Green screen two-tone", "Green screen shaded", "Amber", "Background only", or a user scheme; the old names "IBM 3279" and "Green screen" still read as bright and two-tone), or null for the rule in
     /// Ibm3270ColourSchemes.Choose: IBM 3279, or Background only when the connection saved a
     /// background of its own. Ronny, 30 November 2026. Ignored by every other terminal.
     /// </summary>

@@ -171,6 +171,13 @@ public partial class ManageConnectionsWindow : Window
     // Suppress selection change events during programmatic updates
     private bool _suppressSelectionChange;
 
+    // The user's own colour schemes (Preferences, Colour schemes), offered beside the built-in ones.
+    private readonly ColourSchemeStore _schemeStore = ColourSchemeStore.Default;
+
+    // Set when the loaded connection names a colour scheme that no longer exists (it was deleted
+    // in the editor); shown under the colour list. Null otherwise.
+    private string? _missingSchemeNote;
+
     public ManageConnectionsWindow()
     {
         InitializeComponent();
@@ -178,7 +185,28 @@ public partial class ManageConnectionsWindow : Window
     }
 
     public ManageConnectionsWindow(ConfigurationManager configManager, GatewayListener? gatewayListener = null)
+        : this(configManager, gatewayListener, null)
     {
+    }
+
+    /// <summary>
+    /// The window on a store of the user's colour schemes of its own. Tests pass one in a
+    /// temporary folder.
+    /// </summary>
+    /// <param name="configManager">
+    /// The connections.
+    /// </param>
+    /// <param name="schemeStore">
+    /// The user's colour schemes.
+    /// </param>
+    public ManageConnectionsWindow(ConfigurationManager configManager, ColourSchemeStore schemeStore)
+        : this(configManager, null, schemeStore)
+    {
+    }
+
+    private ManageConnectionsWindow(ConfigurationManager configManager, GatewayListener? gatewayListener, ColourSchemeStore? schemeStore)
+    {
+        _schemeStore = schemeStore ?? ColourSchemeStore.Default;
         InitializeComponent();
 
         _viewModel = new ConnectionsManagerViewModel(configManager);
@@ -549,6 +577,8 @@ public partial class ManageConnectionsWindow : Window
                     // No colours saved: the connection follows the Preferences default or the theme.
                     profile.ForegroundColor = "";
                     profile.BackgroundColor = "";
+                    profile.ColourScheme = null;
+                    _missingSchemeNote = null;
                     _lastColourItem = item;
                 }
                 else if (item == CustomColourItem)
@@ -558,12 +588,17 @@ public partial class ManageConnectionsWindow : Window
                 }
                 else
                 {
-                    var preset = FindPresetByName(item);
-                    if (preset != null)
+                    // A scheme, built-in or the user's own: its two colours are saved too, so the
+                    // connection keeps them if the scheme is ever deleted.
+                    ColourScheme? scheme = ColourSchemeCatalogue.Find(ColourSchemeFamily.Text, item, _schemeStore);
+                    if (scheme != null)
                     {
-                        profile.ForegroundColor = preset.Foreground;
-                        profile.BackgroundColor = preset.Background;
+                        profile.ForegroundColor = scheme.Foreground;
+                        profile.BackgroundColor = scheme.Background;
+                        profile.ColourScheme = scheme.Name;
                     }
+
+                    _missingSchemeNote = null;
                     _lastColourItem = item;
                 }
 
@@ -2365,8 +2400,9 @@ public partial class ManageConnectionsWindow : Window
     /// </param>
     private async Task ChooseColourSchemeAsync(ConnectionProfileViewModel profile, string name)
     {
-        Ibm3270ColourScheme? scheme = Ibm3270ColourSchemes.Find(name);
+        Ibm3270ColourScheme? scheme = Ibm3270ColourSchemes.Find(name, _schemeStore);
         if (scheme == null) return;
+        _missingSchemeNote = null;
 
         if (scheme.UsesConnectionBackground)
         {
@@ -2397,7 +2433,7 @@ public partial class ManageConnectionsWindow : Window
     /// </summary>
     private void Refresh3270ColourPreview(ConnectionProfileViewModel profile)
     {
-        Ibm3270ColourScheme scheme = Ibm3270ColourSchemes.Choose(profile.ColourScheme, profile.BackgroundColor);
+        Ibm3270ColourScheme scheme = Ibm3270ColourSchemes.Choose(profile.ColourScheme, profile.BackgroundColor, _schemeStore);
         var (fg, bg) = Ibm3270ColourSchemes.ScreenColours(scheme, profile.BackgroundColor);
         if (_colourSwatch != null && _colourSwatchText != null &&
             TerminalColourMath.TryParseHex(fg, out var f) && TerminalColourMath.TryParseHex(bg, out var b))
@@ -2409,6 +2445,11 @@ public partial class ManageConnectionsWindow : Window
         if (_colourWarning != null)
         {
             string? warning = scheme.UsesConnectionBackground ? Ibm3270ColourSchemes.BackgroundOnlyWarning : null;
+            if (_missingSchemeNote != null)
+            {
+                warning = warning == null ? _missingSchemeNote : _missingSchemeNote + " " + warning;
+            }
+
             _colourWarning.Text = warning == null ? "" : "\u26A0 " + warning;
             _colourWarning.IsVisible = warning != null;
         }
@@ -2424,10 +2465,10 @@ public partial class ManageConnectionsWindow : Window
     /// <summary>
     /// The Terminal Color list: Default, the built-in presets, the user's saved presets, Custom...
     /// </summary>
-    private static string[] BuildColourItems()
+    private string[] BuildColourItems()
     {
         var items = new List<string> { DefaultColourItem };
-        foreach (var preset in TerminalColourPresets.All) items.Add(preset.Name);
+        items.AddRange(ColourSchemeCatalogue.Names(ColourSchemeFamily.Text, _schemeStore));
         items.Add(CustomColourItem);
         return items.ToArray();
     }
@@ -2452,16 +2493,31 @@ public partial class ManageConnectionsWindow : Window
 
         profile.ForegroundColor = result.Foreground;
         profile.BackgroundColor = result.Background;
+        profile.ColourScheme = null;   // a pair of its own, no scheme
+        _missingSchemeNote = null;
         LoadColourControls(profile);   // a preset saved in the picker is in the list now
     }
 
-    private static TerminalColourPreset? FindPresetByName(string name)
+    /// <summary>
+    /// The note shown when a connection names a colour scheme that no longer exists, or null.
+    /// </summary>
+    /// <param name="named">
+    /// The scheme the connection names, or null.
+    /// </param>
+    /// <param name="family">
+    /// The connection's family.
+    /// </param>
+    /// <param name="instead">
+    /// What it draws in instead, in words.
+    /// </param>
+    private string? MissingSchemeNote(string? named, ColourSchemeFamily family, string instead)
     {
-        foreach (var preset in TerminalColourPresets.All)
+        if (string.IsNullOrWhiteSpace(named) || ColourSchemeCatalogue.Find(family, named, _schemeStore) != null)
         {
-            if (preset.Name == name) return preset;
+            return null;
         }
-        return null;
+
+        return "The colour scheme \"" + named!.Trim() + "\" no longer exists, so this connection draws in " + instead + ".";
     }
 
     /// <summary>
@@ -2512,8 +2568,9 @@ public partial class ManageConnectionsWindow : Window
         {
             if (Is3270Profile(profile))
             {
-                string scheme = Ibm3270ColourSchemes.Choose(profile.ColourScheme, profile.BackgroundColor).Name;
-                _colorPresetCombo.ItemsSource = Ibm3270ColourSchemes.Names;
+                string scheme = Ibm3270ColourSchemes.Choose(profile.ColourScheme, profile.BackgroundColor, _schemeStore).Name;
+                _missingSchemeNote = MissingSchemeNote(profile.ColourScheme, ColourSchemeFamily.Ibm3270, scheme);
+                _colorPresetCombo.ItemsSource = ColourSchemeCatalogue.Names(ColourSchemeFamily.Ibm3270, _schemeStore);
                 _colorPresetCombo.SelectedItem = scheme;
                 _lastColourItem = scheme;
                 if (_singlePhosphorCheck != null) _singlePhosphorCheck.IsChecked = false;
@@ -2523,9 +2580,14 @@ public partial class ManageConnectionsWindow : Window
                 _colorPresetCombo.ItemsSource = BuildColourItems();
 
                 string selected;
+                ColourScheme? named = ColourSchemeCatalogue.Find(ColourSchemeFamily.Text, profile.ColourScheme, _schemeStore);
                 bool hasColours = TerminalColourMath.TryParseHex(profile.ForegroundColor, out _) &&
                                   TerminalColourMath.TryParseHex(profile.BackgroundColor, out _);
-                if (!hasColours)
+                if (named != null)
+                {
+                    selected = named.Name;
+                }
+                else if (!hasColours)
                 {
                     selected = DefaultColourItem;
                 }
@@ -2539,6 +2601,8 @@ public partial class ManageConnectionsWindow : Window
 
                 _colorPresetCombo.SelectedItem = selected;
                 _lastColourItem = selected;
+                _missingSchemeNote = MissingSchemeNote(profile.ColourScheme, ColourSchemeFamily.Text,
+                    selected == DefaultColourItem ? "the default colours (Preferences, or the window theme)" : selected == CustomColourItem ? "its own saved colours" : selected);
 
                 if (_singlePhosphorCheck != null) _singlePhosphorCheck.IsChecked = profile.SinglePhosphor;
             }
@@ -2577,6 +2641,11 @@ public partial class ManageConnectionsWindow : Window
         if (_colourWarning != null)
         {
             var warning = TerminalColourMath.ContrastWarning(fg, bg);
+            if (_missingSchemeNote != null)
+            {
+                // Shown as it is, without the warning sign the contrast warning gets below.
+                warning = warning == null ? _missingSchemeNote : _missingSchemeNote + " " + warning;
+            }
             _colourWarning.Text = warning == null ? "" : "\u26A0 " + warning;
             _colourWarning.IsVisible = warning != null;
         }

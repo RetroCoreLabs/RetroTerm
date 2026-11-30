@@ -148,7 +148,12 @@ public static class Ibm3270ColourSchemes
     /// <summary>
     /// The name of the default scheme.
     /// </summary>
-    public const string Ibm3279Name = "IBM 3279";
+    public const string Ibm3279Name = "IBM 3279 bright";
+
+    /// <summary>
+    /// The name of the softer 3279 look, web3270's "3279" theme.
+    /// </summary>
+    public const string Ibm3279SoftName = "IBM 3279 soft";
 
     /// <summary>
     /// The name of the scheme with a white background.
@@ -158,7 +163,24 @@ public static class Ibm3270ColourSchemes
     /// <summary>
     /// The name of the 3278 monochrome look in two greens.
     /// </summary>
-    public const string GreenScreenName = "Green screen";
+    public const string GreenScreenName = "Green screen two-tone";
+
+    /// <summary>
+    /// The name of the monochrome look in several shades of green, web3270's "Green Screen" theme.
+    /// </summary>
+    public const string GreenScreenShadedName = "Green screen shaded";
+
+    /// <summary>
+    /// The names the two schemes had before 30 November 2026. A connection saved with one of them
+    /// draws in the scheme that took it over: "IBM 3279" is IBM 3279 bright, "Green screen" is
+    /// Green screen two-tone (Ronny's decision, 30 November 2026).
+    /// </summary>
+    public const string OldIbm3279Name = "IBM 3279";
+
+    /// <summary>
+    /// The old name of Green screen two-tone. See OldIbm3279Name.
+    /// </summary>
+    public const string OldGreenScreenName = "Green screen";
 
     /// <summary>
     /// The name of RetroTerm's own monochrome look in two ambers.
@@ -176,7 +198,15 @@ public static class Ibm3270ColourSchemes
     public const string BackgroundOnlyWarning =
         "Background only: the host colours stay the IBM 3279 ones, so on a light or coloured background some of them may be hard to read.";
 
-    // IBM 3279: the colours RetroTerm has drawn since 22 November 2026, x3270's RGB-mode table
+    // Nobody here has IBM's own RGB values for the 3279's colours: IBM's manuals name the colours
+    // but give no numbers. Every scheme below is therefore taken from another emulator (x3270,
+    // web3270) or is RetroTerm's own, and each comment says which.
+    //
+    // X'F8'-X'FF' have no slot in any scheme: RetroIO's Color query reply reports only X'F1'-X'F7',
+    // and ExtendedColour in Ibm3270Emulator draws any other value in the field's base colour
+    // (the "fallback"). That is the same for every scheme, the two web3270 ones included.
+    //
+    // IBM 3279 bright: the colours RetroTerm has drawn since 22 November 2026, x3270's RGB-mode table
     // (Common\c3270\cscreen.c, rgbmap; the blue is wc3270's remap_blue), on black. Must render
     // exactly as before colour schemes existed (commit c01678e): the cells drew these colours on
     // the White preset's ground, #000000 with #F8F8F8 for the cursor.
@@ -200,6 +230,22 @@ public static class Ibm3270ColourSchemes
     /// </summary>
     public static Ibm3270ColourScheme Ibm3279 { get; } = new Ibm3270ColourScheme(
         Ibm3279Name, "#000000", "#F8F8F8", Ibm3279Host, Ibm3279Base);
+
+    /// <summary>
+    /// Gets the softer 3279 look: web3270's "3279" theme.
+    /// </summary>
+    /// <remarks>
+    /// moshix web3270, terminal.js, THEMES entry "3279": background #000000, green #00c000,
+    /// blue #7890f0, red #f07070, pink #ff00ff, turquoise #00e0e0, yellow #e0e000, white #ffffff,
+    /// default text #00c000. The colour values are web3270's; the mapping is ours: the seven host
+    /// colours one to one, the cursor in the default text colour, and the four base colours in
+    /// x3270's order (green, red, blue, neutral) for unprotected, unprotected intensified,
+    /// protected and protected intensified, exactly as IBM 3279 bright does.
+    /// </remarks>
+    public static Ibm3270ColourScheme Ibm3279Soft { get; } = new Ibm3270ColourScheme(
+        Ibm3279SoftName, "#000000", "#00C000",
+        new[] { "#7890F0", "#F07070", "#FF00FF", "#00C000", "#00E0E0", "#E0E000", "#FFFFFF" },
+        new[] { "#00C000", "#F07070", "#7890F0", "#FFFFFF" });
 
     /// <summary>
     /// Gets the white-background scheme.
@@ -230,6 +276,21 @@ public static class Ibm3270ColourSchemes
         new[] { "#21A021", "#00FF00", "#21A021", "#00FF00" });
 
     /// <summary>
+    /// Gets the monochrome look in several greens: web3270's "Green Screen" theme.
+    /// </summary>
+    /// <remarks>
+    /// moshix web3270, terminal.js, THEMES entry "Green Screen": background #001100, green
+    /// #00bb00, blue #009900, red #007700, pink #00bb00, turquoise #005500, yellow #007700, white
+    /// #00ff00, default text #00bb00. The values are web3270's; the mapping is the same as IBM 3279
+    /// soft: host colours one to one, the cursor in the default text colour, base colours
+    /// green, red, blue, neutral.
+    /// </remarks>
+    public static Ibm3270ColourScheme GreenScreenShaded { get; } = new Ibm3270ColourScheme(
+        GreenScreenShadedName, "#001100", "#00BB00",
+        new[] { "#009900", "#007700", "#00BB00", "#00BB00", "#005500", "#007700", "#00FF00" },
+        new[] { "#00BB00", "#007700", "#009900", "#00FF00" });
+
+    /// <summary>
     /// Gets the same idea as <see cref="GreenScreen"/> in two ambers.
     /// </summary>
     /// <remarks>
@@ -255,7 +316,7 @@ public static class Ibm3270ColourSchemes
     /// </summary>
     public static IReadOnlyList<Ibm3270ColourScheme> BuiltIn { get; } = new[]
     {
-        Ibm3279, Reverse, GreenScreen, Amber, BackgroundOnly,
+        Ibm3279, Ibm3279Soft, Reverse, GreenScreen, GreenScreenShaded, Amber, BackgroundOnly,
     };
 
     /// <summary>
@@ -272,14 +333,39 @@ public static class Ibm3270ColourSchemes
     /// <returns>
     /// The scheme, or null when there is none of that name.
     /// </returns>
-    public static Ibm3270ColourScheme? Find(string? name)
+    public static Ibm3270ColourScheme? Find(string? name) => Find(name, null);
+
+    /// <summary>
+    /// The scheme of this name, ignoring case: a built-in one, else the user's own 3270 scheme
+    /// of that name (ColourSchemeStore), or null.
+    /// </summary>
+    /// <param name="name">
+    /// The name.
+    /// </param>
+    /// <param name="store">
+    /// The user's own schemes; null for ColourSchemeStore.Default.
+    /// </param>
+    /// <returns>
+    /// The scheme, or null.
+    /// </returns>
+    public static Ibm3270ColourScheme? Find(string? name, ColourSchemeStore? store)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
             return null;
         }
 
-        string trimmed = name.Trim();
+        string trimmed = name!.Trim();
+        if (string.Equals(trimmed, OldIbm3279Name, StringComparison.OrdinalIgnoreCase))
+        {
+            return Ibm3279;
+        }
+
+        if (string.Equals(trimmed, OldGreenScreenName, StringComparison.OrdinalIgnoreCase))
+        {
+            return GreenScreen;
+        }
+
         var all = BuiltIn;
         for (int i = 0; i < all.Count; i++)
         {
@@ -289,7 +375,8 @@ public static class Ibm3270ColourSchemes
             }
         }
 
-        return null;
+        ColourScheme? user = ColourSchemeCatalogue.Find(ColourSchemeFamily.Ibm3270, trimmed, store);
+        return user?.ToIbm3270();
     }
 
     /// <summary>
@@ -307,9 +394,27 @@ public static class Ibm3270ColourSchemes
     /// 3270 took only the background from its colours) gets "Background only", so it keeps the
     /// look it had; every other connection gets IBM 3279.
     /// </returns>
-    public static Ibm3270ColourScheme Choose(string? schemeName, string? connectionBackground)
+    public static Ibm3270ColourScheme Choose(string? schemeName, string? connectionBackground) => Choose(schemeName, connectionBackground, null);
+
+    /// <summary>
+    /// The same rule, with the user's own schemes from a given store (tests pass their own).
+    /// </summary>
+    /// <param name="schemeName">
+    /// The scheme the connection chose, or null.
+    /// </param>
+    /// <param name="connectionBackground">
+    /// The background the connection saved, or null.
+    /// </param>
+    /// <param name="store">
+    /// The user's own schemes; null for ColourSchemeStore.Default.
+    /// </param>
+    /// <returns>
+    /// The scheme. A name that no longer exists (a user scheme that was deleted) falls back as
+    /// if none was chosen.
+    /// </returns>
+    public static Ibm3270ColourScheme Choose(string? schemeName, string? connectionBackground, ColourSchemeStore? store)
     {
-        Ibm3270ColourScheme? chosen = Find(schemeName);
+        Ibm3270ColourScheme? chosen = Find(schemeName, store);
         if (chosen != null)
         {
             return chosen;
@@ -361,7 +466,8 @@ public static class Ibm3270ColourSchemes
             return null;
         }
 
-        return "there is no 3270 colour scheme called '" + (name ?? string.Empty) + "'; the schemes are " + string.Join(", ", Names);
+        return "there is no 3270 colour scheme called '" + (name ?? string.Empty) + "'; the schemes are "
+            + string.Join(", ", ColourSchemeCatalogue.Names(ColourSchemeFamily.Ibm3270));
     }
 
     private static string[] BuildNames()

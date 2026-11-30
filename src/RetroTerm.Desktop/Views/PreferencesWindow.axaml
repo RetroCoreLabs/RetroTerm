@@ -123,6 +123,14 @@
                                     <ComboBoxItem Content="Blue"/>
                                 </ComboBox>
                             </Grid>
+                            <!-- The user's own colour schemes, for every kind of terminal (30 November 2026) -->
+                            <StackPanel Orientation="Horizontal" Spacing="8" Margin="4,8,4,0">
+                                <Button Name="ColourSchemesButton" Classes="Secondary" Content="Colour schemes..." FontSize="12"
+                                        Click="OnColourSchemesClick"/>
+                                <TextBlock Text="Make your own colour schemes for text terminals and 3270 displays, from scratch or as a copy."
+                                           Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12"
+                                           TextWrapping="Wrap" VerticalAlignment="Center"/>
+                            </StackPanel>
                         </StackPanel>
                     </Border>
                 </StackPanel>

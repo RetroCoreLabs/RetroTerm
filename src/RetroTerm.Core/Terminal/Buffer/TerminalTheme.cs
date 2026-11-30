@@ -49,9 +49,14 @@ public sealed class TerminalTheme
     /// </summary>
     public bool IsMonochrome { get; }
 
+    // The sixteen base colours of a user's colour scheme (ColourScheme), or null to draw the
+    // canonical palette. Never set together with IsMonochrome.
+    private readonly (byte R, byte G, byte B)[]? _baseColours;
+
     private TerminalTheme(string name, (byte, byte, byte) foreground, (byte, byte, byte) background,
-        bool isMonochrome)
+        bool isMonochrome, (byte R, byte G, byte B)[]? baseColours = null)
     {
+        _baseColours = baseColours;
         Name = name;
         DefaultForeground = foreground;
         DefaultBackground = background;
@@ -65,6 +70,26 @@ public sealed class TerminalTheme
     public static TerminalTheme Colour(string name, (byte R, byte G, byte B) foreground,
         (byte R, byte G, byte B) background)
         => new TerminalTheme(name, foreground, background, isMonochrome: false);
+
+    /// <summary>
+    /// A theme that sets the default colours AND the sixteen base colours: a user's own colour
+    /// scheme (RetroTerm.Core.Configuration.ColourScheme, Ronny, 30 November 2026). What a host
+    /// asked for is still reported as the canonical palette says; only the drawing changes.
+    /// </summary>
+    /// <param name="name">Name shown to the user.</param>
+    /// <param name="foreground">Colour of text a host has not coloured.</param>
+    /// <param name="background">Colour of the screen.</param>
+    /// <param name="baseColours">The colours drawn for indexes 0 to 15. Copied.</param>
+    public static TerminalTheme Custom(string name, (byte R, byte G, byte B) foreground,
+        (byte R, byte G, byte B) background, (byte R, byte G, byte B)[] baseColours)
+    {
+        if (baseColours == null || baseColours.Length != 16)
+        {
+            throw new ArgumentException("a colour scheme sets sixteen base colours", nameof(baseColours));
+        }
+
+        return new TerminalTheme(name, foreground, background, isMonochrome: false, ((byte R, byte G, byte B)[])baseColours.Clone());
+    }
 
     /// <summary>
     /// A theme that collapses the sixteen base colours onto one phosphor, the way a single-gun CRT
@@ -131,6 +156,12 @@ public sealed class TerminalTheme
     /// </returns>
     public bool TryGetBaseColour(byte index, out (byte R, byte G, byte B) colour)
     {
+        if (_baseColours != null && index <= 15)
+        {
+            colour = _baseColours[index];
+            return true;
+        }
+
         if (!IsMonochrome || index > 15)
         {
             colour = default;

@@ -60,7 +60,7 @@ public class Ibm3270ColourSchemeTests
     public void EverySchemeHasAColourForEveryHostAndBaseColour()
     {
         IReadOnlyList<Ibm3270ColourScheme> all = Ibm3270ColourSchemes.BuiltIn;
-        Assert.Equal(new[] { "IBM 3279", "Reverse", "Green screen", "Amber", "Background only" }, Ibm3270ColourSchemes.Names);
+        Assert.Equal(new[] { "IBM 3279 bright", "IBM 3279 soft", "Reverse", "Green screen two-tone", "Green screen shaded", "Amber", "Background only" }, Ibm3270ColourSchemes.Names);
         for (int i = 0; i < all.Count; i++)
         {
             Ibm3270ColourScheme scheme = all[i];
@@ -103,6 +103,36 @@ public class Ibm3270ColourSchemeTests
         TerminalColourPreset before = TerminalColourPresets.DefaultFor("IBM-3278-2")!;
         Assert.Equal(before.Background, scheme.Background);
         Assert.Equal(before.Foreground, scheme.Foreground);
+    }
+
+    [Fact]
+    public void TheTwoWeb3270SchemesHaveWeb3270sColours()
+    {
+        // moshix web3270 terminal.js THEMES "3279" and "Green Screen", host colours F1 to F7.
+        Ibm3270ColourScheme soft = Ibm3270ColourSchemes.Ibm3279Soft;
+        Assert.Equal("#000000", soft.Background);
+        Assert.Equal("#00C000", soft.Foreground);
+        Assert.Equal(new[] { "#7890F0", "#F07070", "#FF00FF", "#00C000", "#00E0E0", "#E0E000", "#FFFFFF" }, soft.HostColours);
+        Assert.Equal(new[] { "#00C000", "#F07070", "#7890F0", "#FFFFFF" }, soft.BaseColours);
+
+        Ibm3270ColourScheme shaded = Ibm3270ColourSchemes.GreenScreenShaded;
+        Assert.Equal("#001100", shaded.Background);
+        Assert.Equal("#00BB00", shaded.Foreground);
+        Assert.Equal(new[] { "#009900", "#007700", "#00BB00", "#00BB00", "#005500", "#007700", "#00FF00" }, shaded.HostColours);
+        Assert.Equal(new[] { "#00BB00", "#007700", "#009900", "#00FF00" }, shaded.BaseColours);
+    }
+
+    [Fact]
+    public void TheOldNamesFindTheSchemesThatTookThemOver()
+    {
+        Assert.Same(Ibm3270ColourSchemes.Ibm3279, Ibm3270ColourSchemes.Choose("IBM 3279", null));
+        Assert.Same(Ibm3270ColourSchemes.GreenScreen, Ibm3270ColourSchemes.Choose("green screen", "#203040"));
+        Assert.Equal("IBM 3279 bright", ColourSchemeCatalogue.FindBuiltIn(ColourSchemeFamily.Ibm3270, "IBM 3279")!.Name);
+        Assert.Equal("Green screen two-tone", ColourSchemeCatalogue.FindBuiltIn(ColourSchemeFamily.Ibm3270, "Green screen")!.Name);
+
+        // An old name is not offered in the lists; it is only read.
+        Assert.DoesNotContain("IBM 3279", Ibm3270ColourSchemes.Names);
+        Assert.DoesNotContain("Green screen", Ibm3270ColourSchemes.Names);
     }
 
     [Fact]
@@ -149,7 +179,7 @@ public class Ibm3270ColourSchemeTests
         Assert.Equal(TerminalColourSource.Connection, backgroundOnly.Source);
 
         // A saved background with a scheme that has its own: the scheme wins.
-        var green = TerminalColourResolver.Resolve("#00FF00", "#203040", false, null, null, false, theme, "IBM-3278-2", "Green screen");
+        var green = TerminalColourResolver.Resolve("#00FF00", "#203040", false, null, null, false, theme, "IBM-3278-2", "Green screen two-tone");
         Assert.Equal("#1A1A1A", green.Background);
     }
 
@@ -159,7 +189,7 @@ public class Ibm3270ColourSchemeTests
     public void ANamedSchemeWinsAndWithNoneASavedBackgroundMeansBackgroundOnly()
     {
         Assert.Same(Ibm3270ColourSchemes.Reverse, Ibm3270ColourSchemes.Choose("reverse", "#203040"));
-        Assert.Same(Ibm3270ColourSchemes.Ibm3279, Ibm3270ColourSchemes.Choose("IBM 3279", "#203040"));
+        Assert.Same(Ibm3270ColourSchemes.Ibm3279, Ibm3270ColourSchemes.Choose("IBM 3279 bright", "#203040"));
         Assert.Same(Ibm3270ColourSchemes.BackgroundOnly, Ibm3270ColourSchemes.Choose(null, "#203040"));
         Assert.Same(Ibm3270ColourSchemes.Ibm3279, Ibm3270ColourSchemes.Choose(null, null));
         Assert.Same(Ibm3270ColourSchemes.Ibm3279, Ibm3270ColourSchemes.Choose("no such scheme", null));
@@ -201,15 +231,15 @@ public class Ibm3270ColourSchemeTests
                 Host = "localhost",
                 Port = 3270,
                 EmulatorType = "IBM-3278-2",
-                ColourScheme = "Green screen",
+                ColourScheme = "Green screen two-tone",
             });
 
             var again = new ConfigurationManager(path);
             await again.LoadAsync();
             HostConfiguration saved = ConnectionCommands.FindByName(again, "tk5")!;
-            Assert.Equal("Green screen", saved.ColourScheme);
-            Assert.Equal("Green screen", saved.Clone().ColourScheme);
-            Assert.Equal("Green screen", saved.ToConnectionParameters().ColourScheme);
+            Assert.Equal("Green screen two-tone", saved.ColourScheme);
+            Assert.Equal("Green screen two-tone", saved.Clone().ColourScheme);
+            Assert.Equal("Green screen two-tone", saved.ToConnectionParameters().ColourScheme);
         }
         finally
         {
@@ -251,9 +281,9 @@ public class Ibm3270ColourSchemeTests
 
         var listed = await registry.ExecuteAsync("COLOURSCHEME", session, new CommandArgs(), TestContext.Current.CancellationToken);
         Assert.True(listed.Success, listed.Error);
-        Assert.StartsWith("colour scheme: IBM 3279 (", listed.Output, StringComparison.Ordinal);
+        Assert.StartsWith("colour scheme: IBM 3279 bright (", listed.Output, StringComparison.Ordinal);
 
-        var changed = await registry.ExecuteAsync("COLOURSCHEME", session, new CommandArgs().Set("name", "Green screen"), TestContext.Current.CancellationToken);
+        var changed = await registry.ExecuteAsync("COLOURSCHEME", session, new CommandArgs().Set("name", "Green screen two-tone"), TestContext.Current.CancellationToken);
         Assert.True(changed.Success, changed.Error);
         Assert.Equal(1, changes);
         Assert.Equal(Colour("#21A021"), emulator.GetBuffer().GetCell(2, 2).Foreground);
@@ -275,9 +305,11 @@ public class Ibm3270ColourSchemeTests
     // ------------------------------------------------------------------ rendered pixels
 
     [AvaloniaTheory]
-    [InlineData("IBM 3279", null)]
+    [InlineData("IBM 3279 bright", null)]
+    [InlineData("IBM 3279 soft", null)]
     [InlineData("Reverse", null)]
-    [InlineData("Green screen", null)]
+    [InlineData("Green screen two-tone", null)]
+    [InlineData("Green screen shaded", null)]
     [InlineData("Amber", null)]
     [InlineData("Background only", "#203040")]
     public void EachSchemeDrawsItsColoursAndTheBorderIsTheCellBackground(string name, string? background)
@@ -330,7 +362,7 @@ public class Ibm3270ColourSchemeTests
             window.LoadProfileForTesting(new HostConfiguration { Name = "tk5", Protocol = "TN3270", Host = "localhost", Port = 3270, EmulatorType = "IBM-3278-2" });
             ComboBox box = Find<ComboBox>(window, "ColourCombo");
             Assert.Equal(Ibm3270ColourSchemes.Names, (string[])box.ItemsSource!);
-            Assert.Equal("IBM 3279", box.SelectedItem);
+            Assert.Equal("IBM 3279 bright", box.SelectedItem);
             Assert.False(window.ProfileForTesting.IsDirty);
 
             box.SelectedItem = "Reverse";

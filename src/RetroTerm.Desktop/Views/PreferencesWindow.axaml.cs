@@ -185,6 +185,16 @@ public partial class PreferencesWindow : Window
     }
 
     /// <summary>
+    /// Opens the colour scheme editor; when it closes, the colour list here is filled again so a
+    /// scheme made or deleted there shows at once.
+    /// </summary>
+    private async void OnColourSchemesClick(object? sender, RoutedEventArgs e)
+    {
+        await ColourSchemeEditorWindow.ShowAsync(this);
+        LoadTerminalColours();
+    }
+
+    /// <summary>
     /// Shows the saved colour of the KB 3270 Plus PF1 to PF12 keys, without writing anything back.
     /// </summary>
     private void LoadKb3270PlusPfColour()

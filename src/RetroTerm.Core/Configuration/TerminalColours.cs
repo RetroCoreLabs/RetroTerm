@@ -140,14 +140,15 @@ public static class TerminalColourPresets
 }
 
 /// <summary>
-/// The presets the user saved from the colour picker, kept in a small JSON file next to the other
-/// settings so they follow the user from one run to the next.
+/// The presets the user saved from the colour picker: since 30 November 2026 these are the
+/// user's own text colour schemes (ColourSchemeStore, one file each in the colour-schemes folder),
+/// seen as foreground and background pairs, so the colour picker's "save as a preset", the
+/// colour menus and the Preferences list keep working unchanged. The old terminal-colours.json is
+/// moved into the folder once by ColourSchemeStore and kept as terminal-colours.json.bak.
 /// </summary>
 public sealed class UserTerminalColourStore
 {
-    private readonly object _lock = new();
-    private readonly string _path;
-    private List<TerminalColourPreset>? _presets;
+    private readonly ColourSchemeStore _schemes;
 
     /// <summary>
     /// Raised after the saved list changed, so open menus can rebuild.
@@ -155,23 +156,37 @@ public sealed class UserTerminalColourStore
     public event Action? Changed;
 
     /// <summary>
-    /// A store reading and writing the given file. Tests pass a temporary path.
+    /// A store on the given old preset file: its schemes live in a colour-schemes folder next to
+    /// it, and the file itself is moved in once. Tests pass a temporary path.
     /// </summary>
     /// <param name="path">
-    /// The JSON file. It does not have to exist yet.
+    /// The old terminal-colours.json. It does not have to exist.
     /// </param>
     public UserTerminalColourStore(string path)
+        : this(new ColourSchemeStore(Path.Combine(Path.GetDirectoryName(path) ?? string.Empty, "colour-schemes"), path))
     {
-        _path = path;
     }
 
     /// <summary>
-    /// The store the application uses: terminal-colours.json in the application-data folder.
+    /// A store showing the text schemes of a scheme store as presets.
     /// </summary>
-    public static UserTerminalColourStore Default { get; } = new(DefaultPath);
+    /// <param name="schemes">
+    /// The scheme store.
+    /// </param>
+    public UserTerminalColourStore(ColourSchemeStore schemes)
+    {
+        _schemes = schemes ?? throw new ArgumentNullException(nameof(schemes));
+        _schemes.Changed += () => Changed?.Invoke();
+    }
 
     /// <summary>
-    /// terminal-colours.json under RetroTerm in the platform's application-data folder.
+    /// The store the application uses: the text schemes of ColourSchemeStore.Default.
+    /// </summary>
+    public static UserTerminalColourStore Default { get; } = new(ColourSchemeStore.Default);
+
+    /// <summary>
+    /// terminal-colours.json under RetroTerm in the platform's application-data folder: where the
+    /// presets were kept before colour schemes, read once to move them in.
     /// </summary>
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
@@ -179,22 +194,30 @@ public sealed class UserTerminalColourStore
         "terminal-colours.json");
 
     /// <summary>
-    /// The saved presets, in the order they were saved.
+    /// The user's text schemes as presets (their background and text colour), in name order.
     /// </summary>
     public IReadOnlyList<TerminalColourPreset> Presets
     {
         get
         {
-            lock (_lock)
+            IReadOnlyList<ColourScheme> schemes = _schemes.Schemes;
+            var presets = new List<TerminalColourPreset>();
+            for (int i = 0; i < schemes.Count; i++)
             {
-                return EnsureLoaded().ToArray();
+                if (schemes[i].Family == ColourSchemeFamily.Text)
+                {
+                    presets.Add(new TerminalColourPreset(schemes[i].Name, schemes[i].Foreground, schemes[i].Background));
+                }
             }
+
+            return presets;
         }
     }
 
     /// <summary>
-    /// Saves a preset, replacing one with the same name (names are compared ignoring case).
-    /// A built-in name is refused, because it would hide the built-in one in the menus.
+    /// Saves a preset as a user text scheme, replacing the two colours of one with the same name
+    /// (names are compared ignoring case). A built-in name is refused, because it would hide the
+    /// built-in one in the menus.
     /// </summary>
     /// <param name="preset">
     /// The preset to save. Both colours must be valid hex.
@@ -221,35 +244,22 @@ public sealed class UserTerminalColourStore
             return false;
         }
 
-        foreach (var builtIn in TerminalColourPresets.BuiltIn)
+        IReadOnlyList<TerminalColourPreset> builtIn = TerminalColourPresets.BuiltIn;
+        for (int i = 0; i < builtIn.Count; i++)
         {
-            if (string.Equals(builtIn.Name, name, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(builtIn[i].Name, name, StringComparison.OrdinalIgnoreCase))
             {
-                error = $"\"{builtIn.Name}\" is a built-in preset. Choose another name.";
+                error = $"\"{builtIn[i].Name}\" is a built-in preset. Choose another name.";
                 return false;
             }
         }
 
-        var normalised = new TerminalColourPreset(
-            name,
-            TerminalColourMath.Normalise(preset.Foreground),
-            TerminalColourMath.Normalise(preset.Background));
-
-        lock (_lock)
-        {
-            var list = EnsureLoaded();
-            var existing = list.FindIndex(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
-            if (existing >= 0) list[existing] = normalised; else list.Add(normalised);
-            Write(list);
-        }
-
-        error = null;
-        Changed?.Invoke();
-        return true;
+        return _schemes.TrySaveTextPair(name, preset.Foreground, preset.Background, out error);
     }
 
     /// <summary>
-    /// Removes a saved preset. Does nothing when there is none of that name.
+    /// Removes a saved preset (the user text scheme of that name). Does nothing when there is
+    /// none of that name.
     /// </summary>
     /// <param name="name">
     /// The preset name, compared ignoring case.
@@ -259,83 +269,15 @@ public sealed class UserTerminalColourStore
     /// </returns>
     public bool Remove(string name)
     {
-        bool removed;
-        lock (_lock)
+        ColourScheme? scheme = _schemes.Find(name);
+        if (scheme == null || scheme.Family != ColourSchemeFamily.Text)
         {
-            var list = EnsureLoaded();
-            removed = list.RemoveAll(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)) > 0;
-            if (removed) Write(list);
+            return false;
         }
 
-        if (removed) Changed?.Invoke();
-        return removed;
-    }
-
-    private List<TerminalColourPreset> EnsureLoaded()
-    {
-        if (_presets != null) return _presets;
-
-        _presets = new List<TerminalColourPreset>();
-        try
-        {
-            if (File.Exists(_path))
-            {
-                var stored = JsonSerializer.Deserialize<List<StoredPreset>>(File.ReadAllText(_path));
-                if (stored != null)
-                {
-                    foreach (var item in stored)
-                    {
-                        // A hand-edited or damaged entry is skipped, not allowed to break the menu.
-                        if (!string.IsNullOrWhiteSpace(item.Name)
-                            && TerminalColourMath.TryParseHex(item.Foreground, out _)
-                            && TerminalColourMath.TryParseHex(item.Background, out _))
-                        {
-                            _presets.Add(new TerminalColourPreset(
-                                item.Name!.Trim(),
-                                TerminalColourMath.Normalise(item.Foreground!),
-                                TerminalColourMath.Normalise(item.Background!)));
-                        }
-                    }
-                }
-            }
-        }
-        catch
-        {
-            // An unreadable file means "no saved presets", never a crash at start-up.
-        }
-
-        return _presets;
-    }
-
-    private void Write(List<TerminalColourPreset> list)
-    {
-        try
-        {
-            var dir = Path.GetDirectoryName(_path);
-            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-
-            var stored = list.Select(p => new StoredPreset
-            {
-                Name = p.Name,
-                Foreground = p.Foreground,
-                Background = p.Background,
-            }).ToList();
-            File.WriteAllText(_path, JsonSerializer.Serialize(stored, new JsonSerializerOptions { WriteIndented = true }));
-        }
-        catch
-        {
-            // Not critical: the preset still works this session.
-        }
-    }
-
-    private sealed class StoredPreset
-    {
-        public string? Name { get; set; }
-        public string? Foreground { get; set; }
-        public string? Background { get; set; }
+        return _schemes.TryDelete(scheme, out _);
     }
 }
-
 /// <summary>
 /// Hex parsing and the contrast check behind the colour picker's warning.
 /// </summary>

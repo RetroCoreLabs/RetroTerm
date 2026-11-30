@@ -163,8 +163,7 @@ public sealed class ColourSchemeCommand : ISessionCommand
     {
         new CommandParameter("name", CommandParameterType.String, required: false, defaultValue: null,
             "The scheme: " + string.Join(", ", Configuration.Ibm3270ColourSchemes.Names)
-            + " (without a name the tab's scheme and the choices are listed)",
-            allowedValues: Configuration.Ibm3270ColourSchemes.Names),
+            + ", or one of your own 3270 schemes made in Preferences, Colour schemes (without a name the tab's scheme and the choices are listed)"),
         new CommandParameter("background", CommandParameterType.String, required: false, defaultValue: null,
             "With name=\"Background only\": the background as #RRGGBB (black when not given); the host colours stay the IBM 3279 ones")
     };
@@ -179,7 +178,7 @@ public sealed class ColourSchemeCommand : ISessionCommand
         if (!args.Contains("name"))
         {
             return CommandResult.Ok("colour scheme: " + terminal.ColourScheme.Name + " (the schemes are "
-                + string.Join(", ", Configuration.Ibm3270ColourSchemes.Names) + "; the default is "
+                + string.Join(", ", Configuration.ColourSchemeCatalogue.Names(Configuration.ColourSchemeFamily.Ibm3270)) + "; the default is "
                 + Configuration.Ibm3270ColourSchemes.Ibm3279Name + ")");
         }
 
