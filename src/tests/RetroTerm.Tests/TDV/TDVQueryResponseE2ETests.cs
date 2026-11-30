@@ -31,11 +31,10 @@ public class TDVQueryResponseE2ETests
 
         // Act: Connect and send query
         await session.ConnectAsync(connection, TestContext.Current.CancellationToken);
-        await Task.Delay(100, TestContext.Current.CancellationToken); // Give time for event wiring
 
         // Send Primary DA query: ESC [ c
         connection.SimulateReceive(Encoding.UTF8.GetBytes("\x1b[c"));
-        await Task.Delay(100, TestContext.Current.CancellationToken); // Give time for processing
+        await session.FlushAsync(); // the pump has handled the query and sent its reply
 
         // Assert: Response should be sent
         var sentData = connection.GetSentData();
@@ -60,11 +59,10 @@ public class TDVQueryResponseE2ETests
 
         // Act: Connect and send query
         await session.ConnectAsync(connection, TestContext.Current.CancellationToken);
-        await Task.Delay(100, TestContext.Current.CancellationToken);
 
         // Send Secondary DA query: ESC [ > c
         connection.SimulateReceive(Encoding.UTF8.GetBytes("\x1b[>c"));
-        await Task.Delay(100, TestContext.Current.CancellationToken);
+        await session.FlushAsync(); // the pump has handled the query and sent its reply
 
         // Assert: Response should be sent
         var sentData = connection.GetSentData();
@@ -88,11 +86,10 @@ public class TDVQueryResponseE2ETests
 
         // Act: Connect and send query
         await session.ConnectAsync(connection, TestContext.Current.CancellationToken);
-        await Task.Delay(100, TestContext.Current.CancellationToken);
 
         // Send CPR query: ESC [ 6 n
         connection.SimulateReceive(Encoding.UTF8.GetBytes("\x1b[6n"));
-        await Task.Delay(100, TestContext.Current.CancellationToken);
+        await session.FlushAsync(); // the pump has handled the query and sent its reply
 
         // Assert: Response should be sent
         var sentData = connection.GetSentData();
@@ -117,11 +114,10 @@ public class TDVQueryResponseE2ETests
 
         // Act: Connect and send query
         await session.ConnectAsync(connection, TestContext.Current.CancellationToken);
-        await Task.Delay(100, TestContext.Current.CancellationToken);
 
         // Send DSR query: ESC [ 5 n
         connection.SimulateReceive(Encoding.UTF8.GetBytes("\x1b[5n"));
-        await Task.Delay(100, TestContext.Current.CancellationToken);
+        await session.FlushAsync(); // the pump has handled the query and sent its reply
 
         // Assert: Response should be sent
         var sentData = connection.GetSentData();
@@ -146,11 +142,10 @@ public class TDVQueryResponseE2ETests
 
         // Act: Connect and send query
         await session.ConnectAsync(connection, TestContext.Current.CancellationToken);
-        await Task.Delay(100, TestContext.Current.CancellationToken);
 
         // Send Terminal ID query: ESC Z
         connection.SimulateReceive(Encoding.UTF8.GetBytes("\x1bZ"));
-        await Task.Delay(100, TestContext.Current.CancellationToken);
+        await session.FlushAsync(); // the pump has handled the query and sent its reply
 
         // Assert: Response should be sent
         var sentData = connection.GetSentData();
@@ -175,27 +170,26 @@ public class TDVQueryResponseE2ETests
 
         // Act: Connect and send multiple queries
         await session.ConnectAsync(connection, TestContext.Current.CancellationToken);
-        await Task.Delay(100, TestContext.Current.CancellationToken);
 
         connection.ClearSentData();
 
         // Send Primary DA
         connection.SimulateReceive(Encoding.UTF8.GetBytes("\x1b[c"));
-        await Task.Delay(100, TestContext.Current.CancellationToken);
+        await session.FlushAsync(); // the pump has handled the query and sent its reply
 
         var countAfterDA = connection.GetSentData().Count;
         Assert.True(countAfterDA > 0, "Primary DA query did not generate response");
 
         // Send Secondary DA
         connection.SimulateReceive(Encoding.UTF8.GetBytes("\x1b[>c"));
-        await Task.Delay(100, TestContext.Current.CancellationToken);
+        await session.FlushAsync(); // the pump has handled the query and sent its reply
 
         var countAfterSecondaryDA = connection.GetSentData().Count;
         Assert.True(countAfterSecondaryDA > countAfterDA, "Secondary DA query did not generate response");
 
         // Send CPR
         connection.SimulateReceive(Encoding.UTF8.GetBytes("\x1b[6n"));
-        await Task.Delay(100, TestContext.Current.CancellationToken);
+        await session.FlushAsync(); // the pump has handled the query and sent its reply
 
         var countAfterCPR = connection.GetSentData().Count;
         Assert.True(countAfterCPR > countAfterSecondaryDA, "CPR query did not generate response");
@@ -214,7 +208,8 @@ public class TDVQueryResponseE2ETests
 
         // Act: Send query BEFORE connecting
         connection.SimulateReceive(Encoding.UTF8.GetBytes("\x1b[c"));
-        await Task.Delay(100, TestContext.Current.CancellationToken);
+        // No wait: InMemoryConnection.SimulateReceive drops the bytes on this thread when
+        // it is not connected, so nothing can be on its way.
 
         // Assert: No response should be sent (connection not established)
         var sentData = connection.GetSentData();
@@ -222,11 +217,10 @@ public class TDVQueryResponseE2ETests
 
         // Now connect and verify it works after connection
         await session.ConnectAsync(connection, TestContext.Current.CancellationToken);
-        await Task.Delay(100, TestContext.Current.CancellationToken);
 
         connection.ClearSentData();
         connection.SimulateReceive(Encoding.UTF8.GetBytes("\x1b[c"));
-        await Task.Delay(100, TestContext.Current.CancellationToken);
+        await session.FlushAsync(); // the pump has handled the query and sent its reply
 
         Assert.True(connection.GetSentData().Count > 0, "Response should be sent after connection");
 

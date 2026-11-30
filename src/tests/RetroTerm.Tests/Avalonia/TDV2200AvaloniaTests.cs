@@ -101,8 +101,9 @@ public class TDV2200AvaloniaTests : IDisposable
         // Send Telnet negotiation from server
         await _serverSession.Negotiator.SendInitialAsync();
 
-        // Wait for negotiation to settle
-        await Task.Delay(200);
+        // Wait for negotiation to settle: the round trip reads past the client's negotiation
+        // replies, so none of them is left to be taken for the first test query's reply.
+        await SyncWithTerminalAsync();
 
         _output.WriteLine("Connection established");
     }
@@ -172,6 +173,24 @@ public class TDV2200AvaloniaTests : IDisposable
         var response = Encoding.UTF8.GetString(responseBuilder.ToArray());
         _output.WriteLine($"Received response: {TDVResponseValidator.ToVisibleString(response)}");
         return response;
+    }
+
+    /// <summary>
+    /// Waits until the terminal has handled every byte the server sent before this call.
+    /// </summary>
+    /// <remarks>
+    /// The bytes cross a real socket, so TerminalSession.FlushAsync alone cannot see the ones
+    /// still in flight. A Device Status Report query (ESC [ 5 n) goes down the same socket after
+    /// them, and its reply can only come back once the terminal has read everything before it;
+    /// FlushAsync then waits for the session pump to finish. Until 30 November 2026 the tests
+    /// slept 50 or 100 ms here and then asserted, which fails on a slow machine (CLAUDE.md,
+    /// "Never wait on the clock and then assert").
+    /// </remarks>
+    private async Task SyncWithTerminalAsync()
+    {
+        string? reply = await SendQueryAndGetResponseAsync(new byte[] { 0x1B, (byte)'[', (byte)'5', (byte)'n' });
+        Assert.NotNull(reply);
+        await _session!.FlushAsync();
     }
 
     /// <summary>
@@ -265,7 +284,7 @@ public class TDV2200AvaloniaTests : IDisposable
         var moveSequence = TDVSequenceBuilder.BuildCSI(null, new[] { 10, 20 }, 'H');
         await _serverSession!.WriteBytesAsync(moveSequence);
         await _serverSession.Stream.FlushAsync();
-        await Task.Delay(50);
+        await SyncWithTerminalAsync();
 
         // Query cursor position
         var query = TDVSequenceBuilder.BuildCPRQuery();
@@ -366,13 +385,13 @@ public class TDV2200AvaloniaTests : IDisposable
 
         await _serverSession!.WriteBytesAsync(TDVSequenceBuilder.Build2115CompatibilityEnable());
         await _serverSession.Stream.FlushAsync();
-        await Task.Delay(50);
+        await SyncWithTerminalAsync();
         Assert.True(_emulator.Is2115CompatibilityMode,
             "CSI 66 l, the EC switch off, should have entered 2115 mode");
 
         await _serverSession.WriteBytesAsync(TDVSequenceBuilder.Build2115CompatibilityDisable());
         await _serverSession.Stream.FlushAsync();
-        await Task.Delay(50);
+        await SyncWithTerminalAsync();
         Assert.False(_emulator.Is2115CompatibilityMode,
             "CSI 66 h, the EC switch on, should have left 2115 mode");
 
@@ -397,8 +416,6 @@ public class TDV2200AvaloniaTests : IDisposable
         Assert.True(parsedDa.IsValid, "Primary DA should be valid");
         _output.WriteLine($"Query 1 (Primary DA): Valid");
 
-        await Task.Delay(50);
-
         // Test 2: Secondary DA
         var secondaryDaQuery = TDVSequenceBuilder.BuildSecondaryDAQuery();
         var secondaryDaResponse = await SendQueryAndGetResponseAsync(secondaryDaQuery);
@@ -407,8 +424,6 @@ public class TDV2200AvaloniaTests : IDisposable
         Assert.True(parsedSecondaryDa.IsValid && parsedSecondaryDa.IsSecondary, "Secondary DA should be valid");
         _output.WriteLine($"Query 2 (Secondary DA): Valid");
 
-        await Task.Delay(50);
-
         // Test 3: CPR
         var cprQuery = TDVSequenceBuilder.BuildCPRQuery();
         var cprResponse = await SendQueryAndGetResponseAsync(cprQuery);
@@ -416,8 +431,6 @@ public class TDV2200AvaloniaTests : IDisposable
         var parsedCpr = TDVResponseValidator.ParseCPRResponse(cprResponse);
         Assert.True(parsedCpr.IsValid, "CPR should be valid");
         _output.WriteLine($"Query 3 (CPR): Valid");
-
-        await Task.Delay(50);
 
         // Test 4: DSR
         var dsrQuery = TDVSequenceBuilder.BuildDSRQuery();
@@ -444,7 +457,7 @@ public class TDV2200AvaloniaTests : IDisposable
         var text = "Hello TDV2200 World!";
         await _serverSession!.WriteBytesAsync(Encoding.UTF8.GetBytes(text));
         await _serverSession.Stream.FlushAsync();
-        await Task.Delay(100);
+        await SyncWithTerminalAsync();
 
         // Act - Read buffer content
         var buffer = _emulator!.GetBuffer();
@@ -472,7 +485,7 @@ public class TDV2200AvaloniaTests : IDisposable
         var moveSequence = TDVSequenceBuilder.BuildCSI(null, new[] { 5, 10 }, 'H');
         await _serverSession!.WriteBytesAsync(moveSequence);
         await _serverSession.Stream.FlushAsync();
-        await Task.Delay(100);
+        await SyncWithTerminalAsync();
 
         // Act - Check cursor position
         var cursor = _emulator!.GetCursor();
@@ -492,13 +505,13 @@ public class TDV2200AvaloniaTests : IDisposable
         // Write some text
         await _serverSession!.WriteBytesAsync(Encoding.UTF8.GetBytes("Some text to clear"));
         await _serverSession.Stream.FlushAsync();
-        await Task.Delay(50);
+        await SyncWithTerminalAsync();
 
         // Clear screen (ESC [ 2 J) and home cursor (ESC [ H)
         var clearSequence = Encoding.UTF8.GetBytes("\x1b[2J\x1b[H");
         await _serverSession.WriteBytesAsync(clearSequence);
         await _serverSession.Stream.FlushAsync();
-        await Task.Delay(100);
+        await SyncWithTerminalAsync();
 
         // Act - Check buffer is cleared
         var buffer = _emulator!.GetBuffer();
@@ -536,7 +549,7 @@ public class TDV2200AvaloniaTests : IDisposable
         var sequence = Encoding.UTF8.GetBytes("\x1b[1mBOLD\x1b[0m");
         await _serverSession!.WriteBytesAsync(sequence);
         await _serverSession.Stream.FlushAsync();
-        await Task.Delay(100);
+        await SyncWithTerminalAsync();
 
         // Act - Check first character attributes
         var buffer = _emulator!.GetBuffer();
@@ -558,7 +571,7 @@ public class TDV2200AvaloniaTests : IDisposable
         var sequence = Encoding.UTF8.GetBytes("\x1b[4mUNDER\x1b[0m");
         await _serverSession!.WriteBytesAsync(sequence);
         await _serverSession.Stream.FlushAsync();
-        await Task.Delay(100);
+        await SyncWithTerminalAsync();
 
         // Act - Check first character attributes
         var buffer = _emulator!.GetBuffer();
@@ -580,7 +593,7 @@ public class TDV2200AvaloniaTests : IDisposable
         var sequence = Encoding.UTF8.GetBytes("\x1b[7mREV\x1b[0m");
         await _serverSession!.WriteBytesAsync(sequence);
         await _serverSession.Stream.FlushAsync();
-        await Task.Delay(100);
+        await SyncWithTerminalAsync();
 
         // Act - Check first character attributes
         var buffer = _emulator!.GetBuffer();

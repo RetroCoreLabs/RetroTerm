@@ -140,8 +140,9 @@ public class TDVQueryResponseIntegrationTests
         var query = "\x1b[c";
         emulator.ProcessInput(Encoding.UTF8.GetBytes(query));
 
-        // Give async handler time to execute
-        await Task.Delay(100, TestContext.Current.CancellationToken);
+        // No wait: ProcessInput is called here on the test thread, and TerminalSession's reply
+        // handler runs on that thread up to and including the call to SendAsync, which the mock
+        // records at once. So the reply is recorded (or refused) before ProcessInput returns.
 
         // Assert
         Assert.Single(sentData);
@@ -175,8 +176,9 @@ public class TDVQueryResponseIntegrationTests
         var query = "\x1b[c";
         emulator.ProcessInput(Encoding.UTF8.GetBytes(query));
 
-        // Give async handler time to execute
-        await Task.Delay(100, TestContext.Current.CancellationToken);
+        // No wait: ProcessInput is called here on the test thread, and TerminalSession's reply
+        // handler runs on that thread up to and including the call to SendAsync, which the mock
+        // records at once. So the reply is recorded (or refused) before ProcessInput returns.
 
         // Assert - Should not send when connection is not connected
         Assert.Empty(sentData);
@@ -202,8 +204,9 @@ public class TDVQueryResponseIntegrationTests
         var query = "\x1b[c";
         emulator.ProcessInput(Encoding.UTF8.GetBytes(query));
 
-        // Give async handler time to execute
-        await Task.Delay(100, TestContext.Current.CancellationToken);
+        // No wait: ProcessInput is called here on the test thread, and TerminalSession's reply
+        // handler runs on that thread up to and including the call to SendAsync, which the mock
+        // records at once. So the reply is recorded (or refused) before ProcessInput returns.
 
         // Assert - Should not throw, exception should be caught
         Assert.True(true); // If we get here, exception was handled
@@ -273,8 +276,9 @@ public class TDVQueryResponseIntegrationTests
         var query = "\x1b[c";
         tdvEmulator.ProcessInput(Encoding.UTF8.GetBytes(query));
 
-        // Give async handler time to execute
-        await Task.Delay(100, TestContext.Current.CancellationToken);
+        // No wait: ProcessInput is called here on the test thread, and TerminalSession's reply
+        // handler runs on that thread up to and including the call to SendAsync, which the mock
+        // records at once. So the reply is recorded (or refused) before ProcessInput returns.
 
         // Assert - Should have sent response
         Assert.Single(sentData);

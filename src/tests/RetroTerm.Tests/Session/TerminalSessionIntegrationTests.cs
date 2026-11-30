@@ -6,6 +6,7 @@
 //
 
 using System;
+using System.Collections.Generic;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -51,6 +52,57 @@ public class TerminalSessionIntegrationTests : IDisposable
             _serverStream = _serverClient.GetStream();
             _clientConnected.Set();
         });
+    }
+
+    /// <summary>
+    /// Reads from the server's side of the socket until a whole control sequence has come in
+    /// (ESC [, then anything, then a final byte from @ to ~), and returns the bytes from the ESC
+    /// on. Empty when nothing came in ten seconds.
+    /// </summary>
+    /// <remarks>
+    /// A blocking read with a deadline: the read itself is the signal that the reply is there.
+    /// Until 30 November 2026 these tests slept 500 ms, then read only if DataAvailable was
+    /// already true, which fails on a slow machine (CLAUDE.md, "Never wait on the clock and then
+    /// assert").
+    /// </remarks>
+    private async Task<byte[]> ReadReplyAsync(NetworkStream stream)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(10));
+        var received = new List<byte>();
+        var buffer = new byte[256];
+        try
+        {
+            while (true)
+            {
+                int bytesRead = await stream.ReadAsync(buffer, deadline.Token);
+                if (bytesRead == 0)
+                {
+                    break;
+                }
+
+                for (int i = 0; i < bytesRead; i++)
+                {
+                    received.Add(buffer[i]);
+                }
+
+                int start = received.IndexOf(0x1B);
+                if (start >= 0 && received.Count > start + 2 && received[start + 1] == (byte)'[')
+                {
+                    byte last = received[received.Count - 1];
+                    if (last >= 0x40 && last <= 0x7E)
+                    {
+                        return received.GetRange(start, received.Count - start).ToArray();
+                    }
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Ten seconds and no whole reply: the caller's assert reports it.
+        }
+
+        return Array.Empty<byte>();
     }
 
     [Fact(Skip = "Requires manual TestServer - run manually when debugging")]
@@ -105,15 +157,13 @@ public class TerminalSessionIntegrationTests : IDisposable
         var responseReceived = false;
         var responseBytes = Array.Empty<byte>();
 
-        // Wait for server to accept connection
-        await Task.Delay(100, TestContext.Current.CancellationToken);
-
+        // No wait for the server: Start() has the socket listening before StartTestServerAsync
+        // returns.
         // Connect client
         await session.ConnectAsync(connection, TestContext.Current.CancellationToken);
 
         // Wait for connection to be established
         _clientConnected.Wait(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
-        await Task.Delay(200, TestContext.Current.CancellationToken);
 
         // Act - Server sends Primary DA query: ESC [ c
         if (_serverStream != null)
@@ -122,21 +172,9 @@ public class TerminalSessionIntegrationTests : IDisposable
             await _serverStream.WriteAsync(query, TestContext.Current.CancellationToken);
             await _serverStream.FlushAsync(TestContext.Current.CancellationToken);
 
-            // Wait for response
-            await Task.Delay(500, TestContext.Current.CancellationToken);
-
             // Read response
-            var buffer = new byte[256];
-            if (_serverStream.DataAvailable)
-            {
-                var bytesRead = await _serverStream.ReadAsync(buffer, TestContext.Current.CancellationToken);
-                if (bytesRead > 0)
-                {
-                    responseReceived = true;
-                    responseBytes = new byte[bytesRead];
-                    Array.Copy(buffer, responseBytes, bytesRead);
-                }
-            }
+            responseBytes = await ReadReplyAsync(_serverStream);
+            responseReceived = responseBytes.Length > 0;
         }
 
         // Assert
@@ -168,10 +206,8 @@ public class TerminalSessionIntegrationTests : IDisposable
         var responseReceived = false;
         var responseBytes = Array.Empty<byte>();
 
-        await Task.Delay(100, TestContext.Current.CancellationToken);
         await session.ConnectAsync(connection, TestContext.Current.CancellationToken);
         _clientConnected.Wait(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
-        await Task.Delay(200, TestContext.Current.CancellationToken);
 
         // Act - Server sends Secondary DA query: ESC [ > c
         if (_serverStream != null)
@@ -180,19 +216,8 @@ public class TerminalSessionIntegrationTests : IDisposable
             await _serverStream.WriteAsync(query, TestContext.Current.CancellationToken);
             await _serverStream.FlushAsync(TestContext.Current.CancellationToken);
 
-            await Task.Delay(500, TestContext.Current.CancellationToken);
-
-            var buffer = new byte[256];
-            if (_serverStream.DataAvailable)
-            {
-                var bytesRead = await _serverStream.ReadAsync(buffer, TestContext.Current.CancellationToken);
-                if (bytesRead > 0)
-                {
-                    responseReceived = true;
-                    responseBytes = new byte[bytesRead];
-                    Array.Copy(buffer, responseBytes, bytesRead);
-                }
-            }
+            responseBytes = await ReadReplyAsync(_serverStream);
+            responseReceived = responseBytes.Length > 0;
         }
 
         // Assert

@@ -138,7 +138,7 @@ public class TestServerConnectionTests : IDisposable, IAsyncLifetime
 
         // Telnet negotiation
         await _serverSession.Negotiator.SendInitialAsync();
-        await Task.Delay(200);
+        await SyncWithTerminalAsync();
 
         _output.WriteLine("Connection established and negotiated");
     }
@@ -146,7 +146,13 @@ public class TestServerConnectionTests : IDisposable, IAsyncLifetime
     /// <summary>
     /// Reads data from server side within timeout
     /// </summary>
-    private async Task<byte[]> ReadFromServerAsync(int timeoutMs = 1000)
+    /// <remarks>
+    /// Reads until a whole control sequence has come in (ESC [, then anything, then a final byte
+    /// from @ to ~), or the deadline passes. Until 30 November 2026 it stopped at the first read
+    /// that returned anything, and the callers slept 300 ms first so that the whole reply was
+    /// likely to be there; a reply split over two reads came back cut short.
+    /// </remarks>
+    private async Task<byte[]> ReadFromServerAsync(int timeoutMs = 5000)
     {
         var responseBuilder = new List<byte>();
         var cts = new CancellationTokenSource(timeoutMs);
@@ -163,7 +169,13 @@ public class TestServerConnectionTests : IDisposable, IAsyncLifetime
                     {
                         responseBuilder.Add(buffer[i]);
                     }
-                    break; // Got data, stop waiting
+
+                    if (EndsWithWholeControlSequence(responseBuilder))
+                    {
+                        break; // The whole reply is in
+                    }
+
+                    continue;
                 }
                 await Task.Delay(10, cts.Token);
             }
@@ -174,6 +186,41 @@ public class TestServerConnectionTests : IDisposable, IAsyncLifetime
         }
 
         return responseBuilder.ToArray();
+    }
+
+    /// <summary>
+    /// Whether the bytes hold ESC [ and end with a control sequence's final byte after it.
+    /// </summary>
+    private static bool EndsWithWholeControlSequence(List<byte> data)
+    {
+        int start = data.LastIndexOf(0x1B);
+        if (start < 0 || data.Count < start + 3 || data[start + 1] != (byte)'[')
+        {
+            return false;
+        }
+
+        byte last = data[data.Count - 1];
+        return last >= 0x40 && last <= 0x7E;
+    }
+
+    /// <summary>
+    /// Waits until the terminal has handled every byte the server sent before this call.
+    /// </summary>
+    /// <remarks>
+    /// The bytes cross a real socket, so TerminalSession.FlushAsync alone cannot see the ones
+    /// still in flight. A Device Status Report query (ESC [ 5 n) goes down the same socket after
+    /// them, and its reply can only come back once the terminal has read everything before it;
+    /// FlushAsync then waits for the session pump to finish. Anything the client sent before
+    /// (telnet negotiation replies) is read and dropped on the way. Until 30 November 2026 the
+    /// tests slept 50 to 300 ms here and then asserted, which fails on a slow machine (CLAUDE.md,
+    /// "Never wait on the clock and then assert").
+    /// </remarks>
+    private async Task SyncWithTerminalAsync()
+    {
+        await SendFromServerAsync("\x1b[5n");
+        byte[] reply = await ReadFromServerAsync();
+        Assert.True(reply.Length > 0 && reply[reply.Length - 1] == (byte)'n', "no reply to the DSR used to wait for the terminal");
+        await _session.FlushAsync();
     }
 
     /// <summary>
@@ -216,7 +263,7 @@ public class TestServerConnectionTests : IDisposable, IAsyncLifetime
 
         // Server sends text
         await SendFromServerAsync("Hello from TestServer\r\n");
-        await Task.Delay(200);
+        await SyncWithTerminalAsync();
 
         // Verify emulator received and processed the text
         var buffer = _emulator.Buffer;
@@ -341,7 +388,6 @@ public class TestServerConnectionTests : IDisposable, IAsyncLifetime
 
         // Server sends DA query (Primary Device Attributes)
         await SendFromServerAsync("\x1b[c");
-        await Task.Delay(300);
 
         // Read response from client
         var received = await ReadFromServerAsync();
@@ -371,7 +417,6 @@ public class TestServerConnectionTests : IDisposable, IAsyncLifetime
 
         // Server sends CPR query (DSR 6)
         await SendFromServerAsync("\x1b[6n");
-        await Task.Delay(300);
 
         // Read response from client
         var received = await ReadFromServerAsync();
@@ -402,7 +447,6 @@ public class TestServerConnectionTests : IDisposable, IAsyncLifetime
 
         // Server sends DSR query (Device Status Report)
         await SendFromServerAsync("\x1b[5n");
-        await Task.Delay(300);
 
         // Read response from client
         var received = await ReadFromServerAsync();
@@ -426,11 +470,11 @@ public class TestServerConnectionTests : IDisposable, IAsyncLifetime
 
         // Server sends character set switch to Graphics I (ESC ( 1)
         await SendFromServerAsync("\x1b(1");
-        await Task.Delay(100);
+        await SyncWithTerminalAsync();
 
         // Server sends characters in graphics range (0x60-0x7F)
         await SendFromServerAsync(new byte[] { 0x60, 0x61, 0x62, 0x63 });
-        await Task.Delay(100);
+        await SyncWithTerminalAsync();
 
         // Verify emulator processed the character set change
         // (The characters should be mapped according to Graphics I set)
@@ -452,18 +496,18 @@ public class TestServerConnectionTests : IDisposable, IAsyncLifetime
         {
             // Switch to character set
             await SendFromServerAsync($"\x1b({setNum}");
-            await Task.Delay(50);
+            await SyncWithTerminalAsync();
 
             // Send test character
             await SendFromServerAsync(new byte[] { 0x60 }); // backtick position
-            await Task.Delay(50);
+            await SyncWithTerminalAsync();
 
             _output.WriteLine($"Character set {setNum}: Sent 0x60");
         }
 
         // Switch back to default set
         await SendFromServerAsync("\x1b(0");
-        await Task.Delay(100);
+        await SyncWithTerminalAsync();
 
         Assert.True(_session.IsConnected);
         _output.WriteLine("All character set switches completed");
@@ -480,7 +524,7 @@ public class TestServerConnectionTests : IDisposable, IAsyncLifetime
 
         // Move cursor to position (10, 5)
         await SendFromServerAsync("\x1b[5;10H");
-        await Task.Delay(100);
+        await SyncWithTerminalAsync();
 
         // Verify cursor position
         Assert.Equal(9, _emulator.Cursor.Column); // 0-indexed
@@ -496,11 +540,11 @@ public class TestServerConnectionTests : IDisposable, IAsyncLifetime
 
         // Write some text
         await SendFromServerAsync("Test content on screen");
-        await Task.Delay(100);
+        await SyncWithTerminalAsync();
 
         // Clear screen
         await SendFromServerAsync("\x1b[2J");
-        await Task.Delay(100);
+        await SyncWithTerminalAsync();
 
         // Verify screen is cleared
         var line0 = GetBufferLine(_emulator.Buffer, 0);
@@ -516,15 +560,15 @@ public class TestServerConnectionTests : IDisposable, IAsyncLifetime
 
         // Set bold
         await SendFromServerAsync("\x1b[1mBold\x1b[0m");
-        await Task.Delay(100);
+        await SyncWithTerminalAsync();
 
         // Set underline
         await SendFromServerAsync("\x1b[4mUnderline\x1b[0m");
-        await Task.Delay(100);
+        await SyncWithTerminalAsync();
 
         // Set reverse
         await SendFromServerAsync("\x1b[7mReverse\x1b[0m");
-        await Task.Delay(100);
+        await SyncWithTerminalAsync();
 
         Assert.True(_session.IsConnected);
         _output.WriteLine("Text attribute sequences processed");
