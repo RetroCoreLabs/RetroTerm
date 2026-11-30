@@ -52,12 +52,34 @@ public static class TerminalEmulatorFontRendererExtensions
             // mid-session is drawn without anything having to notice and pass it again, and a font
             // switch keeps it. The 3270's programmed symbols are handed over the same way (null
             // for the others). On a 3270 line 25 stays IBM's own dots (ibmLine25Dots).
+            // A TDV 2200 or 2215 also hands over its ROM, for the pictures no Unicode character
+            // draws (TdvCharacterGenerator).
             _ => new SystemFontRenderer(SystemFontRenderer.DefaultFontFamily, 14, ibm3191: false, ibmLine25Dots: is3270Display)
             {
                 SoftFont = emulator.SoftFont,
                 DotSymbols = emulator.DotSymbols,
+                TdvRomFont = TdvRomFontFor(emulator),
             },
         };
     }
-}
 
+    /// <summary>
+    /// The character-generator ROM of a TDV 2200 or 2215, or null for any other terminal.
+    /// </summary>
+    /// <param name="emulator">
+    /// The tab's emulator.
+    /// </param>
+    /// <returns>
+    /// A new ROM font for the terminal, or null.
+    /// </returns>
+    private static FontBase? TdvRomFontFor(TerminalEmulatorBase emulator)
+    {
+        FontBase? font = emulator switch
+        {
+            RetroTerm.Core.Terminal.Emulators.TDV.TDV2215Emulator => new FontTDV2215(),
+            RetroTerm.Core.Terminal.Emulators.TDV.TDV2200Emulator => new FontTDV2200(),
+            _ => null,
+        };
+        return font;
+    }
+}

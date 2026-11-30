@@ -527,12 +527,14 @@ public class TDV2215Emulator : TDVEmulatorBase
 
         // Write character to buffer with correct font number
         ref var cell = ref Buffer[Cursor.Row, Cursor.Column];
-        cell.Codepoint = codepoint;
+        // The character-generator address (set and code) for the ROM font, and the Unicode
+        // character it shows for everything that reads the screen as text. See
+        // TdvCharacterGenerator.
+        TdvCharacterGenerator.Write(ref cell, TdvCharacterRom.Tdv2215, fontNumber, codepoint, CharacterSetVariant);
         // Carry the line-size bits across — they belong to the line, not to this character.
         cell.Attributes = CurrentAttributes | (cell.Attributes & LineSizeAttributes) | ProtectedAttribute;
         cell.Foreground = CurrentForeground;
         cell.Background = CurrentBackground;
-        cell.FontNumber = fontNumber;
 
         // At the last USABLE column — half the screen on a double-width line — this arms the Last
         // Column Flag instead of moving. The wrap and any scroll then happen in

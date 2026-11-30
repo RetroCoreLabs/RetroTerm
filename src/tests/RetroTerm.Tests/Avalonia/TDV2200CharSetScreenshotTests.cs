@@ -362,7 +362,8 @@ public class TDV2200CharSetScreenshotTests
             for (int col = 0; col < emulator.Buffer.Width; col++)
             {
                 var cell = emulator.Buffer.GetCell(row, col);
-                ushort charValue = (ushort)(cell.Codepoint > 0 ? cell.Codepoint : ' ');
+                // The ROM is addressed by the cell's ROM code, as BitmapFontRenderer does.
+                ushort charValue = (RetroTerm.Core.Terminal.Emulators.TDV.TdvCharacterGenerator.HasRomCode(cell) ? RetroTerm.Core.Terminal.Emulators.TDV.TdvCharacterGenerator.RomCode(cell) : (ushort)(cell.Codepoint > 0 ? cell.Codepoint : ' '));
 
                 int x = col * charWidth;
                 int y = row * charHeight + headerHeight;
@@ -420,11 +421,16 @@ public class TDV2200CharSetScreenshotTests
                 var cell = emulator.Buffer.GetCell(row, col);
                 if (cell.Codepoint == 0 || cell.Codepoint == ' ') continue; // Skip empty/space
 
+                // The ROM code, not the Unicode character the cell holds for text (TdvCharacterGenerator).
+                ushort charValue = RetroTerm.Core.Terminal.Emulators.TDV.TdvCharacterGenerator.HasRomCode(cell)
+                    ? RetroTerm.Core.Terminal.Emulators.TDV.TdvCharacterGenerator.RomCode(cell)
+                    : (ushort)cell.Codepoint;
+
                 int cellX = col * charWidth;
                 int cellY = row * charHeight + headerHeight;
 
                 var result = validator.ValidateGlyph(bitmap, cellX, cellY, charWidth, charHeight,
-                    cell.Codepoint, cell.FontNumber, fgColor, bgColor);
+                    charValue, cell.FontNumber, fgColor, bgColor);
 
                 if (!result.IsValid && result.HasGlyph)
                 {

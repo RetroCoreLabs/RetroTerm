@@ -191,6 +191,7 @@ public class TDVRectangleOperations
             {
                 ref var cell = ref buffer[row, col];
                 cell.Codepoint = (uint)character;
+                cell.CharacterSet = 0;  // no ROM address left behind (TdvCharacterGenerator)
             }
         }
     }

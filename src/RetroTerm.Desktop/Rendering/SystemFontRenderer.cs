@@ -276,7 +276,23 @@ public class SystemFontRenderer : IFontRenderer
         // Only a character from the system font is moved to the middle of a 3191 cell; RetroTerm's
         // own drawings (APL, soft font) are laid out for the cell already.
         bool fromSystemFont = false;
-        if (cell.CharacterSet == RetroTerm.Core.Fonts.DotSymbolStore.CharacterSet)
+        if (TdvRomFont != null
+            && RetroTerm.Core.Terminal.Emulators.TDV.TdvCharacterGenerator.HasRomCode(cell)
+            && (RetroTerm.Core.Terminal.Emulators.TDV.TdvCharacterGenerator.IsWithoutUnicode(cell.Codepoint)
+                || !AnyFontHas(cell.Codepoint)))
+        {
+            // A TDV ROM picture that no Unicode character draws (a bar, a dot grid), or whose
+            // character no installed font has (the 2215's block mosaics, U+1FB00 up, are in few
+            // fonts; a missing glyph drew an empty box): the terminal's own ROM dots, scaled to the cell, the way line 25 of a
+            // 3270 is drawn from IBM's dots. The system font has nothing to offer for these, and
+            // a nearby character would show a shape the terminal does not.
+            geometry = null;
+            using (drawingContext.PushRenderOptions(new RenderOptions { EdgeMode = EdgeMode.Aliased }))
+            {
+                DrawTdvRomGlyph(drawingContext, TdvRomFont, cell, x, y, brush);
+            }
+        }
+        else if (cell.CharacterSet == RetroTerm.Core.Fonts.DotSymbolStore.CharacterSet)
         {
             // A 3270 programmed symbol: dots the host loaded, each with its own colour.
             geometry = null;
@@ -385,6 +401,102 @@ public class SystemFontRenderer : IFontRenderer
     /// each set in whole after a Load PS, so the renderer never needs telling.
     /// </remarks>
     public RetroTerm.Core.Fonts.DotSymbolStore? DotSymbols { get; set; }
+
+    /// <summary>
+    /// The TDV character-generator ROM of this tab's terminal, when it is a TDV 2200 or 2215.
+    /// </summary>
+    /// <remarks>
+    /// Used only for ROM pictures that have no Unicode character
+    /// (RetroTerm.Core.Terminal.Emulators.TDV.TdvCharacterGenerator): those are drawn from the ROM
+    /// dots. Everything else in a TDV tab is drawn from the system font by its Unicode character.
+    /// </remarks>
+    public RetroTerm.Core.Fonts.FontBase? TdvRomFont { get; set; }
+
+    /// <summary>
+    /// Whether the terminal font, or any installed font the system would fall back to, has a
+    /// glyph for a character. Asked once per character and remembered.
+    /// </summary>
+    private readonly Dictionary<uint, bool> _fontHas = new Dictionary<uint, bool>();
+
+    /// <summary>
+    /// True when some font can draw the character, so a TDV ROM cell can use the font.
+    /// </summary>
+    /// <param name="codepoint">
+    /// The character.
+    /// </param>
+    /// <returns>
+    /// False when no installed font has it.
+    /// </returns>
+    private bool AnyFontHas(uint codepoint)
+    {
+        if (_fontHas.TryGetValue(codepoint, out bool known))
+        {
+            return known;
+        }
+
+        bool has = _typeface.GlyphTypeface.CharacterToGlyphMap.ContainsGlyph((int)codepoint)
+            || FontManager.Current.TryMatchCharacter((int)codepoint, FontStyle.Normal, FontWeight.Normal, FontStretch.Normal,
+                _typeface.FontFamily.Name, System.Globalization.CultureInfo.CurrentCulture, out _);
+        _fontHas[codepoint] = has;
+        return has;
+    }
+
+    /// <summary>
+    /// Draws a TDV ROM glyph scaled to the cell, one rectangle per run of lit dots in a row.
+    /// </summary>
+    /// <param name="drawingContext">
+    /// Where to draw.
+    /// </param>
+    /// <param name="font">
+    /// The terminal's ROM.
+    /// </param>
+    /// <param name="cell">
+    /// The cell; its font number and ROM code address the glyph.
+    /// </param>
+    /// <param name="x">
+    /// Left edge of the cell.
+    /// </param>
+    /// <param name="y">
+    /// Top edge of the cell.
+    /// </param>
+    /// <param name="brush">
+    /// The cell's foreground.
+    /// </param>
+    private void DrawTdvRomGlyph(DrawingContext drawingContext, RetroTerm.Core.Fonts.FontBase font, TerminalCell cell, double x, double y, IBrush brush)
+    {
+        ushort[]? rows = font.GetFontBits(RetroTerm.Core.Terminal.Emulators.TDV.TdvCharacterGenerator.RomCode(cell), cell.FontNumber);
+        if (rows == null)
+        {
+            return;
+        }
+
+        int width = font.Width;
+        int height = font.HeightToUse > 0 ? font.HeightToUse : font.Height;
+        double dotWidth = _charWidth / width;
+        double dotHeight = _charHeight / height;
+        for (int row = 0; row < height && row < rows.Length; row++)
+        {
+            int bits = rows[row];
+            int column = 0;
+            while (column < width)
+            {
+                // Most significant bit first, as BitmapFontRenderer reads the same ROM.
+                if ((bits & (1 << (width - 1 - column))) == 0)
+                {
+                    column++;
+                    continue;
+                }
+
+                int start = column;
+                while (column < width && (bits & (1 << (width - 1 - column))) != 0)
+                {
+                    column++;
+                }
+
+                FillDots(drawingContext, brush, x, y, dotWidth, dotHeight, start, column, row);
+            }
+        }
+    }
 
     /// <summary>
     /// The store generation <see cref="_planeBrushes"/> were built from: the plane colours can

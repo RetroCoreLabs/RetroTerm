@@ -81,7 +81,12 @@ public class BitmapFontRenderer : IFontRenderer
         var drawingContext = (DrawingContext)context;
         var brush = (IBrush)foreground;
 
-        ushort charValue = (ushort)(cell.Codepoint <= 0xFFFF ? cell.Codepoint : 0);
+        // A TDV cell holds the Unicode character for text and its character-generator code in
+        // CharacterSet (TdvCharacterGenerator); the ROM is addressed by the code, exactly as the
+        // terminal's character generator is. Any other cell is addressed by its codepoint.
+        ushort charValue = TdvCharacterGenerator.HasRomCode(cell)
+            ? TdvCharacterGenerator.RomCode(cell)
+            : (ushort)(cell.Codepoint <= 0xFFFF ? cell.Codepoint : 0);
         var geometry = GetGlyph(charValue, cell.FontNumber);
 
         if (geometry != null)

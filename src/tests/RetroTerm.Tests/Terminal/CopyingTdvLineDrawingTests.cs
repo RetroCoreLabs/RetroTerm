@@ -100,13 +100,13 @@ public class CopyingTdvLineDrawingTests
     }
 
     [Fact]
-    public void ShapesThatAreNotBoxDrawingKeepTheirOwnByte()
+    public void TheRestOfTheSetCopiesAsWhatTheRomDraws()
     {
-        // Charset 2 also holds blocks and arrows. There is no obviously right Unicode for those,
-        // and a wrong one would look correct while being undetectably wrong - so they are left
-        // alone deliberately rather than forced into a shape they do not have.
-        Assert.False(TdvLineDrawingCharacters.TryGetDrawnCharacter(
-            'A', TdvLineDrawingCharacters.LineDrawingFontNumber, out uint drawn));
-        Assert.Equal((uint)'A', drawn);
+        // Set 2 of the 2200 ROM holds Greek and mathematics beside the boxes (TDV-2200/9 User's
+        // Guide section 10.2, and the ROM glyphs themselves): A is Gamma, ! is alpha, S is the
+        // square root. The rising bar at E has no Unicode character: the cell holds a private
+        // code (TdvCharacterGenerator) and a copy gives U+FFFD, never a character it is not.
+        Assert.Equal("Γα√", CopiedRow("A!S"));
+        Assert.Equal("�", CopiedRow("E"));
     }
 }

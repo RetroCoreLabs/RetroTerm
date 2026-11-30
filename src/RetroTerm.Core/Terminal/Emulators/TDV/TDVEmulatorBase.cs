@@ -1118,6 +1118,7 @@ public abstract class TDVEmulatorBase : TerminalEmulatorBase
             {
                 ref var cell = ref Buffer[row, col];
                 cell.Codepoint = codepoint;
+                cell.CharacterSet = 0;  // no ROM address left behind (TdvCharacterGenerator)
             }
         }
 
@@ -1576,6 +1577,7 @@ public abstract class TDVEmulatorBase : TerminalEmulatorBase
         {
             var cell = Buffer.GetCell(currentLine, col);
             cell.Codepoint = ' ';
+            cell.CharacterSet = 0;  // no ROM address left behind (TdvCharacterGenerator)
             cell.Attributes = CharacterAttributes.None;
             Buffer.SetCell(currentLine, col, cell);
         }

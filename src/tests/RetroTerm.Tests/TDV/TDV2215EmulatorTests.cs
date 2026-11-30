@@ -349,7 +349,7 @@ public class TDV2215EmulatorTests
 
         // Assert - FontNumber should be 2 for the character
         var cell = _emulator.Buffer.GetCell(0, 0);
-        Assert.Equal('A', (char)cell.Codepoint);
+        Assert.Equal('A', (char)RetroTerm.Core.Terminal.Emulators.TDV.TdvCharacterGenerator.RomCode(cell));
         Assert.Equal(2, cell.FontNumber);
 
         // Single shift should be cleared after one character
@@ -367,7 +367,7 @@ public class TDV2215EmulatorTests
 
         // Assert - FontNumber should be 3 for the character
         var cell = _emulator.Buffer.GetCell(0, 0);
-        Assert.Equal('0', (char)cell.Codepoint);
+        Assert.Equal('0', (char)RetroTerm.Core.Terminal.Emulators.TDV.TdvCharacterGenerator.RomCode(cell));
         Assert.Equal(3, cell.FontNumber);
 
         // Single shift should be cleared after one character
@@ -386,7 +386,7 @@ public class TDV2215EmulatorTests
         // Assert - First char should have FontNumber 2, second should be 0
         var cell1 = _emulator.Buffer.GetCell(0, 0);
         var cell2 = _emulator.Buffer.GetCell(0, 1);
-        Assert.Equal('A', (char)cell1.Codepoint);
+        Assert.Equal('A', (char)RetroTerm.Core.Terminal.Emulators.TDV.TdvCharacterGenerator.RomCode(cell1));
         Assert.Equal(2, cell1.FontNumber);
         Assert.Equal('B', (char)cell2.Codepoint);
         Assert.Equal(0, cell2.FontNumber);
@@ -470,13 +470,13 @@ public class TDV2215EmulatorTests
         var cell1 = _emulator.Buffer.GetCell(0, 1);
         var cell2 = _emulator.Buffer.GetCell(0, 2);
 
-        Assert.Equal('1', (char)cell0.Codepoint);
+        Assert.Equal('1', (char)RetroTerm.Core.Terminal.Emulators.TDV.TdvCharacterGenerator.RomCode(cell0));
         Assert.Equal(3, cell0.FontNumber); // LS3
 
-        Assert.Equal('A', (char)cell1.Codepoint);
+        Assert.Equal('A', (char)RetroTerm.Core.Terminal.Emulators.TDV.TdvCharacterGenerator.RomCode(cell1));
         Assert.Equal(2, cell1.FontNumber); // SS2 override
 
-        Assert.Equal('2', (char)cell2.Codepoint);
+        Assert.Equal('2', (char)RetroTerm.Core.Terminal.Emulators.TDV.TdvCharacterGenerator.RomCode(cell2));
         Assert.Equal(3, cell2.FontNumber); // Back to LS3
     }
 

@@ -1,7 +1,7 @@
 # RetroTerm — what is left to do
 
 **Full path:** `docs\PLAN.md`
-**Updated:** 29 November 2026
+**Updated:** 30 November 2026
 **Next:** parked on 11 September 2026 at Ronny's call - "these are not very important right now".
 When it resumes, the TDV thread's next step is the GRM rendered test (Phase 4), and everything
 else needs Ronny or a machine. The open code defects are in `BUGS.md` at the repo root (B3 to B5,
@@ -18,6 +18,7 @@ September audit were fixed on 8 October 2026).
 
 - [ ] TDV 2200: find how a host selects ROM banks 3 to 7 (accents, raised letters, card suits, APL-like symbols); only banks 0-2 are reachable today. BUGS.md B32 (needs the 2200 firmware disassembly or a real terminal)
 - [ ] TDV 2215: does a bare SI end a locking shift (ESC n)? RetroTerm needs ESC SI. BUGS.md B32 (needs a manual or a real terminal)
+- [ ] BUGS.md B33: HostFilesTests.ViewReturnsTheTextAndLeavesNoFile compares every .part file in the shared temp folder, so another program can turn it red; give VIEW a folder the test owns
 
 ## From the web3270 comparison (Ronny, 30 November 2026)
 
@@ -25,6 +26,7 @@ September audit were fixed on 8 October 2026).
 - [ ] Key map editor in Preferences for 3270: any 3270 key to any PC key, today's keys as the default, an "x3270/wc3270 style" preset (Escape = Reset, End = EraseEOF, a right-hand key = Enter); one key table so scripts and MCP see the same keys
 - [ ] Pick any installed monospaced font, or load a .ttf file, and a size, per connection, for every terminal type
 - [ ] New built-in colour schemes of RetroTerm's own, with web3270's other themes (Chalk, Earthsong, FunForrest, Kolorit, Ubuntu) only as inspiration; names entirely our own
+- [ ] Rendered test of 3270 underscore (X'41' X'F4' + green): bar under every letter in both fonts, the same field empty with blanks and with nulls (IBM silent on nulls - record what RetroTerm does, marked unconfirmed), and a non-display field with the same attributes showing nothing (GA23-0059-4 p. 4-16); look at the PNGs
 - [ ] BUGS.md B31, settled by the manual (GA33-3056-0): stop brightening intensified 3270 cells in the renderer; intensify only picks the scheme's base colour. Also fix the page cited in `Ibm3270Emulator.CellFor` for non-display (p. 4-16, not 4-13)
 - [ ] moshix's host (www.moshix.tech port 2300, LU optional) as a second test host beside TK5, used from RetroTerm and s3270 directly
 

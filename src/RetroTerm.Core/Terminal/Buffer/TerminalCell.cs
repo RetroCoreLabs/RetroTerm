@@ -285,11 +285,18 @@ public struct TerminalCell : IEquatable<TerminalCell>
         if (Codepoint == 0)
             return " ";
 
-        // What the SCREEN shows, not the byte behind it. A TDV keeps its line-drawing bytes
-        // unmapped because its glyphs come from a bitmap font, so without this a copied box
-        // pastes as "g``````i" instead of the box. See TdvLineDrawingCharacters.
-        if (TdvLineDrawingCharacters.TryGetDrawnCharacter(Codepoint, FontNumber, out uint drawn))
-            return ((char)drawn).ToString();
+        // A TDV cell already holds the Unicode character its ROM picture shows (the ROM code is
+        // kept in CharacterSet, see TdvCharacterGenerator), so a copied box pastes as the box -
+        // Ronny's report of 2 September 2026 was "g``````i" for a box.
+        //
+        // A picture with no Unicode character - a TDV ROM picture or a 3270 programmed symbol -
+        // holds a private-use code so the renderer can find its shape. As TEXT it is U+FFFD,
+        // the replacement character: another program would show a private-use code as anything
+        // at all, and U+FFFD says "a character was here that text cannot show" (Ronny,
+        // 30 November 2026: no private-use characters on the clipboard).
+        if ((RetroTerm.Core.Terminal.Emulators.TDV.TdvCharacterGenerator.HasRomCode(this) && RetroTerm.Core.Terminal.Emulators.TDV.TdvCharacterGenerator.IsWithoutUnicode(Codepoint))
+            || CharacterSet == RetroTerm.Core.Fonts.DotSymbolStore.CharacterSet)
+            return "\uFFFD";
 
         if (Codepoint <= 0xFFFF)
             return ((char)Codepoint).ToString();

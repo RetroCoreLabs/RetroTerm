@@ -1114,7 +1114,9 @@ public class TDVTerminalTestsComprehensiveTests
             // getting before the connection was wired to anything. Wrapping the whole thing in a
             // try/catch and calling "no exception" a pass was the other half of the same problem:
             // the demo could have dropped every byte and still gone green.
-            Assert.Equal("ABC", ReadBufferLine(emulator, 0));
+            // ESC ( 1 is Graphics I, the 2200's character set 2: A B C there are Gamma, Lambda and
+            // Chi in the ROM, and the cell now holds what the screen shows (TdvCharacterGenerator).
+            Assert.Equal("ΓΛΧ", ReadBufferLine(emulator, 0));
             Assert.Equal("DEF", ReadBufferLine(emulator, 1));
             Assert.Equal("NORMAL", ReadBufferLine(emulator, 2));
 

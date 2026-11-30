@@ -150,9 +150,11 @@ public class TDV2200ScreenshotTests
                     }
 
                     // Get font bits and render (same as BitmapFontRenderer)
-                    var fontBits = font.GetFontBits((ushort)cell.Codepoint, cell.FontNumber);
+                    // The ROM is addressed by the cell's ROM code, as BitmapFontRenderer does.
+                    ushort romCode = (RetroTerm.Core.Terminal.Emulators.TDV.TdvCharacterGenerator.HasRomCode(cell) ? RetroTerm.Core.Terminal.Emulators.TDV.TdvCharacterGenerator.RomCode(cell) : (ushort)cell.Codepoint);
+                    var fontBits = font.GetFontBits(romCode, cell.FontNumber);
                     if (fontBits == null && cell.FontNumber != 0)
-                        fontBits = font.GetFontBits((ushort)cell.Codepoint, 0);
+                        fontBits = font.GetFontBits(romCode, 0);
 
                     if (fontBits != null)
                     {

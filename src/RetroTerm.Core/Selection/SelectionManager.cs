@@ -599,7 +599,9 @@ public class SelectionManager
 
             for (int col = fromColumn; col <= toColumn; col++)
             {
-                if (TryGetCellAt(row, col, out var cell))
+                // The right half of a wide character holds nothing of its own; the left half
+                // already gave the character, so copying the trail too put a space after it.
+                if (TryGetCellAt(row, col, out var cell) && !cell.IsWideTrail)
                 {
                     result.Append(cell.GetString());
                 }
@@ -650,7 +652,9 @@ public class SelectionManager
         {
             for (int col = 0; col < _buffer.Width; col++)
             {
-                if (TryGetCellAt(row, col, out var cell))
+                // The right half of a wide character holds nothing of its own; the left half
+                // already gave the character, so copying the trail too put a space after it.
+                if (TryGetCellAt(row, col, out var cell) && !cell.IsWideTrail)
                 {
                     result.Append(cell.GetString());
                 }
@@ -679,7 +683,9 @@ public class SelectionManager
         {
             for (int col = minCol; col <= maxCol; col++)
             {
-                if (TryGetCellAt(row, col, out var cell))
+                // The right half of a wide character holds nothing of its own; the left half
+                // already gave the character, so copying the trail too put a space after it.
+                if (TryGetCellAt(row, col, out var cell) && !cell.IsWideTrail)
                 {
                     result.Append(cell.GetString());
                 }

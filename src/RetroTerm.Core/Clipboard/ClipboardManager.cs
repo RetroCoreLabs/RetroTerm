@@ -54,6 +54,14 @@ public class ClipboardManager
         // Sanitize text: remove control characters except newlines and tabs
         var sanitized = SanitizeText(text);
 
+        // Line ends as the platform writes them (CRLF on Windows), so a paste into Notepad or
+        // any other program keeps the lines. The selection gives bare LF; a CR already there is
+        // kept as it is.
+        if (Environment.NewLine != "\n")
+        {
+            sanitized = ToPlatformLineEnds(sanitized);
+        }
+
         _clipboardService.SetText(sanitized);
     }
 
@@ -80,6 +88,33 @@ public class ClipboardManager
     public bool CanPaste()
     {
         return _clipboardService.ContainsText();
+    }
+
+    /// <summary>
+    /// Turns every LF not already after a CR into the platform line end.
+    /// </summary>
+    /// <param name="text">
+    /// The text.
+    /// </param>
+    /// <returns>
+    /// The text with platform line ends.
+    /// </returns>
+    private static string ToPlatformLineEnds(string text)
+    {
+        var result = new StringBuilder(text.Length + 16);
+        for (int i = 0; i < text.Length; i++)
+        {
+            char ch = text[i];
+            if (ch == '\n' && (i == 0 || text[i - 1] != '\r'))
+            {
+                result.Append(Environment.NewLine);
+                continue;
+            }
+
+            result.Append(ch);
+        }
+
+        return result.ToString();
     }
 
     /// <summary>

@@ -246,12 +246,19 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         // Note: Extended control character handling (SS2/SS3) is now handled by TDVCharacterSetManager component
 
         /// <summary>
-        /// Override HandleCharacter to set FontNumber for TDV2200 bitmap fonts.
-        /// TDV2200 uses bitmap fonts - character codes go directly to the buffer,
-        /// NO Unicode/ISO646 mapping. The bitmap font handles all character rendering.
+        /// Override HandleCharacter to record the character-generator address (character set and
+        /// code) for the TDV2200 ROM font, and the Unicode character that address shows.
+        /// The ROM font draws from the address; copy, screen reads and the TrueType font use the
+        /// Unicode character (TdvCharacterGenerator).
         /// </summary>
         protected override void HandleCharacter(uint codepoint)
         {
+            // Perform a wrap the previous character deferred FIRST, so the position read below
+            // is the one the base really writes to. Without this a character that wrapped got
+            // its font number on the last column of the line above. The base's own call is then
+            // a no-op.
+            ResolveDeferredWrap();
+
             // Store current cursor position before base call (this is where the character will be written)
             int row = Cursor.Row;
             int col = Cursor.Column;
@@ -272,12 +279,15 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
                 }
             }
 
-            // TDV2200 bitmap font: pass codepoint directly, NO mapping
+            // The base writes the code as it came; the cell is completed below.
             base.HandleCharacter(codepoint);
 
             // Set FontNumber for the character we just wrote
+            // The cell keeps the character-generator address (set and code) for the ROM font and
+            // the Unicode character that address shows for everything that reads the screen as
+            // text. See TdvCharacterGenerator.
             ref var cell = ref Buffer[row, col];
-            cell.FontNumber = fontNum;
+            TdvCharacterGenerator.Write(ref cell, TdvCharacterRom.Tdv2200, fontNum, codepoint, CharacterSetVariant);
 
             // Clear SS2/SS3 flags after use
             if (CharacterSetManager.IsSS2Active || CharacterSetManager.IsSS3Active)
@@ -703,6 +713,7 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
             {
                 ref var cell = ref Buffer[row, c];
                 cell.Codepoint = ' ';
+                cell.CharacterSet = 0;  // no ROM address left behind (TdvCharacterGenerator)
                 cell.Attributes = CharacterAttributes.None;
             }
 
@@ -731,6 +742,7 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
             {
                 ref var cell = ref Buffer[row, c];
                 cell.Codepoint = ' ';
+                cell.CharacterSet = 0;  // no ROM address left behind (TdvCharacterGenerator)
                 cell.Attributes = CharacterAttributes.None;
             }
 
