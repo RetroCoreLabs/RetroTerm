@@ -208,6 +208,12 @@ public class SystemFontRenderer : IFontRenderer
     internal bool DrawsIbm3191 => _ibm3191;
 
     /// <summary>
+    /// Gets or sets the scale the screen is drawn at (TerminalRenderer.Render's fit-to-window
+    /// scale), so the underline can be snapped to whole device pixels. 1 until the renderer sets it.
+    /// </summary>
+    internal double DeviceScale { get; set; } = 1.0;
+
+    /// <summary>
     /// Gets whether line 25's pictures are drawn from the IBM 3191 ROM's dots.
     /// </summary>
     internal bool DrawsIbmLine25Dots => _ibmLine25Dots;
@@ -459,9 +465,18 @@ public class SystemFontRenderer : IFontRenderer
                 // (the row times a fractional cell height), so the pen line landed between two
                 // pixel rows and came out as two dim rows - measured 30 November 2026 as two rows
                 // of (25,102,25) for the 3279's green (50,205,50) in Ibm3270UnderscoreRenderTests.
-                // One whole pixel row, snapped, as for the 3191.
-                double underlineY = Math.Round(y + _charHeight - 2);
-                drawingContext.FillRectangle(brush, new Rect(x, underlineY, _charWidth, 1));
+                // One whole DEVICE pixel row. The screen is drawn under the fit-to-window scale
+                // (TerminalRenderer.Render), so a row rounded before that scale still lands a
+                // fraction off a device pixel, more so further down the screen. Measured
+                // 30 November 2026: rounding without the scale left (46,191,46) over (1,8,1) on
+                // row 4, and cell edges at fractional x left seams down to (34,140,34) where two
+                // cells' soft edges met. Snapped with the scale, as PaintRowBackgrounds snaps the
+                // cell backgrounds, every pixel of the bar is the full colour.
+                double s = DeviceScale;
+                double underlineY = Math.Round((y + _charHeight - 2) * s) / s;
+                double left = Math.Round(x * s) / s;
+                double right = Math.Round((x + _charWidth) * s) / s;
+                drawingContext.FillRectangle(brush, new Rect(left, underlineY, right - left, 1 / s));
             }
         }
 

@@ -125,6 +125,71 @@ public class Ibm3270UnderscoreRenderTests
     }
 
     /// <summary>
+    /// The bar is ONE pixel row of the field's full colour along the whole field, with nothing in
+    /// the row under it, in both fonts.
+    /// </summary>
+    /// <remarks>
+    /// Measured 30 November 2026 in the system font before the fix: the bar came out as two dim
+    /// rows ((25,102,25) twice), then, rounded without the fit-to-window scale, as one row of
+    /// (46,191,46) to (34,140,34) with (1,8,1) under it. Each pixel is compared exactly, so a
+    /// blend of any kind fails.
+    /// </remarks>
+    [AvaloniaTheory]
+    [InlineData(TerminalFontChoices.TrueType)]
+    [InlineData(TerminalFontChoices.Ibm3191)]
+    public void TheBarIsOneRowOfTheFullColour(string font)
+    {
+        using SKBitmap bitmap = Render(font, true, out double cellWidth, out double cellHeight, out int left);
+
+        int[] rows = { LettersRow, BlanksRow, NullsRow };
+        for (int r = 0; r < rows.Length; r++)
+        {
+            int x0 = left + (int)System.Math.Ceiling(FirstColumn * cellWidth);
+            int x1 = left + (int)System.Math.Floor((FirstColumn + ContentColumns) * cellWidth);
+            int y0 = (int)((rows[r] + 0.75) * cellHeight);
+            int y1 = (int)((rows[r] + 1) * cellHeight);
+
+            // The bar's row: the one in the bottom quarter with the most pixels of the colour.
+            int barY = -1;
+            int best = 0;
+            for (int y = y0; y < y1; y++)
+            {
+                int count = 0;
+                for (int x = x0; x < x1; x++)
+                {
+                    if (bitmap.GetPixel(x, y) == Green)
+                    {
+                        count++;
+                    }
+                }
+
+                if (count > best)
+                {
+                    best = count;
+                    barY = y;
+                }
+            }
+
+            Assert.True(barY >= 0, font + ": no bar on row " + rows[r]);
+            for (int x = x0; x < x1; x++)
+            {
+                Assert.True(bitmap.GetPixel(x, barY) == Green,
+                    font + ": row " + rows[r] + " bar pixel x " + x + " is " + bitmap.GetPixel(x, barY) + ", not " + Green);
+            }
+
+            // Under an empty field nothing else is drawn, so the row under the bar is the ground.
+            if (rows[r] != LettersRow)
+            {
+                for (int x = x0; x < x1; x++)
+                {
+                    Assert.True(bitmap.GetPixel(x, barY + 1) == SKColors.Black,
+                        font + ": row " + rows[r] + " pixel x " + x + " under the bar is " + bitmap.GetPixel(x, barY + 1));
+                }
+            }
+        }
+    }
+
+    /// <summary>
     /// The setting off (the default) leaves the protected empty underscored field without a bar too.
     /// </summary>
     [AvaloniaTheory]

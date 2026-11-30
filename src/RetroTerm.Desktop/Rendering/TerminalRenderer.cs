@@ -416,6 +416,13 @@ public class TerminalRenderer
     public void Render(DrawingContext context, Size availableSize, int scrollOffset = 0, double scale = 1.0)
     {
         _drawScale = scale > 0 ? scale : 1.0;
+
+        // The system font snaps its underline to device pixels with the same scale
+        // (SystemFontRenderer.DeviceScale), as PaintRowBackgrounds does for the backgrounds.
+        if (_fontRenderer is SystemFontRenderer systemFont)
+        {
+            systemFont.DeviceScale = _drawScale;
+        }
         double smooth = SmoothScrollPixelOffset;
 
         if (smooth <= 0.0)
