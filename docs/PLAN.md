@@ -18,7 +18,6 @@ September audit were fixed on 8 October 2026).
 
 - [ ] TDV 2200: find how a host selects ROM banks 3 to 7 (accents, raised letters, card suits, APL-like symbols); only banks 0-2 are reachable today. BUGS.md B32 (needs the 2200 firmware disassembly or a real terminal)
 - [ ] TDV 2215: does a bare SI end a locking shift (ESC n)? RetroTerm needs ESC SI. BUGS.md B32 (needs a manual or a real terminal)
-- [ ] BUGS.md B33: HostFilesTests.ViewReturnsTheTextAndLeavesNoFile compares every .part file in the shared temp folder, so another program can turn it red; give VIEW a folder the test owns
 
 ## From the web3270 comparison (Ronny, 30 November 2026)
 
