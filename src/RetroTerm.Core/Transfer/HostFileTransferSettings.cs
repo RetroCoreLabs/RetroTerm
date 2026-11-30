@@ -23,6 +23,14 @@ namespace RetroTerm.Core.Transfer
         /// IND$FILE starts (IND-FILE-TRANSFER.md section 1.4).
         /// </summary>
         int TransferBufferSize { get; set; }
+
+        /// <summary>
+        /// Gets or sets the kind of host IND$FILE runs on: TSO, VM/CMS or CICS
+        /// (HostConfiguration.Ibm3270FileTransferHost). It decides how HostFileTransfer writes the
+        /// command, which screen counts as ready, and what is pressed after a transfer. Read by
+        /// HOSTSEND, HOSTRECEIVE and the two transfer windows as their default.
+        /// </summary>
+        HostFileTransferHost HostType { get; set; }
     }
 
     /// <summary>

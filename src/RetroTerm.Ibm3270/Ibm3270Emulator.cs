@@ -312,6 +312,21 @@ namespace RetroTerm.Ibm3270
             }
         }
 
+        // The connection's IND$FILE host type (IHostFileTransferSettings.HostType), kept as an int
+        // so a write from the UI or MCP thread is one whole store. TSO until a connection sets one.
+        private volatile int _fileTransferHost;
+
+        /// <summary>
+        /// Gets or sets the kind of host IND$FILE runs on (IHostFileTransferSettings), set from the
+        /// connection by Ibm3270ConnectionSettings.ApplyToSession. The emulator itself does nothing
+        /// with it: HostFileTransfer reads it to write the command and check the screen.
+        /// </summary>
+        public RetroTerm.Core.Transfer.HostFileTransferHost HostType
+        {
+            get => (RetroTerm.Core.Transfer.HostFileTransferHost)_fileTransferHost;
+            set => _fileTransferHost = (int)value;
+        }
+
         // The connection's "underline empty input fields" setting; stored on any thread, read by
         // CellFor on the session thread.
         private volatile bool _underlineEmptyInputFields;

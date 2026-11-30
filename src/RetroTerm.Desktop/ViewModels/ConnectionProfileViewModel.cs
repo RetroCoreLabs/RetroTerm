@@ -103,6 +103,9 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     private bool? _keepKeysTypedWhileLocked;
     private int? _snapshotTransferBufferSize;
     private int? _transferBufferSize;
+    // TN3270 display: the IND$FILE host type, "cms" or "cics"; null is TSO.
+    private string? _snapshotFileTransferHost;
+    private string? _fileTransferHost;
     private string? _mvsMfUser;
     private string? _ibm3270LuName;
 
@@ -585,6 +588,16 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
+    /// TN3270 display only: the kind of host IND$FILE runs on, "cms" or "cics"
+    /// (HostConfiguration.Ibm3270FileTransferHost); null is the default, TSO.
+    /// </summary>
+    public string? Ibm3270FileTransferHost
+    {
+        get => _fileTransferHost;
+        set { if (_fileTransferHost != value) { _fileTransferHost = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsDirty)); } }
+    }
+
+    /// <summary>
     /// 3287 printer, PDF only: true draws each sheet as tractor feed paper.
     /// </summary>
     public bool? PrinterTractorPaper
@@ -760,6 +773,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
                 || _underlineEmptyInputFields != _snapshotUnderlineEmptyInputFields
                 || _keepKeysTypedWhileLocked != _snapshotKeepKeysTypedWhileLocked
                 || _transferBufferSize != _snapshotTransferBufferSize
+                || _fileTransferHost != _snapshotFileTransferHost
                 || _deleteSendsDel != _snapshotDeleteSendsDel
                 || _newLineReceive != _snapshotNewLineReceive
                 || _newLineTransmit != _snapshotNewLineTransmit
@@ -839,6 +853,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _underlineEmptyInputFields = config.Ibm3270UnderlineEmptyInputFields;
         _keepKeysTypedWhileLocked = config.Ibm3270KeepKeysTypedWhileLocked;
         _transferBufferSize = config.Ibm3270TransferBufferSize;
+        _fileTransferHost = config.Ibm3270FileTransferHost;
         _deleteSendsDel = config.DeleteSendsDel;
         // A file written before these existed has null here, and the fallbacks are the
         // behaviour that build had - so an old connection opens behaving exactly as it did.
@@ -946,6 +961,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             Ibm3270UnderlineEmptyInputFields = _underlineEmptyInputFields,
             Ibm3270KeepKeysTypedWhileLocked = _keepKeysTypedWhileLocked,
             Ibm3270TransferBufferSize = _transferBufferSize,
+            Ibm3270FileTransferHost = _fileTransferHost,
             DeleteSendsDel = _deleteSendsDel,
             NewLineReceive = _newLineReceive,
             NewLineTransmit = _newLineTransmit,
@@ -1012,6 +1028,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             Ibm3270UnderlineEmptyInputFields = _underlineEmptyInputFields == true,
             Ibm3270KeepKeysTypedWhileLocked = _keepKeysTypedWhileLocked == true,
             Ibm3270TransferBufferSize = _transferBufferSize ?? RetroTerm.Core.Transfer.HostFileTransferSettings.DefaultBufferSize,
+            Ibm3270FileTransferHost = RetroTerm.Core.Transfer.HostFileTransferHosts.Name(RetroTerm.Core.Transfer.HostFileTransferHosts.FromStored(_fileTransferHost)),
             DeleteSendsDel = _deleteSendsDel,
             NewLineReceive = _newLineReceive,
             NewLineTransmit = _newLineTransmit,
@@ -1085,6 +1102,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _snapshotUnderlineEmptyInputFields = _underlineEmptyInputFields;
         _snapshotKeepKeysTypedWhileLocked = _keepKeysTypedWhileLocked;
         _snapshotTransferBufferSize = _transferBufferSize;
+        _snapshotFileTransferHost = _fileTransferHost;
         _snapshotPrinterTractorPaper = _printerTractorPaper;
         _snapshotPrinterTractorColour = _printerTractorColour;
         _snapshotDeleteSendsDel = _deleteSendsDel;

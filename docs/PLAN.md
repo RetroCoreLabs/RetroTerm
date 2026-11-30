@@ -30,7 +30,11 @@ September audit were fixed on 8 October 2026).
 - [ ] RetroIO item (both checks live in RetroIO's Display3270): a reserved extended highlight value is refused as a protocol error, exactly as a reserved character set value already is (`CheckCharacterSetValue`, line 5501, ending "is reserved (p. 4-19: all others reserved)"). GA23-0059-4 p. 4-18: *"Following are valid settings for the highlighting value byte: X'00' Default, X'F0' Normal, X'F1' Blink, X'F2' Reverse video, X'F4' Underscore. All others reserved."* Today the value is stored without a check at SFE/MF (line 5461) and SA (line 5550). X'F8' (intensify) is reserved by p. 4-18 even though p. 6-56 lists it as a value a Query Reply may offer; RetroIO does not offer it, so it is refused too. Then a RetroTerm test that a host record with X'F8' is refused
 - [ ] VM/370 (VM/CMS) on Hercules as a test host, in a container like the TK5 test container, never Ronny's machines (needs a machine, or Ronny to set it up). Once it exists:
   - [ ] The VM/370 logon screen test (`docs\VISTA-TN3270-ANALYSIS.md` section 2.4, Vista P0846: the logon screen ends with an order that needs an address right before IAC EOR); check the screen is drawn right and say whether RetroTerm's "Buffer address cut short" refusal is what a real 3278 would do
-  - [ ] CMS file transfer (IND$FILE on CMS, `docs\spec\IBM3270\IND-FILE-TRANSFER.md` section 2.2)
+  - [ ] CMS file transfer (IND$FILE on CMS, `docs\spec\IBM3270\IND-FILE-TRANSFER.md` section 2.2). Built 30 November 2026 from the FTTERM manual alone and tested only on constructed screens (`HostFileTransferHostTypeTests`); on the VM/370 host, with a connection set to `transfer_host=cms`, check each of these and fix or record what differs:
+    - [ ] The ready screen: is CMS's ready message `R;` (or the long `Ready;`, which RetroTerm refuses today because FTTERM p.4-41 shows only `R;`) the last line with text above the cursor, and where are the cursor and the RUNNING / VM READ status? Record the screen
+    - [ ] The command: `IND$FILE PUT fn ft fm (ASCII CRLF`, `IND$FILE GET fn ft fm (ASCII CRLF`, binary with no `(` at all, and `RECFM F LRECL 80`; does VM/370's IND$FILE take each, and is a missing file mode taken as A1?
+    - [ ] After the transfer: does CMS write `R;` again after the TRANS message (RetroTerm waits for it and presses no Clear), and is the next transfer accepted without any key?
+    - [ ] DFT or CUT: does VM/370's IND$FILE use DFT, as TK5 does (`IND-FILE-TRANSFER.md` section 1.3)? RetroTerm has no CUT
 - [ ] Run the IND$FILE character table measurement `IndFileAsciiTableTk5Tests` (Hercules category: uploads all 256 byte values as text and binary, reads them back, writes both tables to %TEMP%) against the TK5 test container, never Ronny's TK5 on 3270 (needs Ronny or a machine). Then decide from the measured tables whether RetroTerm offers Remap (`docs\spec\IBM3270\IND-FILE-TRANSFER.md` section 6.1.1 and Open question 8)
 - [ ] Keepalive per TN3270 connection: a telnet NOP (RFC 854) every N seconds, a setting in Manage Connections and on CONNECT/CONNSAVE/terminal_open, with tests (analysis 2.6; Vista sends NOP every 240 s by default)
 - [ ] Print screen for a 3270 tab: a menu item and a command, a date and time header, through the 3287 PDF and system printer path (`Printer3287.cs`); and the display WCC Start Print bit, which only the 3287 honours today (analysis 2.8)
@@ -115,7 +119,6 @@ jobs, a service layer and recognising host screens are not.
 - [ ] Research: does RetroIO's telnet option code follow RFC 1143 (no endless option ping-pong)?
 
 **Phase 3, services:**
-- [ ] Capability flags per connection that decide which Host Files actions appear (needs Ronny, 30 November 2026: which flags, which actions they hide, whether they are ticks the user sets or found by asking the host, and how they relate to the mvsMF tick, are not written down)
 - [ ] Profile fields: host type, provider and base URL, credential reference, job filters
 - [ ] Secure credential store (Windows credential store), only once a login is ever saved
 

@@ -13,6 +13,8 @@ using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Platform.Storage;
 using RetroTerm.Core.Commands;
+using RetroTerm.Core.Commands.Builtin;
+using RetroTerm.Core.Transfer;
 
 namespace RetroTerm.Desktop.Views;
 
@@ -32,6 +34,7 @@ public sealed class HostFileTransferDialog : Window
     private readonly bool _upload;
     private readonly TextBox _path;
     private readonly TextBox _dataSet;
+    private readonly ComboBox _host;
     private readonly ComboBox _mode;
     private readonly TextBox _options;
     private readonly TextBlock _problem;
@@ -44,6 +47,21 @@ public sealed class HostFileTransferDialog : Window
     /// True to send a PC file to the host (IND$FILE PUT), false to receive a data set (GET).
     /// </param>
     public HostFileTransferDialog(bool upload)
+        : this(upload, HostFileTransferHost.Tso)
+    {
+    }
+
+    /// <summary>
+    /// Builds the dialog for one direction, with the host type choice starting at the
+    /// connection's.
+    /// </summary>
+    /// <param name="upload">
+    /// True to send a PC file to the host (IND$FILE PUT), false to receive a data set (GET).
+    /// </param>
+    /// <param name="host">
+    /// The kind of host the connection says IND$FILE runs on.
+    /// </param>
+    public HostFileTransferDialog(bool upload, HostFileTransferHost host)
     {
         _upload = upload;
         Title = upload ? "Send File to Host (IND$FILE PUT)" : "Receive File from Host (IND$FILE GET)";
@@ -66,9 +84,23 @@ public sealed class HostFileTransferDialog : Window
         pathRow.Children.Add(_path);
         panel.Children.Add(pathRow);
 
-        panel.Children.Add(Label("Host data set (without quotes TSO puts your user id in front)"));
+        // The host type (Ronny, 30 November 2026): it decides how HOSTSEND and HOSTRECEIVE write
+        // the command and which screen counts as ready (HostFileTransfer). Passed on as host=.
+        panel.Children.Add(Label("Host type"));
+        _host = new ComboBox { Name = "HostTypeBox", HorizontalAlignment = HorizontalAlignment.Stretch };
+        for (int i = 0; i < HostFileTransferHosts.DisplayNames.Count; i++)
+        {
+            _host.Items.Add(HostFileTransferHosts.DisplayNames[i]);
+        }
+
+        _host.SelectedIndex = (int)host;
+        panel.Children.Add(_host);
+
+        _nameLabel = Label(NameLabel(host));
+        panel.Children.Add(_nameLabel);
         _dataSet = new TextBox { Name = "DataSetBox" };
         panel.Children.Add(_dataSet);
+        _host.SelectionChanged += (_, _) => _nameLabel.Text = NameLabel(SelectedHost);
 
         panel.Children.Add(Label("Mode"));
         _mode = new ComboBox { Name = "ModeBox", HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -95,6 +127,42 @@ public sealed class HostFileTransferDialog : Window
         panel.Children.Add(buttons);
 
         Content = panel;
+    }
+
+    private readonly TextBlock _nameLabel;
+
+    /// <summary>
+    /// Gets the host type chosen.
+    /// </summary>
+    public HostFileTransferHost SelectedHost => _host.SelectedIndex < 0 ? HostFileTransferHost.Tso : (HostFileTransferHost)_host.SelectedIndex;
+
+    /// <summary>
+    /// Chooses a host type, for a test or a caller that knows it.
+    /// </summary>
+    /// <param name="host">
+    /// The host type.
+    /// </param>
+    public void ChooseHost(HostFileTransferHost host)
+    {
+        _host.SelectedIndex = (int)host;
+    }
+
+    /// <summary>
+    /// The label above the host file name for a host type.
+    /// </summary>
+    /// <param name="host">
+    /// The host type.
+    /// </param>
+    /// <returns>
+    /// The label.
+    /// </returns>
+    public static string NameLabel(HostFileTransferHost host)
+    {
+        return host == HostFileTransferHost.Cms
+            ? "CMS file id: file name, file type, file mode (for example PROFILE EXEC A)"
+            : host == HostFileTransferHost.Cics
+                ? "CICS file name (up to 8 characters, starting with a letter)"
+                : "Host data set (without quotes TSO puts your user id in front)";
     }
 
     /// <summary>
@@ -149,6 +217,7 @@ public sealed class HostFileTransferDialog : Window
         args.Set("dataset", dataSet);
         args.Set("mode", _mode.SelectedIndex == 1 ? "binary" : "ascii");
         args.Set("options", (_options.Text ?? string.Empty).Trim());
+        args.Set(HostFileTransfer.HostArgument, HostFileTransferHosts.Name(SelectedHost));
         return args;
     }
 

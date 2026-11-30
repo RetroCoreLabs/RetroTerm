@@ -429,6 +429,12 @@ namespace RetroTerm.Core.Configuration
         public const string TransferBufferSizeArgument = "transfer_buffer_size";
 
         /// <summary>
+        /// The name of the argument setting the kind of host IND$FILE runs on
+        /// (HostConfiguration.Ibm3270FileTransferHost).
+        /// </summary>
+        public const string TransferHostArgument = "transfer_host";
+
+        /// <summary>
         /// The name of the argument naming the colour scheme a connection is drawn in
         /// (HostConfiguration.ColourScheme): a built-in scheme or one of the user's own, of the
         /// terminal's family (ColourSchemeCatalogue).
@@ -594,7 +600,14 @@ namespace RetroTerm.Core.Configuration
                 // others so CONNECT, CONNSAVE and terminal_open take it from one place.
                 new CommandParameter(TransferBufferSizeArgument, CommandParameterType.Int, required: false, defaultValue: null,
                     "TN3270 display only: the IND$FILE transfer buffer size in bytes, the largest block a host file transfer moves at once, "
-                    + "2048 to 32639 (IBM gives 2K to 32K; TK5 lost data at 32767). 16384 when not set (the default)")
+                    + "2048 to 32639 (IBM gives 2K to 32K; TK5 lost data at 32767). 16384 when not set (the default)"),
+
+                // IND$FILE host type (Ronny, 30 November 2026): declared here with the others so
+                // CONNECT, CONNSAVE and terminal_open take it from one place.
+                new CommandParameter(TransferHostArgument, CommandParameterType.String, required: false, defaultValue: null,
+                    "TN3270 display only: the kind of host IND$FILE runs on: tso (MVS/TSO, the default), cms (VM/CMS) or cics. "
+                    + "It decides how HOSTSEND, HOSTRECEIVE and the Host Files window write the command and which screen counts as ready",
+                    allowedValues: RetroTerm.Core.Transfer.HostFileTransferHosts.Names)
             };
         }
 
@@ -1062,6 +1075,30 @@ namespace RetroTerm.Core.Configuration
                 choices.TransferBufferSizeGiven = true;
                 choices.TransferBufferSize = size == RetroTerm.Core.Transfer.HostFileTransferSettings.DefaultBufferSize ? null : size;
             }
+
+            if (args.Contains(TransferHostArgument))
+            {
+                if (!isTn3270)
+                {
+                    return "'" + TransferHostArgument + "' only applies with protocol=tn3270";
+                }
+
+                if (isPrinter)
+                {
+                    return "'" + TransferHostArgument + "' is for a 3278 display, not the " + ConnectionFactory.Ibm3287 + " printer";
+                }
+
+                string? word = args.GetString(TransferHostArgument);
+                if (!RetroTerm.Core.Transfer.HostFileTransferHosts.TryParse(word, out RetroTerm.Core.Transfer.HostFileTransferHost host))
+                {
+                    return RetroTerm.Core.Transfer.HostFileTransferHosts.Refusal(word);
+                }
+
+                // Stored the way the window stores it: TSO, the default, is null.
+                choices.TransferHostGiven = true;
+                choices.TransferHost = host == RetroTerm.Core.Transfer.HostFileTransferHost.Tso ? null : RetroTerm.Core.Transfer.HostFileTransferHosts.Name(host);
+            }
+
             if (args.Contains(MvsMfArgument))
             {
                 // Stored the way the window's tick stores it: unticked is null.
@@ -1294,6 +1331,9 @@ namespace RetroTerm.Core.Configuration
                 transfer.TransferBufferSize = RetroTerm.Core.Transfer.HostFileTransferSettings.CheckBufferSize(size) == null
                     ? size
                     : RetroTerm.Core.Transfer.HostFileTransferSettings.DefaultBufferSize;
+
+                // The host type, always set too, so a connection that does not ask gets TSO.
+                transfer.HostType = RetroTerm.Core.Transfer.HostFileTransferHosts.FromStored(parameters?.Ibm3270FileTransferHost);
             }
         }
 
@@ -1402,6 +1442,7 @@ namespace RetroTerm.Core.Configuration
                     sb.Append("underline empty input fields: ").Append(config.Ibm3270UnderlineEmptyInputFields == true ? "yes" : "no").Append('\n');
                     sb.Append("keys typed while locked: ").Append(config.Ibm3270KeepKeysTypedWhileLocked == true ? "kept and typed when the keyboard unlocks" : "thrown away, as on a real 3278").Append('\n');
                     sb.Append("transfer buffer size: ").Append((config.Ibm3270TransferBufferSize ?? RetroTerm.Core.Transfer.HostFileTransferSettings.DefaultBufferSize).ToString(CultureInfo.InvariantCulture)).Append(" bytes\n");
+                    sb.Append("file transfer host: ").Append(RetroTerm.Core.Transfer.HostFileTransferHosts.DisplayNames[(int)RetroTerm.Core.Transfer.HostFileTransferHosts.FromStored(config.Ibm3270FileTransferHost)]).Append('\n');
                 }
             }
 
@@ -1724,6 +1765,16 @@ namespace RetroTerm.Core.Configuration
         public int? TransferBufferSize { get; set; }
 
         /// <summary>
+        /// Whether transfer_host was given.
+        /// </summary>
+        public bool TransferHostGiven { get; set; }
+
+        /// <summary>
+        /// The file transfer host type given ("cms" or "cics"), or null for TSO.
+        /// </summary>
+        public string? TransferHost { get; set; }
+
+        /// <summary>
         /// Puts what was given on a stored connection, leaving the rest as it is (CONNSAVE).
         /// </summary>
         /// <param name="config">
@@ -1765,6 +1816,7 @@ namespace RetroTerm.Core.Configuration
             if (UnderlineEmptyFieldsGiven) config.Ibm3270UnderlineEmptyInputFields = UnderlineEmptyFields;
             if (KeepLockedKeysGiven) config.Ibm3270KeepKeysTypedWhileLocked = KeepLockedKeys;
             if (TransferBufferSizeGiven) config.Ibm3270TransferBufferSize = TransferBufferSize;
+            if (TransferHostGiven) config.Ibm3270FileTransferHost = TransferHost;
         }
 
         /// <summary>
@@ -1810,6 +1862,7 @@ namespace RetroTerm.Core.Configuration
             parameters.Ibm3270UnderlineEmptyInputFields = UnderlineEmptyFields == true;
             parameters.Ibm3270KeepKeysTypedWhileLocked = KeepLockedKeys == true;
             parameters.Ibm3270TransferBufferSize = TransferBufferSize ?? RetroTerm.Core.Transfer.HostFileTransferSettings.DefaultBufferSize;
+            parameters.Ibm3270FileTransferHost = TransferHost ?? "tso";
         }
     }
 }

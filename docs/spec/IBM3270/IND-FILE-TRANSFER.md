@@ -133,6 +133,12 @@ IND$FILE GET fn ft fm (ASCII CRLF [APPEND]
   FTTERM examples such as `SEND B:SALES.DOC SALES SCRIPT A1 (ASCII CRLF APPEND`, chapter 4 SEND examples].
 - `RECFM F` / `RECFM V`, space separated, no brackets; `LRECL n`, n from 1 to 256; VM default is
   `RECFM V` [FTTERM "Option Definitions", LRECL and RECFM; x3270 `Common/ft.c` lines 748-766].
+- The file id: fn and ft "8 characters maximum" each, fm "2 characters maximum, default is A1"
+  [FTTERM p.4-43].
+- Ready for a transfer: "make sure that the CMS ready message is the last thing on the screen:
+  R; (other data)". A blank screen is not ready: "If the screen is blank, press the Enter key until
+  RUNNING appears", and on HOLDING press Clear [FTTERM p.4-41]. RetroTerm checks exactly this
+  (built 30 November 2026, not yet tried on a VM host).
 
 ### 2.3 CICS
 
@@ -145,7 +151,14 @@ IND$FILE GET name (ASCII|BINARY CRLF|NOCRLF
   BINARY implies NOCRLF [FTTERM "Option Definitions", ASCII, BINARY, CRLF]. APPEND is not a SEND
   option on CICS [FTTERM "Option Definitions", APPEND].
 - x3270 always writes `BINARY` or `ASCII` and `CRLF` or `NOCRLF` explicitly for CICS [x3270
-  `Common/ft.c` lines 689-697].
+  `Common/ft.c` lines 689-697]. No IBM manual held here gives the IND$FILE command for CICS (FTTERM
+  gives only its own SEND and RECEIVE forms, "fn (options" [FTTERM p.4-46]), so RetroTerm writes
+  the x3270 form.
+- The file name: "8 characters maximum; the first character must be a letter" [FTTERM p.4-47].
+- Ready for a transfer: "After you log on to the CICS or IWS host or finish with a host
+  transaction, clear the screen by pressing the PC equivalent to the CLEAR key ... The CICS or IWS
+  host is now ready for file transfers" [FTTERM p.4-46]. RetroTerm takes only a cleared screen
+  before a CICS transfer and presses Clear after one (built 30 November 2026, not tried on a host).
 
 ### 2.4 What ASCII and CRLF mean
 

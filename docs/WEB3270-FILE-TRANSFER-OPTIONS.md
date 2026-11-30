@@ -47,11 +47,10 @@ How the command changes [SPEC 2.1-2.3, from FTTERM chapter 4 and x3270 `Common/f
 FTTERM p.4-51: "CICS and IWS users only: APPEND is not available as a SEND command option." FTTERM p.4-52: on CICS "ASCII is a default option", and "BINARY ... is valid for CICS and IWS only. Binary data is assumed by other hosts when you do not specify the ASCII option." So **on TSO and CMS the word BINARY is not written at all**; on CICS it is.
 
 - **x3270:** `Host` = `tso` (default), `vm`, `cics`.
-- **RetroTerm: Missing.** TSO only, and wired to TSO in three places:
+- **RetroTerm: Built 30 November 2026** (decision 4 below): a per-connection setting `transfer_host` (Protocol tab of Manage Connections, CONNECT, CONNSAVE, `terminal_open`), a `host=` argument on HOSTSEND and HOSTRECEIVE, and a choice in the IBM Host Files window and the Transfer dialog, all going through `HostFileTransfer` in `HostFileTransferCommands.cs`. CMS and CICS are tested on constructed screens only. Before that it was TSO only, wired to TSO in three places:
   - the command shape, `HostFileTransferCommands.cs` lines 58-72 (no `(`, no BINARY/NOCRLF);
   - the start check, which waits for the TSO `READY` screen before typing (`CheckReadyAsync`, line 307 onward; `HostScreenRecogniser`). A CMS `Ready;` or a CICS screen would be refused. Whether the recogniser would accept CMS's `Ready;` was not tested: NOT VERIFIED;
   - the end, which presses Clear after TSO shows READY again (lines 876-925).
-- PLAN.md line 105 already holds an open item about per-connection capability flags; host type would fit there.
 
 ### 1.5 Mode: ASCII (Text) / Binary
 
@@ -105,7 +104,7 @@ Two different things share this name, and they must not be mixed up:
 | Direction | **Has** | `HostFileTransferCommands.cs` 60, 1010-1140; `HostFilesWindow.cs` 103-105 |
 | Host File | **Different** - TSO names only; blanks refused in the window, not in HOSTSEND | `HostFileTransferCommands.cs` 495-505 |
 | Save As | **Different** - always required, no derived name | `HostFileTransferCommands.cs` 1021; file picker in `HostFilesWindow.cs` |
-| Host Type | **Missing** - TSO only (command shape, READY check, Clear at the end) | `HostFileTransferCommands.cs` 58-72, 307, 876-925 |
+| Host Type | **Built 30 November 2026** - TSO, VM/CMS, CICS (command, ready check, end of transfer); CMS and CICS not tried on a host | `HostFileTransferCommands.cs` 58-72, 307, 876-925 |
 | Mode | **Has** (ASCII always joined to CRLF) | `HostFileTransferCommands.cs` 61-64; `HostFilesWindow.cs` 80-85 |
 | CR/LF | **Different** - host keyword fixed to Mode; PC-side line ends not handled at all | `HostFileTransferCommands.cs` 63, 605-609; RetroIO `IndFileTransfer.cs` 69-71 |
 | Remap | **Missing** | - |

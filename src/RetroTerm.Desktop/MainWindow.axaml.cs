@@ -3379,7 +3379,8 @@ public partial class MainWindow : Window
             return;
         }
 
-        var dialog = new Views.HostFileTransferDialog(upload);
+        // The host type choice starts at the connection's (HostFileTransfer.HostOf).
+        var dialog = new Views.HostFileTransferDialog(upload, Core.Commands.Builtin.HostFileTransfer.HostOf(tab.Session));
         Core.Commands.CommandArgs? args = await dialog.AskAsync(this).ConfigureAwait(true);
         if (args == null)
         {

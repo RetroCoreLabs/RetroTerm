@@ -59,18 +59,96 @@ public static class HostFileTransfer
     /// </returns>
     public static string Command(bool upload, string dataSet, string mode, string options)
     {
-        string command = "IND$FILE " + (upload ? "PUT " : "GET ") + dataSet;
-        if (mode == "ascii")
+        return Command(HostFileTransferHost.Tso, upload, dataSet, mode, options);
+    }
+
+    /// <summary>
+    /// The host command for one transfer, written the way the host type takes it.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// TSO: "IND$FILE PUT name ASCII CRLF RECFM(F) ...", options straight after the name. Binary
+    /// writes no word: "Binary data is assumed by other hosts when you do not specify the ASCII
+    /// option" (FTTERM p.4-52, BINARY). Measured on TK5.
+    /// </para>
+    /// <para>
+    /// VM/CMS: "IND$FILE PUT fn ft fm (ASCII CRLF RECFM F LRECL 80", the options after an opening
+    /// bracket with no closing one (FTTERM p.4-42: "fn ft fm (options"), the values after a blank
+    /// (FTTERM p.4-56 LRECL and p.4-59 RECFM). Binary again writes no word (p.4-52), and with no
+    /// options at all no bracket is written either. Not tried on a host.
+    /// </para>
+    /// <para>
+    /// CICS: "IND$FILE PUT name (ASCII CRLF" or "(BINARY NOCRLF". FTTERM gives only its own SEND
+    /// and RECEIVE forms for CICS ("fn (options", p.4-46), and no IBM manual held here gives the
+    /// IND$FILE command for CICS, so the reference for the command is x3270's Common/ft.c,
+    /// function ft_go: for a host other than TSO it writes "(" after the name, and for CICS it
+    /// writes BINARY when the transfer is not ASCII and NOCRLF when it is not CRLF. That agrees
+    /// with FTTERM: on CICS ASCII is the default and "BINARY ... is valid for CICS and IWS only"
+    /// (p.4-52), BINARY implies NOCRLF (p.4-52) and NOCRLF is CICS only (p.4-56). Not tried on a
+    /// host.
+    /// </para>
+    /// </remarks>
+    /// <param name="host">
+    /// The kind of host.
+    /// </param>
+    /// <param name="upload">
+    /// True for PUT, false for GET.
+    /// </param>
+    /// <param name="name">
+    /// The host file, already checked by <see cref="CheckHostFileName"/>.
+    /// </param>
+    /// <param name="mode">
+    /// "ascii" or "binary".
+    /// </param>
+    /// <param name="options">
+    /// More host options, already written the host's way; may be empty.
+    /// </param>
+    /// <returns>
+    /// The command.
+    /// </returns>
+    public static string Command(HostFileTransferHost host, bool upload, string name, string mode, string options)
+    {
+        string command = "IND$FILE " + (upload ? "PUT " : "GET ") + name;
+        bool ascii = mode == "ascii";
+        if (host == HostFileTransferHost.Tso)
         {
-            command += " ASCII CRLF";
+            if (ascii)
+            {
+                command += " ASCII CRLF";
+            }
+
+            return options.Length > 0 ? command + " " + options : command;
         }
 
-        if (options.Length > 0)
+        if (host == HostFileTransferHost.Cics)
         {
-            command += " " + options;
+            command += ascii ? " (ASCII CRLF" : " (BINARY NOCRLF";
+            return options.Length > 0 ? command + " " + options : command;
         }
 
-        return command;
+        // VM/CMS.
+        if (ascii)
+        {
+            command += " (ASCII CRLF";
+            return options.Length > 0 ? command + " " + options : command;
+        }
+
+        return options.Length > 0 ? command + " (" + options : command;
+    }
+
+    /// <summary>
+    /// The kind of host a session's connection says IND$FILE runs on
+    /// (IHostFileTransferSettings.HostType); TSO for a terminal that has no such setting.
+    /// </summary>
+    /// <param name="session">
+    /// The session.
+    /// </param>
+    /// <returns>
+    /// The host type.
+    /// </returns>
+    public static HostFileTransferHost HostOf(TerminalSession session)
+    {
+        return session.Emulator is IHostFileTransferSettings settings ? settings.HostType : HostFileTransferHost.Tso;
     }
 
     /// <summary>
@@ -202,6 +280,30 @@ public static class HostFileTransfer
     /// </summary>
     public const string NotAtReadyMessage = "Go to the READY prompt first (press F3 until you see READY), then try again.";
 
+    /// <summary>
+    /// What a VM/CMS transfer says when the screen is not at the CMS ready message.
+    /// </summary>
+    public const string CmsNotReadyMessage = "Go to the CMS ready message first: R; must be the last thing on the screen (on a blank screen press Enter, on HOLDING press Clear), then try again.";
+
+    /// <summary>
+    /// What a CICS transfer says when the screen is not cleared.
+    /// </summary>
+    public const string CicsNotReadyMessage = "Press Clear first: CICS takes a file transfer only on a cleared screen. Then try again.";
+
+    /// <summary>
+    /// What a transfer says when the screen is not ready for the host type.
+    /// </summary>
+    /// <param name="host">
+    /// The kind of host.
+    /// </param>
+    /// <returns>
+    /// The sentence.
+    /// </returns>
+    public static string NotAtReadyMessageFor(HostFileTransferHost host)
+    {
+        return host == HostFileTransferHost.Cms ? CmsNotReadyMessage : host == HostFileTransferHost.Cics ? CicsNotReadyMessage : NotAtReadyMessage;
+    }
+
     // How long the window's flows wait for TSO's READY after a transfer, and for the host's
     // answer to the Clear pressed then.
     // TK5 answered at once when measured on 23 November 2026; this is only a deadline.
@@ -249,6 +351,93 @@ public static class HostFileTransfer
     public static bool IsAtReady(IReadOnlyList<string> rows, int cursorRow, bool keyboardLocked)
     {
         return IsAtReady(rows, cursorRow, keyboardLocked, acceptBlank: true);
+    }
+
+    /// <summary>
+    /// Whether a screen is ready for an IND$FILE command on the given kind of host.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// TSO: <see cref="IsAtReady(IReadOnlyList{string}, int, bool)"/>, measured on TK5.
+    /// </para>
+    /// <para>
+    /// VM/CMS: "make sure that the CMS ready message is the last thing on the screen: R; (other
+    /// data)" (FTTERM p.4-41). So the last line with text above the cursor's row must start with
+    /// "R;". The same page says a blank screen is NOT ready ("If the screen is blank, press the
+    /// Enter key until RUNNING appears"), so a blank screen is refused here. Only the short form
+    /// "R;" is taken, because it is the only one the manual shows. Built from the manual alone:
+    /// where a real CMS screen puts its last line and the cursor has not been measured (the
+    /// VM/370 test host item in docs\PLAN.md).
+    /// </para>
+    /// <para>
+    /// CICS: "After you log on to the CICS or IWS host or finish with a host transaction, clear
+    /// the screen by pressing the PC equivalent to the CLEAR key ... The CICS or IWS host is now
+    /// ready for file transfers" (FTTERM p.4-46). So only a blank screen is ready. Not measured.
+    /// </para>
+    /// <para>
+    /// On every host the keyboard must be unlocked.
+    /// </para>
+    /// </remarks>
+    /// <param name="host">
+    /// The kind of host.
+    /// </param>
+    /// <param name="rows">
+    /// The host's rows, top first, without the status line.
+    /// </param>
+    /// <param name="cursorRow">
+    /// The cursor's row, counted from 0.
+    /// </param>
+    /// <param name="keyboardLocked">
+    /// True when the keyboard is locked.
+    /// </param>
+    /// <returns>
+    /// True when an IND$FILE command may be typed.
+    /// </returns>
+    public static bool IsAtReady(HostFileTransferHost host, IReadOnlyList<string> rows, int cursorRow, bool keyboardLocked)
+    {
+        return IsAtReady(host, rows, cursorRow, keyboardLocked, acceptBlank: true);
+    }
+
+    // The per-host rule. acceptBlank false is the check after a transfer on TSO (see below); it
+    // changes nothing for CMS, where blank is never ready, nor for CICS, which is not checked
+    // that way after a transfer (AtReadyAsync).
+    private static bool IsAtReady(HostFileTransferHost host, IReadOnlyList<string> rows, int cursorRow, bool keyboardLocked, bool acceptBlank)
+    {
+        if (host == HostFileTransferHost.Tso)
+        {
+            return IsAtReady(rows, cursorRow, keyboardLocked, acceptBlank);
+        }
+
+        if (keyboardLocked)
+        {
+            return false;
+        }
+
+        if (host == HostFileTransferHost.Cics)
+        {
+            for (int r = 0; r < rows.Count; r++)
+            {
+                if (rows[r].Trim().Length > 0)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        // VM/CMS: the last line with text above the cursor starts with the ready message.
+        int last = cursorRow > rows.Count ? rows.Count : cursorRow;
+        for (int r = last - 1; r >= 0; r--)
+        {
+            string line = rows[r].Trim();
+            if (line.Length > 0)
+            {
+                return line.StartsWith("R;", StringComparison.Ordinal);
+            }
+        }
+
+        return false;
     }
 
     // acceptBlank false: only a screen that shows READY. That is what ends a transfer: TK5
@@ -302,7 +491,25 @@ public static class HostFileTransfer
     /// </returns>
     public static Task<bool> IsAtReadyAsync(TerminalSession session)
     {
-        return IsAtReadyAsync(session, acceptBlank: true);
+        return IsAtReadyAsync(session, HostOf(session), acceptBlank: true);
+    }
+
+    /// <summary>
+    /// Reads the session's screen and keyboard and applies
+    /// <see cref="IsAtReady(HostFileTransferHost, IReadOnlyList{string}, int, bool)"/>.
+    /// </summary>
+    /// <param name="session">
+    /// The session.
+    /// </param>
+    /// <param name="host">
+    /// The kind of host.
+    /// </param>
+    /// <returns>
+    /// True when the terminal is a 3270 ready for an IND$FILE command on that host.
+    /// </returns>
+    public static Task<bool> IsAtReadyAsync(TerminalSession session, HostFileTransferHost host)
+    {
+        return IsAtReadyAsync(session, host, acceptBlank: true);
     }
 
     /// <summary>
@@ -322,14 +529,32 @@ public static class HostFileTransfer
     /// <see cref="NotAtReadyMessage"/>, a locked keyboard, or a terminal that has no host file
     /// transfer.
     /// </returns>
-    public static async Task<string?> CheckReadyAsync(TerminalSession session)
+    public static Task<string?> CheckReadyAsync(TerminalSession session)
+    {
+        return CheckReadyAsync(session, HostOf(session));
+    }
+
+    /// <summary>
+    /// <see cref="CheckReadyAsync(TerminalSession)"/> for a given kind of host, for a transfer
+    /// whose host type was chosen in a window or given as an argument.
+    /// </summary>
+    /// <param name="session">
+    /// The session.
+    /// </param>
+    /// <param name="host">
+    /// The kind of host.
+    /// </param>
+    /// <returns>
+    /// Null when an IND$FILE command may be typed now; otherwise the plain reason.
+    /// </returns>
+    public static async Task<string?> CheckReadyAsync(TerminalSession session, HostFileTransferHost host)
     {
         if (session.Emulator is not IHostFileTransfer)
         {
             return "This tab's terminal (" + session.Emulator.GetType().Name + ") has no host file transfer; it needs an IBM 3270 tab.";
         }
 
-        (bool ready, string? lockReason, HostScreen screen) = await ReadyStateAsync(session, acceptBlank: true).ConfigureAwait(false);
+        (bool ready, string? lockReason, HostScreen screen) = await ReadyStateAsync(session, host, acceptBlank: true).ConfigureAwait(false);
         if (ready)
         {
             return null;
@@ -342,7 +567,13 @@ public static class HostFileTransfer
 
         // A screen RetroTerm cannot name stops the command with its own message (docs\PLAN.md,
         // "Unknown state stops script and MCP host commands", 30 November 2026). A screen it can
-        // name but that is not READY keeps the advice to go to READY.
+        // name but that is not READY keeps the advice to go to READY. The recogniser knows only
+        // TSO's screens (TK5), so on CMS and CICS the advice for that host is given instead.
+        if (host != HostFileTransferHost.Tso)
+        {
+            return NotAtReadyMessageFor(host);
+        }
+
         return screen == HostScreen.Unknown ? UnknownScreenMessage : NotAtReadyMessage;
     }
 
@@ -352,15 +583,15 @@ public static class HostFileTransfer
     /// </summary>
     public const string UnknownScreenMessage = "RetroTerm does not recognise this screen, so it typed nothing. Go to the READY prompt (press F3 until you see READY), then try again.";
 
-    private static async Task<bool> IsAtReadyAsync(TerminalSession session, bool acceptBlank)
+    private static async Task<bool> IsAtReadyAsync(TerminalSession session, HostFileTransferHost host, bool acceptBlank)
     {
-        (bool ready, _, _) = await ReadyStateAsync(session, acceptBlank).ConfigureAwait(false);
+        (bool ready, _, _) = await ReadyStateAsync(session, host, acceptBlank).ConfigureAwait(false);
         return ready;
     }
 
     // Whether the screen is at READY, the keyboard lock's reason when it is locked, and what the
     // screen is (HostScreenRecogniser).
-    private static async Task<(bool Ready, string? LockReason, HostScreen Screen)> ReadyStateAsync(TerminalSession session, bool acceptBlank)
+    private static async Task<(bool Ready, string? LockReason, HostScreen Screen)> ReadyStateAsync(TerminalSession session, HostFileTransferHost host, bool acceptBlank)
     {
         if (session.Emulator is not IHostFileTransfer || session.Emulator is not IStatusLineTerminal terminal)
         {
@@ -382,7 +613,7 @@ public static class HostFileTransfer
             rows.Add(all[r]);
         }
 
-        return (IsAtReady(rows, snapshot.CursorRow, locked, acceptBlank), lockReason, HostScreenRecogniser.Recognise(rows, snapshot.CursorRow));
+        return (IsAtReady(host, rows, snapshot.CursorRow, locked, acceptBlank), lockReason, HostScreenRecogniser.Recognise(rows, snapshot.CursorRow));
     }
 
     /// <summary>
@@ -656,6 +887,107 @@ public static class HostFileTransfer
     }
 
     /// <summary>
+    /// Checks a host file name typed by a person, the way the host type names its files.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// TSO: <see cref="CheckDataSetName"/>.
+    /// </para>
+    /// <para>
+    /// VM/CMS: a file id "fn ft fm": the CMS filename and filetype, "8 characters maximum" each,
+    /// and the filemode, "2 characters maximum, default is A1" (FTTERM p.4-43). So two or three
+    /// words; the words are put back with one blank between them. A bracket is refused: on CMS
+    /// it starts the options.
+    /// </para>
+    /// <para>
+    /// CICS: "The name of the CICS file (8 characters maximum; the first character must be a
+    /// letter" (FTTERM p.4-47). So one word of 1 to 8 characters starting with a letter A to Z.
+    /// </para>
+    /// </remarks>
+    /// <param name="host">
+    /// The kind of host.
+    /// </param>
+    /// <param name="typed">
+    /// The name as typed.
+    /// </param>
+    /// <param name="name">
+    /// The name as it goes into the command.
+    /// </param>
+    /// <returns>
+    /// Null when it can be used, otherwise what is wrong.
+    /// </returns>
+    public static string? CheckHostFileName(HostFileTransferHost host, string? typed, out string name)
+    {
+        if (host == HostFileTransferHost.Tso)
+        {
+            return CheckDataSetName(typed, out name);
+        }
+
+        string text = (typed ?? string.Empty).Trim();
+        name = text;
+        if (host == HostFileTransferHost.Cics)
+        {
+            if (text.Length == 0)
+            {
+                return "Give the CICS file name.";
+            }
+
+            char first = text[0];
+            bool letter = (first >= 'A' && first <= 'Z') || (first >= 'a' && first <= 'z');
+            if (text.Length > 8 || !letter || text.IndexOf(' ') >= 0 || text.IndexOf('(') >= 0)
+            {
+                return "A CICS file name is one word of up to 8 characters, starting with a letter: " + text;
+            }
+
+            return null;
+        }
+
+        // VM/CMS: fn ft [fm].
+        string[] parts = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0)
+        {
+            return "Give the CMS file id: file name, file type and (if not A1) file mode, for example PROFILE EXEC A.";
+        }
+
+        bool fits = parts.Length >= 2 && parts.Length <= 3 && parts[0].Length <= 8 && parts[1].Length <= 8
+            && (parts.Length < 3 || parts[2].Length <= 2) && text.IndexOf('(') < 0 && text.IndexOf(')') < 0;
+        if (!fits)
+        {
+            return "A CMS file id is a file name and a file type of up to 8 characters each, and a file mode of up to 2, for example PROFILE EXEC A: " + text;
+        }
+
+        name = string.Join(" ", parts);
+        return null;
+    }
+
+    /// <summary>
+    /// Checks the free IND$FILE options against what the host type allows: on CICS, APPEND is
+    /// refused on an upload. "CICS and IWS users only: APPEND is not available as a SEND command
+    /// option" (FTTERM p.4-52).
+    /// </summary>
+    /// <param name="host">
+    /// The kind of host.
+    /// </param>
+    /// <param name="upload">
+    /// True for PUT.
+    /// </param>
+    /// <param name="options">
+    /// The options as given.
+    /// </param>
+    /// <returns>
+    /// Null when they can be sent, otherwise what is wrong.
+    /// </returns>
+    public static string? CheckOptions(HostFileTransferHost host, bool upload, string options)
+    {
+        if (host == HostFileTransferHost.Cics && upload && HasOption(options, "APPEND"))
+        {
+            return "CICS has no APPEND on an upload (FTTERM p.4-52). Nothing was sent.";
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// The record options of an upload, from the three fields of the IBM Host Files window.
     /// </summary>
     /// <remarks>
@@ -685,6 +1017,100 @@ public static class HostFileTransfer
     /// </returns>
     public static string? PutOptions(string dataSet, string? recfm, string? lrecl, string? blksize, out string options)
     {
+        return PutOptions(HostFileTransferHost.Tso, dataSet, recfm, lrecl, blksize, out options);
+    }
+
+    /// <summary>
+    /// The record options of an upload for the given kind of host.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// TSO: <see cref="PutOptions(string, string?, string?, string?, out string)"/>.
+    /// </para>
+    /// <para>
+    /// VM/CMS: RECFM F or V and LRECL n, n from 1 to 256, written "RECFM F LRECL 80" (FTTERM
+    /// p.4-56 LRECL, p.4-59 RECFM; RECFM U is "valid for MVS/TSO only"). BLKSIZE is refused: it
+    /// is "for SEND on MVS/TSO only" (p.4-53).
+    /// </para>
+    /// <para>
+    /// CICS: none of the three; LRECL and RECFM are "for SEND on VM/CMS and MVS/TSO only"
+    /// (p.4-56, p.4-59) and BLKSIZE TSO only (p.4-53).
+    /// </para>
+    /// </remarks>
+    /// <param name="host">
+    /// The kind of host.
+    /// </param>
+    /// <param name="name">
+    /// The host file name, to see whether it is a TSO member.
+    /// </param>
+    /// <param name="recfm">
+    /// F, V or U, or empty.
+    /// </param>
+    /// <param name="lrecl">
+    /// The record length, or empty.
+    /// </param>
+    /// <param name="blksize">
+    /// The block size, or empty.
+    /// </param>
+    /// <param name="options">
+    /// The options for <see cref="Command(HostFileTransferHost, bool, string, string, string)"/>.
+    /// </param>
+    /// <returns>
+    /// Null when they can be used, otherwise what is wrong.
+    /// </returns>
+    public static string? PutOptions(HostFileTransferHost host, string name, string? recfm, string? lrecl, string? blksize, out string options)
+    {
+        if (host == HostFileTransferHost.Tso)
+        {
+            return TsoPutOptions(name, recfm, lrecl, blksize, out options);
+        }
+
+        options = string.Empty;
+        string f = (recfm ?? string.Empty).Trim().ToUpperInvariant();
+        string l = (lrecl ?? string.Empty).Trim();
+        string b = (blksize ?? string.Empty).Trim();
+        if (f.Length == 0 && l.Length == 0 && b.Length == 0)
+        {
+            return null;
+        }
+
+        if (host == HostFileTransferHost.Cics)
+        {
+            return "CICS takes no RECFM, LRECL or BLKSIZE; leave them empty.";
+        }
+
+        if (b.Length > 0)
+        {
+            return "BLKSIZE is for TSO only; leave it empty on VM/CMS.";
+        }
+
+        if (f.Length > 0 && f != "F" && f != "V")
+        {
+            return "RECFM must be F or V on VM/CMS, not " + f + ".";
+        }
+
+        string? bad = CheckNumber("LRECL", l, 256);
+        if (bad != null)
+        {
+            return bad;
+        }
+
+        if (f.Length > 0)
+        {
+            options = "RECFM " + f;
+        }
+
+        if (l.Length > 0)
+        {
+            options += (options.Length > 0 ? " " : string.Empty) + "LRECL " + l;
+        }
+
+        return null;
+    }
+
+    // TSO's record options, the rule that was PutOptions until host types came (30 November 2026).
+    private static string? TsoPutOptions(string dataSet, string? recfm, string? lrecl, string? blksize, out string options)
+    {
         options = string.Empty;
         string f = (recfm ?? string.Empty).Trim().ToUpperInvariant();
         string l = (lrecl ?? string.Empty).Trim();
@@ -704,7 +1130,7 @@ public static class HostFileTransfer
             return "RECFM must be F, V or U, not " + f + ".";
         }
 
-        string? bad = CheckNumber("LRECL", l) ?? CheckNumber("BLKSIZE", b);
+        string? bad = CheckNumber("LRECL", l, 32760) ?? CheckNumber("BLKSIZE", b, 32760);
         if (bad != null)
         {
             return bad;
@@ -890,17 +1316,44 @@ public static class HostFileTransfer
     /// <returns>
     /// The outcome; on success its Text holds the data set.
     /// </returns>
-    public static async Task<HostFilesOutcome> ViewAsync(TerminalSession session, string? dataSet, int timeoutMs, CancellationToken cancellationToken)
+    public static Task<HostFilesOutcome> ViewAsync(TerminalSession session, string? dataSet, int timeoutMs, CancellationToken cancellationToken)
     {
-        string? problem = CheckDataSetName(dataSet, out string name);
+        return ViewAsync(session, HostOf(session), dataSet, timeoutMs, cancellationToken);
+    }
+
+    /// <summary>
+    /// View for a given kind of host: <see cref="ViewAsync(TerminalSession, string?, int, CancellationToken)"/>
+    /// with the command, the ready check and the end written for that host.
+    /// </summary>
+    /// <param name="session">
+    /// The 3270 tab's session.
+    /// </param>
+    /// <param name="host">
+    /// The kind of host IND$FILE runs on.
+    /// </param>
+    /// <param name="dataSet">
+    /// The host file name as typed.
+    /// </param>
+    /// <param name="timeoutMs">
+    /// How long to wait for the host's message.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// The window's Cancel.
+    /// </param>
+    /// <returns>
+    /// The outcome; on success its Text holds the file.
+    /// </returns>
+    public static async Task<HostFilesOutcome> ViewAsync(TerminalSession session, HostFileTransferHost host, string? dataSet, int timeoutMs, CancellationToken cancellationToken)
+    {
+        string? problem = CheckHostFileName(host, dataSet, out string name);
         if (problem != null)
         {
             return new HostFilesOutcome(false, problem, null);
         }
 
         var memory = new MemoryStream();
-        string command = Command(false, name, "ascii", string.Empty);
-        HostFilesOutcome outcome = await AtReadyAsync(session, () => RunAsync(session, false, memory, command, timeoutMs, cancellationToken), cancellationToken).ConfigureAwait(false);
+        string command = Command(host, false, name, "ascii", string.Empty);
+        HostFilesOutcome outcome = await AtReadyAsync(session, host, () => RunAsync(session, false, memory, command, timeoutMs, cancellationToken), cancellationToken).ConfigureAwait(false);
         if (!outcome.Success)
         {
             return outcome;
@@ -941,7 +1394,42 @@ public static class HostFileTransfer
     /// </returns>
     public static Task<HostFilesOutcome> DownloadAsync(TerminalSession session, string? dataSet, bool binary, string path, ExistingPcFile ifExists, int timeoutMs, CancellationToken cancellationToken)
     {
-        string? problem = CheckDataSetName(dataSet, out string name) ?? MemberMode(name, binary);
+        return DownloadAsync(session, HostOf(session), dataSet, binary, path, ifExists, timeoutMs, cancellationToken);
+    }
+
+    /// <summary>
+    /// Download for a given kind of host.
+    /// </summary>
+    /// <param name="session">
+    /// The 3270 tab's session.
+    /// </param>
+    /// <param name="host">
+    /// The kind of host IND$FILE runs on.
+    /// </param>
+    /// <param name="dataSet">
+    /// The host file name as typed.
+    /// </param>
+    /// <param name="binary">
+    /// True for bytes unchanged, false for text.
+    /// </param>
+    /// <param name="path">
+    /// The PC file, replaced only when the transfer is complete.
+    /// </param>
+    /// <param name="ifExists">
+    /// What the user chose to do with a PC file already at the path.
+    /// </param>
+    /// <param name="timeoutMs">
+    /// How long to wait for the host's message.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// The window's Cancel.
+    /// </param>
+    /// <returns>
+    /// The outcome.
+    /// </returns>
+    public static Task<HostFilesOutcome> DownloadAsync(TerminalSession session, HostFileTransferHost host, string? dataSet, bool binary, string path, ExistingPcFile ifExists, int timeoutMs, CancellationToken cancellationToken)
+    {
+        string? problem = CheckHostFileName(host, dataSet, out string name) ?? MemberMode(host, name, binary);
         // The same rule and words as HOSTRECEIVE: Refuse here is "nobody chose", which with a
         // file there is the refusal a script without exists= gets.
         string? exists = ifExists == ExistingPcFile.Refuse ? null : ifExists == ExistingPcFile.Append ? "append" : "replace";
@@ -952,8 +1440,8 @@ public static class HostFileTransfer
             return Task.FromResult(new HostFilesOutcome(false, problem, null));
         }
 
-        string command = Command(false, name, binary ? "binary" : "ascii", string.Empty);
-        return AtReadyAsync(session, () => ReceiveFileAsync(session, path, command, timeoutMs, cancellationToken, !binary, ifExists == ExistingPcFile.Append), cancellationToken);
+        string command = Command(host, false, name, binary ? "binary" : "ascii", string.Empty);
+        return AtReadyAsync(session, host, () => ReceiveFileAsync(session, path, command, timeoutMs, cancellationToken, !binary, ifExists == ExistingPcFile.Append), cancellationToken);
     }
 
     /// <summary>
@@ -995,9 +1483,53 @@ public static class HostFileTransfer
     /// </returns>
     public static Task<HostFilesOutcome> UploadAsync(TerminalSession session, string? dataSet, bool binary, string path, string? recfm, string? lrecl, string? blksize, bool overwrite, int timeoutMs, CancellationToken cancellationToken)
     {
-        string? problem = CheckDataSetName(dataSet, out string name) ?? MemberMode(name, binary);
+        return UploadAsync(session, HostOf(session), dataSet, binary, path, recfm, lrecl, blksize, overwrite, timeoutMs, cancellationToken);
+    }
+
+    /// <summary>
+    /// Upload for a given kind of host.
+    /// </summary>
+    /// <param name="session">
+    /// The 3270 tab's session.
+    /// </param>
+    /// <param name="host">
+    /// The kind of host IND$FILE runs on.
+    /// </param>
+    /// <param name="dataSet">
+    /// The host file name as typed.
+    /// </param>
+    /// <param name="binary">
+    /// True for bytes unchanged, false for text.
+    /// </param>
+    /// <param name="path">
+    /// The PC file to send.
+    /// </param>
+    /// <param name="recfm">
+    /// The record format, or empty for the host's choice.
+    /// </param>
+    /// <param name="lrecl">
+    /// The record length, or empty.
+    /// </param>
+    /// <param name="blksize">
+    /// The block size (TSO only), or empty.
+    /// </param>
+    /// <param name="overwrite">
+    /// True when the user agreed that a host file already there may be replaced.
+    /// </param>
+    /// <param name="timeoutMs">
+    /// How long to wait for the host's message.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// The window's Cancel.
+    /// </param>
+    /// <returns>
+    /// The outcome.
+    /// </returns>
+    public static Task<HostFilesOutcome> UploadAsync(TerminalSession session, HostFileTransferHost host, string? dataSet, bool binary, string path, string? recfm, string? lrecl, string? blksize, bool overwrite, int timeoutMs, CancellationToken cancellationToken)
+    {
+        string? problem = CheckHostFileName(host, dataSet, out string name) ?? MemberMode(host, name, binary);
         string options = string.Empty;
-        problem ??= PutOptions(name, recfm, lrecl, blksize, out options);
+        problem ??= PutOptions(host, name, recfm, lrecl, blksize, out options);
         if (problem == null && !File.Exists(path))
         {
             problem = "File not found: " + path;
@@ -1014,17 +1546,18 @@ public static class HostFileTransfer
             return Task.FromResult(new HostFilesOutcome(false, problem, null));
         }
 
-        string command = Command(true, name, binary ? "binary" : "ascii", options);
-        return AtReadyAsync(session, () => SendFileAsync(session, path, command, timeoutMs, cancellationToken, !binary), cancellationToken);
+        string command = Command(host, true, name, binary ? "binary" : "ascii", options);
+        return AtReadyAsync(session, host, () => SendFileAsync(session, path, command, timeoutMs, cancellationToken, !binary), cancellationToken);
     }
 
-    // A member takes only ASCII and CRLF (IND-FILE-TRANSFER.md section 2.1).
-    private static string? MemberMode(string name, bool binary)
+    // A member takes only ASCII and CRLF (IND-FILE-TRANSFER.md section 2.1). Members are TSO's;
+    // CMS and CICS names cannot hold a bracket (CheckHostFileName).
+    private static string? MemberMode(HostFileTransferHost host, string name, bool binary)
     {
-        return binary && IsMember(name) ? "A member can only be moved as Text." : null;
+        return host == HostFileTransferHost.Tso && binary && IsMember(name) ? "A member can only be moved as Text." : null;
     }
 
-    private static string? CheckNumber(string what, string value)
+    private static string? CheckNumber(string what, string value, int largest)
     {
         if (value.Length == 0)
         {
@@ -1040,9 +1573,9 @@ public static class HostFileTransfer
         }
 
         int number = value.Length > 5 ? int.MaxValue : int.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
-        if (number < 1 || number > 32760)
+        if (number < 1 || number > largest)
         {
-            return what + " must be from 1 to 32760, not " + value + ".";
+            return what + " must be from 1 to " + largest.ToString(System.Globalization.CultureInfo.InvariantCulture) + ", not " + value + ".";
         }
 
         return null;
@@ -1053,9 +1586,19 @@ public static class HostFileTransfer
     // accepts), and wait for the host to answer the Clear so the next check sees an unlocked
     // keyboard. After a timeout
     // nothing is pressed: the host may still be moving the file.
-    private static async Task<HostFilesOutcome> AtReadyAsync(TerminalSession session, Func<Task<(bool Success, string Message, bool TimedOut)>> transfer, CancellationToken cancellationToken)
+    //
+    // Per host type (Ronny, 30 November 2026):
+    // - TSO: as above, measured on TK5.
+    // - VM/CMS: wait for the CMS ready message "R;" again and press nothing. FTTERM says to have
+    //   R; as the last thing on the screen before a transfer and that a blank screen is not ready
+    //   (p.4-41), so a Clear here would leave a screen the next transfer refuses. Not measured.
+    // - CICS: wait for the keyboard to unlock, then press Clear: the transfer is a CICS
+    //   transaction, and "After you ... finish with a host transaction, clear the screen by
+    //   pressing ... the CLEAR key. The CICS or IWS host is now ready for file transfers"
+    //   (p.4-46). Then wait for the host to answer the Clear. Not measured.
+    private static async Task<HostFilesOutcome> AtReadyAsync(TerminalSession session, HostFileTransferHost host, Func<Task<(bool Success, string Message, bool TimedOut)>> transfer, CancellationToken cancellationToken)
     {
-        string? notReady = await CheckReadyAsync(session).ConfigureAwait(false);
+        string? notReady = await CheckReadyAsync(session, host).ConfigureAwait(false);
         if (notReady != null)
         {
             return new HostFilesOutcome(false, notReady, null);
@@ -1085,9 +1628,24 @@ public static class HostFileTransfer
         // cleared screen. Waiting for a screen that shows READY - not a blank one, which is what
         // the transfer itself leaves - with the keyboard unlocked (a 3270 takes no attention key
         // while it is locked) puts the Clear after it, every time.
-        if (!await WaitForAsync(session, () => IsAtReadyAsync(session, acceptBlank: false)).ConfigureAwait(false))
+        if (host == HostFileTransferHost.Cms)
         {
-            message += " (TSO did not show READY again, so Clear was not pressed)";
+            if (!await WaitForAsync(session, () => IsAtReadyAsync(session, host, acceptBlank: false)).ConfigureAwait(false))
+            {
+                message += " (CMS did not show its ready message R; again)";
+            }
+
+            return new HostFilesOutcome(success, message, null);
+        }
+
+        Func<Task<bool>> readyForClear = host == HostFileTransferHost.Cics
+            ? () => session.RunOnSessionThreadAsync(() => session.Emulator is IStatusLineTerminal t && t.KeyboardLockReason == null)
+            : () => IsAtReadyAsync(session, host, acceptBlank: false);
+        if (!await WaitForAsync(session, readyForClear).ConfigureAwait(false))
+        {
+            message += host == HostFileTransferHost.Cics
+                ? " (the keyboard stayed locked, so Clear was not pressed)"
+                : " (TSO did not show READY again, so Clear was not pressed)";
         }
         else if (session.Emulator is INamedKeyTerminal keys && keys.PressNamedKey("CLEAR", out _) == NamedKeyResult.Pressed)
         {
@@ -1117,6 +1675,53 @@ public static class HostFileTransfer
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// The name of HOSTSEND's and HOSTRECEIVE's host type argument.
+    /// </summary>
+    public const string HostArgument = "host";
+
+    /// <summary>
+    /// HOSTSEND's and HOSTRECEIVE's host type argument, declared once so the script parser and
+    /// MCP offer the same three words.
+    /// </summary>
+    /// <returns>
+    /// The parameter.
+    /// </returns>
+    public static CommandParameter HostParameter()
+    {
+        return new CommandParameter(HostArgument, CommandParameterType.String, required: false, defaultValue: null,
+            "The kind of host IND$FILE runs on: tso, cms (VM/CMS) or cics. It decides how the command is written and which screen counts as ready. Without it, the connection's file transfer host type (tso unless set)",
+            allowedValues: HostFileTransferHosts.Names);
+    }
+
+    /// <summary>
+    /// The host type for HOSTSEND or HOSTRECEIVE: the host argument when given, otherwise the
+    /// connection's setting (<see cref="HostOf"/>).
+    /// </summary>
+    /// <param name="session">
+    /// The session.
+    /// </param>
+    /// <param name="args">
+    /// The command's arguments.
+    /// </param>
+    /// <param name="host">
+    /// The host type.
+    /// </param>
+    /// <returns>
+    /// Null when it is known, otherwise the refusal.
+    /// </returns>
+    public static string? HostFromArgs(TerminalSession session, CommandArgs args, out HostFileTransferHost host)
+    {
+        string? given = args.GetString(HostArgument);
+        if (given == null || given.Trim().Length == 0)
+        {
+            host = HostOf(session);
+            return null;
+        }
+
+        return HostFileTransferHosts.TryParse(given, out host) ? null : HostFileTransferHosts.Refusal(given);
     }
 
     /// <summary>
@@ -1338,7 +1943,7 @@ public sealed class HostSendCommand : ISessionCommand
 {
     public string Name => "HOSTSEND";
     public bool TypesIntoTheTab => true;
-    public string Summary => "Send a PC file to an IBM host data set with IND$FILE PUT (TSO must be at READY)";
+    public string Summary => "Send a PC file to an IBM host data set with IND$FILE PUT (the host must be ready: TSO at READY, VM/CMS at R;, CICS on a cleared screen)";
     public string Example => "HOSTSEND \"C:\\\\temp\\\\hello.txt\" HELLO.TEXT"; // \\ in the DSL — \ starts an escape
     public bool CanTimeOut => true;
     public bool ProducesOutput => true;
@@ -1357,6 +1962,7 @@ public sealed class HostSendCommand : ISessionCommand
             "Give up waiting for the host after this many milliseconds"),
         new CommandParameter("overwrite", CommandParameterType.Bool, required: false, defaultValue: "false",
             "yes to let the upload replace the data set if it is already on the host; RetroTerm cannot check first, so without it every upload (except with APPEND) is refused"),
+        HostFileTransfer.HostParameter(),
     };
 
     public async Task<CommandResult> ExecuteAsync(TerminalSession session, CommandArgs args, CancellationToken cancellationToken)
@@ -1374,16 +1980,29 @@ public sealed class HostSendCommand : ISessionCommand
             return CommandResult.Fail("file not found: " + path);
         }
 
+        string? badHost = HostFileTransfer.HostFromArgs(session, args, out HostFileTransferHost host);
+        if (badHost != null)
+        {
+            return CommandResult.Fail(badHost);
+        }
+
         // Bug B4 (docs\WEB3270-FILE-TRANSFER-OPTIONS.md): the same name check as the IBM Host
         // Files window. Until 30 November 2026 "A B" went out as IND$FILE PUT A B, and the host
-        // took B as an option.
-        string? badName = HostFileTransfer.CheckDataSetName(args.GetString("dataset"), out string dataSet);
+        // took B as an option. Since host types came the check is the host's (a CMS file id has
+        // blanks in it).
+        string? badName = HostFileTransfer.CheckHostFileName(host, args.GetString("dataset"), out string dataSet);
         if (badName != null)
         {
             return CommandResult.Fail(badName);
         }
 
         string options = (args.GetString("options") ?? string.Empty).Trim();
+        string? badOptions = HostFileTransfer.CheckOptions(host, true, options);
+        if (badOptions != null)
+        {
+            return CommandResult.Fail(badOptions);
+        }
+
         string? replaced = HostFileTransfer.WhatWouldBeReplaced(true, dataSet, path, options);
         if (replaced != null && !args.GetBool("overwrite", false))
         {
@@ -1391,13 +2010,13 @@ public sealed class HostSendCommand : ISessionCommand
         }
 
         // The same READY check the IBM Host Files window makes, with the same words.
-        string? notReady = await HostFileTransfer.CheckReadyAsync(session).ConfigureAwait(false);
+        string? notReady = await HostFileTransfer.CheckReadyAsync(session, host).ConfigureAwait(false);
         if (notReady != null)
         {
             return CommandResult.Fail(notReady);
         }
 
-        string command = HostFileTransfer.Command(true, dataSet, mode, options);
+        string command = HostFileTransfer.Command(host, true, dataSet, mode, options);
         var outcome = await HostFileTransfer.SendFileAsync(session, path, command, args.GetInt("timeout", HostFileTransfer.DefaultTimeoutMs), cancellationToken, mode == "ascii").ConfigureAwait(false);
         return HostFileTransfer.Result(outcome, clock);
     }
@@ -1415,7 +2034,7 @@ public sealed class HostReceiveCommand : ISessionCommand
 {
     public string Name => "HOSTRECEIVE";
     public bool TypesIntoTheTab => true;
-    public string Summary => "Receive an IBM host data set into a PC file with IND$FILE GET (TSO must be at READY)";
+    public string Summary => "Receive an IBM host data set into a PC file with IND$FILE GET (the host must be ready: TSO at READY, VM/CMS at R;, CICS on a cleared screen)";
     public string Example => "HOSTRECEIVE \"C:\\\\temp\\\\back.txt\" HELLO.TEXT"; // \\ in the DSL — \ starts an escape
     public bool CanTimeOut => true;
     public bool ProducesOutput => true;
@@ -1437,6 +2056,7 @@ public sealed class HostReceiveCommand : ISessionCommand
         new CommandParameter("exists", CommandParameterType.String, required: false, defaultValue: null,
             "What to do when the PC file is already at path: replace, append or refuse. Without it (or overwrite=yes, or APPEND in options) such a transfer is refused",
             allowedValues: HostFileTransfer.ExistsChoices),
+        HostFileTransfer.HostParameter(),
     };
 
     public async Task<CommandResult> ExecuteAsync(TerminalSession session, CommandArgs args, CancellationToken cancellationToken)
@@ -1455,8 +2075,14 @@ public sealed class HostReceiveCommand : ISessionCommand
             return CommandResult.Fail("folder not found for: " + path);
         }
 
+        string? badHost = HostFileTransfer.HostFromArgs(session, args, out HostFileTransferHost host);
+        if (badHost != null)
+        {
+            return CommandResult.Fail(badHost);
+        }
+
         // Bug B4: the same name check as the IBM Host Files window (HOSTSEND has the same).
-        string? badName = HostFileTransfer.CheckDataSetName(args.GetString("dataset"), out string dataSet);
+        string? badName = HostFileTransfer.CheckHostFileName(host, args.GetString("dataset"), out string dataSet);
         if (badName != null)
         {
             return CommandResult.Fail(badName);
@@ -1470,13 +2096,13 @@ public sealed class HostReceiveCommand : ISessionCommand
         }
 
         // The same READY check the IBM Host Files window makes, with the same words.
-        string? notReady = await HostFileTransfer.CheckReadyAsync(session).ConfigureAwait(false);
+        string? notReady = await HostFileTransfer.CheckReadyAsync(session, host).ConfigureAwait(false);
         if (notReady != null)
         {
             return CommandResult.Fail(notReady);
         }
 
-        string command = HostFileTransfer.Command(false, dataSet, mode, HostFileTransfer.GetOptionsForHost(options));
+        string command = HostFileTransfer.Command(host, false, dataSet, mode, HostFileTransfer.GetOptionsForHost(options));
         var outcome = await HostFileTransfer.ReceiveFileAsync(session, path, command, args.GetInt("timeout", HostFileTransfer.DefaultTimeoutMs), cancellationToken, mode == "ascii", ifExists == ExistingPcFile.Append).ConfigureAwait(false);
         return HostFileTransfer.Result(outcome, clock);
     }

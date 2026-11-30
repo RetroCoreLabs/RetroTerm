@@ -240,6 +240,14 @@ public class HostConfiguration
     public int? Ibm3270TransferBufferSize { get; set; }
 
     /// <summary>
+    /// TN3270 displays only: the kind of host IND$FILE runs on, "tso", "cms" or "cics"
+    /// (RetroTerm.Core.Transfer.HostFileTransferHosts; Ronny, 30 November 2026). It decides how a
+    /// file transfer writes its command and which screen counts as ready. Null, the default, is
+    /// TSO, what RetroTerm always used before it was a setting.
+    /// </summary>
+    public string? Ibm3270FileTransferHost { get; set; }
+
+    /// <summary>
     /// TN3270 displays only: true keeps the keys typed while the keyboard waits on the host and
     /// types them, in order, when it unlocks (Ronny, 30 November 2026; Ibm3270Emulator,
     /// ITypeAheadTerminal). Null, the default, throws them away as a real 3278 does, so an older
@@ -500,6 +508,7 @@ public class HostConfiguration
             MvsMfUser = MvsMfUser,
             Ibm3270UnderlineEmptyInputFields = Ibm3270UnderlineEmptyInputFields,
             Ibm3270TransferBufferSize = Ibm3270TransferBufferSize,
+            Ibm3270FileTransferHost = Ibm3270FileTransferHost,
             Ibm3270KeepKeysTypedWhileLocked = Ibm3270KeepKeysTypedWhileLocked,
             NewLineReceive = NewLineReceive,
             NewLineTransmit = NewLineTransmit,
@@ -574,6 +583,7 @@ public class HostConfiguration
             MvsMfUser = string.IsNullOrWhiteSpace(MvsMfUser) ? null : MvsMfUser.Trim(),
             Ibm3270UnderlineEmptyInputFields = Ibm3270UnderlineEmptyInputFields == true,
             Ibm3270TransferBufferSize = Ibm3270TransferBufferSize ?? RetroTerm.Core.Transfer.HostFileTransferSettings.DefaultBufferSize,
+            Ibm3270FileTransferHost = RetroTerm.Core.Transfer.HostFileTransferHosts.Name(RetroTerm.Core.Transfer.HostFileTransferHosts.FromStored(Ibm3270FileTransferHost)),
             Ibm3270KeepKeysTypedWhileLocked = Ibm3270KeepKeysTypedWhileLocked == true,
             NewLineReceive = string.IsNullOrWhiteSpace(NewLineReceive) ? "AUTO" : NewLineReceive,
             NewLineTransmit = string.IsNullOrWhiteSpace(NewLineTransmit) ? "CR" : NewLineTransmit,

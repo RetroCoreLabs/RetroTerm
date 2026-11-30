@@ -1988,7 +1988,46 @@ public partial class ManageConnectionsWindow : Window
         };
 
         AddTransferBufferSizeBox();
+        AddFileTransferHostCombo();
         AddMvsMfBoxes();
+    }
+
+    /// <summary>
+    /// The label above the IND$FILE host type choice.
+    /// </summary>
+    public const string FileTransferHostLabel = "File transfer host type (IND$FILE: how the command is written and which screen counts as ready)";
+
+    // The IND$FILE host type (CONNSAVE transfer_host; Ronny, 30 November 2026), displays only:
+    // the 3287 printer moves no files. TSO, the first choice, is stored as null.
+    private void AddFileTransferHostCombo()
+    {
+        if (_protocolPanel == null || string.Equals(_viewModel.CurrentProfile.EmulatorType, ConnectionFactory.Ibm3287, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        var names = RetroTerm.Core.Transfer.HostFileTransferHosts.DisplayNames;
+        string[] items = new string[names.Count];
+        for (int i = 0; i < items.Length; i++)
+        {
+            items[i] = names[i];
+        }
+
+        // The name is set before the panel joins the window: Avalonia refuses a name on a
+        // control that is already styled.
+        StackPanel panel = CreateLabeledComboBox(FileTransferHostLabel, out ComboBox? combo, items);
+        if (combo == null) return;
+        combo.Name = "FileTransferHostCombo";
+        _protocolPanel.Children.Add(panel);
+        combo.SelectedIndex = (int)RetroTerm.Core.Transfer.HostFileTransferHosts.FromStored(_viewModel.CurrentProfile.Ibm3270FileTransferHost);
+        combo.SelectionChanged += (_, _) =>
+        {
+            if (_suppressSelectionChange || combo.SelectedIndex < 0) return;
+            var host = (RetroTerm.Core.Transfer.HostFileTransferHost)combo.SelectedIndex;
+            _viewModel.CurrentProfile.Ibm3270FileTransferHost = host == RetroTerm.Core.Transfer.HostFileTransferHost.Tso
+                ? null
+                : RetroTerm.Core.Transfer.HostFileTransferHosts.Name(host);
+        };
     }
 
     /// <summary>

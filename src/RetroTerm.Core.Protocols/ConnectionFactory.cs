@@ -319,6 +319,12 @@ public static class ConnectionFactory
         public int Ibm3270TransferBufferSize { get; set; } = 16384;
 
         /// <summary>
+        /// TN3270 display only: the kind of host IND$FILE runs on, "tso", "cms" or "cics"
+        /// (HostConfiguration.Ibm3270FileTransferHost). "tso" unless the connection sets one.
+        /// </summary>
+        public string Ibm3270FileTransferHost { get; set; } = "tso";
+
+        /// <summary>
         /// TN3270 display only: whether keys typed while the keyboard waits on the host are kept
         /// and typed when it unlocks (HostConfiguration.Ibm3270KeepKeysTypedWhileLocked). Off by
         /// default: they are thrown away, as on a real 3278.

@@ -17,6 +17,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using RetroTerm.Core.Commands.Builtin;
 using RetroTerm.Core.Session;
+using RetroTerm.Core.Transfer;
 
 namespace RetroTerm.Desktop.Views;
 
@@ -41,10 +42,15 @@ public sealed class HostFilesWindow : Window
 {
     private readonly TerminalSession _session;
     private readonly TextBox _dataSet;
+    private readonly TextBlock _dataSetLabel;
+    private readonly ComboBox _host;
     private readonly ComboBox _mode;
     private readonly TextBox _recfm;
     private readonly TextBox _lrecl;
     private readonly TextBox _blksize;
+    private readonly TextBlock _recordLabel;
+    private readonly Grid _record;
+    private readonly TextBlock _blksizeLabel;
     private readonly Button _view;
     private readonly Button _download;
     private readonly Button _upload;
@@ -73,7 +79,20 @@ public sealed class HostFilesWindow : Window
 
         var panel = new StackPanel { Spacing = 8, Margin = new Thickness(20) };
 
-        panel.Children.Add(Label("Host data set, for example HERC01.DEMO.CNTL(HELLO) or 'SYS2.JCLLIB(X)' (without quotes TSO puts your user id in front)"));
+        // The host type (Ronny, 30 November 2026), starting at the connection's. It decides how
+        // the command is written, which screen counts as ready, and which fields show
+        // (ShowFieldsFor).
+        panel.Children.Add(Label("Host type"));
+        _host = new ComboBox { Name = "HostTypeBox", HorizontalAlignment = HorizontalAlignment.Stretch };
+        for (int i = 0; i < HostFileTransferHosts.DisplayNames.Count; i++)
+        {
+            _host.Items.Add(HostFileTransferHosts.DisplayNames[i]);
+        }
+
+        panel.Children.Add(_host);
+
+        _dataSetLabel = Label(DataSetLabel(HostFileTransferHost.Tso));
+        panel.Children.Add(_dataSetLabel);
         _dataSet = new TextBox { Name = "DataSetBox" };
         panel.Children.Add(_dataSet);
 
@@ -84,17 +103,18 @@ public sealed class HostFilesWindow : Window
         _mode.SelectedIndex = 0;
         panel.Children.Add(_mode);
 
-        panel.Children.Add(Label("For Upload of a new data set only; empty means the host decides. A member takes none of them."));
-        var record = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,*,Auto,*") };
+        _recordLabel = Label("For Upload of a new data set only; empty means the host decides. A member takes none of them.");
+        panel.Children.Add(_recordLabel);
+        _record = new Grid { Name = "RecordFields", ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,*,Auto,*") };
         _recfm = new TextBox { Name = "RecfmBox", PlaceholderText = "F, V or U" };
         _lrecl = new TextBox { Name = "LreclBox", PlaceholderText = "80" };
         _blksize = new TextBox { Name = "BlksizeBox", PlaceholderText = "3120" };
-        AddField(record, 0, "RECFM", _recfm);
-        AddField(record, 2, "LRECL", _lrecl);
-        AddField(record, 4, "BLKSIZE", _blksize);
-        panel.Children.Add(record);
+        AddField(_record, 0, "RECFM", _recfm);
+        AddField(_record, 2, "LRECL", _lrecl);
+        _blksizeLabel = AddField(_record, 4, "BLKSIZE", _blksize);
+        panel.Children.Add(_record);
 
-        _status = new TextBlock { Name = "StatusText", Text = "TSO must be at the READY prompt.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
+        _status = new TextBlock { Name = "StatusText", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
         _status[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("PrimaryTextBrush");
         panel.Children.Add(_status);
 
@@ -114,6 +134,10 @@ public sealed class HostFilesWindow : Window
         panel.Children.Add(buttons);
 
         Content = panel;
+
+        _host.SelectionChanged += (_, _) => ShowFieldsFor(SelectedHost);
+        _host.SelectedIndex = (int)HostFileTransfer.HostOf(session);
+        ShowFieldsFor(SelectedHost);
 
         // Closing the window stops the wait; a transfer the host has started still ends with
         // the host's message and closes its file then (HostFileTransfer.RunAsync).
@@ -135,6 +159,100 @@ public sealed class HostFilesWindow : Window
     public static string ProgressText(long bytes)
     {
         return "Working ... " + bytes.ToString(System.Globalization.CultureInfo.InvariantCulture) + " bytes moved";
+    }
+
+    /// <summary>
+    /// Gets the host type chosen.
+    /// </summary>
+    public HostFileTransferHost SelectedHost => _host.SelectedIndex < 0 ? HostFileTransferHost.Tso : (HostFileTransferHost)_host.SelectedIndex;
+
+    /// <summary>
+    /// Chooses a host type, for a test or a caller that knows it.
+    /// </summary>
+    /// <param name="host">
+    /// The host type.
+    /// </param>
+    public void ChooseHost(HostFileTransferHost host)
+    {
+        _host.SelectedIndex = (int)host;
+    }
+
+    /// <summary>
+    /// Gets whether the RECFM, LRECL and BLKSIZE fields show (all three on TSO; RECFM and LRECL
+    /// on VM/CMS; none on CICS).
+    /// </summary>
+    public (bool Recfm, bool Lrecl, bool Blksize) RecordFieldsShown => (_record.IsVisible && _recfm.IsVisible, _record.IsVisible && _lrecl.IsVisible, _record.IsVisible && _blksize.IsVisible);
+
+    /// <summary>
+    /// The label above the host file name for a host type.
+    /// </summary>
+    /// <param name="host">
+    /// The host type.
+    /// </param>
+    /// <returns>
+    /// The label.
+    /// </returns>
+    public static string DataSetLabel(HostFileTransferHost host)
+    {
+        return host == HostFileTransferHost.Cms
+            ? "CMS file id: file name, file type and file mode, for example PROFILE EXEC A (the mode may be left out for A1)"
+            : host == HostFileTransferHost.Cics
+                ? "CICS file name, up to 8 characters, starting with a letter"
+                : "Host data set, for example HERC01.DEMO.CNTL(HELLO) or 'SYS2.JCLLIB(X)' (without quotes TSO puts your user id in front)";
+    }
+
+    /// <summary>
+    /// What the status line says before anything has run, for a host type.
+    /// </summary>
+    /// <param name="host">
+    /// The host type.
+    /// </param>
+    /// <returns>
+    /// The sentence.
+    /// </returns>
+    public static string ReadyHint(HostFileTransferHost host)
+    {
+        return host == HostFileTransferHost.Cms
+            ? "CMS must show its ready message R; as the last thing on the screen."
+            : host == HostFileTransferHost.Cics
+                ? "CICS must show a cleared screen (press Clear first)."
+                : "TSO must be at the READY prompt.";
+    }
+
+    // Shows only what the host type takes (Ronny, 30 November 2026; the "capability flags"
+    // plan item was dropped for this): View, Download and Upload are SEND and RECEIVE, which
+    // FTTERM gives for all three hosts (p.4-42, p.4-44, p.4-46), so they always show. The record
+    // fields do not: RECFM and LRECL are "for SEND on VM/CMS and MVS/TSO only" (FTTERM p.4-56,
+    // p.4-59) and BLKSIZE "for SEND on MVS/TSO only" (p.4-53). A field that is hidden is also
+    // emptied, so nothing typed for one host goes to another.
+    private void ShowFieldsFor(HostFileTransferHost host)
+    {
+        bool record = host != HostFileTransferHost.Cics;
+        bool blksize = host == HostFileTransferHost.Tso;
+        _record.IsVisible = record;
+        _recordLabel.IsVisible = record;
+        _recordLabel.Text = host == HostFileTransferHost.Cms
+            ? "For Upload of a new file only; empty means the host decides. RECFM F or V, LRECL 1 to 256."
+            : "For Upload of a new data set only; empty means the host decides. A member takes none of them.";
+        _recfm.PlaceholderText = host == HostFileTransferHost.Cms ? "F or V" : "F, V or U";
+        _blksize.IsVisible = blksize;
+        _blksizeLabel.IsVisible = blksize;
+        if (!record)
+        {
+            _recfm.Text = string.Empty;
+            _lrecl.Text = string.Empty;
+        }
+
+        if (!blksize)
+        {
+            _blksize.Text = string.Empty;
+        }
+
+        _dataSetLabel.Text = DataSetLabel(host);
+        if (_running == null)
+        {
+            _status.Text = ReadyHint(host);
+        }
     }
 
     /// <summary>
@@ -187,7 +305,8 @@ public sealed class HostFilesWindow : Window
     /// </returns>
     public async Task ViewAsync()
     {
-        HostFilesOutcome? outcome = await RunAsync(token => HostFileTransfer.ViewAsync(_session, _dataSet.Text, HostFileTransfer.DefaultTimeoutMs, token)).ConfigureAwait(true);
+        HostFileTransferHost host = SelectedHost;
+        HostFilesOutcome? outcome = await RunAsync(token => HostFileTransfer.ViewAsync(_session, host, _dataSet.Text, HostFileTransfer.DefaultTimeoutMs, token)).ConfigureAwait(true);
         if (outcome != null && outcome.Success && outcome.Text != null)
         {
             LastViewWindow = new HostFileViewWindow((_dataSet.Text ?? string.Empty).Trim(), outcome.Text);
@@ -207,6 +326,7 @@ public sealed class HostFilesWindow : Window
     public async Task DownloadAsync(string path)
     {
         bool binary = _mode.SelectedIndex == 1;
+        HostFileTransferHost host = SelectedHost;
         if (_running != null)
         {
             return;
@@ -217,7 +337,7 @@ public sealed class HostFilesWindow : Window
         ExistingPcFile ifExists = ExistingPcFile.Replace;
         if (System.IO.File.Exists(path))
         {
-            string? notReady = await HostFileTransfer.CheckReadyAsync(_session).ConfigureAwait(true);
+            string? notReady = await HostFileTransfer.CheckReadyAsync(_session, host).ConfigureAwait(true);
             if (notReady != null)
             {
                 _status.Text = notReady;
@@ -233,7 +353,7 @@ public sealed class HostFilesWindow : Window
             }
         }
 
-        await RunAsync(token => HostFileTransfer.DownloadAsync(_session, _dataSet.Text, binary, path, ifExists, HostFileTransfer.DefaultTimeoutMs, token)).ConfigureAwait(true);
+        await RunAsync(token => HostFileTransfer.DownloadAsync(_session, host, _dataSet.Text, binary, path, ifExists, HostFileTransfer.DefaultTimeoutMs, token)).ConfigureAwait(true);
     }
 
     /// <summary>
@@ -261,7 +381,7 @@ public sealed class HostFilesWindow : Window
             return true;
         }
 
-        string? notReady = await HostFileTransfer.CheckReadyAsync(_session).ConfigureAwait(true);
+        string? notReady = await HostFileTransfer.CheckReadyAsync(_session, SelectedHost).ConfigureAwait(true);
         if (notReady != null)
         {
             _status.Text = notReady;
@@ -293,6 +413,7 @@ public sealed class HostFilesWindow : Window
         string? lrecl = _lrecl.Text;
         string? blksize = _blksize.Text;
         string dataSet = (_dataSet.Text ?? string.Empty).Trim();
+        HostFileTransferHost host = SelectedHost;
 
         // The window has no APPEND, so every upload may replace a data set, and RetroTerm cannot
         // tell beforehand whether one is there (HostFileTransfer.WhatWouldBeReplaced): it asks
@@ -302,7 +423,7 @@ public sealed class HostFilesWindow : Window
             return;
         }
 
-        await RunAsync(token => HostFileTransfer.UploadAsync(_session, _dataSet.Text, binary, path, recfm, lrecl, blksize, true, HostFileTransfer.DefaultTimeoutMs, token)).ConfigureAwait(true);
+        await RunAsync(token => HostFileTransfer.UploadAsync(_session, host, _dataSet.Text, binary, path, recfm, lrecl, blksize, true, HostFileTransfer.DefaultTimeoutMs, token)).ConfigureAwait(true);
     }
 
     private static TextBlock Label(string text)
@@ -312,7 +433,7 @@ public sealed class HostFilesWindow : Window
         return block;
     }
 
-    private static void AddField(Grid grid, int column, string name, TextBox box)
+    private static TextBlock AddField(Grid grid, int column, string name, TextBox box)
     {
         TextBlock label = Label(name);
         label.Margin = new Thickness(column == 0 ? 0 : 12, 0, 6, 0);
@@ -321,6 +442,7 @@ public sealed class HostFilesWindow : Window
         Grid.SetColumn(box, column + 1);
         grid.Children.Add(label);
         grid.Children.Add(box);
+        return label;
     }
 
     // The one way an action runs: one at a time, buttons off while it runs, the outcome on the
@@ -364,6 +486,7 @@ public sealed class HostFilesWindow : Window
 
     private void SetBusy(bool busy)
     {
+        _host.IsEnabled = !busy;
         _view.IsEnabled = !busy;
         _download.IsEnabled = !busy;
         _upload.IsEnabled = !busy;
@@ -374,12 +497,13 @@ public sealed class HostFilesWindow : Window
     // to go to READY. The action checks again: the screen can change while the picker is open.
     private async Task<bool> ReadyBeforePickingAsync()
     {
-        if (await HostFileTransfer.IsAtReadyAsync(_session).ConfigureAwait(true))
+        HostFileTransferHost host = SelectedHost;
+        if (await HostFileTransfer.IsAtReadyAsync(_session, host).ConfigureAwait(true))
         {
             return true;
         }
 
-        _status.Text = HostFileTransfer.NotAtReadyMessage;
+        _status.Text = HostFileTransfer.NotAtReadyMessageFor(host);
         return false;
     }
 
