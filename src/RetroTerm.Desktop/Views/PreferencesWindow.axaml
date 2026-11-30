@@ -123,6 +123,23 @@
                                     <ComboBoxItem Content="Blue"/>
                                 </ComboBox>
                             </Grid>
+                            <!-- How a new 3270 tab's cursor starts (Ronny, 30 November 2026). The order of the
+                                 items is the order of Ibm3270StartCursor. -->
+                            <Grid ColumnDefinitions="Auto,*" Margin="4,8,4,0">
+                                <TextBlock Grid.Column="0" Text="3270 cursor at start:" FontSize="12"
+                                           Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,8,0"
+                                           VerticalAlignment="Center"/>
+                                <ComboBox Grid.Column="1" Name="Ibm3270StartCursorCombo"
+                                          FontSize="12" Padding="6,4" MinWidth="220" HorizontalAlignment="Left"
+                                          SelectionChanged="OnIbm3270StartCursorChanged">
+                                    <ComboBoxItem Content="Blinking underline"/>
+                                    <ComboBoxItem Content="Blinking block"/>
+                                    <ComboBoxItem Content="Steady underline (IBM 3278)"/>
+                                </ComboBox>
+                            </Grid>
+                            <TextBlock Text="For new 3270 tabs only; open tabs keep their cursor. Alt+B (blink) and Alt+Shift+B (block) still switch it on a tab, and that is not saved."
+                                       Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12"
+                                       TextWrapping="Wrap" Margin="4,0"/>
                             <!-- The user's own colour schemes, for every kind of terminal (30 November 2026) -->
                             <StackPanel Orientation="Horizontal" Spacing="8" Margin="4,8,4,0">
                                 <Button Name="ColourSchemesButton" Classes="Secondary" Content="Colour schemes..." FontSize="12"

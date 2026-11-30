@@ -47,7 +47,7 @@ namespace RetroTerm.Ibm3270
     /// 80 to the host.
     /// </para>
     /// </remarks>
-    public sealed class Ibm3270Emulator : TerminalEmulatorBase, ILocalKeyboard, INamedKeyTerminal, IHasOnScreenKeyboards, IConnectionStatusAware, IBreakSource, IStatusLineTerminal, IPointerCursorTerminal, IFieldPaste, IFieldScreen, IHostFileTransfer, ICodePageTerminal, ITn3270EAware, IRuledRowTerminal, IHostRecordOutcomeTerminal, IModelScreenTerminal, IIndicatorLampTerminal, IWindowStatusTerminal, RetroTerm.Core.Logging.IHiddenInputRedaction, IColourSchemeTerminal, ISpecialKeysTerminal, IKeyMapTerminal, IUnderlineEmptyInputTerminal, ITypeAheadTerminal, RetroTerm.Core.Transfer.IHostFileTransferSettings, ILocalCopyTerminal
+    public sealed class Ibm3270Emulator : TerminalEmulatorBase, ILocalKeyboard, INamedKeyTerminal, IHasOnScreenKeyboards, IConnectionStatusAware, IBreakSource, IStatusLineTerminal, IPointerCursorTerminal, IFieldPaste, IFieldScreen, IHostFileTransfer, ICodePageTerminal, ITn3270EAware, IRuledRowTerminal, IHostRecordOutcomeTerminal, IModelScreenTerminal, IIndicatorLampTerminal, IWindowStatusTerminal, RetroTerm.Core.Logging.IHiddenInputRedaction, IColourSchemeTerminal, ISpecialKeysTerminal, IKeyMapTerminal, IUnderlineEmptyInputTerminal, IStartCursorTerminal, ITypeAheadTerminal, RetroTerm.Core.Transfer.IHostFileTransferSettings, ILocalCopyTerminal
     {
         // The 3279 colours as x3270 draws them in RGB mode: Common\c3270\cscreen.c, rgbmap (the
         // table wc3270 also takes its blue from, remap_blue in wc3270\screen.c). Fixed RGB, not
@@ -347,6 +347,21 @@ namespace RetroTerm.Ibm3270
         /// Paints the screen again with the current underline setting. Call on the session thread.
         /// </summary>
         public void RepaintForUnderlineSetting() => Paint();
+
+        /// <summary>
+        /// Sets the cursor this tab starts with, from the Preferences setting
+        /// (IStartCursorTerminal). Without a call the terminal starts as the 3278 manual has it,
+        /// a steady underline. CURSR BLINK and ALT CURSR switch it from here.
+        /// </summary>
+        /// <param name="start">
+        /// The starting cursor.
+        /// </param>
+        public void SetStartCursor(Ibm3270StartCursor start)
+        {
+            _alternateCursor = start == Ibm3270StartCursor.BlinkingBlock;
+            _cursorBlinks = start != Ibm3270StartCursor.SteadyUnderline;
+            Cursor.Style = CursorStyleFor(_alternateCursor, _cursorBlinks);
+        }
 
         // Copies the chosen scheme into the colour tables the cells are drawn from, and gives the
         // programmed symbol planes the same colours.

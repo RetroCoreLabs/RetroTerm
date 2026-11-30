@@ -219,6 +219,29 @@ public sealed class ThemeManager
         KeyboardColoursChanged?.Invoke();
     }
 
+    /// <summary>
+    /// How the cursor of a new 3270 tab starts: blinking underline (the default), blinking block
+    /// or steady underline as on the IBM 3278. Chosen in Preferences, Appearance (Ronny,
+    /// 30 November 2026). Open tabs keep their cursor; Alt+B and Alt+Shift+B still switch it
+    /// on a tab and are not saved.
+    /// </summary>
+    public RetroTerm.Core.Terminal.Emulators.Ibm3270StartCursor Ibm3270StartCursor { get; private set; }
+
+    /// <summary>
+    /// Sets how the cursor of a new 3270 tab starts, and saves it.
+    /// </summary>
+    /// <param name="start">
+    /// The starting cursor.
+    /// </param>
+    /// <param name="persist">
+    /// False in tests, so a test run never overwrites the user's real preferences.
+    /// </param>
+    public void SetIbm3270StartCursor(RetroTerm.Core.Terminal.Emulators.Ibm3270StartCursor start, bool persist = true)
+    {
+        Ibm3270StartCursor = start;
+        if (persist) SavePreferences();
+    }
+
     private ThemeManager()
     {
         _currentTheme = BuiltInThemes.Dark;
@@ -433,6 +456,7 @@ public sealed class ThemeManager
             }
             writer.WriteLine($"terminal-mono={DefaultTerminalSinglePhosphor}");
             writer.WriteLine($"kb3270plus-pf-blue={Kb3270PlusPfKeysBlue}");
+            writer.WriteLine($"ibm3270-start-cursor={Ibm3270StartCursor}");
         }
         catch
         {
@@ -512,6 +536,11 @@ public sealed class ThemeManager
                     DefaultTerminalSinglePhosphor = string.Equals(value, "True", StringComparison.OrdinalIgnoreCase);
                 else if (key == "kb3270plus-pf-blue")
                     Kb3270PlusPfKeysBlue = string.Equals(value, "True", StringComparison.OrdinalIgnoreCase);
+                else if (key == "ibm3270-start-cursor"
+                    && Enum.TryParse(value, ignoreCase: true, out RetroTerm.Core.Terminal.Emulators.Ibm3270StartCursor startCursor)
+                    && Enum.IsDefined(startCursor))
+                    // A word this version does not know leaves the default, blinking underline.
+                    Ibm3270StartCursor = startCursor;
             }
 
             // Only a complete pair counts, so a half-written file cannot give a terminal one colour

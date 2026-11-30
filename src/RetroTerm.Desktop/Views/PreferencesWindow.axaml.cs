@@ -90,6 +90,7 @@ public partial class PreferencesWindow : Window
         LoadCurrentSettings();
         LoadTerminalColours();
         LoadKb3270PlusPfColour();
+        LoadIbm3270StartCursor();
         _initializing = false;
     }
 
@@ -221,6 +222,30 @@ public partial class PreferencesWindow : Window
         var combo = this.FindControl<ComboBox>("Kb3270PlusPfColourCombo");
         if (combo == null || combo.SelectedIndex < 0) return;
         ThemeManager.Instance.SetKb3270PlusPfKeysBlue(combo.SelectedIndex == 1);
+    }
+
+    /// <summary>
+    /// Shows the saved starting cursor of a new 3270 tab, without writing anything back. The
+    /// item order is the order of Ibm3270StartCursor.
+    /// </summary>
+    private void LoadIbm3270StartCursor()
+    {
+        var combo = this.FindControl<ComboBox>("Ibm3270StartCursorCombo");
+        if (combo == null) return;
+        var wasInitializing = _initializing;
+        _initializing = true;
+        combo.SelectedIndex = (int)ThemeManager.Instance.Ibm3270StartCursor;
+        _initializing = wasInitializing;
+    }
+
+    // Saves the choice. It reaches the next 3270 tab made (MainWindow.CreateTab); open tabs keep
+    // their cursor, as the label under the box says.
+    private void OnIbm3270StartCursorChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_initializing) return;
+        var combo = this.FindControl<ComboBox>("Ibm3270StartCursorCombo");
+        if (combo == null || combo.SelectedIndex < 0) return;
+        ThemeManager.Instance.SetIbm3270StartCursor((RetroTerm.Core.Terminal.Emulators.Ibm3270StartCursor)combo.SelectedIndex);
     }
 
     private void OnTerminalMonoChanged(object? sender, RoutedEventArgs e)

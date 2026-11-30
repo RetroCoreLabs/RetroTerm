@@ -604,6 +604,14 @@ public partial class MainWindow : Window
         // A connection that saved its own colours overrides this when it opens.
         ApplyTerminalColours(tab, null);
 
+        // A new 3270 tab starts with the cursor chosen in Preferences (blinking underline unless
+        // changed; Ronny, 30 November 2026). Only here, when the tab is made, before its session
+        // runs: an open tab keeps its cursor, and CURSR BLINK / ALT CURSR switch it from there.
+        if (emulatorBase is RetroTerm.Core.Terminal.Emulators.IStartCursorTerminal startCursorTerminal)
+        {
+            startCursorTerminal.SetStartCursor(Themes.ThemeManager.Instance.Ibm3270StartCursor);
+        }
+
         // A 3270 tab's colour scheme changed (the connection, the tab menu, COLOURSCHEME): the
         // background and the cursor follow at once. Raised on the thread that chose it.
         if (emulatorBase is RetroTerm.Core.Configuration.IColourSchemeTerminal schemeTerminal)
