@@ -108,7 +108,7 @@ public class ConfigurationManager
     /// <remarks>
     /// See <see cref="HostConfiguration.SettingsVersion"/> for what each number means.
     /// </remarks>
-    public const int CurrentSettingsVersion = 2;
+    public const int CurrentSettingsVersion = 3;
 
     /// <summary>
     /// Marks every record as written under <see cref="CurrentSettingsVersion"/>.
@@ -181,6 +181,18 @@ public class ConfigurationManager
                 {
                     config.Font = before;
                 }
+            }
+
+            // Version 2 to 3, 30 November 2026: 3270 colour schemes. Before them a 3270 took only
+            // the background from the connection's colours and drew the host colours in the IBM
+            // 3279 ones, which is exactly the "Background only" scheme; such a record is given it
+            // by name so the connection dialog shows what it draws. A 3270 with no background of
+            // its own gets nothing written and so takes IBM 3279, the default.
+            if (config.SettingsVersion < 3 && string.IsNullOrWhiteSpace(config.ColourScheme)
+                && TerminalSizeChoices.Is3270Display(config.EmulatorType)
+                && TerminalColourMath.TryParseHex(config.BackgroundColor, out _))
+            {
+                config.ColourScheme = Ibm3270ColourSchemes.BackgroundOnlyName;
             }
 
             if (config.SettingsVersion >= 1)

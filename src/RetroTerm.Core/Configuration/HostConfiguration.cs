@@ -112,6 +112,14 @@ public class HostConfiguration
     public string? Font { get; set; }
 
     /// <summary>
+    /// The colour scheme a 3270 display is drawn in, by its name in Ibm3270ColourSchemes ("IBM 3279",
+    /// "Reverse", "Green screen", "Amber", "Background only"), or null for the rule in
+    /// Ibm3270ColourSchemes.Choose: IBM 3279, or Background only when the connection saved a
+    /// background of its own. Ronny, 30 November 2026. Ignored by every other terminal.
+    /// </summary>
+    public string? ColourScheme { get; set; }
+
+    /// <summary>
     /// The host of the card reader that SUBMIT sends a job to, or null for the connection's own
     /// host. Hercules has a card reader that listens on a TCP port (on TK5, device 00C, port
     /// 3505); the text that arrives there is read as a deck of cards and run by MVS as a job.
@@ -270,6 +278,8 @@ public class HostConfiguration
     /// The numbers:
     ///  - 0 is anything written before 27 September 2026.
     ///  - 1 means the Backspace choice is null when unset, and a fixed-screen terminal has been given its own row count.
+    ///  - 2 means a 3270 saved before the font setting has been given the font it was drawn in.
+    ///  - 3 means a 3270 that saved a background of its own has been given the "Background only" colour scheme.
     /// ConfigurationManager.MigrateSettings raises it on load, and every save writes the current number.
     /// </remarks>
     public int SettingsVersion { get; set; }
@@ -384,6 +394,7 @@ public class HostConfiguration
             Ibm3270ScreenSize = Ibm3270ScreenSize,
             DoubleClickPressesEnter = DoubleClickPressesEnter,
             Font = string.IsNullOrWhiteSpace(Font) ? null : Font!.Trim(),
+            ColourScheme = string.IsNullOrWhiteSpace(ColourScheme) ? null : ColourScheme!.Trim(),
             CardReaderHost = CardReaderHost,
             CardReaderPort = CardReaderPort,
             PrinterOutput = PrinterOutput,
@@ -445,6 +456,7 @@ public class HostConfiguration
             Ibm3270ScreenSize = string.IsNullOrWhiteSpace(Ibm3270ScreenSize) ? null : Ibm3270ScreenSize.Trim(),
             DoubleClickPressesEnter = DoubleClickPressesEnter,
             Font = string.IsNullOrWhiteSpace(Font) ? null : Font!.Trim(),
+            ColourScheme = string.IsNullOrWhiteSpace(ColourScheme) ? null : ColourScheme!.Trim(),
             CardReaderHost = string.IsNullOrWhiteSpace(CardReaderHost) ? null : CardReaderHost.Trim(),
             CardReaderPort = CardReaderPort,
             PrinterOutput = PrinterOutput,

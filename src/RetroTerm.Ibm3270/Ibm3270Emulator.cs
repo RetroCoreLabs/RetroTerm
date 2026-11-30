@@ -9,6 +9,7 @@ using System;
 using System.Collections.Generic;
 using RetroIO.Protocols.Tn3270;
 using RetroTerm.Core.Commands.Builtin;
+using RetroTerm.Core.Configuration;
 using RetroTerm.Core.Fonts;
 using RetroTerm.Core.Protocols;
 using RetroTerm.Core.Terminal;
@@ -45,7 +46,7 @@ namespace RetroTerm.Ibm3270
     /// 80 to the host.
     /// </para>
     /// </remarks>
-    public sealed class Ibm3270Emulator : TerminalEmulatorBase, ILocalKeyboard, INamedKeyTerminal, IHasOnScreenKeyboards, IConnectionStatusAware, IBreakSource, IStatusLineTerminal, IPointerCursorTerminal, IFieldPaste, IFieldScreen, IHostFileTransfer, ICodePageTerminal, ITn3270EAware, IRuledRowTerminal, IHostRecordOutcomeTerminal, IModelScreenTerminal, IIndicatorLampTerminal, IWindowStatusTerminal, RetroTerm.Core.Logging.IHiddenInputRedaction
+    public sealed class Ibm3270Emulator : TerminalEmulatorBase, ILocalKeyboard, INamedKeyTerminal, IHasOnScreenKeyboards, IConnectionStatusAware, IBreakSource, IStatusLineTerminal, IPointerCursorTerminal, IFieldPaste, IFieldScreen, IHostFileTransfer, ICodePageTerminal, ITn3270EAware, IRuledRowTerminal, IHostRecordOutcomeTerminal, IModelScreenTerminal, IIndicatorLampTerminal, IWindowStatusTerminal, RetroTerm.Core.Logging.IHiddenInputRedaction, IColourSchemeTerminal
     {
         // The 3279 colours as x3270 draws them in RGB mode: Common\c3270\cscreen.c, rgbmap (the
         // table wc3270 also takes its blue from, remap_blue in wc3270\screen.c). Fixed RGB, not
@@ -59,13 +60,23 @@ namespace RetroTerm.Ibm3270
         // ground. A 3270 connection with no colours chosen gets black (TerminalColourPresets
         // .DefaultFor), which is where the dim-blue problem above is handled now.
         private static readonly TerminalColor Background = TerminalColor.Default;
-        private static readonly TerminalColor Blue = TerminalColor.FromRgb(0x1E, 0x90, 0xFF);
-        private static readonly TerminalColor Red = TerminalColor.FromRgb(0xFF, 0x00, 0x00);
-        private static readonly TerminalColor Pink = TerminalColor.FromRgb(0xFF, 0x00, 0xFF);
-        private static readonly TerminalColor Green = TerminalColor.FromRgb(0x32, 0xCD, 0x32);
-        private static readonly TerminalColor Turquoise = TerminalColor.FromRgb(0x00, 0xFF, 0xFF);
-        private static readonly TerminalColor Yellow = TerminalColor.FromRgb(0xFF, 0xFF, 0x00);
-        private static readonly TerminalColor NeutralWhite = TerminalColor.FromRgb(0xFF, 0xFF, 0xFF);
+
+        // The colours the cells are drawn in come from the connection's colour scheme (Ronny,
+        // 30 November 2026; RetroTerm.Core.Configuration.Ibm3270ColourSchemes is the one place
+        // they are defined, IBM 3279 the default, holding the values listed above). Index 1 to 7
+        // is X'F1' to X'F7' (index 0 unused); the base colours are unprotected normal,
+        // unprotected intensified, protected normal, protected intensified. Written only on the
+        // session thread (RepaintInColourScheme), like the buffer they colour.
+        private readonly TerminalColor[] _hostColours = new TerminalColor[8];
+        private readonly TerminalColor[] _baseColours = new TerminalColor[Ibm3270ColourScheme.BaseColourCount];
+
+        // X'F7' neutral in the scheme: the colour of blank cells and of line 25.
+        private TerminalColor NeutralWhite => _hostColours[7];
+
+        // The scheme the connection chose (IColourSchemeTerminal); stored on any thread, drawn
+        // on the session thread.
+        private volatile Ibm3270ColourScheme _colourScheme = Ibm3270ColourSchemes.Ibm3279;
+        private volatile string? _colourSchemeBackground;
 
         // The 3278 cursor the operator chose: the normal underline (false) or the alternate,
         // reverse-image cursor (true), switched by ALT CURSR; and whether it blinks, switched by
@@ -248,6 +259,54 @@ namespace RetroTerm.Ibm3270
                 columns: alternateColumns,
                 rows: _statusRow + 1);
             (_display, _transfer) = CreateDisplay();
+            LoadSchemeColours();
+            Paint();
+        }
+
+        /// <inheritdoc/>
+        public Ibm3270ColourScheme ColourScheme => _colourScheme;
+
+        /// <inheritdoc/>
+        public string? ColourSchemeBackground => _colourSchemeBackground;
+
+        /// <inheritdoc/>
+        public event Action? ColourSchemeChanged;
+
+        /// <inheritdoc/>
+        public void ChooseColourScheme(Ibm3270ColourScheme scheme, string? background)
+        {
+            if (scheme == null) throw new ArgumentNullException(nameof(scheme));
+            bool changed = !ReferenceEquals(scheme, _colourScheme)
+                || !string.Equals(background, _colourSchemeBackground, StringComparison.OrdinalIgnoreCase);
+            _colourSchemeBackground = background;
+            _colourScheme = scheme;
+            if (changed)
+            {
+                ColourSchemeChanged?.Invoke();
+            }
+        }
+
+        /// <inheritdoc/>
+        public void RepaintInColourScheme()
+        {
+            LoadSchemeColours();
+            Paint();
+        }
+
+        // Copies the chosen scheme into the colour tables the cells are drawn from, and gives the
+        // programmed symbol planes the same colours.
+        private void LoadSchemeColours()
+        {
+            Ibm3270ColourScheme scheme = _colourScheme;
+            for (int i = 0; i < Ibm3270ColourScheme.HostColourCount; i++)
+            {
+                _hostColours[i + 1] = FromHex(scheme.HostColours[i]);
+            }
+
+            for (int i = 0; i < Ibm3270ColourScheme.BaseColourCount; i++)
+            {
+                _baseColours[i] = FromHex(scheme.BaseColours[i]);
+            }
 
             // The colours a programmed symbol dot shows for its plane mask: mask = the low three
             // bits of the colour value X'F1' to X'F7' (RetroIO ProgrammedSymbolSet remarks,
@@ -259,7 +318,17 @@ namespace RetroTerm.Ibm3270
             }
 
             _dotSymbols.SetPlaneColours(planes);
-            Paint();
+        }
+
+        // A scheme colour is always valid hex: the schemes are defined in code.
+        private static TerminalColor FromHex(string hex)
+        {
+            if (!TerminalColourMath.TryParseHex(hex, out var c))
+            {
+                throw new InvalidOperationException("colour scheme value '" + hex + "' is not a colour");
+            }
+
+            return TerminalColor.FromRgb(c.R, c.G, c.B);
         }
 
         /// <summary>
@@ -2800,41 +2869,33 @@ namespace RetroTerm.Ibm3270
         /// shows the same four colours. Uses the palette indexes so the theme still applies.
         /// Unformatted screen: green.
         /// </remarks>
-        private static TerminalColor BaseColour(int fa, byte attribute)
+        private TerminalColor BaseColour(int fa, byte attribute)
         {
-            // wc3270\screen.c, field_colors: green, red, blue, neutral white.
+            // wc3270\screen.c, field_colors: green, red, blue, neutral white in IBM 3279; the
+            // scheme's four base colours in the same order (Ibm3270ColourScheme.BaseColours).
             if (fa < 0)
             {
-                return Green;
+                return _baseColours[0];
             }
 
             bool isProtected = FieldAttribute.IsProtected(attribute);
             bool intensified = (attribute & FieldAttribute.DisplayMask) == FieldAttribute.Intensified;
-            if (isProtected)
-            {
-                return intensified ? NeutralWhite : Blue;
-            }
-
-            return intensified ? Red : Green;
+            return _baseColours[(isProtected ? 2 : 0) + (intensified ? 1 : 0)];
         }
 
         /// <summary>
         /// Extended colour values X'F1'-X'F7' (GA23-0059-4 p. 4-18): blue, red, pink, green,
         /// turquoise, yellow, white. X'F0' and X'00' mean default.
         /// </summary>
-        private static TerminalColor ExtendedColour(byte value, TerminalColor fallback)
+        private TerminalColor ExtendedColour(byte value, TerminalColor fallback)
         {
-            switch (value)
+            // In the scheme's colours (Ibm3270ColourScheme.HostColours).
+            if (value >= 0xF1 && value <= 0xF7)
             {
-                case 0xF1: return Blue;
-                case 0xF2: return Red;
-                case 0xF3: return Pink;
-                case 0xF4: return Green;
-                case 0xF5: return Turquoise;
-                case 0xF6: return Yellow;
-                case 0xF7: return NeutralWhite;
-                default: return fallback;
+                return _hostColours[value - 0xF0];
             }
+
+            return fallback;
         }
 
         private void OnInboundRecord(ReadOnlySpan<byte> record)

@@ -189,6 +189,12 @@ public static class ConnectionFactory
         public string? Font { get; set; }
 
         /// <summary>
+        /// The 3270 colour scheme by name (RetroTerm.Core.Configuration.Ibm3270ColourSchemes), or
+        /// null for its default rule.
+        /// </summary>
+        public string? ColourScheme { get; set; }
+
+        /// <summary>
         /// The host of the card reader SUBMIT sends to, or null for <see cref="Host"/>.
         /// </summary>
         public string? CardReaderHost { get; set; }

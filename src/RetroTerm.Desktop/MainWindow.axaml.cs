@@ -176,9 +176,22 @@ public partial class MainWindow : Window
     private void ApplyTerminalColours(TabSession tab, RetroTerm.Core.Protocols.ConnectionFactory.ConnectionParameters? parameters)
     {
         // A pair the user picked from this tab's own menu outranks everything saved elsewhere.
-        var resolved = tab.TabColourOverride ?? Themes.ThemeManager.Instance.ResolveTerminalColours(
-            parameters?.ForegroundColor, parameters?.BackgroundColor, parameters?.SinglePhosphor ?? false,
-            parameters?.EmulatorType ?? tab.EmulatorType);
+        // A 3270 is drawn in the colour scheme its terminal holds now: the connection's, or one
+        // chosen on the open tab since (the tab menu, COLOURSCHEME). The tab's own preset choice
+        // does not apply to it; its menu offers the schemes instead.
+        string? colourScheme = parameters?.ColourScheme;
+        string? background = parameters?.BackgroundColor;
+        var overrideColours = tab.TabColourOverride;
+        if (tab.Session.Emulator is RetroTerm.Core.Configuration.IColourSchemeTerminal schemeTerminal)
+        {
+            colourScheme = schemeTerminal.ColourScheme.Name;
+            background = schemeTerminal.ColourSchemeBackground;
+            overrideColours = null;
+        }
+
+        var resolved = overrideColours ?? Themes.ThemeManager.Instance.ResolveTerminalColours(
+            parameters?.ForegroundColor, background, parameters?.SinglePhosphor ?? false,
+            parameters?.EmulatorType ?? tab.EmulatorType, colourScheme);
 
         try
         {
@@ -571,6 +584,14 @@ public partial class MainWindow : Window
         // A connection that saved its own colours overrides this when it opens.
         ApplyTerminalColours(tab, null);
 
+        // A 3270 tab's colour scheme changed (the connection, the tab menu, COLOURSCHEME): the
+        // background and the cursor follow at once. Raised on the thread that chose it.
+        if (emulatorBase is RetroTerm.Core.Configuration.IColourSchemeTerminal schemeTerminal)
+        {
+            schemeTerminal.ColourSchemeChanged += () =>
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => ApplyTerminalColours(tab, tab.LastConnectionParameters));
+        }
+
         // 5. Wire session events with active-tab guards
         session.StatusChanged += (status) => OnTabStatusChanged(tab, status);
         session.ErrorOccurred += (ex) => OnTabError(tab, ex);
@@ -635,6 +656,28 @@ public partial class MainWindow : Window
     private void PopulateTerminalColourMenu(TabSession tab, MenuItem menu)
     {
         menu.Items.Clear();
+
+        // A 3270 tab offers its colour schemes (Ronny, 30 November 2026), through COLOURSCHEME,
+        // the same command scripts and MCP use; the tab redraws at once.
+        if (tab.Session.Emulator is RetroTerm.Core.Configuration.IColourSchemeTerminal schemeTerminal)
+        {
+            string current3270 = schemeTerminal.ColourScheme.Name;
+            string[] names = RetroTerm.Core.Configuration.Ibm3270ColourSchemes.Names;
+            for (int i = 0; i < names.Length; i++)
+            {
+                string name = names[i];
+                var item = new MenuItem
+                {
+                    Header = name,
+                    ToggleType = MenuItemToggleType.Radio,
+                    IsChecked = string.Equals(name, current3270, StringComparison.Ordinal),
+                };
+                item.Click += (_, _) => _ = ChangeTabColourSchemeAsync(tab, name);
+                menu.Items.Add(item);
+            }
+
+            return;
+        }
         var current = tab.CurrentColours;
 
         var defaultItem = new MenuItem
@@ -1880,6 +1923,44 @@ public partial class MainWindow : Window
         }
 
         parent.ItemsSource = items;
+    }
+
+    /// <summary>
+    /// Draws a 3270 tab in another colour scheme, through the COLOURSCHEME command. "Background
+    /// only" keeps the background the tab has now.
+    /// </summary>
+    /// <param name="tab">
+    /// The tab.
+    /// </param>
+    /// <param name="scheme">
+    /// The scheme name.
+    /// </param>
+    /// <returns>
+    /// A task that completes once the change is done and the status bar has been told.
+    /// </returns>
+    private async Task ChangeTabColourSchemeAsync(TabSession tab, string scheme)
+    {
+        try
+        {
+            var args = new Core.Commands.CommandArgs();
+            args.Set("name", scheme);
+            var chosen = RetroTerm.Core.Configuration.Ibm3270ColourSchemes.Find(scheme);
+            if (chosen != null && chosen.UsesConnectionBackground && tab.CurrentColours != null)
+            {
+                args.Set("background", tab.CurrentColours.Background);
+            }
+
+            var result = await GetOrCreateCommandRegistry()
+                .ExecuteAsync("COLOURSCHEME", tab.Session, args)
+                .ConfigureAwait(true);
+            UpdateStatus(result.Success
+                ? result.Output ?? $"colour scheme is now {scheme}"
+                : $"Could not change the colour scheme: {result.Error}");
+        }
+        catch (Exception ex)
+        {
+            UpdateStatus($"Could not change the colour scheme: {ex.Message}");
+        }
     }
 
     /// <summary>

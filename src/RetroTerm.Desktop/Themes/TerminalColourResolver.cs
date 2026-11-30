@@ -86,11 +86,31 @@ public static class TerminalColourResolver
     /// outranks the Preferences default and the theme: a 3270 screen is black unless its
     /// connection chose other colours (Ronny, 30 November 2026).
     /// </param>
+    /// <param name="colourScheme">
+    /// A 3270's colour scheme by name, or null. For a 3270 type the scheme decides both colours
+    /// (Ibm3270ColourSchemes.Choose and ScreenColours), ahead of the connection's own pair:
+    /// only "Background only" takes the connection's background.
+    /// </param>
     public static ResolvedTerminalColours Resolve(
         string? connectionForeground, string? connectionBackground, bool connectionSinglePhosphor,
         string? defaultForeground, string? defaultBackground, bool defaultSinglePhosphor,
-        ThemeDefinition theme, string? emulatorType = null)
+        ThemeDefinition theme, string? emulatorType = null, string? colourScheme = null)
     {
+        // A 3270 is drawn in its colour scheme (Ronny, 30 November 2026). The connection's
+        // foreground is never used: a 3270 draws its text in the scheme's host colours.
+        if (TerminalSizeChoices.Is3270Display(emulatorType))
+        {
+            Ibm3270ColourScheme scheme = Ibm3270ColourSchemes.Choose(colourScheme, connectionBackground);
+            var (schemeForeground, schemeBackground) = Ibm3270ColourSchemes.ScreenColours(scheme, connectionBackground);
+            return new ResolvedTerminalColours(
+                schemeForeground,
+                schemeBackground,
+                false,
+                scheme.UsesConnectionBackground && TerminalColourMath.TryParseHex(connectionBackground, out _)
+                    ? TerminalColourSource.Connection
+                    : TerminalColourSource.TerminalType);
+        }
+
         // Both colours must be present AND valid. Half a pair, or a hand-edited value that is not
         // a colour, is treated as "not set" so the terminal never ends up half one scheme and
         // half another, and a bad value never reaches the colour parser in the renderer.

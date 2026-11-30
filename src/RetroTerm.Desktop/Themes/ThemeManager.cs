@@ -178,13 +178,16 @@ public sealed class ThemeManager
     /// The connection's terminal type, or null. A 3270 type gets black when the connection chose
     /// no colours (TerminalColourPresets.DefaultFor).
     /// </param>
+    /// <param name="colourScheme">
+    /// A 3270's colour scheme by name, or null (TerminalColourResolver.Resolve).
+    /// </param>
     public ResolvedTerminalColours ResolveTerminalColours(
         string? connectionForeground = null, string? connectionBackground = null, bool connectionSinglePhosphor = false,
-        string? emulatorType = null)
+        string? emulatorType = null, string? colourScheme = null)
         => TerminalColourResolver.Resolve(
             connectionForeground, connectionBackground, connectionSinglePhosphor,
             DefaultTerminalForeground, DefaultTerminalBackground, DefaultTerminalSinglePhosphor,
-            _currentTheme, emulatorType);
+            _currentTheme, emulatorType, colourScheme);
 
     public event Action? ThemeChanged;
 

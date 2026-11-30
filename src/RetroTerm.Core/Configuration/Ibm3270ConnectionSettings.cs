@@ -762,6 +762,15 @@ namespace RetroTerm.Core.Configuration
             // its terminal's default and not in the font the tab had before. An open tab redraws
             // at once (TerminalEmulatorBase.FontChanged).
             session.Emulator.FontName = parameters?.Font;
+
+            // The 3270 colour scheme (Ibm3270ColourSchemes.Choose), always set for the same reason:
+            // a connection that chose none draws in the default and not in what the tab had. The
+            // cells are drawn again on the session thread (Ibm3270ColourSchemeApplier).
+            if (session.Emulator is IColourSchemeTerminal)
+            {
+                Ibm3270ColourScheme scheme = Ibm3270ColourSchemes.Choose(parameters?.ColourScheme, parameters?.BackgroundColor);
+                _ = Ibm3270ColourSchemeApplier.ApplyAsync(session, scheme, parameters?.BackgroundColor);
+            }
         }
 
         /// <summary>
@@ -797,6 +806,15 @@ namespace RetroTerm.Core.Configuration
                     sb.Append("screen: ").Append(config.Ibm3270ScreenSize!.Trim())
                       .Append(" (larger than the model's ").Append(ModelScreen(model)).Append(", announced as IBM-DYNAMIC)\n");
                 }
+
+                Ibm3270ColourScheme scheme = Ibm3270ColourSchemes.Choose(config.ColourScheme, config.BackgroundColor);
+                sb.Append("colour scheme: ").Append(scheme.Name);
+                if (scheme.UsesConnectionBackground)
+                {
+                    sb.Append(" (background ").Append(Ibm3270ColourSchemes.ScreenColours(scheme, config.BackgroundColor).Background).Append(')');
+                }
+
+                sb.Append('\n');
 
                 sb.Append("double click: ")
                   .Append(config.DoubleClickPressesEnter == false ? DoubleClickSelect + " (select the word)" : DoubleClickEnter + " (move the cursor there and press Enter)")

@@ -24,6 +24,22 @@ equalled another protocol's default, so an SSH connection on 3270 opened as 22).
 port that is not plugged in now is kept in the port list instead of being blanked. Tests:
 `ConnSave3270WindowTests` (every protocol, an old file, and IsDirty after each CONNSAVE round trip).
 
+## B31 - 3270 intensified fields are drawn brighter than their scheme colour
+
+Found 30 November 2026 while looking at the colour scheme pictures
+(`src\tests\RetroTerm.Tests\Avalonia\Ibm3270ColourSchemeTests.cs`, the `ibm3270-scheme-*.png`
+it writes). An intensified 3270 field gets `CharacterAttributes.Bold` from
+`Ibm3270Emulator.CellFor`, and `TerminalRenderer` (the colour step after "Apply Bold attribute
+by brightening the color") moves every bold colour 40 per cent of the way to white. So an
+intensified field is never drawn in its scheme colour: in IBM 3279 the red of an intensified
+unprotected field shows pink, in Reverse the black of an intensified protected field shows grey
+on white, and in Green screen and Amber the bright colour turns almost white.
+
+Not verified: whether a real 3279 or x3270 brightens an intensified field on top of its base colour. NOT fixed with the colour
+schemes because it changes how IBM 3279 draws, which had to stay exactly as it was; it needs
+Ronny's decision and, before that, a check of what a 3278 (monochrome, where intensified IS
+brighter) and x3270 actually do. The scheme test checks the intensified base colours in the cells,
+not in the pixels, and says why.
 ## B30 - 3270 line 25 "blink" after Enter: measured, it is what the host sends (closed, not a defect)
 
 Reported 29 November 2026 by Ronny, by eye: some line-25 symbols go out for a few milliseconds around

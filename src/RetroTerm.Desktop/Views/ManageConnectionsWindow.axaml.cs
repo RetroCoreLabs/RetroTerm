@@ -392,6 +392,11 @@ public partial class ManageConnectionsWindow : Window
         // a swatch showing the result, and the single-phosphor switch, which applies to any colours.
         {
             _terminalPanel.Children.Add(CreateLabeledComboBox("Terminal Color", out _colorPresetCombo, BuildColourItems()));
+            if (_colorPresetCombo != null)
+            {
+                // Named so the headless tests can find it. A 3270 lists its colour schemes here.
+                _colorPresetCombo.Name = "ColourCombo";
+            }
 
             _colourSwatchText = new TextBlock
             {
@@ -419,6 +424,7 @@ public partial class ManageConnectionsWindow : Window
 
             _colourWarning = new TextBlock
             {
+                Name = "ColourWarning",
                 FontSize = 12,
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = new SolidColorBrush(Color.Parse("#E5A50A")),
@@ -530,6 +536,13 @@ public partial class ManageConnectionsWindow : Window
                 if (_suppressSelectionChange) return;
                 if (_colorPresetCombo.SelectedItem is not string item) return;
                 var profile = _viewModel.CurrentProfile;
+
+                // A 3270 chooses a colour scheme, not a pair (Ronny, 30 November 2026).
+                if (Is3270Profile(profile))
+                {
+                    await ChooseColourSchemeAsync(profile, item);
+                    return;
+                }
 
                 if (item == DefaultColourItem)
                 {
@@ -2018,6 +2031,10 @@ public partial class ManageConnectionsWindow : Window
         // a change of terminal from the same place. The font box too.
         RefreshAutoResizeBox();
         RefreshFontBox();
+
+        // A 3270 offers colour schemes and every other terminal colour pairs, so the colour list
+        // follows a change of terminal as well. Loading writes nothing back.
+        LoadColourControls(_viewModel.CurrentProfile);
     }
 
     /// <summary>
@@ -2329,6 +2346,82 @@ public partial class ManageConnectionsWindow : Window
     }
 
     /// <summary>
+    /// Whether the profile's terminal is a 3270 display, which chooses a colour scheme rather
+    /// than a foreground and background pair.
+    /// </summary>
+    private static bool Is3270Profile(ConnectionProfileViewModel profile)
+        => TerminalSizeChoices.Is3270Display(profile.EmulatorType);
+
+    /// <summary>
+    /// Puts a 3270 colour scheme on the profile. "Background only" opens the colour picker for
+    /// the background; cancelling it keeps the background the connection had, or, when it had
+    /// none, puts the previous scheme back.
+    /// </summary>
+    /// <param name="profile">
+    /// The profile being edited.
+    /// </param>
+    /// <param name="name">
+    /// The scheme picked in the list.
+    /// </param>
+    private async Task ChooseColourSchemeAsync(ConnectionProfileViewModel profile, string name)
+    {
+        Ibm3270ColourScheme? scheme = Ibm3270ColourSchemes.Find(name);
+        if (scheme == null) return;
+
+        if (scheme.UsesConnectionBackground)
+        {
+            var (fg, bg) = Ibm3270ColourSchemes.ScreenColours(scheme, profile.BackgroundColor);
+            var result = await TerminalColourPickerDialog.ShowAsync(this, fg, bg);
+            if (result != null)
+            {
+                profile.BackgroundColor = result.Background;
+            }
+            else if (!TerminalColourMath.TryParseHex(profile.BackgroundColor, out _))
+            {
+                SelectColourItem(_lastColourItem ?? Ibm3270ColourSchemes.Ibm3279Name);
+                RefreshColourPreview(profile);
+                return;
+            }
+        }
+
+        // Stored by name, the default too: with no name, a connection that saved a background
+        // would be read as "Background only" (Ibm3270ColourSchemes.Choose).
+        profile.ColourScheme = scheme.Name;
+        _lastColourItem = scheme.Name;
+        RefreshColourPreview(profile);
+    }
+
+    /// <summary>
+    /// The swatch for a 3270 profile: the scheme's background with the scheme's neutral colour,
+    /// and for "Background only" the warning that some host colours may be hard to read.
+    /// </summary>
+    private void Refresh3270ColourPreview(ConnectionProfileViewModel profile)
+    {
+        Ibm3270ColourScheme scheme = Ibm3270ColourSchemes.Choose(profile.ColourScheme, profile.BackgroundColor);
+        var (fg, bg) = Ibm3270ColourSchemes.ScreenColours(scheme, profile.BackgroundColor);
+        if (_colourSwatch != null && _colourSwatchText != null &&
+            TerminalColourMath.TryParseHex(fg, out var f) && TerminalColourMath.TryParseHex(bg, out var b))
+        {
+            _colourSwatch.Background = new SolidColorBrush(Color.FromRgb(b.R, b.G, b.B));
+            _colourSwatchText.Foreground = new SolidColorBrush(Color.FromRgb(f.R, f.G, f.B));
+        }
+
+        if (_colourWarning != null)
+        {
+            string? warning = scheme.UsesConnectionBackground ? Ibm3270ColourSchemes.BackgroundOnlyWarning : null;
+            _colourWarning.Text = warning == null ? "" : "\u26A0 " + warning;
+            _colourWarning.IsVisible = warning != null;
+        }
+
+        // Single phosphor is about the sixteen ANSI colours; a 3270 has its own in the scheme.
+        if (_singlePhosphorCheck != null)
+        {
+            _singlePhosphorCheck.IsEnabled = false;
+            ToolTip.SetTip(_singlePhosphorCheck, "A 3270 draws in its colour scheme; single phosphor is for ANSI terminals.");
+        }
+    }
+
+    /// <summary>
     /// The Terminal Color list: Default, the built-in presets, the user's saved presets, Custom...
     /// </summary>
     private static string[] BuildColourItems()
@@ -2417,27 +2510,38 @@ public partial class ManageConnectionsWindow : Window
         _suppressSelectionChange = true;
         try
         {
-            _colorPresetCombo.ItemsSource = BuildColourItems();
-
-            string selected;
-            bool hasColours = TerminalColourMath.TryParseHex(profile.ForegroundColor, out _) &&
-                              TerminalColourMath.TryParseHex(profile.BackgroundColor, out _);
-            if (!hasColours)
+            if (Is3270Profile(profile))
             {
-                selected = DefaultColourItem;
+                string scheme = Ibm3270ColourSchemes.Choose(profile.ColourScheme, profile.BackgroundColor).Name;
+                _colorPresetCombo.ItemsSource = Ibm3270ColourSchemes.Names;
+                _colorPresetCombo.SelectedItem = scheme;
+                _lastColourItem = scheme;
+                if (_singlePhosphorCheck != null) _singlePhosphorCheck.IsChecked = false;
             }
             else
             {
-                // Matched on the two colours alone. The single-phosphor flag is its own box, so a
-                // single-phosphor Amber connection shows as "Amber" with the box ticked.
-                selected = TerminalColourPresets.FindByColours(profile.ForegroundColor, profile.BackgroundColor)?.Name
-                           ?? CustomColourItem;
+                _colorPresetCombo.ItemsSource = BuildColourItems();
+
+                string selected;
+                bool hasColours = TerminalColourMath.TryParseHex(profile.ForegroundColor, out _) &&
+                                  TerminalColourMath.TryParseHex(profile.BackgroundColor, out _);
+                if (!hasColours)
+                {
+                    selected = DefaultColourItem;
+                }
+                else
+                {
+                    // Matched on the two colours alone. The single-phosphor flag is its own box, so a
+                    // single-phosphor Amber connection shows as "Amber" with the box ticked.
+                    selected = TerminalColourPresets.FindByColours(profile.ForegroundColor, profile.BackgroundColor)?.Name
+                               ?? CustomColourItem;
+                }
+
+                _colorPresetCombo.SelectedItem = selected;
+                _lastColourItem = selected;
+
+                if (_singlePhosphorCheck != null) _singlePhosphorCheck.IsChecked = profile.SinglePhosphor;
             }
-
-            _colorPresetCombo.SelectedItem = selected;
-            _lastColourItem = selected;
-
-            if (_singlePhosphorCheck != null) _singlePhosphorCheck.IsChecked = profile.SinglePhosphor;
         }
         finally
         {
@@ -2453,6 +2557,12 @@ public partial class ManageConnectionsWindow : Window
     /// </summary>
     private void RefreshColourPreview(ConnectionProfileViewModel profile)
     {
+        if (Is3270Profile(profile))
+        {
+            Refresh3270ColourPreview(profile);
+            return;
+        }
+
         bool following = !(TerminalColourMath.TryParseHex(profile.ForegroundColor, out _) &&
                            TerminalColourMath.TryParseHex(profile.BackgroundColor, out _));
         var (fg, bg) = CurrentColourPair(profile);

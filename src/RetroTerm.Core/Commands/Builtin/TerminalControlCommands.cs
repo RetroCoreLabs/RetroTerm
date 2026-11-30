@@ -26,6 +26,7 @@ public static class TerminalControlCommands
         if (registry == null) throw new ArgumentNullException(nameof(registry));
         registry.Register(new EmulationCommand());
         registry.Register(new FontCommand());
+        registry.Register(new ColourSchemeCommand());
         registry.Register(new ResetCommand());
         registry.Register(new ClearCommand());
         registry.Register(new EchoCommand());
@@ -138,6 +139,77 @@ public sealed class FontCommand : ISessionCommand
 
         session.Emulator.FontName = font;
         return Task.FromResult(CommandResult.Ok("font is now " + font));
+    }
+}
+
+/// <summary>
+/// COLOURSCHEME — show or change the colour scheme a 3270 tab is drawn in, redrawn at once.
+/// </summary>
+/// <remarks>
+/// The schemes are Configuration.Ibm3270ColourSchemes, the same list the Manage Connections
+/// window and the tab menu offer (the tab menu runs this command). It changes this tab only; the
+/// saved connection keeps its own scheme until the window changes it. Refused by name on a
+/// terminal that is not a 3270.
+/// </remarks>
+public sealed class ColourSchemeCommand : ISessionCommand
+{
+    public string Name => "COLOURSCHEME";
+    public bool TypesIntoTheTab => false;
+    public string Summary => "Show the 3270 colour schemes, or draw this 3270 tab in another one at once";
+    public string Example => "COLOURSCHEME name=\"Reverse\"";
+    public bool ProducesOutput => true;
+
+    public IReadOnlyList<CommandParameter> Parameters { get; } = new[]
+    {
+        new CommandParameter("name", CommandParameterType.String, required: false, defaultValue: null,
+            "The scheme: " + string.Join(", ", Configuration.Ibm3270ColourSchemes.Names)
+            + " (without a name the tab's scheme and the choices are listed)",
+            allowedValues: Configuration.Ibm3270ColourSchemes.Names),
+        new CommandParameter("background", CommandParameterType.String, required: false, defaultValue: null,
+            "With name=\"Background only\": the background as #RRGGBB (black when not given); the host colours stay the IBM 3279 ones")
+    };
+
+    public async Task<CommandResult> ExecuteAsync(TerminalSession session, CommandArgs args, CancellationToken cancellationToken)
+    {
+        if (session.Emulator is not Configuration.IColourSchemeTerminal terminal)
+        {
+            return CommandResult.Fail("COLOURSCHEME is for a 3270 display; this tab is a " + session.Emulator.Profile.Name);
+        }
+
+        if (!args.Contains("name"))
+        {
+            return CommandResult.Ok("colour scheme: " + terminal.ColourScheme.Name + " (the schemes are "
+                + string.Join(", ", Configuration.Ibm3270ColourSchemes.Names) + "; the default is "
+                + Configuration.Ibm3270ColourSchemes.Ibm3279Name + ")");
+        }
+
+        string? problem = Configuration.Ibm3270ColourSchemes.Check(args.GetString("name"), out var scheme);
+        if (problem != null)
+        {
+            return CommandResult.Fail(problem);
+        }
+
+        string? background = null;
+        if (args.Contains("background"))
+        {
+            if (!scheme!.UsesConnectionBackground)
+            {
+                return CommandResult.Fail("'background' is for the \"" + Configuration.Ibm3270ColourSchemes.BackgroundOnlyName
+                    + "\" scheme; \"" + scheme.Name + "\" has its own background");
+            }
+
+            string? text = args.GetString("background");
+            if (!Configuration.TerminalColourMath.TryParseHex(text, out _))
+            {
+                return CommandResult.Fail("'background' must be a colour like #102040, got " + text);
+            }
+
+            background = Configuration.TerminalColourMath.Normalise(text!);
+        }
+
+        await Configuration.Ibm3270ColourSchemeApplier.ApplyAsync(session, scheme!, background).ConfigureAwait(false);
+        return CommandResult.Ok("colour scheme is now " + scheme!.Name
+            + (background != null ? " (background " + background + ")" : string.Empty));
     }
 }
 
