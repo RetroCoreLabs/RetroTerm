@@ -69,6 +69,8 @@
           href: "../../docs/spec/IBM3270/IND-FILE-TRANSFER.md"
         - name: "mvsMF - the z/OSMF-style REST API for MVS 3.8J, as measured"
           href: "../../docs/spec/IBM3270/MVSMF.md"
+        - name: "SNA character string (SCS) — the printer control codes"
+          href: "../../docs/spec/IBM3270/SCS.md"
         - name: "Sources of the files in this folder"
           href: "../../docs/spec/IBM3270/Keyboard/SOURCES.md"
         - name: "The IBM 3191 character ROM, part 6456239"

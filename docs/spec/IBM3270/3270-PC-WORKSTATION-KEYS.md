@@ -52,7 +52,7 @@ plain, Shift and Alt is NOT VERIFIED.
 | **Auto** | Starts the autokey function: record a series of keystrokes and play them back (logon, memo start). Recordings can be saved to disk. | CP-UG 2-34, 6-9 |
 | **Pause** | During autokey: stops so the user can type variable text into a recording or playback; press again to carry on. | CP-UG 6-9 |
 | **ErInp** in work station control mode | Deletes an autokey recording. (In a host window it is the normal 3278 Erase Input.) | CP-UG 5-8, 6-8 |
-| **ExSel** | "Configures your host computer keyboard functions to emulate certain typewriter features." It is Alt + the WS Ctrl key: "You select 3270 Entry Assist in a host session" (WSP-UG 7-8). Entry Assist is a separate IBM option for typing text on a host, explained in its own guide, "3270 Information Display System: Entry Assist RPQ (BK1147) User's Guide" (WSP-UG 9-9), which is not in `IBM-manuals/`. Whether pressing ExSel sends anything to the host is NOT VERIFIED. | CP-UG 5-7; WSP-UG 7-8, 9-9 |
+| **ExSel** | "Configures your host computer keyboard functions to emulate certain typewriter features." It is Alt + the WS Ctrl key: "You select 3270 Entry Assist in a host session" (WSP-UG 7-8). Entry Assist is a separate IBM option for typing text on a host, explained in its own guide, "3270 Information Display System: Entry Assist RPQ (BK1147) User's Guide" (WSP-UG 9-9), which is not in `IBM-manuals/`. The Entry Assist guide GA23-0119-1 (read 30 November 2026, pp. 2, 17, 19, 30-31) settles it: ExSel is a mode key on the display that turns Entry Assist on and off, and Entry Assist sends nothing of its own to the host - only the normal 3270 keys and fields reach it. | CP-UG 5-7; WSP-UG 7-8, 9-9; GA23-0119-1 pp. 2, 17, 19, 30-31 |
 | **CrSel** | Host key: cursor select - chooses a field the application marked as selectable with the cursor. | CP-UG 5-8 |
 | **Ident** | Host key: the next two digits typed are the printer ID; shows the ID in the status line, also when the printer assignment changes. | CP-UG 5-9 |
 | **Test** | Host key: readies the station for problem-finding functions held in the control unit, when the 3270 PC runs as a CUT (control unit terminal) display. | CP-UG 5-6, Appendix A (NOT read) |
@@ -71,7 +71,7 @@ Read from the descriptions in the table above (no wire trace backs this):
 - **Host keys (3278 meaning):** Attn, SysRq, Clear, CrSel, Ident, Test, and ErInp in a host window.
   Note WSP-UG 7-7 also gives CrSel a local job (mark source and target of a work station control
   copy); CP-UG 5-8 gives the host cursor-select job. By the two pages, the mode decides.
-- **ExSel:** open, see the table.
+- **ExSel:** a local mode key (Entry Assist on/off); sends nothing of its own (GA23-0119-1, see the table).
 
 ## Sessions and windows
 
@@ -122,15 +122,17 @@ settings window for each connection, and a Help menu that opens the docs site.
 | Finish / Quit | Close the open dialog (Finish = OK, Quit = Cancel). |
 | Auto / Pause | Only if RetroTerm gets key recording or its script runner is tied in: record / play, pause for typed input. |
 | Ident | Settings window for the connection, printer section (if a 3270 printer is ever supported). |
-| ExSel, CrSel, Test, Attn, SysRq, Clear | Host keys: send to the host as the 3270 key, not local actions. |
+| CrSel, Test, Attn, SysRq, Clear | Host keys: send to the host as the 3270 key, not local actions. |
+| ExSel | Not a host key: Entry Assist sends nothing of its own (GA23-0119-1). Nothing, unless RetroTerm ever gets Entry Assist's typing aids. |
 | Notepads | Could be a local "notes" tab with no connection. Not needed for a first version. |
 
 ## Open questions
 
 - Exactly which legend on each shared key is plain, Shift and Alt (CP-UG 5-4 and 6-6 key pictures
   are not readable as text; CP-CARD is an image-only PDF and was not read).
-- What Entry Assist (ExSel) does in detail, and whether it sends anything: the Entry Assist RPQ
-  BK1147 User's Guide (named on WSP-UG 9-9) is not in `IBM-manuals/` and was not searched for.
+- Settled 30 November 2026: Entry Assist (ExSel) sends nothing of its own; ExSel is a mode key
+  on the display (GA23-0119-1 pp. 2, 17, 19, 30-31). What each Entry Assist typing feature does
+  in detail is not written up here.
 - The full Copy steps (CP-UG chapter 9) and the browse function (chapter 8) were not read.
 - The Enhanced PC keyboard equivalents were only read for WS Ctrl, Jump, ChgSc and Enlarge; the
   rest (Copy, Print, Auto, Help) are NOT VERIFIED. WSP-UG chapter 7 (keyboard definition) and

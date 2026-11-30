@@ -241,7 +241,11 @@ Where RetroTerm differs from x3270 (Common/telnet.c, read 23 November 2026):
 - Since 24 November 2026 RetroTerm asks for BIND-IMAGE, RESPONSES and SYSREQ, as x3270 does
   (`28 03 07 00 02 04`). With BIND-IMAGE agreed no 3270-DATA flows either way until a BIND-IMAGE
   comes [RFC 2355 s.10.3]; the BIND's bytes 20-24 set the screen sizes (GA23-0061-2 Figure 1-11,
-  RetroIO `BindImage` and `Display3270.ApplyBind`); UNBIND gives the model's sizes back. With
+  RetroIO `BindImage` and `Display3270.ApplyBind`); UNBIND gives the model's sizes back. The
+  primary LU name (the host application's name) is also in the BIND, and x3270 reads it at
+  offsets 27/28. IBM's layout agrees (SNA Formats GA27-3136-10 pp. 5-12 and 5-13, read
+  30 November 2026): with no cryptography, byte 26 is X'0', byte 27 is the length of the primary
+  LU name (1-17), and the name starts at byte 28. RetroTerm does not show the name yet. With
   SYSREQ, Sys Req sends `FF F5` (IAC AO); SSCP-LU-DATA is shown as text (GA23-0061-2 p. 5-37) and
   our records go out as SSCP-LU-DATA until 3270-DATA comes again. NVT-DATA switches to a plain
   ASCII text screen (RFC 2355 s.9.1). Attn sends `FF F4` (IAC IP) once a session is bound. Still
