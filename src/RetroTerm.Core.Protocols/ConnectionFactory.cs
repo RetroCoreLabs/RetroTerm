@@ -281,6 +281,23 @@ public static class ConnectionFactory
         public string? Ibm3270LuName { get; set; }
 
         /// <summary>
+        /// TN3270 display only: true when the host also has mvsMF (docs\spec\IBM3270\MVSMF.md).
+        /// Carried from the stored connection, CONNECT or terminal_open; nothing reads it yet
+        /// (docs\PLAN.md, Phase 3: no mvsMF client is built).
+        /// </summary>
+        public bool MvsMfEnabled { get; set; }
+
+        /// <summary>
+        /// TN3270 display only: the mvsMF address (scheme, host and port), or null.
+        /// </summary>
+        public string? MvsMfUrl { get; set; }
+
+        /// <summary>
+        /// TN3270 display only: the user ID mvsMF logs in with (no password is kept), or null.
+        /// </summary>
+        public string? MvsMfUser { get; set; }
+
+        /// <summary>
         /// Whether the Delete key sends DEL (0x7F) rather than its terminal's own sequence.
         /// </summary>
         public bool DeleteSendsDel { get; set; }

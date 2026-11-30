@@ -382,6 +382,22 @@ namespace RetroTerm.Core.Configuration
         /// </summary>
         public const string LuNameArgument = "lu_name";
 
+        /// <summary>
+        /// The name of the argument that says a TN3270 display's host also has mvsMF (the
+        /// z/OSMF-style REST service for MVS 3.8J, docs\spec\IBM3270\MVSMF.md).
+        /// </summary>
+        public const string MvsMfArgument = "mvsmf";
+
+        /// <summary>
+        /// The name of the argument holding the mvsMF address (scheme, host and port).
+        /// </summary>
+        public const string MvsMfUrlArgument = "mvsmf_url";
+
+        /// <summary>
+        /// The name of the argument holding the user ID mvsMF logs in with (no password is kept).
+        /// </summary>
+        public const string MvsMfUserArgument = "mvsmf_user";
+
         // RFC 2355 7.1.1: "The length of device-names and resource-names should not exceed 8
         // bytes", NVT ASCII.
         private const int LuNameLength = 8;
@@ -491,8 +507,95 @@ namespace RetroTerm.Core.Configuration
                 // device number or group name) and as TN3270E CONNECT (RFC 2355 section 7.1.2).
                 new CommandParameter(LuNameArgument, CommandParameterType.String, required: false, defaultValue: null,
                     "TN3270 only, display or printer: the LU or device to ask for, sent as type@name (RFC 1646) and in TN3270E as CONNECT "
-                    + "(RFC 2355); on Hercules/TK5 a device number such as 00C2 or a group name. 1 to 8 letters or digits; empty takes any free one (the default)")
+                    + "(RFC 2355); on Hercules/TK5 a device number such as 00C2 or a group name. 1 to 8 letters or digits; empty takes any free one (the default)"),
+
+                // mvsMF beside the terminal (the Protocol tab's tick, address and user ID, added
+                // 30 November 2026). Declared here so CONNECT, CONNSAVE and terminal_open all take
+                // them from one place (the two-surface rule in CLAUDE.md).
+                new CommandParameter(MvsMfArgument, CommandParameterType.Bool, required: false, defaultValue: null,
+                    "TN3270 display only: true says this host also has mvsMF (the z/OSMF-style REST service of MVS 3.8J) for files and jobs; "
+                    + "false says it has not (the default)"),
+                new CommandParameter(MvsMfUrlArgument, CommandParameterType.String, required: false, defaultValue: null,
+                    "TN3270 display only: the mvsMF address, http:// or https:// with host and port only, no path (for example http://localhost:8080); "
+                    + "empty means none (the default)"),
+                new CommandParameter(MvsMfUserArgument, CommandParameterType.String, required: false, defaultValue: null,
+                    "TN3270 display only: the user ID mvsMF logs in with; no password is ever saved, it is asked for when mvsMF is used. "
+                    + "Empty means none (the default)")
             };
+        }
+
+        /// <summary>
+        /// Reads an mvsMF address: an absolute http or https address with a host and at most a
+        /// port, no path, query, fragment or login (the form the Find button writes,
+        /// MvsMfDiscovery.BaseUrl).
+        /// </summary>
+        /// <param name="text">
+        /// The value as typed; blank means none.
+        /// </param>
+        /// <param name="url">
+        /// The trimmed address without a closing slash, or null when blank or refused.
+        /// </param>
+        /// <returns>
+        /// Null when the value is usable, otherwise what is wrong with it.
+        /// </returns>
+        public static string? CheckMvsMfUrl(string? text, out string? url)
+        {
+            url = null;
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return null;
+            }
+
+            string trimmed = text.Trim();
+            if (!Uri.TryCreate(trimmed, UriKind.Absolute, out Uri? uri)
+                || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
+                || string.IsNullOrEmpty(uri.Host))
+            {
+                return "'" + MvsMfUrlArgument + "' is an http:// or https:// address such as http://localhost:8080, got " + trimmed;
+            }
+
+            if (uri.AbsolutePath != "/" || uri.Query.Length != 0 || uri.Fragment.Length != 0 || uri.UserInfo.Length != 0)
+            {
+                return "'" + MvsMfUrlArgument + "' takes the scheme, host and port only, no path, query or login, got " + trimmed;
+            }
+
+            url = trimmed.EndsWith('/') ? trimmed.Substring(0, trimmed.Length - 1) : trimmed;
+            return null;
+        }
+
+        /// <summary>
+        /// Reads an mvsMF user ID. Only a space or a control character inside it is refused: the
+        /// user ID is typed on one line and goes into a login. No length rule is applied, because
+        /// none was measured on mvsMF.
+        /// </summary>
+        /// <param name="text">
+        /// The value as typed; blank means none.
+        /// </param>
+        /// <param name="user">
+        /// The trimmed user ID, or null when blank or refused.
+        /// </param>
+        /// <returns>
+        /// Null when the value is usable, otherwise what is wrong with it.
+        /// </returns>
+        public static string? CheckMvsMfUser(string? text, out string? user)
+        {
+            user = null;
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return null;
+            }
+
+            string trimmed = text.Trim();
+            for (int i = 0; i < trimmed.Length; i++)
+            {
+                if (char.IsWhiteSpace(trimmed[i]) || char.IsControl(trimmed[i]))
+                {
+                    return "'" + MvsMfUserArgument + "' is one word with no spaces, got " + trimmed;
+                }
+            }
+
+            user = trimmed;
+            return null;
         }
 
         /// <summary>
@@ -737,6 +840,58 @@ namespace RetroTerm.Core.Configuration
 
                 choices.LuNameGiven = true;
                 choices.LuName = luName;
+            }
+
+            // mvsMF: a display setting (HostConfiguration.MvsMfEnabled); the printer has no files
+            // or jobs view to use it.
+            string[] mvsMfNames = { MvsMfArgument, MvsMfUrlArgument, MvsMfUserArgument };
+            for (int i = 0; i < mvsMfNames.Length; i++)
+            {
+                if (!args.Contains(mvsMfNames[i]))
+                {
+                    continue;
+                }
+
+                if (!isTn3270)
+                {
+                    return "'" + mvsMfNames[i] + "' only applies with protocol=tn3270";
+                }
+
+                if (isPrinter)
+                {
+                    return "'" + mvsMfNames[i] + "' is for a 3278 display, not the " + ConnectionFactory.Ibm3287 + " printer";
+                }
+            }
+
+            if (args.Contains(MvsMfArgument))
+            {
+                // Stored the way the window's tick stores it: unticked is null.
+                choices.MvsMfGiven = true;
+                choices.MvsMfEnabled = args.GetBool(MvsMfArgument, false) ? true : null;
+            }
+
+            if (args.Contains(MvsMfUrlArgument))
+            {
+                string? urlProblem = CheckMvsMfUrl(args.GetString(MvsMfUrlArgument), out string? mvsMfUrl);
+                if (urlProblem != null)
+                {
+                    return urlProblem;
+                }
+
+                choices.MvsMfUrlGiven = true;
+                choices.MvsMfUrl = mvsMfUrl;
+            }
+
+            if (args.Contains(MvsMfUserArgument))
+            {
+                string? userProblem = CheckMvsMfUser(args.GetString(MvsMfUserArgument), out string? mvsMfUser);
+                if (userProblem != null)
+                {
+                    return userProblem;
+                }
+
+                choices.MvsMfUserGiven = true;
+                choices.MvsMfUser = mvsMfUser;
             }
 
             // RFC 2355 7.1.1: a request names a device with CONNECT or ASSOCIATE, not both.
@@ -988,6 +1143,12 @@ namespace RetroTerm.Core.Configuration
             {
                 sb.Append("TN3270E: ").Append(config.PlainTn3270Only == true ? "refused (plain TN3270 only)" : "used when the host offers it").Append('\n');
                 sb.Append("LU or device asked for: ").Append(config.Ibm3270LuName ?? "none (any free one)").Append('\n');
+                if (!string.Equals(config.EmulatorType, ConnectionFactory.Ibm3287, StringComparison.OrdinalIgnoreCase))
+                {
+                    sb.Append("mvsMF: ").Append(config.MvsMfEnabled == true ? "yes" : "no")
+                      .Append(", address ").Append(config.MvsMfUrl ?? "none")
+                      .Append(", user ID ").Append(config.MvsMfUser ?? "none").Append('\n');
+                }
             }
 
             if (protocol == ConnectionFactory.ProtocolType.Telnet || isTn3270)
@@ -1193,6 +1354,36 @@ namespace RetroTerm.Core.Configuration
         public string? LuName { get; set; }
 
         /// <summary>
+        /// Whether mvsmf was given.
+        /// </summary>
+        public bool MvsMfGiven { get; set; }
+
+        /// <summary>
+        /// True when the host also has mvsMF, null when not.
+        /// </summary>
+        public bool? MvsMfEnabled { get; set; }
+
+        /// <summary>
+        /// Whether mvsmf_url was given.
+        /// </summary>
+        public bool MvsMfUrlGiven { get; set; }
+
+        /// <summary>
+        /// The mvsMF address, or null for none.
+        /// </summary>
+        public string? MvsMfUrl { get; set; }
+
+        /// <summary>
+        /// Whether mvsmf_user was given.
+        /// </summary>
+        public bool MvsMfUserGiven { get; set; }
+
+        /// <summary>
+        /// The mvsMF user ID, or null for none.
+        /// </summary>
+        public string? MvsMfUser { get; set; }
+
+        /// <summary>
         /// Puts what was given on a stored connection, leaving the rest as it is (CONNSAVE).
         /// </summary>
         /// <param name="config">
@@ -1217,6 +1408,9 @@ namespace RetroTerm.Core.Configuration
             if (PrinterAssociateGiven) config.PrinterAssociate = PrinterAssociate;
             if (PlainTn3270Given) config.PlainTn3270Only = PlainTn3270Only;
             if (LuNameGiven) config.Ibm3270LuName = LuName;
+            if (MvsMfGiven) config.MvsMfEnabled = MvsMfEnabled;
+            if (MvsMfUrlGiven) config.MvsMfUrl = MvsMfUrl;
+            if (MvsMfUserGiven) config.MvsMfUser = MvsMfUser;
         }
 
         /// <summary>
@@ -1245,6 +1439,9 @@ namespace RetroTerm.Core.Configuration
             parameters.PrinterAssociate = PrinterAssociate;
             parameters.PlainTn3270Only = PlainTn3270Only == true;
             parameters.Ibm3270LuName = LuName;
+            parameters.MvsMfEnabled = MvsMfEnabled == true;
+            parameters.MvsMfUrl = MvsMfUrl;
+            parameters.MvsMfUser = MvsMfUser;
         }
     }
 }
