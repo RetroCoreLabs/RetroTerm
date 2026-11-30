@@ -122,6 +122,18 @@ public enum TerminalModes
     /// default (7-bit), like the two flags above.
     /// </remarks>
     EightBitControls = 256,
+
+    /// <summary>
+    /// DECSCL 61 is in force: the terminal is at operating level 1, VT100 mode.
+    /// </summary>
+    /// <remarks>
+    /// VT420 Programmer Reference (EK-VT420-RM-002), chapter 4, "Level 1 (VT100 Mode)": "special-
+    /// function keys, except F11 (ESC), F12 (BS), and F13 (LF)" and the "six editing keys" do not
+    /// operate. Table 3-1 gives the editing keys "do not send codes" in VT100 mode, and Table 3-6
+    /// gives every top-row key a dash there except F11 ESC (1/11), F12 BS (0/8) and F13 LF (0/10),
+    /// shifted or not. Named for the departure from the factory default (level 4).
+    /// </remarks>
+    Vt100OperatingLevel = 512,
 }
 
 /// <summary>
@@ -178,7 +190,53 @@ public abstract class BaseKeyboardMapper : IKeyboardMapper
     public virtual string? MapKey(int keyCode, KeyModifiers modifiers, TerminalModes terminalModes)
     {
         string? sequence = MapKeySevenBit(keyCode, modifiers, terminalModes);
+        if (terminalModes.HasFlag(TerminalModes.Vt100OperatingLevel))
+        {
+            sequence = ToVt100OperatingLevel(sequence);
+        }
+
         return terminalModes.HasFlag(TerminalModes.EightBitControls) ? ToEightBitControls(sequence) : sequence;
+    }
+
+    /// <summary>
+    /// What a key sends in VT100 mode (DECSCL 61), given what it sends in VT400 mode.
+    /// </summary>
+    /// <remarks>
+    /// Every editing key and top-row function key sends CSI, a number and a tilde in VT400 mode
+    /// (VT420 Programmer Reference Tables 3-1, 3-2 and 3-6; a modifier adds a second number after
+    /// a semicolon), and in VT100 mode none of them sends anything, except the keys whose number is
+    /// 23, 24 and 25 - F11, F12 and F13 - which send ESC, BS and LF (Table 3-6, unshifted and
+    /// shifted alike). Every other key (arrows, the PF1 to PF4 keys RetroTerm puts on F1 to F4,
+    /// the keypad, text) is unchanged: their tables give them a code in VT100 mode. Home and End,
+    /// which RetroTerm sends as CSI H and CSI F, are in no DEC table and are left as they are.
+    /// </remarks>
+    /// <param name="sequence">
+    /// The VT400-mode sequence, or null.
+    /// </param>
+    /// <returns>
+    /// The VT100-mode sequence, or null when the key sends nothing.
+    /// </returns>
+    protected static string? ToVt100OperatingLevel(string? sequence)
+    {
+        if (sequence == null || sequence.Length < 4 || sequence[0] != '\x1b' || sequence[1] != '['
+            || sequence[sequence.Length - 1] != '~')
+        {
+            return sequence;
+        }
+
+        int number = 0;
+        for (int i = 2; i < sequence.Length && sequence[i] >= '0' && sequence[i] <= '9'; i++)
+        {
+            number = (number * 10) + (sequence[i] - '0');
+        }
+
+        switch (number)
+        {
+            case 23: return "\x1b";   // F11 (ESC)
+            case 24: return "\x08";   // F12 (BS)
+            case 25: return "\n";     // F13 (LF)
+            default: return null;
+        }
     }
 
     /// <summary>

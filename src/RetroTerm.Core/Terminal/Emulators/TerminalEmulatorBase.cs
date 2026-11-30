@@ -106,7 +106,11 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
         if (!AutoRepeatKeys) modes |= TerminalModes.AutoRepeatDisabled;
         // S8C1T / DECSCL: keys send their CSI and SS3 as single 8-bit characters. Until
         // 24 November 2026 this was stored and reported (DECRQSS) but no key ever honoured it.
-        if (Send8BitControls) modes |= TerminalModes.EightBitControls;
+        if (Send8BitControls && !Vt52Mode) modes |= TerminalModes.EightBitControls;
+
+        // DECSCL 61, VT100 mode: the editing keys and most top-row function keys send nothing
+        // (VT420 Programmer Reference Tables 3-1 and 3-6). The mapper applies the tables.
+        if (IsLevel1 && !Vt52Mode) modes |= TerminalModes.Vt100OperatingLevel;
 
         return modes;
     }
@@ -2204,6 +2208,15 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
         // as 8-bit had no way to say so.
         if (intermediates.Length == 1 && intermediates[0] == (byte)' ')
         {
+            // VT420 Programmer Reference (EK-VT420-RM-002) chapter 4, "Sending C1 Controls to the
+            // Host": in VT100 or VT52 mode both are ignored ("Same. Terminal ignores sequence");
+            // level 1 "sends all C1 control characters as 7-bit escape sequences". Until 30
+            // November 2026 S8C1T turned 8-bit controls on at level 1 too.
+            if (IsLevel1 || Vt52Mode)
+            {
+                return;
+            }
+
             switch (final)
             {
                 case 'F': Send8BitControls = false; return;   // S7C1T
@@ -6944,7 +6957,63 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
         // write on the line every time a host probed it.
         if (data.Length == 0) return;
 
+        if (Send8BitControls && !Vt52Mode)
+        {
+            DataToSend?.Invoke(ToEightBitControls(data));
+            return;
+        }
+
         DataToSend?.Invoke(data.ToArray());
+    }
+
+    /// <summary>
+    /// Rewrites every C1 control of a reply from its 7-bit form (ESC followed by a byte from 4/0 to
+    /// 5/15) to the single 8-bit byte, which is what the terminal sends once 8-bit controls are
+    /// selected (S8C1T, or DECSCL with 8-bit controls).
+    /// </summary>
+    /// <remarks>
+    /// VT420 Programmer Reference (EK-VT420-RM-002), chapter 2, "7-Bit Code Extension Technique":
+    /// "You can make any escape sequence whose second character is in the range of 4/0 through
+    /// 5/15 one byte shorter by removing the ESC character and adding 40 [hexadecimal] to the code
+    /// of the second character", ESC [ becoming CSI; and chapter 4: S8C1T "causes the terminal to send C1
+    /// control characters to the host as single 8-bit characters". Every reply this emulator builds
+    /// - DA, DSR, DECRPM, DECRQSS, the OSC colour replies, mouse reports - is written in the 7-bit
+    /// form, so this one place converts them all; until 30 November 2026 keys followed S8C1T and
+    /// replies did not. A reply holds no ESC that is not the start of a control: its parameters
+    /// are digits and graphic characters. The bytes go out as they are, one byte each, the same as
+    /// a key's CSI on a UTF-8 line (TerminalProfile.EncodeForTransport).
+    /// </remarks>
+    /// <param name="data">
+    /// The reply in 7-bit form.
+    /// </param>
+    /// <returns>
+    /// The reply with 8-bit C1 controls.
+    /// </returns>
+    internal static byte[] ToEightBitControls(ReadOnlySpan<byte> data)
+    {
+        var result = new byte[data.Length];
+        int n = 0;
+        for (int i = 0; i < data.Length; i++)
+        {
+            byte b = data[i];
+            if (b == 0x1B && i + 1 < data.Length && data[i + 1] >= 0x40 && data[i + 1] <= 0x5F)
+            {
+                result[n++] = (byte)(data[i + 1] + 0x40);
+                i++;
+                continue;
+            }
+
+            result[n++] = b;
+        }
+
+        if (n == result.Length)
+        {
+            return result;
+        }
+
+        var shorter = new byte[n];
+        Array.Copy(result, shorter, n);
+        return shorter;
     }
 
     /// <summary>

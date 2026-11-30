@@ -143,10 +143,18 @@ public class SettingRequestTests
     public void AndTheAnswerSaysWhichControlsAreInUse()
     {
         // The second parameter is 1 for 7-bit C1 controls and 0 for 8-bit.
+        // With 8-bit controls selected the reply itself comes with them too: DCS is the byte 9/0
+        // and ST the byte 9/12 (VT420 Programmer Reference chapter 4, S8C1T: the terminal sends C1
+        // controls "as single 8-bit characters"). Until 30 November 2026 this test expected
+        // ESC P and ESC \, which was the defect.
         var emulator = Build();
         Feed(emulator, Esc + "[64;0\"p");
 
-        Assert.Equal(Esc + "P1$r64;0\"p" + Esc + "\\", Ask(emulator, "\"p"));
+        var replies = new System.Collections.Generic.List<byte>();
+        emulator.DataToSend += bytes => replies.AddRange(bytes);
+        Feed(emulator, Esc + "P$q\"p" + Esc + "\\");
+
+        Assert.Equal("\u0090" + "1$r64;0\"p" + "\u009C", Encoding.Latin1.GetString(replies.ToArray()));
     }
 
     [Fact]
