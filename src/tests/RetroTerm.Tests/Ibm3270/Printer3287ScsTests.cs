@@ -202,15 +202,116 @@ namespace RetroTerm.Tests.Ibm3270
             Assert.Single(errors);
         }
 
-        [Fact]
-        public void BellIsNamedButNotDefinedSoItIsReported()
+        /// <summary>
+        /// A control the printer recognises but does not carry out takes the default action IBM's
+        /// SNA LU SCS chapter gives it in Figure 1-3, p. 155 (docs\spec\IBM3270\SCS.md): "A", the
+        /// control, "B", NL.
+        /// </summary>
+        [Theory]
+        [InlineData("00", "AB")]         // NUL: no-op ("treated as a no-op", p. 135)
+        [InlineData("09", "AB")]         // SPS: no-op
+        [InlineData("38", "AB")]         // SBS: no-op
+        [InlineData("11", "AB")]         // DC1: no-op
+        [InlineData("12", "AB")]         // DC2: no-op
+        [InlineData("13", "AB")]         // DC3: no-op
+        [InlineData("3C", "AB")]         // DC4: no-op
+        [InlineData("1A", "AB")]         // UBS: no-op
+        [InlineData("1B", "AB")]         // CU1: no-op
+        [InlineData("3B", "AB")]         // CU3: no-op
+        [InlineData("23", "AB")]         // WUS: no-op
+        [InlineData("2F", "AB")]         // BEL: no-op
+        [InlineData("17 C1 05", "AB")]   // POC indicator 5 on: no-op, all three bytes decoded
+        [InlineData("34 C0 05", "AB")]   // PP: no-op, all three bytes decoded
+        [InlineData("2B C8 03 40 01", "AB")] // SGEA: no-op, decoded by its count
+        [InlineData("2B D1 02 C7", "AB")]    // SCI or STT: no-op, decoded by its count
+        [InlineData("06", "A|B")]        // RNL: new line
+        [InlineData("33", "A|B")]        // IR: required new line
+        [InlineData("1C", "A|B")]        // IFS: new line
+        [InlineData("1D", "A|B")]        // IGS: new line
+        [InlineData("3A", "A|B")]        // RFF: form feed; no MPL set, so the next line (p. 133)
+        [InlineData("1F", "A B")]        // IUS: space
+        [InlineData("3F", "A B")]        // SUB: space
+        [InlineData("39", "A B")]        // IT: tab; no tab stop to the right, so a space
+        [InlineData("36", "B")]          // EBS: backspace, so B prints over A
+        public void AControlWithADefaultTakesIt(string control, string printed)
         {
             var (p, errors) = Create();
 
-            p.ProcessScs(Hex("2F"));
+            p.ProcessScs(Hex("C1 " + control + " C2 15"));
+
+            Assert.Empty(errors);
+            Assert.Equal(HostRecordOutcome.Applied, p.LastOutcome);
+            PrintJob job = Assert.IsType<PrintJob>(p.TakeJob());
+            Assert.Equal(printed.Split('|'), Lines(job, 0));
+        }
+
+        /// <summary>
+        /// Controls Figure 1-3 gives no default that is a no-op, a new line or a space stay
+        /// refused: RPT and SW (default "bell"), SO and SI (not in the figure).
+        /// </summary>
+        [Theory]
+        [InlineData("0A")]
+        [InlineData("2A")]
+        [InlineData("0E")]
+        [InlineData("0F")]
+        public void AControlWithNoUsableDefaultIsStillRefused(string control)
+        {
+            var (p, errors) = Create();
+
+            p.ProcessScs(Hex("C1 " + control + " C2 15"));
 
             Assert.Single(errors);
             Assert.Equal(HostRecordOutcome.CommandReject, p.LastOutcome);
+        }
+
+        /// <summary>
+        /// X'04' starts five controls (SNA LU SCS chapter p. 130). VCS is a line feed on a 3287;
+        /// SLP and SRP (default "left platen", one platen here) and SME 04 60 to 04 63 (default
+        /// "no-op") print nothing and move nothing. Until 30 November 2026 every one was a line feed.
+        /// </summary>
+        [Fact]
+        public void OnlyVerticalChannelSelectAfterX04IsALineFeed()
+        {
+            var (p, errors) = Create();
+
+            p.ProcessScs(Hex("C1 04 C1 C2 04 C2 C3 04 60 C8 04 63 C9 04 81 C1 15"));
+
+            Assert.Empty(errors);
+            PrintJob job = Assert.IsType<PrintJob>(p.TakeJob());
+            Assert.Equal(new[] { "ABCHI", "     A" }, Lines(job, 0));
+        }
+
+        /// <summary>
+        /// SSR, X'04 50', reads a magnetic stripe and has no default in Figure 1-3, so it is refused.
+        /// </summary>
+        [Fact]
+        public void SecureStringIdReaderIsRefused()
+        {
+            var (p, errors) = Create();
+
+            p.ProcessScs(Hex("C1 04 50 C2 15"));
+
+            Assert.Single(errors);
+            Assert.Contains("X'0450'", errors[0], StringComparison.Ordinal);
+            Assert.Equal(HostRecordOutcome.CommandReject, p.LastOutcome);
+            PrintJob job = Assert.IsType<PrintJob>(p.TakeJob());
+            Assert.Equal(new[] { "A" }, Lines(job, 0));
+        }
+
+        /// <summary>
+        /// SHY, X'CA', "prints as a normal hyphen (X'60')" (pp. 150-151); on code page 037 X'CA'
+        /// itself is a different character.
+        /// </summary>
+        [Fact]
+        public void ASyllableHyphenPrintsAsAHyphen()
+        {
+            var (p, errors) = Create();
+
+            p.ProcessScs(Hex("C1 CA C2 15"));
+
+            Assert.Empty(errors);
+            PrintJob job = Assert.IsType<PrintJob>(p.TakeJob());
+            Assert.Equal(new[] { "A-B" }, Lines(job, 0));
         }
 
         [Fact]

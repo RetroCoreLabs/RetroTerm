@@ -58,36 +58,36 @@ but no sets of controls are identified" (p. 129). Which ones a 3287 takes is sti
 "Default" is what Figure 1-3 says a device that recognises the code but cannot do it may do
 instead. "RT" says what RetroTerm's 3287 (`src\RetroTerm.Ibm3270\Printer3287.cs`, `ProcessScs`,
 read 30 November 2026) does with it today: **done**, or **refused** (the record stops there with an
-error, Command Reject).
+error, Command Reject), or **default taken** (the printer recognises the code and does what the Default column says instead).
 
 | Code | Abbr | Name | Parameters | What it does on paper (page) | Default | RT |
 |---|---|---|---|---|---|---|
-| 00 | NUL | Null | - | Time or media fill; "treated as a no-op" (135) | No-op | refused |
+| 00 | NUL | Null | - | Time or media fill; "treated as a no-op" (135) | No-op | default taken (30 Nov 2026) |
 | 04 81..89, 04 7A..7C | VCS | Vertical Channel Select | channel byte: 81-89 = channels 1-9, 7A/7B/7C = 10/11/12 | Moves down to the line set for that channel in SVF; past its last line, to that line on the next page; a channel with no line set acts as LF (149-150) | Line feed | done, as LF for any second byte (3274 p. 2-29: "The 3287 always executes LF") |
-| 04 50 | SSR | Secure String ID Reader | - | Starts an operator ID read from a magnetic stripe, ended by IRS; the data is not printed (138) | No default | treated as VCS (LF) |
-| 04 C1 | SLP | Select Left Platen | - | Following data goes to the left platen; the default platen (138) | Left platen | treated as VCS (LF) |
-| 04 C2 | SRP | Select Right Platen | - | Following data goes to the right platen (139) | Left platen | treated as VCS (LF) |
-| 04 60..63 | SME | Select Magnetic Encoder | 60/61 numeric non-secure/secure, 62/63 alphanumeric non-secure/secure | Data up to IRS is written to a magnetic stripe (139) | No-op | treated as VCS (LF) |
+| 04 50 | SSR | Secure String ID Reader | - | Starts an operator ID read from a magnetic stripe, ended by IRS; the data is not printed (138) | No default | refused (no default) |
+| 04 C1 | SLP | Select Left Platen | - | Following data goes to the left platen; the default platen (138) | Left platen | no-op: the default, one platen (30 Nov 2026) |
+| 04 C2 | SRP | Select Right Platen | - | Following data goes to the right platen (139) | Left platen | no-op: the default, one platen (30 Nov 2026) |
+| 04 60..63 | SME | Select Magnetic Encoder | 60/61 numeric non-secure/secure, 62/63 alphanumeric non-secure/secure | Data up to IRS is written to a magnetic stripe (139) | No-op | default taken (30 Nov 2026) |
 | 05 | HT | Horizontal Tab | - | To the next tab stop set by SHF; none to the right: a space (134) | Space | done |
-| 06 | RNL | Required New Line | - | Left margin of the next line even in adjust-text mode; may be treated as NL (138) | New line | refused |
+| 06 | RNL | Required New Line | - | Left margin of the next line even in adjust-text mode; may be treated as NL (138) | New line | default taken (30 Nov 2026) |
 | 08 xx | GE | Graphic Escape | one graphic byte | The next byte is taken from the graphic escape code page (133-134) | No default | done (code page 310) |
-| 09 | SPS | Superscript | - | Part-line move up; latches until SBS (147) | No-op | refused |
+| 09 | SPS | Superscript | - | Part-line move up; latches until SBS (147) | No-op | default taken (30 Nov 2026) |
 | 0A | RPT | Repeat | - | Print-buffer control: print the buffered string again (137) | Bell | refused |
 | 0B | VT | Vertical Tab | - | Down to the next vertical tab stop from SVF; none: LF (150) | Line feed | done |
 | 0C | FF | Form Feed | - | To TM and LM of the next page; no MPL set: next line (133) | New line | done |
 | 0D | CR | Carriage Return | - | To the left margin, same line (132) | New line | done |
 | 0E | SO | Shift Out | - | Following bytes from the Shift Out code page (146) | (not in Fig. 1-3) | refused |
 | 0F | SI | Shift In | - | Following bytes from the Shift In code page (146) | (not in Fig. 1-3) | refused |
-| 11 / 12 / 13 / 3C | DC1-DC4 | Device Control 1-4 | - | Device-specific (133) | No-op | refused |
+| 11 / 12 / 13 / 3C | DC1-DC4 | Device Control 1-4 | - | Device-specific (133) | No-op | default taken (30 Nov 2026) |
 | 14 | ENP | Enable Presentation | - | Show keyed data again after INP (133) | No default | done (no-op, 3274 p. 2-25) |
 | 15 | NL | New Line | - | Left margin of the next line; "functionally equivalent to CR followed by LF" (135) | No default | done |
 | 16 | BS | Backspace | - | One column left; at column 1 a no-op; left margin ignored (132) | No-op | done |
-| 17 cc vv | POC | Program Operator Communication | function: C0 no-op, C1 indicator on, C2 indicator off, C3 indicators by mask, C4 all off; value byte always present (C1/C2: number 1-255; C3: 8-bit mask) | Indicator lights and function keys; meaning set by the end user (137) | No-op | refused |
-| 1A | UBS | Unit Backspace | - | Small backspace for proportional spacing; may be ignored (149) | No-op | refused |
-| 1B / 3B | CU1 / CU3 | Customer Use 1 / 3 | - | Like POC, no parameter (132) | No-op | refused |
-| 1C / 1D / 1F | IFS / IGS / IUS | Interchange File / Group / Unit Separator | - | Logical separators (135) | New line / New line / Space | refused |
+| 17 cc vv | POC | Program Operator Communication | function: C0 no-op, C1 indicator on, C2 indicator off, C3 indicators by mask, C4 all off; value byte always present (C1/C2: number 1-255; C3: 8-bit mask) | Indicator lights and function keys; meaning set by the end user (137) | No-op | default taken (30 Nov 2026), all three bytes decoded |
+| 1A | UBS | Unit Backspace | - | Small backspace for proportional spacing; may be ignored (149) | No-op | default taken (30 Nov 2026) |
+| 1B / 3B | CU1 / CU3 | Customer Use 1 / 3 | - | Like POC, no parameter (132) | No-op | default taken (30 Nov 2026) |
+| 1C / 1D / 1F | IFS / IGS / IUS | Interchange File / Group / Unit Separator | - | Logical separators (135) | New line / New line / Space | default taken (30 Nov 2026) |
 | 1E | IRS | Interchange Record Separator | - | Separator; also ends SSR, SOF and a card (135) | New line | done, as NL (3274 p. 2-26) |
-| 23 | WUS | Word Underscore | - | Underlines the word before it (150) | No-op | refused |
+| 23 | WUS | Word Underscore | - | Underlines the word before it (150) | No-op | default taken (30 Nov 2026) |
 | 24 | INP | Inhibit Presentation | - | Do not show keyed data (135) | No default | done (no-op, 3274 p. 2-25) |
 | 25 | LF | Line Feed | - | Down one line, same column (135) | New line | done |
 | 28 tt vv | SA | Set Attribute | type: 41 highlighting, 42 colour, 43 character set, 00 reset all; value: 00 default, others from the Query Reply (Highlight / Color); colour F7 = multicolour (triple-plane symbol set); character set FF reserved | Sets the attribute for the graphics that follow, until the next SA of that type (139-140) | (not in Fig. 1-3) | done (read, nothing printed differently) |
@@ -96,19 +96,19 @@ error, Command Reject).
 | 2B C2 n ... | SVF | Set Vertical Format | count, MPL, TM, BM, tab stops | See below (144-146) | No-op | done |
 | 2B C3 | SOF | Start of Format | - | Header data, ended by RNL or IRS (146) | (not in Fig. 1-3) | refused |
 | 2B C6 n pp | SLD | Set Line Density | count 1 or 2, points (1/72 inch per line) | See below (143) | No-op | done |
-| 2B C8 03 gg aa | SGEA | Set Graphic Error Action | substitute graphic, action 01 print it and go on / 03 negative response | What to do with an unprintable graphic (141) | No-op | refused |
-| 2B D1 n C4..C7 ... | SCI | Set Chain Image | count, segment C6 first / C4 middle / C5 last / C7 only, image | Loads a chain printer's character image (141) | No-op | refused |
-| 2B D1 n C0..C3 ... | STT | Set Translation Table | count, segment C2 first / C0 middle / C1 last / C3 only, 2 reserved bytes, 2-byte start (default FFFF), table | Loads a chain printer's translation table (144) | No-op | refused |
+| 2B C8 03 gg aa | SGEA | Set Graphic Error Action | substitute graphic, action 01 print it and go on / 03 negative response | What to do with an unprintable graphic (141) | No-op | default taken (30 Nov 2026), decoded by its count |
+| 2B D1 n C4..C7 ... | SCI | Set Chain Image | count, segment C6 first / C4 middle / C5 last / C7 only, image | Loads a chain printer's character image (141) | No-op | default taken (30 Nov 2026), decoded by its count |
+| 2B D1 n C0..C3 ... | STT | Set Translation Table | count, segment C2 first / C0 middle / C1 last / C3 only, 2 reserved bytes, 2-byte start (default FFFF), table | Loads a chain printer's translation table (144) | No-op | default taken (30 Nov 2026), decoded by its count |
 | 2B D2 n 29 cd cd | SPD | Set Print Density | count, X'29', 2-byte characters per inch 1-255 | Characters per inch; count 2, or count 4 with 0000: device default (144) | (not in Fig. 1-3) | refused |
-| 2F | BEL | Bell (Stop) | - | Like POC with no parameter: "BEL may perform a stop function. This requires the device to stop processing the data stream until the operator action associated with BEL is performed." (132) | No-op | refused |
-| 33 | IR | Index Return | - | Left margin of the next line, ends indent tab mode (134) | Required new line | refused |
-| 34 ff vv | PP | Presentation Position | function, value (1 byte) | See below (136) | No-op | refused |
+| 2F | BEL | Bell (Stop) | - | Like POC with no parameter: "BEL may perform a stop function. This requires the device to stop processing the data stream until the operator action associated with BEL is performed." (132) | No-op | default taken (30 Nov 2026) |
+| 33 | IR | Index Return | - | Left margin of the next line, ends indent tab mode (134) | Required new line | default taken (30 Nov 2026) |
+| 34 ff vv | PP | Presentation Position | function, value (1 byte) | See below (136) | No-op | default taken (30 Nov 2026), all three bytes decoded |
 | 35 n ... | TRN | Transparent | count (not counting itself), then n bytes | Bytes passed without scanning for controls; the position then moves n columns (149) | No-op | done |
-| 36 | EBS | Expanded Backspace | - | Large fixed backspace; on fixed-pitch devices may be BS (133) | Backspace | refused |
-| 38 | SBS | Subscript | - | Part-line move down; latches until SPS (147) | No-op | refused |
-| 39 | IT | Indent Tab | - | Automatic tabs after each NL; no-op without adjust-text (134) | Tab | refused |
-| 3A | RFF | Required Form Feed | - | Form feed that adjust-text cannot remove; may be treated as FF (137) | Form feed | refused |
-| 3F | SUB | Substitute | - | Stands for a character found to be in error (147) | Space | refused |
+| 36 | EBS | Expanded Backspace | - | Large fixed backspace; on fixed-pitch devices may be BS (133) | Backspace | default taken (30 Nov 2026) |
+| 38 | SBS | Subscript | - | Part-line move down; latches until SPS (147) | No-op | default taken (30 Nov 2026) |
+| 39 | IT | Indent Tab | - | Automatic tabs after each NL; no-op without adjust-text (134) | Tab | default taken (30 Nov 2026) |
+| 3A | RFF | Required Form Feed | - | Form feed that adjust-text cannot remove; may be treated as FF (137) | Form feed | default taken (30 Nov 2026) |
+| 3F | SUB | Substitute | - | Stands for a character found to be in error (147) | Space | default taken (30 Nov 2026) |
 
 Graphic codes with a control meaning (pp. 150-151). They are printed as graphics today, which is
 what the defaults say for a fixed-pitch printer:
@@ -119,8 +119,8 @@ what the defaults say for a fixed-pitch printer:
 | CA | SHY | Syllable Hyphen | "a graphic that prints as a normal hyphen (X'60')"; may be dropped in adjust-text mode | Hyphen |
 | E1 | ESP | Expanded Space | Large fixed space for proportional spacing; "Nonproportional-space devices may recognize this control as a normal space" | Space |
 
-RetroTerm prints X'41', X'CA' and X'E1' through the code page, so on code page 37 SHY comes out
-as the code page's own X'CA' character, not as a hyphen. Not changed yet.
+RetroTerm prints SHY as the code page's X'60' hyphen (30 November 2026). X'41' and X'E1' still
+go through the code page; on code page 37 X'E1' is not a space, which the default asks for.
 
 ## The parameter controls in detail
 
@@ -173,7 +173,8 @@ count byte". 3274 p. 2-29 says the same.
   in SNA-LU is still allowed: SNA-LU's third way of treating a control is "The code is not
   supported and a negative response is returned" (p. 154).
 - The X'04' prefix carries VCS, SSR, SLP, SRP and SME. 3274 says the 3287 always does LF for VCS;
-  SNA-LU shows that X'04 50', X'04 C1', X'04 C2' and X'04 60'-'63' are not VCS at all.
+  SNA-LU shows that X'04 50', X'04 C1', X'04 C2' and X'04 60'-'63' are not VCS at all, and since
+  30 November 2026 RetroTerm treats them as the table above says.
 - Neither source names the sense code a 3287 sends for a control it does not support. RetroTerm's
   Command Reject (X'1003') remains its own choice.
 

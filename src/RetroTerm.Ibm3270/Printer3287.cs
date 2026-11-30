@@ -891,8 +891,10 @@ namespace RetroTerm.Ibm3270
         /// </summary>
         /// <remarks>
         /// <para>
-        /// The codes and what they do are GA23-0061-2 pp. 2-25 to 2-29 (RetroIO ScsControl), the
-        /// only SCS source held. A code that is not in that list, a parameter the manual says is
+        /// The codes and what they do are GA23-0061-2 pp. 2-25 to 2-29 (RetroIO ScsControl), and
+        /// IBM's SNA LU SCS chapter (docs\spec\IBM3270\SCS.md): its code list on p. 130 and, for a
+        /// control this printer recognises but does not carry out, the default action Figure 1-3
+        /// (p. 155) gives it. A code with no default, a parameter the manual says is
         /// invalid, and a sequence cut off by the end of the record are reported through
         /// <see cref="ProtocolError"/> and stop the record there; nothing is dropped without a
         /// word.
@@ -929,8 +931,10 @@ namespace RetroTerm.Ibm3270
                 if (b >= 0x40)
                 {
                     // A graphic character. X'FF' is printed through the code page too; GA23-0061-2
-                    // lists no SCS meaning for it.
-                    ScsPrint(_codePage.ToUnicode(b));
+                    // lists no SCS meaning for it. SHY, X'CA', is "a graphic that prints as a
+                    // normal hyphen (X'60')" (SNA LU SCS chapter, pp. 150-151), so it is printed
+                    // as the code page's X'60', not as the code page's own X'CA' character.
+                    ScsPrint(_codePage.ToUnicode(b == ScsSyllableHyphen ? ScsHyphen : b));
                     i++;
                     continue;
                 }
@@ -990,15 +994,96 @@ namespace RetroTerm.Ibm3270
                         break;
 
                     case ScsControl.VerticalChannelSelect:
-                        // "The 3287 always executes LF" (p. 2-29); the channel byte follows.
+                        // X'04' starts five different controls; the second byte says which
+                        // (IBM's SNA LU type SCS chapter, p. 130 list; docs\spec\IBM3270\SCS.md).
                         if (i + 1 >= data.Length)
                         {
-                            Report("The SCS record ended in the middle of a Vertical Channel Select; the rest was not printed.");
+                            Report("The SCS record ended in the middle of an X'04' control; the rest was not printed.");
                             break;
                         }
 
+                        ScsPrefix04(data[i + 1], i, ref failure);
+                        if (!_recordFailed)
+                        {
+                            i += 2;
+                        }
+
+                        break;
+
+                    case ScsNull:
+                    case ScsSuperscript:
+                    case ScsSubscript:
+                    case ScsDeviceControl1:
+                    case ScsDeviceControl2:
+                    case ScsDeviceControl3:
+                    case ScsDeviceControl4:
+                    case ScsUnitBackspace:
+                    case ScsCustomerUse1:
+                    case ScsCustomerUse3:
+                    case ScsWordUnderscore:
+                    case ScsControl.Bell:
+                        // Recognised, not carried out by this printer: Figure 1-3 (p. 155) gives
+                        // each of these the default "no-op". NUL is "treated as a no-op" (p. 135).
+                        // BEL "may perform a stop function" waiting for an operator (p. 132); there
+                        // is no operator here, so it takes its default too.
+                        i++;
+                        break;
+
+                    case ScsRequiredNewLine:
+                    case ScsIndexReturn:
+                    case ScsInterchangeFileSeparator:
+                    case ScsInterchangeGroupSeparator:
+                        // Figure 1-3 defaults: RNL "new line" (RNL "may be treated as NL", p. 138),
+                        // IR "required new line", IFS and IGS "new line". Without adjust-text mode
+                        // a required new line is a new line.
+                        _scsColumn = _scsLeftMargin;
                         ScsLineFeed();
-                        i += 2;
+                        i++;
+                        break;
+
+                    case ScsInterchangeUnitSeparator:
+                    case ScsSubstitute:
+                        // Figure 1-3 defaults: IUS "space", SUB "space".
+                        ScsPrint(' ');
+                        i++;
+                        break;
+
+                    case ScsExpandedBackspace:
+                        // Figure 1-3 default: "backspace"; "on fixed-pitch devices may be BS" (p. 133).
+                        if (_scsColumn > 1)
+                        {
+                            _scsColumn--;
+                        }
+
+                        i++;
+                        break;
+
+                    case ScsIndentTab:
+                        // Figure 1-3 default: "tab".
+                        ScsHorizontalTab();
+                        i++;
+                        break;
+
+                    case ScsRequiredFormFeed:
+                        // Figure 1-3 default: "form feed"; RFF "may be treated as FF" (p. 137).
+                        ScsFormFeed();
+                        i++;
+                        break;
+
+                    case ScsProgramOperatorCommunication:
+                    case ScsPresentationPosition:
+                        // POC cc vv and PP ff vv: a function byte and a value byte always follow
+                        // (pp. 136-137). Figure 1-3 default "no-op", and "Implementations that
+                        // choose to take these defaults must decode and ignore the entire sequence"
+                        // (p. 155).
+                        if (i + 2 >= data.Length)
+                        {
+                            Report("The SCS record ended in the middle of a " + (b == ScsPresentationPosition ? "Presentation Position" : "Program Operator Communication")
+                                + "; the rest was not printed.");
+                            break;
+                        }
+
+                        i += 3;
                         break;
 
                     case ScsControl.GraphicEscape:
@@ -1035,7 +1120,8 @@ namespace RetroTerm.Ibm3270
 
                     case ScsControl.FormatPrefix:
                         if (i + 1 < data.Length && data[i + 1] != ScsControl.SetHorizontalFormat
-                            && data[i + 1] != ScsControl.SetVerticalFormat && data[i + 1] != ScsControl.SetLineDensity)
+                            && data[i + 1] != ScsControl.SetVerticalFormat && data[i + 1] != ScsControl.SetLineDensity
+                            && data[i + 1] != ScsSetGraphicErrorAction && data[i + 1] != ScsChainImageOrTranslationTable)
                         {
                             // A X'2B' code not in the list: refused like any unknown code.
                             failure = HostRecordOutcome.CommandReject;
@@ -1044,18 +1130,10 @@ namespace RetroTerm.Ibm3270
                         i = ScsFormat(data, i);
                         break;
 
-                    case ScsControl.Bell:
-                        // Named in the table on p. 2-25 and never defined in the manual: what a
-                        // 3287 does with it is not known here.
-                        Report("SCS Bell (X'2F') at offset " + i.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                            + " is named in GA23-0061-2 p. 2-25 but never defined there; it was not carried out.");
-                        failure = HostRecordOutcome.CommandReject;
-                        break;
-
                     default:
                         Report("Byte X'" + b.ToString("X2", System.Globalization.CultureInfo.InvariantCulture) + "' at offset "
                             + i.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                            + " is not an SCS control code in GA23-0061-2 p. 2-25, the only SCS list held; the rest of the record was not printed.");
+                            + " is not an SCS control this printer carries out or has a default for (GA23-0061-2 p. 2-25; SNA LU SCS chapter p. 130 and Figure 1-3, p. 155); the rest of the record was not printed.");
                         failure = HostRecordOutcome.CommandReject;
                         break;
                 }
@@ -1065,6 +1143,72 @@ namespace RetroTerm.Ibm3270
             {
                 LastOutcome = failure;
             }
+        }
+
+        // SCS codes RetroIO's ScsControl does not name (it holds only the 3274 list, GA23-0061-2
+        // p. 2-25). These come from IBM's SNA LU SCS chapter: the code list on p. 130 and the
+        // defaults in Figure 1-3, p. 155 (docs\spec\IBM3270\SCS.md, "Every SCS control").
+        private const byte ScsNull = 0x00;                         // NUL, p. 135
+        private const byte ScsRequiredNewLine = 0x06;              // RNL, p. 138
+        private const byte ScsSuperscript = 0x09;                  // SPS, p. 147
+        private const byte ScsDeviceControl1 = 0x11;               // DC1, p. 133
+        private const byte ScsDeviceControl2 = 0x12;               // DC2
+        private const byte ScsDeviceControl3 = 0x13;               // DC3
+        private const byte ScsProgramOperatorCommunication = 0x17; // POC cc vv, p. 137
+        private const byte ScsUnitBackspace = 0x1A;                // UBS, p. 149
+        private const byte ScsCustomerUse1 = 0x1B;                 // CU1, p. 132
+        private const byte ScsInterchangeFileSeparator = 0x1C;     // IFS, p. 135
+        private const byte ScsInterchangeGroupSeparator = 0x1D;    // IGS
+        private const byte ScsInterchangeUnitSeparator = 0x1F;     // IUS
+        private const byte ScsWordUnderscore = 0x23;               // WUS, p. 150
+        private const byte ScsIndexReturn = 0x33;                  // IR, p. 134
+        private const byte ScsPresentationPosition = 0x34;         // PP ff vv, p. 136
+        private const byte ScsExpandedBackspace = 0x36;            // EBS, p. 133
+        private const byte ScsSubscript = 0x38;                    // SBS, p. 147
+        private const byte ScsIndentTab = 0x39;                    // IT, p. 134
+        private const byte ScsRequiredFormFeed = 0x3A;             // RFF, p. 137
+        private const byte ScsCustomerUse3 = 0x3B;                 // CU3, p. 132
+        private const byte ScsDeviceControl4 = 0x3C;               // DC4, p. 133
+        private const byte ScsSubstitute = 0x3F;                   // SUB, p. 147
+        private const byte ScsSetGraphicErrorAction = 0xC8;        // 2B C8: SGEA, p. 141
+        private const byte ScsChainImageOrTranslationTable = 0xD1; // 2B D1: SCI and STT, pp. 141, 144
+        private const byte ScsSyllableHyphen = 0xCA;               // SHY, pp. 150-151
+        private const byte ScsHyphen = 0x60;                       // the hyphen SHY prints as
+
+        // The second bytes after X'04' that are not VCS (p. 130).
+        private const byte ScsSecureStringIdReader = 0x50;         // 04 50: SSR, p. 138
+        private const byte ScsSelectLeftPlaten = 0xC1;             // 04 C1: SLP, p. 138
+        private const byte ScsSelectRightPlaten = 0xC2;            // 04 C2: SRP, p. 139
+        private const byte ScsSelectMagneticEncoderFirst = 0x60;   // 04 60..63: SME, p. 139
+        private const byte ScsSelectMagneticEncoderLast = 0x63;
+
+        // X'04' and its second byte. Until 30 November 2026 every X'04' pair was a line feed,
+        // from the 3274's "The 3287 always executes LF" (GA23-0061-2 p. 2-29) for VCS; the SNA LU
+        // SCS chapter shows that four of the pairs are other controls:
+        //  - SLP and SRP choose a platen. Figure 1-3 gives both the default "left platen"; this
+        //    printer has one platen, so both are a no-op.
+        //  - SME, 04 60 to 04 63, writes the data up to IRS to a magnetic stripe. Figure 1-3
+        //    default "no-op"; the data that follows is printed as ordinary data.
+        //  - SSR, 04 50, starts reading an operator ID from a stripe. Figure 1-3 gives it NO
+        //    default, so it is refused like an unknown code (Command Reject).
+        //  - Every other second byte is VCS, a line feed on a 3287.
+        private void ScsPrefix04(byte second, int offset, ref HostRecordOutcome failure)
+        {
+            if (second == ScsSelectLeftPlaten || second == ScsSelectRightPlaten
+                || (second >= ScsSelectMagneticEncoderFirst && second <= ScsSelectMagneticEncoderLast))
+            {
+                return;
+            }
+
+            if (second == ScsSecureStringIdReader)
+            {
+                Report("SCS Secure String ID Reader (X'0450') at offset " + offset.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + " reads a magnetic stripe, which this printer has not, and IBM gives it no default action; the rest of the record was not printed.");
+                failure = HostRecordOutcome.CommandReject;
+                return;
+            }
+
+            ScsLineFeed();
         }
 
         // Prints one character at the print position. Past the maximum print position the
@@ -1261,9 +1405,16 @@ namespace RetroTerm.Ibm3270
                 case ScsControl.SetLineDensity:
                     ScsSetLineDensity(values);
                     return after;
+                case ScsSetGraphicErrorAction:
+                case ScsChainImageOrTranslationTable:
+                    // SGEA (2B C8), and SCI and STT (2B D1, told apart by their segment byte):
+                    // Figure 1-3 default "no-op" (p. 155), so the whole sequence is decoded by
+                    // its count and ignored. This printer has no chain to load, and an
+                    // unprintable graphic is already handled by the code page.
+                    return after;
                 default:
                     Report("SCS X'2B" + which.ToString("X2", System.Globalization.CultureInfo.InvariantCulture)
-                        + "' is not in GA23-0061-2 p. 2-25, the only SCS list held; the rest of the record was not printed.");
+                        + "' is not an SCS format control this printer carries out or has a default for (GA23-0061-2 p. 2-25; SNA LU SCS chapter p. 130 and Figure 1-3, p. 155); the rest of the record was not printed.");
                     return after;
             }
         }
