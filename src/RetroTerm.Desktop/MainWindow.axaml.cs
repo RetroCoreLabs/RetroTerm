@@ -3810,6 +3810,7 @@ public partial class MainWindow : Window
             var file = await storageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
             {
                 Title = "Save Session Log",
+                ShowOverwritePrompt = true,
                 SuggestedFileName = "session.log",
                 FileTypeChoices = new[]
                 {

@@ -408,6 +408,7 @@ public partial class ProgrammableKeysDialog : Window
             var file = await storageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
                 Title = "Export PUSH Key Configuration",
+                ShowOverwritePrompt = true,
                 SuggestedFileName = "push_keys.json",
                 FileTypeChoices = new[]
                 {

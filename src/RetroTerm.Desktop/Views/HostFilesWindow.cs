@@ -367,7 +367,7 @@ public sealed class HostFilesWindow : Window
             return;
         }
 
-        IStorageFile? target = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { Title = "PC file to write" }).ConfigureAwait(true);
+        IStorageFile? target = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { Title = "PC file to write", ShowOverwritePrompt = true }).ConfigureAwait(true);
         if (target != null)
         {
             await DownloadAsync(target.Path.LocalPath).ConfigureAwait(true);

@@ -133,7 +133,8 @@ jobs, a service layer and recognising host screens are not.
 - [ ] Which DFT reply aborts a transfer the host has opened (IND-FILE-TRANSFER.md 3.11, 3.13, against a TK5 trace)
 - [ ] TK5 (machine): does HTTPD start at boot; what its JES2 spool CGI (`jesdd.html`) returns; whether the bundled FTPD is installed and what it can do
 - [ ] Variable-length binary and load modules (RECFM=U) over IND$FILE on TK5
-- [ ] Whether Avalonia's save picker asks before overwriting, on Windows and Linux
+- Answered 30 November 2026 from Avalonia 12.1.3's source (the version RetroTerm uses): with `ShowOverwritePrompt` left unset, Windows asks (Avalonia only clears FOS_OVERWRITEPROMPT when it is false) and Avalonia's own managed picker asks, but the GTK picker on Linux does not (it passes `?? false`). Linux tries the desktop portal picker first, then GTK, then the managed one. RetroTerm left it unset on all five save pickers, so on Linux with GTK a file could be overwritten without a question; all five now set it to true (`SaveFilePickerOverwritePromptTests`).
+- [ ] Linux, desktop portal save picker: Avalonia passes it no overwrite option, so whether it asks is up to the portal (GNOME, KDE). Not measured; needs a Linux desktop (machine)
 - [ ] IBM's full SCS printer manual (still not held)
 
 **Ronny's decisions, 28 November 2026:**

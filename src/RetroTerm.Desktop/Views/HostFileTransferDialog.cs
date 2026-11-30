@@ -196,7 +196,7 @@ public sealed class HostFileTransferDialog : Window
             return;
         }
 
-        var target = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { Title = "PC file to write" }).ConfigureAwait(true);
+        var target = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { Title = "PC file to write", ShowOverwritePrompt = true }).ConfigureAwait(true);
         if (target != null)
         {
             _path.Text = target.Path.LocalPath;

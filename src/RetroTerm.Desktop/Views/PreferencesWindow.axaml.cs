@@ -716,6 +716,7 @@ public partial class PreferencesWindow : Window
         var file = await StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
         {
             Title = "Ethernet capture file",
+            ShowOverwritePrompt = true,
             SuggestedFileName = "ethernet.pcapng",
             DefaultExtension = "pcapng",
             FileTypeChoices = new[]
