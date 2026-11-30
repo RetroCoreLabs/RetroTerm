@@ -22,8 +22,11 @@ namespace RetroTerm.Core.Terminal.Emulators;
 /// Terminals that DO add behaviour (the TDV family, and the VT variants once soft fonts and
 /// national character sets land) still subclass. This is for the ones that do not.
 /// </summary>
-public sealed class Ecma48Emulator : TerminalEmulatorBase
+public sealed class Ecma48Emulator : TerminalEmulatorBase, RetroTerm.Core.Terminal.Input.ISpecialKeysTerminal
 {
+    /// <inheritdoc/>
+    public System.Collections.Generic.IReadOnlyList<RetroTerm.Core.Terminal.Input.SpecialKey> SpecialKeys => RetroTerm.Core.Terminal.Input.VtNamedKeys.SpecialKeys;
+
     private readonly TerminalProfile _profile;
 
     public Ecma48Emulator(TerminalProfile profile, int width = 80, int height = 24, int maxScrollback = 10000)

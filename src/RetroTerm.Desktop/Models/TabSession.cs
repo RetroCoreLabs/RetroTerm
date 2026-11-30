@@ -27,6 +27,32 @@ public sealed class TabSession : IDisposable
     public FileSessionDataLogger? Logger { get; set; }
 
     /// <summary>
+    /// Whether this tab shows the special-keys bar. Taken from the connection when it opens; the
+    /// View menu flips it for this tab. Changing it raises ShowSpecialKeysChanged.
+    /// </summary>
+    public bool ShowSpecialKeys
+    {
+        get => _showSpecialKeys;
+        set
+        {
+            if (_showSpecialKeys == value)
+            {
+                return;
+            }
+
+            _showSpecialKeys = value;
+            ShowSpecialKeysChanged?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// Raised when ShowSpecialKeys changes, so the window can show or hide the bar.
+    /// </summary>
+    public event Action? ShowSpecialKeysChanged;
+
+    private bool _showSpecialKeys;
+
+    /// <summary>
     /// Stores the last connection parameters for reconnect support.
     /// </summary>
     /// <remarks>
@@ -50,6 +76,10 @@ public sealed class TabSession : IDisposable
             // so a script or MCP connect and a window connect reach the control the same way.
             Session.AutoResize = value?.FollowWindowSize;
             Control.FollowWindowSize = Session.AutoResize;
+
+            // The special-keys bar, from the connection (HostConfiguration.ShowSpecialKeys). Set
+            // here for the reason above: every way a tab is opened passes through this setter.
+            ShowSpecialKeys = value?.ShowSpecialKeys ?? false;
 
             // The Keyboard tab's two key settings, applied here for the same reason and with the
             // same consequence if they were not: a connection opened by one of the five paths

@@ -243,6 +243,13 @@ public class HostConfiguration
     /// </summary>
     public bool SinglePhosphor { get; set; }
 
+    /// <summary>
+    /// Whether this connection's tab shows the special-keys bar between the tab strip and the
+    /// screen: one button per terminal key a PC keyboard lacks (Ronny, 30 November 2026). Off
+    /// unless the connection asks for it.
+    /// </summary>
+    public bool ShowSpecialKeys { get; set; }
+
     // Terminal language for character set selection
     public string Language { get; set; } = "Norwegian";
 
@@ -386,6 +393,7 @@ public class HostConfiguration
             ForegroundColor = ForegroundColor,
             BackgroundColor = BackgroundColor,
             SinglePhosphor = SinglePhosphor,
+            ShowSpecialKeys = ShowSpecialKeys,
             Language = Language,
             GatewaySelectFirstFree = GatewaySelectFirstFree,
             BackspaceSendsDel = BackspaceSendsDel,
@@ -440,6 +448,7 @@ public class HostConfiguration
             // only the Connect button in Manage Connections (which builds its parameters from the
             // form) honoured it.
             FollowWindowSize = FollowWindowSize,
+            ShowSpecialKeys = ShowSpecialKeys,
             PortName = PortName,
             BaudRate = BaudRate,
             DataBits = DataBits,

@@ -22,10 +22,12 @@ September audit were fixed on 8 October 2026).
 
 ## From the web3270 comparison (Ronny, 30 November 2026)
 
-- [ ] Special-keys bar between the tab and the screen (Ronny, 30 November 2026), shown or hidden PER CONNECTION (View menu / button, saved with the connection). Each terminal type declares its own keys in one place, and a button sends exactly what the real key sends through the normal key path (scripts and MCP use the same key names). 3270: PF1-PF24, PA1-PA3, Clear, Attn, SysReq, Reset, Erase EOF, Erase Input, Dup, Field Mark. TDV: the keys with no PC key (ROLL UP, DEL CHAR, ER LINE, ER PAGE, TAB LEFT ...). VT100/VT220: PF1-PF4, Break, Find, Select, Do, Help. Wraps to two rows on a narrow window. Built after the colour schemes (one building agent at a time)
 - [ ] Key map editor in Preferences for 3270: any 3270 key to any PC key, today's keys as the default, an "x3270/wc3270 style" preset (Escape = Reset, End = EraseEOF, a right-hand key = Enter); one key table so scripts and MCP see the same keys
 - [ ] Pick any installed monospaced font, or load a .ttf file, and a size, per connection, for every terminal type
 - [ ] New built-in colour schemes of RetroTerm's own, with web3270's other themes (Chalk, Earthsong, FunForrest, Kolorit, Ubuntu) only as inspiration; names entirely our own
+- [ ] CI Docs workflow red since 61579a4: run `python src/docfx/gen_toc.py` and commit toc.yml + docfx.json (after the builder agent, it reads the working tree)
+- [ ] CI flaky test `TerminalSession_ShouldWireOnResponseReadyEvent_BeforeConnection`: Thread.Sleep(200) then assert (TerminalSessionQueryResponseFlowTests.cs 60-67); wait on `session.FlushAsync()` instead
+- [ ] CI flaky `ScreenshotCommandOnARealWindowTests.AreaWindowSavesTheWholeWindowWithTheTerminalInsideIt`: "render failed: Index was outside the bounds of the array"; RenderVisualToPng (MainWindow.Mcp.cs 414-423) drops the stack trace - keep ex.ToString(), find the real cause, BUGS.md entry until fixed
 - [ ] Rendered test of 3270 underscore (X'41' X'F4' + green): bar under every letter in both fonts, the same field empty with blanks and with nulls (IBM silent on nulls - record what RetroTerm does, marked unconfirmed), and a non-display field with the same attributes showing nothing (GA23-0059-4 p. 4-16); look at the PNGs
 - [ ] BUGS.md B31, settled by the manual (GA33-3056-0): stop brightening intensified 3270 cells in the renderer; intensify only picks the scheme's base colour. Also fix the page cited in `Ibm3270Emulator.CellFor` for non-display (p. 4-16, not 4-13)
 - [ ] moshix's host (www.moshix.tech port 2300, LU optional) as a second test host beside TK5, used from RetroTerm and s3270 directly

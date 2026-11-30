@@ -164,6 +164,7 @@ public partial class ManageConnectionsWindow : Window
     private ComboBox? _newLineReceiveCombo;
     private ComboBox? _newLineTransmitCombo;
     private CheckBox? _localEchoCheck;
+    private CheckBox? _showSpecialKeysCheck;
 
     // Active tab index
     private int _activeTab;
@@ -737,6 +738,22 @@ public partial class ManageConnectionsWindow : Window
             _viewModel.CurrentProfile.LocalEcho = _localEchoCheck.IsChecked == true;
         };
         _keyboardPanel.Children.Add(_localEchoCheck);
+
+        // The special-keys bar between the tab strip and the screen, per connection (Ronny,
+        // 30 November 2026). Which keys it shows is the terminal's own list (ISpecialKeysTerminal).
+        _showSpecialKeysCheck = new CheckBox
+        {
+            Name = "ShowSpecialKeysCheck",
+            Content = "Show the special-keys bar   (buttons for the terminal keys a PC keyboard lacks)",
+            Foreground = TextPrimary,
+            FontSize = 13
+        };
+        _showSpecialKeysCheck.IsCheckedChanged += (_, _) =>
+        {
+            if (_suppressSelectionChange) return;
+            _viewModel.CurrentProfile.ShowSpecialKeys = _showSpecialKeysCheck.IsChecked == true;
+        };
+        _keyboardPanel.Children.Add(_showSpecialKeysCheck);
 
         // ── 3270 code page ─────────────────────────────────────────
         // Item 0 is "not chosen", which leaves the terminal on 037; then every base page, in
@@ -1876,6 +1893,7 @@ public partial class ManageConnectionsWindow : Window
         if (_newLineReceiveCombo != null) _newLineReceiveCombo.SelectedItem = profile.NewLineReceive;
         if (_newLineTransmitCombo != null) _newLineTransmitCombo.SelectedItem = profile.NewLineTransmit;
         if (_localEchoCheck != null) _localEchoCheck.IsChecked = profile.LocalEcho;
+        if (_showSpecialKeysCheck != null) _showSpecialKeysCheck.IsChecked = profile.ShowSpecialKeys;
 
         // Printer tab.
         if (_printerOutputCombo != null)

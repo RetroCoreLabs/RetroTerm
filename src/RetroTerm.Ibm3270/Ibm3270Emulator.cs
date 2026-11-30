@@ -46,7 +46,7 @@ namespace RetroTerm.Ibm3270
     /// 80 to the host.
     /// </para>
     /// </remarks>
-    public sealed class Ibm3270Emulator : TerminalEmulatorBase, ILocalKeyboard, INamedKeyTerminal, IHasOnScreenKeyboards, IConnectionStatusAware, IBreakSource, IStatusLineTerminal, IPointerCursorTerminal, IFieldPaste, IFieldScreen, IHostFileTransfer, ICodePageTerminal, ITn3270EAware, IRuledRowTerminal, IHostRecordOutcomeTerminal, IModelScreenTerminal, IIndicatorLampTerminal, IWindowStatusTerminal, RetroTerm.Core.Logging.IHiddenInputRedaction, IColourSchemeTerminal
+    public sealed class Ibm3270Emulator : TerminalEmulatorBase, ILocalKeyboard, INamedKeyTerminal, IHasOnScreenKeyboards, IConnectionStatusAware, IBreakSource, IStatusLineTerminal, IPointerCursorTerminal, IFieldPaste, IFieldScreen, IHostFileTransfer, ICodePageTerminal, ITn3270EAware, IRuledRowTerminal, IHostRecordOutcomeTerminal, IModelScreenTerminal, IIndicatorLampTerminal, IWindowStatusTerminal, RetroTerm.Core.Logging.IHiddenInputRedaction, IColourSchemeTerminal, ISpecialKeysTerminal
     {
         // The 3279 colours as x3270 draws them in RGB mode: Common\c3270\cscreen.c, rgbmap (the
         // table wc3270 also takes its blue from, remap_blue in wc3270\screen.c). Fixed RGB, not
@@ -1119,6 +1119,46 @@ namespace RetroTerm.Ibm3270
         // Every 3270 key RetroTerm knows by name. The names are the legends on the IBM 3278 keyboard
         // (GA27-2890-4), written without spaces: ERASE EOF is ERASEEOF.
         private static readonly string[] AllKeyNames = BuildKeyNames();
+
+        /// <summary>
+        /// The 3270 keys for the special-keys bar (Ronny, 30 November 2026): the AID keys
+        /// PF1 to PF24, PA1 to PA3 and Clear, then Attn and SysReq, then the local editing keys
+        /// Reset, Erase EOF, Erase Input, Dup and Field Mark. Every name is one of KeyNames, so a
+        /// button goes through PressNamedKey exactly as SENDKEY IBM.name does.
+        /// </summary>
+        private static readonly SpecialKey[] Ibm3270SpecialKeys = BuildSpecialKeys();
+
+        /// <inheritdoc/>
+        public IReadOnlyList<SpecialKey> SpecialKeys => Ibm3270SpecialKeys;
+
+        /// <summary>
+        /// Builds the bar's key list.
+        /// </summary>
+        /// <returns>
+        /// The keys in the order the bar shows them.
+        /// </returns>
+        private static SpecialKey[] BuildSpecialKeys()
+        {
+            var keys = new SpecialKey[24 + 11];
+            for (int i = 0; i < 24; i++)
+            {
+                string pf = "PF" + (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                keys[i] = new SpecialKey(pf, "IBM." + pf);
+            }
+
+            keys[24] = new SpecialKey("PA1", "IBM.PA1");
+            keys[25] = new SpecialKey("PA2", "IBM.PA2");
+            keys[26] = new SpecialKey("PA3", "IBM.PA3");
+            keys[27] = new SpecialKey("Clear", "IBM.CLEAR");
+            keys[28] = new SpecialKey("Attn", "IBM.ATTN");
+            keys[29] = new SpecialKey("SysReq", "IBM.SYSREQ");
+            keys[30] = new SpecialKey("Reset", "IBM.RESET");
+            keys[31] = new SpecialKey("Erase EOF", "IBM.ERASEEOF");
+            keys[32] = new SpecialKey("Erase Input", "IBM.ERASEINPUT");
+            keys[33] = new SpecialKey("Dup", "IBM.DUP");
+            keys[34] = new SpecialKey("Field Mark", "IBM.FIELDMARK");
+            return keys;
+        }
 
         private static string[] BuildKeyNames()
         {

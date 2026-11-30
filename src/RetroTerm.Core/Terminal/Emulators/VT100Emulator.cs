@@ -14,8 +14,11 @@ namespace RetroTerm.Core.Terminal.Emulators;
 /// Most VT100 functionality is provided by the base class.
 /// This class can override specific behaviors if needed.
 /// </summary>
-public class VT100Emulator : TerminalEmulatorBase
+public class VT100Emulator : TerminalEmulatorBase, RetroTerm.Core.Terminal.Input.ISpecialKeysTerminal
 {
+    /// <inheritdoc/>
+    public System.Collections.Generic.IReadOnlyList<RetroTerm.Core.Terminal.Input.SpecialKey> SpecialKeys => RetroTerm.Core.Terminal.Input.VtNamedKeys.SpecialKeys;
+
     public VT100Emulator(int width = 80, int height = 24, int maxScrollback = 10000)
         : base(width, height, maxScrollback)
     {

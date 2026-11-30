@@ -76,6 +76,13 @@
                 <MenuItem Header="Virtual Keyboard"
                           Name="VirtualKeyboardMenuItem"
                           Click="OnVirtualKeyboardClick"/>
+                <!-- The bar of buttons between the tab strip and the screen, for the tab in
+                     front. Each connection saves whether it shows (Manage Connections, Keyboard
+                     tab); this flips it for the tab only. See SpecialKeysBar.cs. -->
+                <MenuItem Header="Special Keys Bar"
+                          Name="SpecialKeysMenuItem"
+                          ToggleType="CheckBox"
+                          Click="OnSpecialKeysClick"/>
                 <Separator Background="{DynamicResource BorderBrush}" Margin="0,4"/>
                 <MenuItem Header="Start Session Log..."
                           Name="StartSessionLogMenuItem"
@@ -323,6 +330,9 @@
                 </ScrollViewer>
             </DockPanel>
         </Border>
+
+        <!-- The special-keys bar for the tab in front, hidden unless that tab asks for it. -->
+        <controls:SpecialKeysBar Name="SpecialKeysBar" DockPanel.Dock="Top" IsVisible="False"/>
 
         <!-- Active Tab Content -->
         <ContentControl Name="TabContent"/>

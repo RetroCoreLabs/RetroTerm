@@ -51,6 +51,37 @@ namespace RetroTerm.Core.Terminal.Input
         private const int VkF1 = 112;
         private const int VkF6 = 117;
 
+        /// <summary>
+        /// The VT keys a PC keyboard does not have, for the special-keys bar: PF1 to PF4 on the
+        /// keypad, Find and Select on the editing keypad, and Help and Do (F15 and F16). Names are
+        /// the SENDKEY names in VtNamedKeys; the bytes are what the keyboard mapper sends for them
+        /// (VT420 Programmer Reference EK-VT420-RM-002, Tables 3-1, 3-4 and 3-6), in the live modes.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Break is left out on purpose. On a real VT it is not a character the terminal sends but a
+        /// line condition (a space held on the serial line), and SENDKEY has no VT key of that name,
+        /// so a button for it would send nothing.
+        /// </para>
+        /// </remarks>
+        private static readonly SpecialKey[] SpecialKeyList =
+        {
+            new("PF1", "VT.PF1"),
+            new("PF2", "VT.PF2"),
+            new("PF3", "VT.PF3"),
+            new("PF4", "VT.PF4"),
+            new("Find", "VT.FIND"),
+            new("Select", "VT.SELECT"),
+            new("Help", "VT.F15"),
+            new("Do", "VT.F16"),
+        };
+
+        /// <summary>
+        /// The keys every VT terminal puts on the special-keys bar (VT100Emulator and
+        /// Ecma48Emulator both answer ISpecialKeysTerminal with this one list).
+        /// </summary>
+        public static IReadOnlyList<SpecialKey> SpecialKeys => SpecialKeyList;
+
         private static readonly Dictionary<string, int> Codes = Build(out NamesInOrder);
 
         private static readonly string[] NamesInOrder;

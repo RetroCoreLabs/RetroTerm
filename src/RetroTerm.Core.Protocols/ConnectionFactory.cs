@@ -154,6 +154,11 @@ public static class ConnectionFactory
         /// </summary>
         public bool SinglePhosphor { get; set; }
 
+        /// <summary>
+        /// Whether the tab shows the special-keys bar (HostConfiguration.ShowSpecialKeys).
+        /// </summary>
+        public bool ShowSpecialKeys { get; set; }
+
         // Terminal language for character set selection
         public string Language { get; set; } = "Norwegian";
 

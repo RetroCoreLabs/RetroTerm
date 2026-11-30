@@ -26,8 +26,60 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV;
 /// 
 /// Derived classes implement specific TDV models (TDV1200, TDV2215, TDV2200).
 /// </summary>
-public abstract class TDVEmulatorBase : TerminalEmulatorBase
+public abstract class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.Core.Terminal.Input.ISpecialKeysTerminal
 {
+    /// <summary>
+    /// The TDV keys with no PC key, for the special-keys bar. Built from TDV2200KeyRegistry, the
+    /// one table the real keyboard, the virtual keyboard and SENDKEY all read, so this list cannot
+    /// name a key the registry does not have.
+    /// </summary>
+    private static readonly RetroTerm.Core.Terminal.Input.SpecialKey[] TdvSpecialKeys = BuildTdvSpecialKeys();
+
+    /// <inheritdoc/>
+    public System.Collections.Generic.IReadOnlyList<RetroTerm.Core.Terminal.Input.SpecialKey> SpecialKeys => TdvSpecialKeys;
+
+    /// <summary>
+    /// Picks the keys for the bar out of the registry: every key no PC key reaches (virtual-key
+    /// code 0) that sends something fixed in extended control mode. That leaves out the PUSH keys
+    /// (programmable, no fixed sequence), LOKAL (local only, sends nothing) and the numeric-pad
+    /// space (it sends only in numeric pad function mode).
+    /// </summary>
+    /// <returns>
+    /// The keys in grid order, top row first.
+    /// </returns>
+    private static RetroTerm.Core.Terminal.Input.SpecialKey[] BuildTdvSpecialKeys()
+    {
+        // Grid rows top to bottom, as on the keyboard (G, F, E, D, C, B, A); within a row by the
+        // grid number, so the bar reads in the order the keys sit.
+        string rows = "GFEDCBA";
+        var picked = new System.Collections.Generic.List<RetroTerm.Core.Terminal.Input.SpecialKey>(32);
+        for (int r = 0; r < rows.Length; r++)
+        {
+            for (int n = 0; n <= 99; n++)
+            {
+                string grid = rows[r].ToString() + n.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                if (!TDV2200KeyRegistry.TryGetKey(grid, out var key))
+                {
+                    continue;
+                }
+
+                if (key.VirtualKeyCode != 0 || key.ExtNormal == null
+                    || (key.Flags & TDVKeyFlags.IsProgrammable) != 0)
+                {
+                    continue;
+                }
+
+                // The button presses the key by its legend when SENDKEY resolves that legend to
+                // this same key, and by its grid position otherwise (an alias can take a legend:
+                // "TAB" names the TAB RIGHT key, A49, not F47).
+                string name = TDV2200KeyRegistry.GetGridForName(key.Name) == grid ? key.Name : grid;
+                picked.Add(new RetroTerm.Core.Terminal.Input.SpecialKey(key.Name, "TDV." + name));
+            }
+        }
+
+        return picked.ToArray();
+    }
+
     /// <summary>
     /// A TDV stream is traced with the TDV meanings: DLE row col as a cursor address, the C0
     /// cursor codes and the TDV private CSI finals. Only TDV sessions get them.

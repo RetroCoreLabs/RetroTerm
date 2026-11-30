@@ -545,6 +545,25 @@ binding table (`DefaultAltMappings`, `DefaultAltShiftMappings`) that the user ca
 panel. The 3270 keyboard should have the same parts: one registry with the section 3 layout and
 the section 8 bindings, used by both the panel and the real-key path. (PROPOSAL.)
 
+### 8.3 The special-keys bar (built 30 November 2026)
+
+A row of buttons between the tab strip and the screen, for the keys a PC keyboard does not have.
+It is shown or hidden per connection (Manage Connections, Keyboard tab, "Show the special-keys
+bar", saved as `ShowSpecialKeys` in the connection), and View, Special Keys Bar flips it for the
+tab in front. On a narrow window the buttons flow onto a second or third row.
+
+Each terminal type lists its keys in one place, through `ISpecialKeysTerminal` on the emulator,
+and a button runs SENDKEY with the key's full name, so it presses exactly what a script or an
+MCP call with that name presses. The buttons cannot take keyboard focus, so typing goes on into
+the terminal after a click.
+
+| Terminal | Keys on the bar |
+|---|---|
+| 3270 | PF1 to PF24, PA1 to PA3, Clear, Attn, SysReq, Reset, Erase EOF, Erase Input, Dup, Field Mark (`IBM.PF1` ... `IBM.FIELDMARK`). PA1 sends the AID byte 0x6C alone (section 4.1). |
+| TDV 1200, 2200, 2215 | Every key in `TDV2200KeyRegistry` that no PC key reaches (virtual-key code 0) and that sends a fixed sequence in extended control mode: MERK, FELT, AVSN, SETN, ORD, KOPI, FLYTT, FUNK, HJELP, SEARCH, REPLACE, the guillemet keys, JUST, DEL, ANGRE, MODE, the field and tab arrows. Not the PUSH keys (programmable, nothing fixed), LOKAL (local only) or the numeric-pad space (only in pad function mode). |
+| VT100 to VT420, xterm, ANSI | PF1 to PF4, Find, Select, Help (F15), Do (F16), from `VtNamedKeys`. Break is not there: on a real VT it is a line condition, not a key code, and SENDKEY has no VT key of that name. |
+| VT52, Tektronix | No bar (they do not list keys). |
+
 ---
 
 ## 9. Open questions

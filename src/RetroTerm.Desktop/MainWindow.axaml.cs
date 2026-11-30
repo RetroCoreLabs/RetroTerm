@@ -642,6 +642,9 @@ public partial class MainWindow : Window
             if (ReferenceEquals(tab, _activeTab)) SyncZoomSelector(percent);
         };
 
+        // The special-keys bar follows this tab's choice while it is in front.
+        WatchSpecialKeys(tab);
+
         // 7. Create tab header + add to strip
         var header = CreateTabHeader(tab);
         _tabs.Add(tab);
@@ -3700,6 +3703,9 @@ public partial class MainWindow : Window
     private void UpdateStatusDisplay()
     {
         UpdateTerminalStatusInfo();
+
+        // The tab in front, or its terminal, may have changed: the special-keys bar follows.
+        RefreshSpecialKeysBar();
         if (_connectionInfo != null)
         {
             var host = _activeTab?.Host;
