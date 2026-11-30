@@ -2180,8 +2180,6 @@ public partial class ManageConnectionsWindow : Window
         if (_fontCombo == null) return;
         var profile = _viewModel.CurrentProfile;
         string terminal = profile.EmulatorType;
-        string[] offered = TerminalFontChoices.Offered(terminal);
-
         // Only a built-in font the terminal does not offer is cleared (the terminal was changed).
         // An installed font or a loaded file that is gone is kept and the note says so, so
         // reinstalling it brings the connection back as it was.
@@ -2191,14 +2189,9 @@ public partial class ManageConnectionsWindow : Window
             profile.Font = null;
         }
 
-        var items = new List<string>(offered);
-        IInstalledFontCatalogue? catalogue = TerminalFontChoices.Catalogue;
-        if (catalogue != null)
-        {
-            items.AddRange(catalogue.LoadedFiles);
-            items.AddRange(catalogue.MonospacedFamilies);
-        }
-
+        // The same list Quick Connect and the View, Font menu show (TerminalFontChoices.Listed),
+        // plus this window's own "load a file" entry at the end.
+        var items = new List<string>(TerminalFontChoices.Listed(terminal));
         items.Add(LoadFontFileText);
         _refreshingFontBox = true;
         try

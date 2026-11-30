@@ -322,7 +322,9 @@ public partial class QuickConnectWindow : Window
         var emulatorBox = this.FindControl<ComboBox>("EmulatorBox");
         if (fontBox == null) return;
         string emulator = ConnectionFactory.EmulatorTypeFor(SelectedProtocol(), emulatorBox?.SelectedItem as string);
-        string[] offered = TerminalFontChoices.Offered(emulator);
+        // Listed, not Offered: the installed monospaced fonts and the loaded font files too, the
+        // same list as the connection window and the View, Font menu.
+        string[] offered = TerminalFontChoices.Listed(emulator);
         fontBox.ItemsSource = offered;
         fontBox.SelectedIndex = 0;
         fontBox.IsEnabled = offered.Length > 1;

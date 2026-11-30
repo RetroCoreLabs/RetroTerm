@@ -1923,6 +1923,29 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
+    /// Fills View, Font for the active tab, as opening the menu does, and returns the names it
+    /// lists, in order. For the tests that check every surface shows the same font list.
+    /// </summary>
+    /// <returns>
+    /// The menu's entries.
+    /// </returns>
+    internal List<string> FontMenuForTesting()
+    {
+        var parent = this.FindControl<MenuItem>("FontMenuItem")!;
+        FillFontSubmenu(parent);
+        var names = new List<string>();
+        if (parent.ItemsSource is List<MenuItem> items)
+        {
+            for (int i = 0; i < items.Count; i++)
+            {
+                names.Add((string)items[i].Header!);
+            }
+        }
+
+        return names;
+    }
+
+    /// <summary>
     /// Puts the active tab's fonts into View → Font.
     /// </summary>
     /// <param name="parent">
@@ -1933,7 +1956,9 @@ public partial class MainWindow : Window
         var tab = _activeTab;
         string terminal = tab?.Session.Emulator.Profile.Name ?? string.Empty;
         string current = tab?.Session.Emulator.Font ?? TerminalFontChoices.TrueType;
-        string[] names = TerminalFontChoices.Offered(terminal);
+        // Listed, not Offered: the installed monospaced fonts and the loaded font files too, the
+        // same list as the connection window and Quick Connect.
+        string[] names = TerminalFontChoices.Listed(terminal);
         var items = new List<MenuItem>();
         for (int i = 0; i < names.Length; i++)
         {

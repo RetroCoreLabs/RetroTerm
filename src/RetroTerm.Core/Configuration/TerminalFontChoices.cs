@@ -104,6 +104,43 @@ public static class TerminalFontChoices
     }
 
     /// <summary>
+    /// Every font a person can pick for a terminal type, in the order a list shows them: the
+    /// terminal's own fonts (its default first), then the font files loaded into RetroTerm, then
+    /// the installed monospaced fonts.
+    /// </summary>
+    /// <remarks>
+    /// The one list every surface shows: the connection window, Quick Connect and the View, Font
+    /// menu of a tab (Ronny, 30 November 2026). Before this, Quick Connect and the menu built their
+    /// list from <see cref="Offered"/> alone and showed only the built-in fonts, while the
+    /// connection window and the FONT command also took installed fonts and loaded files.
+    /// Without a <see cref="Catalogue"/> (no desktop) it is <see cref="Offered"/>.
+    /// </remarks>
+    /// <param name="terminalType">
+    /// The terminal type, as for <see cref="Offered"/>.
+    /// </param>
+    /// <returns>
+    /// A new array; never empty, the default first.
+    /// </returns>
+    public static string[] Listed(string? terminalType)
+    {
+        string[] offered = Offered(terminalType);
+        IInstalledFontCatalogue? catalogue = Catalogue;
+        if (catalogue == null)
+        {
+            return (string[])offered.Clone();
+        }
+
+        IReadOnlyList<string> files = catalogue.LoadedFiles;
+        IReadOnlyList<string> families = catalogue.MonospacedFamilies;
+        var list = new string[offered.Length + files.Count + families.Count];
+        int at = 0;
+        for (int i = 0; i < offered.Length; i++) list[at++] = offered[i];
+        for (int i = 0; i < files.Count; i++) list[at++] = files[i];
+        for (int i = 0; i < families.Count; i++) list[at++] = families[i];
+        return list;
+    }
+
+    /// <summary>
     /// The font a terminal type gets when the connection has not chosen one.
     /// </summary>
     /// <param name="terminalType">

@@ -81,7 +81,10 @@ public class FontBoxTests
         var fontBox = window.FindControl<ComboBox>("FontBox")!;
 
         emulatorBox.SelectedItem = "TDV2215";
-        Assert.Equal(new[] { TerminalFontChoices.Tdv2215Rom, TerminalFontChoices.TrueType }, (string[])fontBox.ItemsSource!);
+        // The shared list (TerminalFontChoices.Listed): the terminal's own fonts first, then the
+        // loaded files and installed fonts. FontListOnEverySurfaceTests checks the order.
+        Assert.Equal(TerminalFontChoices.Listed("TDV2215"), (string[])fontBox.ItemsSource!);
+        Assert.Equal(TerminalFontChoices.Tdv2215Rom, ((string[])fontBox.ItemsSource!)[0]);
         Assert.Equal(TerminalFontChoices.Tdv2215Rom, fontBox.SelectedItem);
         Assert.Null(window.BuildParameters(out _)!.Font);
 
@@ -91,8 +94,8 @@ public class FontBoxTests
         Assert.Equal(TerminalFontChoices.TrueType, parameters!.Font);
 
         emulatorBox.SelectedItem = "VT100";
-        Assert.Equal(new[] { TerminalFontChoices.TrueType }, (string[])fontBox.ItemsSource!);
-        Assert.False(fontBox.IsEnabled);
+        Assert.Equal(TerminalFontChoices.Listed("VT100"), (string[])fontBox.ItemsSource!);
+        Assert.Equal(TerminalFontChoices.TrueType, ((string[])fontBox.ItemsSource!)[0]);
     }
 
     private static void WithWindow(System.Action<ManageConnectionsWindow> test)
