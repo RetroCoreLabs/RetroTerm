@@ -91,6 +91,13 @@
                           Name="StopSessionLogMenuItem"
                           Click="OnStopSessionLogClick"
                           IsEnabled="False"/>
+                <Separator Background="{DynamicResource BorderBrush}" Margin="0,4"/>
+                <MenuItem Header="Save Screen as Text..."
+                          Name="SaveScreenAsTextMenuItem"
+                          Click="OnSaveScreenAsTextClick"/>
+                <MenuItem Header="Save Screen as HTML..."
+                          Name="SaveScreenAsHtmlMenuItem"
+                          Click="OnSaveScreenAsHtmlClick"/>
             </MenuItem>
             <MenuItem Header="Connection">
                 <MenuItem Header="Quick Connect..."

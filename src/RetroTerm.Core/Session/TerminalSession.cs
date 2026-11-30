@@ -1143,6 +1143,26 @@ public partial class TerminalSession : IDisposable
     }
 
     /// <summary>
+    /// The live screen as a self-contained HTML page, in the colours the tab is drawn in, with
+    /// underline, reverse video and blink (ScreenHtmlWriter). Taken on the session pump, so every
+    /// byte received before the call is on it.
+    /// </summary>
+    /// <returns>
+    /// The page.
+    /// </returns>
+    public Task<string> ReadScreenHtmlAsync()
+    {
+        return _pump.RunAsync(() =>
+        {
+            var emulator = Emulator;
+            var frame = new Terminal.Rendering.ScreenFrame();
+            emulator.CaptureLiveScreen(frame);
+            return Terminal.Rendering.ScreenHtmlWriter.Write(frame, emulator.DisplayTheme, emulator.GraphicsColorMap,
+                "RetroTerm screen - " + emulator.Profile.Name);
+        });
+    }
+
+    /// <summary>
     /// The screen as <see cref="ReadScreenAsync"/> returns it. MUST run on the session pump.
     /// </summary>
     /// <param name="stripTrailingBlanks">

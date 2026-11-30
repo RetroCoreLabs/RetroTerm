@@ -4498,6 +4498,30 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
     public (byte R, byte G, byte B) DisplayCursorColour { get; set; } = (0, 255, 136);
 
     /// <summary>
+    /// The presentation theme the window draws this terminal with, or null when no window has
+    /// given one (a session with no UI).
+    /// </summary>
+    /// <remarks>
+    /// Set by the UI together with <see cref="DisplayForeground"/>, for the same reason: Core has
+    /// no theme of its own, and SNAPSHOT format=html must save the colours the tab is actually
+    /// drawn in, not the canonical palette (ScreenHtmlWriter).
+    /// </remarks>
+    public Buffer.TerminalTheme? DisplayTheme { get; set; }
+
+    /// <summary>
+    /// Captures the live screen (not the scrolled-back view) into a frame, with the whole-screen
+    /// reverse video and image colours the renderer would use. MUST run on the pump thread.
+    /// </summary>
+    /// <param name="target">
+    /// The frame to fill.
+    /// </param>
+    public void CaptureLiveScreen(ScreenFrame target)
+    {
+        if (target == null) throw new ArgumentNullException(nameof(target));
+        target.CaptureFrom(Buffer, Cursor, 0, ReverseVideoMode, ImageTextForeground, ImageTextBackground);
+    }
+
+    /// <summary>
     /// Handles one OSC string: <c>OSC Ps ; Pt ST</c>.
     /// </summary>
     /// <remarks>

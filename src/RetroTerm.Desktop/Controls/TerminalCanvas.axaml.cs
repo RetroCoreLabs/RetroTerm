@@ -676,6 +676,10 @@ public partial class TerminalCanvas : Control
             _emulator.DisplayForeground = theme.DefaultForeground;
             _emulator.DisplayBackground = theme.DefaultBackground;
             _emulator.DisplayCursorColour = theme.DefaultForeground;
+
+            // And the whole theme, so SNAPSHOT format=html saves the colours drawn here
+            // (ScreenHtmlWriter) - the sixteen base colours of a scheme as well as the pair.
+            _emulator.DisplayTheme = theme;
         }
 
         InvalidateVisual();

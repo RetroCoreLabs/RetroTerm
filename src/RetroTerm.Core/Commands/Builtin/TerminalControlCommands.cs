@@ -323,33 +323,88 @@ public sealed class EchoCommand : ISessionCommand
 }
 
 /// <summary>
-/// SNAPSHOT — save the rendered screen to a text file.
+/// SNAPSHOT — save the rendered screen to a file, as plain text or as an HTML page.
 /// </summary>
+/// <remarks>
+/// format=html (VISTA-TN3270-ANALYSIS.md section 2.9) keeps colour, underline, reverse video and
+/// blink, in the colours the tab is drawn in (ScreenHtmlWriter). The window's View menu items
+/// "Save Screen as Text..." and "Save Screen as HTML..." call <see cref="SaveAsync"/>, so the menu,
+/// the script DSL and MCP all save the same way.
+/// </remarks>
 public sealed class SnapshotCommand : ISessionCommand
 {
+    /// <summary>
+    /// The formats SNAPSHOT writes. Declared once on the parameter, so the script parser, the
+    /// dispatch check and the MCP tool list refuse any other word by name.
+    /// </summary>
+    public static readonly IReadOnlyList<string> Formats = new[] { "text", "html" };
+
     public string Name => "SNAPSHOT";
-    public string Summary => "Save the rendered screen as plain text to a file";
-    public string Example => "SNAPSHOT \"C:\\\\logs\\\\after-login.txt\""; // \\ in the DSL — \ starts an escape
+    public string Summary => "Save the rendered screen to a file, as plain text or as an HTML page with its colours";
+    public string Example => "SNAPSHOT \"C:\\\\logs\\\\after-login.html\" format=html"; // \\ in the DSL — \ starts an escape
     public bool ProducesOutput => true;
 
     public IReadOnlyList<CommandParameter> Parameters { get; } = new[]
     {
         new CommandParameter("file", CommandParameterType.String, required: true, defaultValue: null,
-            "File to write the screen text to (directory must exist)")
+            "File to write the screen to (directory must exist)"),
+        new CommandParameter("format", CommandParameterType.String, required: false, defaultValue: "text",
+            "text (the characters only) or html (a page keeping colour, underline, reverse video and blink)",
+            allowedValues: Formats)
     };
 
-    public async Task<CommandResult> ExecuteAsync(TerminalSession session, CommandArgs args, CancellationToken cancellationToken)
+    public Task<CommandResult> ExecuteAsync(TerminalSession session, CommandArgs args, CancellationToken cancellationToken)
+        => SaveAsync(session, args.GetString("file")!, args.GetString("format", "text")!);
+
+    /// <summary>
+    /// Saves the screen of a session to a file.
+    /// </summary>
+    /// <param name="session">
+    /// The session whose screen is saved.
+    /// </param>
+    /// <param name="path">
+    /// The file; its folder must exist.
+    /// </param>
+    /// <param name="format">
+    /// text or html; any other word is refused by name.
+    /// </param>
+    /// <returns>
+    /// What was saved, or why not.
+    /// </returns>
+    public static async Task<CommandResult> SaveAsync(TerminalSession session, string path, string format)
     {
-        var path = args.GetString("file")!;
-        var dir = Path.GetDirectoryName(Path.GetFullPath(path));
+        if (session == null) throw new ArgumentNullException(nameof(session));
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return CommandResult.Fail("no file given");
+        }
+
+        bool html = string.Equals(format, "html", StringComparison.OrdinalIgnoreCase);
+        if (!html && !string.Equals(format, "text", StringComparison.OrdinalIgnoreCase))
+        {
+            return CommandResult.Fail($"format '{format}' is not valid — use text or html");
+        }
+
+        var fullPath = Path.GetFullPath(path);
+        var dir = Path.GetDirectoryName(fullPath);
         if (dir != null && !Directory.Exists(dir))
         {
             return CommandResult.Fail($"directory not found: {dir}");
         }
 
-        var screen = await session.ReadScreenAsync().ConfigureAwait(false);
-        File.WriteAllText(path, screen.Text);
-        return CommandResult.Ok($"screen saved to {Path.GetFullPath(path)} ({screen.Text.Length} chars)");
+        string content;
+        if (html)
+        {
+            content = await session.ReadScreenHtmlAsync().ConfigureAwait(false);
+        }
+        else
+        {
+            var screen = await session.ReadScreenAsync().ConfigureAwait(false);
+            content = screen.Text;
+        }
+
+        File.WriteAllText(fullPath, content);
+        return CommandResult.Ok($"screen saved to {fullPath} ({(html ? "html, " : "")}{content.Length} chars)");
     }
 }
 
