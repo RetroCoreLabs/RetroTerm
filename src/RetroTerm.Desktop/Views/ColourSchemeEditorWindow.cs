@@ -43,7 +43,24 @@ public sealed class ColourSchemeEditorWindow : Window
     private readonly TextBlock _message = new() { Name = "SchemeMessage", TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _problems = new() { Name = "SchemeProblems", TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _slotPanel = new() { Spacing = 4 };
-    private readonly TerminalCanvas _preview = new() { Name = "SchemePreview", Width = 560, Height = 200 };
+    // The preview box is big enough for a whole 3270 screen (80 x 24 and line 25, which a 3270
+    // cannot go below) at scale 1 or more. With the IBM 3191 dot font the canvas rounds the scale
+    // DOWN to whole device pixels per dot, never below one; in the old 560 x 200 box the fitted
+    // scale was about 0.47 and the picture came out at one device pixel per dot - unreadable, in
+    // the corner of a big empty box (Ronny, 30 November 2026). The canvas fits and centres the
+    // picture itself; FollowWindowSize false keeps the sample's own size instead of letting a VT
+    // grow columns to fill the box.
+    private readonly TerminalCanvas _preview = new() { Name = "SchemePreview", Width = PreviewWidth, Height = PreviewHeight, FollowWindowSize = false };
+
+    /// <summary>
+    /// The preview box width, in device-independent pixels.
+    /// </summary>
+    internal const double PreviewWidth = 760;
+
+    /// <summary>
+    /// The preview box height, in device-independent pixels.
+    /// </summary>
+    internal const double PreviewHeight = 430;
     private readonly List<TextBox> _slotBoxes = new();
     private readonly List<Border> _slotSwatches = new();
     private readonly List<Button> _slotPickers = new();
@@ -60,8 +77,8 @@ public sealed class ColourSchemeEditorWindow : Window
     {
         _store = store ?? ColourSchemeStore.Default;
         Title = "Colour Schemes";
-        Width = 980;
-        Height = 760;
+        Width = 1080;
+        Height = 940;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         this[!BackgroundProperty] = new DynamicResourceExtension("WindowBackgroundBrush");
 
@@ -103,7 +120,7 @@ public sealed class ColourSchemeEditorWindow : Window
 
         var right = new StackPanel { Spacing = 8 };
         right.Children.Add(_note);
-        right.Children.Add(new ScrollViewer { Height = 300, Content = _slotPanel });
+        right.Children.Add(new ScrollViewer { Height = 220, Content = _slotPanel });
         right.Children.Add(Label("Preview:"));
         right.Children.Add(new Border { BorderThickness = new Thickness(1), Child = _preview, HorizontalAlignment = HorizontalAlignment.Left });
 
@@ -437,7 +454,7 @@ public sealed class ColourSchemeEditorWindow : Window
         }
         else
         {
-            var emulator = new VT100Emulator(80, 10);
+            var emulator = new VT100Emulator(48, 10);   // the sample is 47 columns wide; a smaller screen is drawn larger
             emulator.ProcessData(ColourSchemeSamples.TextScreen());
             _preview.SetEmulator(emulator);
         }

@@ -72,6 +72,54 @@ public sealed class ColourSchemeEditorTests : IDisposable
         window.Close();
     }
 
+    [AvaloniaTheory]
+    [InlineData(ColourSchemeFamily.Ibm3270, "Reverse")]
+    [InlineData(ColourSchemeFamily.Text, "Amber")]
+    public void ThePreviewFillsItsBoxAndIsCentred(ColourSchemeFamily family, string scheme)
+    {
+        // Ronny, 30 November 2026: the sample was drawn tiny, in the left part of a big box. Read
+        // off the rendered window: the box of everything inked in the preview (any pixel that is
+        // not the preview's background) must be most of the preview, and its middle must be the
+        // preview's middle. Cells alone cannot show it: a VT that grew empty columns to fill the
+        // box filled it with cells while its text sat on the left.
+        var window = new ColourSchemeEditorWindow(NewStore());
+        window.Show();
+        window.SelectForTesting(family, scheme);
+        using RenderedScreenshot? shot = RenderedScreenshot.CaptureWindow(window, "colour-scheme-editor-measure-" + family);
+        Assert.NotNull(shot);
+
+        double pixelsPerUnit = shot!.Width / window.Bounds.Width;
+        Point origin = window.Preview.TranslatePoint(new Point(0, 0), window) ?? new Point(0, 0);
+        int boxLeft = (int)Math.Ceiling(origin.X * pixelsPerUnit);
+        int boxTop = (int)Math.Ceiling(origin.Y * pixelsPerUnit);
+        int boxWidth = (int)Math.Floor(window.Preview.Bounds.Width * pixelsPerUnit);
+        int boxHeight = (int)Math.Floor(window.Preview.Bounds.Height * pixelsPerUnit);
+        SKColor background = shot.PixelAt(boxLeft + 2, boxTop + 2);
+
+        int inkLeft = int.MaxValue, inkRight = -1, inkTop = int.MaxValue, inkBottom = -1;
+        for (int y = 0; y < boxHeight; y++)
+        {
+            for (int x = 0; x < boxWidth; x++)
+            {
+                if (!RenderedScreenshot.ApproximatelyEqual(shot.PixelAt(boxLeft + x, boxTop + y), background, 40))
+                {
+                    inkLeft = Math.Min(inkLeft, x);
+                    inkRight = Math.Max(inkRight, x);
+                    inkTop = Math.Min(inkTop, y);
+                    inkBottom = Math.Max(inkBottom, y);
+                }
+            }
+        }
+
+        string where = family + ": ink from " + inkLeft + "," + inkTop + " to " + inkRight + "," + inkBottom
+            + " in a " + boxWidth + " x " + boxHeight + " preview: " + shot.SavedPath;
+        Assert.True(inkRight > inkLeft, "nothing drawn - " + where);
+        Assert.True(inkRight - inkLeft + 1 >= boxWidth * 0.6, "the sample is narrower than most of the box - " + where);
+        double middle = (inkLeft + inkRight) / 2.0;
+        Assert.True(Math.Abs(middle - (boxWidth / 2.0)) <= boxWidth * 0.1, "the sample is not in the middle - " + where);
+        window.Close();
+    }
+
     [AvaloniaFact]
     public void TheEditorDrawsTheSchemeInItsPreview()
     {
