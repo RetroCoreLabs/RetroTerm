@@ -222,7 +222,33 @@ namespace RetroTerm.Ibm3270
         /// ASSOCIATE, not both (7.1.1, "either the CONNECT or the ASSOCIATE command").
         /// </exception>
         public Tn3270Protocol(Action<ReadOnlyMemory<byte>> write, string terminalType, string? associateLu)
+            : this(write, terminalType, associateLu, plainTn3270Only: false)
         {
+        }
+
+        /// <summary>
+        /// Creates the protocol, and says whether TN3270E may be used at all.
+        /// </summary>
+        /// <param name="write">
+        /// Called with bytes to put on the wire. The memory is only valid during the call.
+        /// </param>
+        /// <param name="terminalType">
+        /// The TERMINAL-TYPE name; must be the printer, IBM-3287-1, when <paramref name="associateLu"/> is given.
+        /// </param>
+        /// <param name="associateLu">
+        /// The display's LU name for TN3270E ASSOCIATE, or null.
+        /// </param>
+        /// <param name="plainTn3270Only">
+        /// True to speak plain TN3270 (RFC 1576) only: the host's DO TN3270E is answered WONT
+        /// TN3270E, the refusal RFC 2355 section 4 defines ("refuses to send TN3270E information"), and the session goes on as
+        /// plain TN3270. For a host whose TN3270E is broken.
+        /// </param>
+        /// <exception cref="ArgumentException">
+        /// Thrown for the same ASSOCIATE faults as the three-argument constructor.
+        /// </exception>
+        public Tn3270Protocol(Action<ReadOnlyMemory<byte>> write, string terminalType, string? associateLu, bool plainTn3270Only)
+        {
+            PlainTn3270Only = plainTn3270Only;
             ArgumentNullException.ThrowIfNull(write);
             ArgumentException.ThrowIfNullOrEmpty(terminalType);
             _write = write;
@@ -838,7 +864,8 @@ namespace RetroTerm.Ibm3270
         }
 
         /// <summary>
-        /// Says which options this side agrees to turn on: binary, end of record and terminal type.
+        /// Says which options this side agrees to turn on: binary, end of record, terminal type,
+        /// and TN3270E unless <see cref="PlainTn3270Only"/> is set.
         /// </summary>
         /// <param name="option">
         /// The telnet option.
@@ -848,7 +875,13 @@ namespace RetroTerm.Ibm3270
         /// </returns>
         bool ITelnetOptionPolicy.AcceptLocal(byte option) =>
             option == TelnetOption.TerminalType || option == TelnetOption.Binary || option == TelnetOption.EndOfRecord
-            || option == TelnetOption.Tn3270E;
+            || (option == TelnetOption.Tn3270E && !PlainTn3270Only);
+
+        /// <summary>
+        /// Gets a value indicating whether this protocol refuses TN3270E and speaks plain TN3270
+        /// only (RFC 1576): a DO TN3270E from the host is answered WONT TN3270E.
+        /// </summary>
+        public bool PlainTn3270Only { get; }
 
         /// <summary>
         /// Says which options the host may turn on: binary and end of record.

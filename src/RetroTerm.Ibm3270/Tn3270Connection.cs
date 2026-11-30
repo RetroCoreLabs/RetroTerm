@@ -93,7 +93,33 @@ namespace RetroTerm.Ibm3270
         /// The display's LU name, or null for any printer.
         /// </param>
         public Tn3270Connection(string host, int port, string terminalType, string? associateLu)
+            : this(host, port, terminalType, associateLu, plainTn3270Only: false)
         {
+        }
+
+        /// <summary>
+        /// Creates a connection, saying whether TN3270E may be used; nothing happens until
+        /// <see cref="ConnectAsync"/>.
+        /// </summary>
+        /// <param name="host">
+        /// Host name or address.
+        /// </param>
+        /// <param name="port">
+        /// TCP port.
+        /// </param>
+        /// <param name="terminalType">
+        /// The TERMINAL-TYPE name, with an optional "@name" LU or device suffix.
+        /// </param>
+        /// <param name="associateLu">
+        /// The display's LU name for a printer's TN3270E ASSOCIATE, or null.
+        /// </param>
+        /// <param name="plainTn3270Only">
+        /// True to refuse TN3270E and speak plain TN3270 only (see
+        /// <see cref="Tn3270Protocol.PlainTn3270Only"/>).
+        /// </param>
+        public Tn3270Connection(string host, int port, string terminalType, string? associateLu, bool plainTn3270Only)
+        {
+            PlainTn3270Only = plainTn3270Only;
             if (string.IsNullOrWhiteSpace(host))
             {
                 throw new ArgumentException("Host cannot be empty", nameof(host));
@@ -120,6 +146,12 @@ namespace RetroTerm.Ibm3270
         /// or null.
         /// </summary>
         public string? AssociateLu { get; }
+
+        /// <summary>
+        /// Gets a value indicating whether this connection refuses TN3270E and speaks plain
+        /// TN3270 only. Every new telnet conversation (each connect) is built with it.
+        /// </summary>
+        public bool PlainTn3270Only { get; }
 
         /// <summary>
         /// Raised when the connection status changes.
@@ -423,7 +455,7 @@ namespace RetroTerm.Ibm3270
         // One protocol object, wired to this connection's events, for one connection.
         private Tn3270Protocol CreateProtocol()
         {
-            var protocol = new Tn3270Protocol(WriteToSocket, TerminalType, AssociateLu);
+            var protocol = new Tn3270Protocol(WriteToSocket, TerminalType, AssociateLu, PlainTn3270Only);
             protocol.RecordReceived += record =>
             {
                 byte[] copy = record.ToArray();

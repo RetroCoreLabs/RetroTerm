@@ -231,6 +231,90 @@ public class ConnSave3270WindowTests
     }
 
     [AvaloniaFact]
+    public async Task ThePlainTn3270TickRoundTripsThroughCommandWindowAndFile()
+    {
+        string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "RetroTermConnSave3270-" + System.Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            // Saved by the command, as a script or an MCP call saves it.
+            var manager = new ConfigurationManager(path);
+            var registry = new CommandRegistry();
+            ConnectionCommands.RegisterAll(registry, manager);
+            using var session = new TerminalSession(new RetroTerm.Core.Terminal.Emulators.VT100Emulator(80, 24), "test");
+            var saved = await registry.ExecuteAsync("CONNSAVE", session, new CommandArgs()
+                .Set("name", "plain").Set("protocol", "tn3270").Set("host", "localhost").Set("port", "3270")
+                .Set("plain_tn3270", "true"));
+            Assert.True(saved.Success, saved.Error);
+
+            // Read back by the window: the Protocol tab's tick shows it, and opening is not a change.
+            var reread = new ConfigurationManager(path);
+            await reread.LoadAsync();
+            var window = new ManageConnectionsWindow(reread);
+            window.LoadProfileForTesting(ConnectionCommands.FindByName(reread, "plain")!);
+            window.ShowProtocolTabForTesting();
+            window.Show();
+            CheckBox tick = FindNamed<CheckBox>(window, "PlainTn3270Check");
+            Assert.True(tick.IsChecked);
+            Assert.Equal(ManageConnectionsWindow.PlainTn3270Text, tick.Content);
+            Assert.True(!window.ProfileForTesting.IsDirty, ChangedFields(window.ProfileForTesting));
+
+            // A picture of the Protocol tab, to look at (images\rendered).
+            using (var frame = global::Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window))
+            {
+                string folder = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(typeof(ConnSave3270WindowTests).Assembly.Location)!,
+                    "..", "..", "..", "Avalonia", "images", "rendered");
+                System.IO.Directory.CreateDirectory(folder);
+                using var file = System.IO.File.Create(System.IO.Path.Combine(folder, "manage-connections-3270-plain-tn3270.png"));
+                frame!.Save(file, global::Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+            }
+
+            // Unticked in the window, it is a change, and the file then holds no choice.
+            tick.IsChecked = false;
+            Assert.True(window.ProfileForTesting.IsDirty);
+            Assert.Null(window.ProfileForTesting.PlainTn3270Only);
+            await reread.UpdateAsync(window.ProfileForTesting.ToHostConfiguration());
+            window.Close();
+
+            var again = new ConfigurationManager(path);
+            await again.LoadAsync();
+            Assert.Null(ConnectionCommands.FindByName(again, "plain")!.PlainTn3270Only);
+        }
+        finally
+        {
+            if (System.IO.File.Exists(path))
+            {
+                System.IO.File.Delete(path);
+            }
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ATelnetConnectionHasNoPlainTn3270Tick()
+    {
+        string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "RetroTermConnSave3270-" + System.Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            var manager = new ConfigurationManager(path);
+            await manager.AddAsync(new HostConfiguration { Name = "vt", Protocol = "Telnet", EmulatorType = "VT100", Host = "localhost", Port = 23 });
+            var window = new ManageConnectionsWindow(manager);
+            window.LoadProfileForTesting(ConnectionCommands.FindByName(manager, "vt")!);
+            window.ShowProtocolTabForTesting();
+            var all = new List<ILogical>(window.GetLogicalDescendants());
+            for (int i = 0; i < all.Count; i++)
+            {
+                Assert.False(all[i] is CheckBox box && box.Name == "PlainTn3270Check", "a Telnet connection shows the plain TN3270 tick");
+            }
+        }
+        finally
+        {
+            if (System.IO.File.Exists(path))
+            {
+                System.IO.File.Delete(path);
+            }
+        }
+    }
+
+    [AvaloniaFact]
     public async Task ALargerScreenRoundTripsThroughCommandWindowFileAndTerminal()
     {
         string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "RetroTermConnSave3270-" + System.Guid.NewGuid().ToString("N") + ".json");

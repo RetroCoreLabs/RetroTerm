@@ -1826,7 +1826,41 @@ public partial class ManageConnectionsWindow : Window
             {
                 AddCardReaderBoxes();
             }
+
+            if (string.Equals(protocol, "TN3270", StringComparison.OrdinalIgnoreCase))
+            {
+                AddTn3270Boxes();
+            }
         }
+    }
+
+    /// <summary>
+    /// The text of the tick that makes a TN3270 connection refuse TN3270E.
+    /// </summary>
+    public const string PlainTn3270Text = "Plain TN3270 only, never TN3270E   (for a host whose TN3270E is broken: its offer is refused with WONT TN3270E)";
+
+    // The TN3270 settings of the Protocol tab, display and printer alike: the tick that refuses
+    // TN3270E. Built with the panel, which is rebuilt for every protocol and every connection
+    // picked, so it is filled from the profile here.
+    private void AddTn3270Boxes()
+    {
+        if (_protocolPanel == null) return;
+        var plain = new CheckBox
+        {
+            Name = "PlainTn3270Check",
+            Content = PlainTn3270Text,
+            Foreground = TextPrimary,
+            FontSize = 13,
+            IsChecked = _viewModel.CurrentProfile.PlainTn3270Only == true,
+        };
+        plain.IsCheckedChanged += (_, _) =>
+        {
+            if (_suppressSelectionChange) return;
+
+            // Stored the way the other ticks are: unticked is null.
+            _viewModel.CurrentProfile.PlainTn3270Only = plain.IsChecked == true ? true : null;
+        };
+        _protocolPanel.Children.Add(plain);
     }
 
     /// <summary>

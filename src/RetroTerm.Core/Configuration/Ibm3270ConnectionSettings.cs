@@ -372,6 +372,11 @@ namespace RetroTerm.Core.Configuration
         /// </summary>
         public const string PrinterAssociateArgument = "printer_associate";
 
+        /// <summary>
+        /// The name of the argument that makes a TN3270 connection refuse TN3270E.
+        /// </summary>
+        public const string PlainTn3270Argument = "plain_tn3270";
+
         // RFC 2355 7.1.1: "The length of device-names and resource-names should not exceed 8
         // bytes", NVT ASCII.
         private const int LuNameLength = 8;
@@ -450,7 +455,13 @@ namespace RetroTerm.Core.Configuration
                 TerminalFontChoices.SizeParameter(),
 
                 // The 3270 key map (Ronny, 30 November 2026): Ibm3270KeyMaps.
-                Ibm3270KeyMaps.KeyMapParameter()
+                Ibm3270KeyMaps.KeyMapParameter(),
+
+                // Plain TN3270 only: the connection is new on every CONNECT, so this works on an
+                // open tab too.
+                new CommandParameter(PlainTn3270Argument, CommandParameterType.Bool, required: false, defaultValue: null,
+                    "TN3270 only, display or printer: true refuses TN3270E (answers the host's DO TN3270E with WONT, RFC 2355 section 4) "
+                    + "and speaks plain TN3270 (RFC 1576) only, for a host whose TN3270E is broken; false takes TN3270E when the host offers it (the default)")
             };
         }
 
@@ -667,6 +678,18 @@ namespace RetroTerm.Core.Configuration
 
                 choices.FontSizeGiven = true;
                 choices.FontSize = size;
+            }
+
+            if (args.Contains(PlainTn3270Argument))
+            {
+                if (!isTn3270)
+                {
+                    return "'" + PlainTn3270Argument + "' only applies with protocol=tn3270";
+                }
+
+                // Stored the way the window's tick stores it: unticked is null.
+                choices.PlainTn3270Given = true;
+                choices.PlainTn3270Only = args.GetBool(PlainTn3270Argument, false) ? true : null;
             }
 
             for (int i = 0; i < PrinterArgumentNames.Length; i++)
@@ -907,6 +930,11 @@ namespace RetroTerm.Core.Configuration
                 sb.Append("font size: ").Append(fontSize.ToString(CultureInfo.InvariantCulture)).Append('\n');
             }
 
+            if (isTn3270)
+            {
+                sb.Append("TN3270E: ").Append(config.PlainTn3270Only == true ? "refused (plain TN3270 only)" : "used when the host offers it").Append('\n');
+            }
+
             if (protocol == ConnectionFactory.ProtocolType.Telnet || isTn3270)
             {
                 sb.Append("card reader: ");
@@ -1090,6 +1118,16 @@ namespace RetroTerm.Core.Configuration
         public string? PrinterAssociate { get; set; }
 
         /// <summary>
+        /// Whether plain_tn3270 was given.
+        /// </summary>
+        public bool PlainTn3270Given { get; set; }
+
+        /// <summary>
+        /// True to refuse TN3270E, null to take it when offered.
+        /// </summary>
+        public bool? PlainTn3270Only { get; set; }
+
+        /// <summary>
         /// Puts what was given on a stored connection, leaving the rest as it is (CONNSAVE).
         /// </summary>
         /// <param name="config">
@@ -1112,6 +1150,7 @@ namespace RetroTerm.Core.Configuration
             if (PrinterTractorGiven) config.PrinterTractorPaper = PrinterTractorPaper;
             if (PrinterBandColourGiven) config.PrinterTractorColour = PrinterTractorColour;
             if (PrinterAssociateGiven) config.PrinterAssociate = PrinterAssociate;
+            if (PlainTn3270Given) config.PlainTn3270Only = PlainTn3270Only;
         }
 
         /// <summary>
@@ -1138,6 +1177,7 @@ namespace RetroTerm.Core.Configuration
             parameters.PrinterTractorPaper = PrinterTractorPaper;
             parameters.PrinterTractorColour = PrinterTractorColour;
             parameters.PrinterAssociate = PrinterAssociate;
+            parameters.PlainTn3270Only = PlainTn3270Only == true;
         }
     }
 }

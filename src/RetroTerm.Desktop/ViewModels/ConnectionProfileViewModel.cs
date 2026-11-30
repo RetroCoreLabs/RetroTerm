@@ -82,6 +82,10 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     // the display whose partner printer a 3287 connection asks for. Set on the Printer tab.
     private string? _snapshotPrinterAssociate;
     private string? _printerAssociate;
+
+    // TN3270: true refuses TN3270E (plain TN3270 only); null takes it when offered.
+    private bool? _snapshotPlainTn3270Only;
+    private bool? _plainTn3270Only;
     private bool _snapshotDeleteSendsDel;
     private string _snapshotNewLineReceive = ConnectionFactory.NewLineModes.Auto;
     private string _snapshotNewLineTransmit = ConnectionFactory.NewLineModes.Cr;
@@ -467,6 +471,16 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
+    /// TN3270, display or printer: true refuses TN3270E and speaks plain TN3270 only; null
+    /// takes TN3270E when the host offers it.
+    /// </summary>
+    public bool? PlainTn3270Only
+    {
+        get => _plainTn3270Only;
+        set { if (_plainTn3270Only != value) { _plainTn3270Only = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsDirty)); } }
+    }
+
+    /// <summary>
     /// 3287 printer, PDF only: true draws each sheet as tractor feed paper.
     /// </summary>
     public bool? PrinterTractorPaper
@@ -633,6 +647,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
                 || _printerTractorPaper != _snapshotPrinterTractorPaper
                 || _printerTractorColour != _snapshotPrinterTractorColour
                 || _printerAssociate != _snapshotPrinterAssociate
+                || _plainTn3270Only != _snapshotPlainTn3270Only
                 || _deleteSendsDel != _snapshotDeleteSendsDel
                 || _newLineReceive != _snapshotNewLineReceive
                 || _newLineTransmit != _snapshotNewLineTransmit
@@ -703,6 +718,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _printerTractorPaper = config.PrinterTractorPaper;
         _printerTractorColour = config.PrinterTractorColour;
         _printerAssociate = config.PrinterAssociate;
+        _plainTn3270Only = config.PlainTn3270Only;
         _deleteSendsDel = config.DeleteSendsDel;
         // A file written before these existed has null here, and the fallbacks are the
         // behaviour that build had - so an old connection opens behaving exactly as it did.
@@ -801,6 +817,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             PrinterTractorPaper = _printerTractorPaper,
             PrinterTractorColour = _printerTractorColour,
             PrinterAssociate = _printerAssociate,
+            PlainTn3270Only = _plainTn3270Only,
             DeleteSendsDel = _deleteSendsDel,
             NewLineReceive = _newLineReceive,
             NewLineTransmit = _newLineTransmit,
@@ -861,6 +878,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             PrinterTractorPaper = _printerTractorPaper,
             PrinterTractorColour = _printerTractorColour,
             PrinterAssociate = _printerAssociate,
+            PlainTn3270Only = _plainTn3270Only == true,
             DeleteSendsDel = _deleteSendsDel,
             NewLineReceive = _newLineReceive,
             NewLineTransmit = _newLineTransmit,
@@ -925,6 +943,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _snapshotPrinterQuietSeconds = _printerQuietSeconds;
         _snapshotPrinterLinesPerPage = _printerLinesPerPage;
         _snapshotPrinterAssociate = _printerAssociate;
+        _snapshotPlainTn3270Only = _plainTn3270Only;
         _snapshotPrinterTractorPaper = _printerTractorPaper;
         _snapshotPrinterTractorColour = _printerTractorColour;
         _snapshotDeleteSendsDel = _deleteSendsDel;

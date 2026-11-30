@@ -179,6 +179,13 @@ public class HostConfiguration
     public string? PrinterAssociate { get; set; }
 
     /// <summary>
+    /// TN3270 connections only: true refuses TN3270E and speaks plain TN3270 only (RFC 1576), for
+    /// a host whose TN3270E is broken; null, the default, takes TN3270E when the host offers it.
+    /// Stored as true or null, the way the window's other ticks are.
+    /// </summary>
+    public bool? PlainTn3270Only { get; set; }
+
+    /// <summary>
     /// IBM 3287 printer connections, PDF only: a new sheet after this many lines as well as on a
     /// Form Feed; null for a new sheet only on a Form Feed. TK5 needs 56 (Ronny, 23 November 2026).
     /// </summary>
@@ -429,6 +436,7 @@ public class HostConfiguration
             PrinterTractorPaper = PrinterTractorPaper,
             PrinterTractorColour = PrinterTractorColour,
             PrinterAssociate = PrinterAssociate,
+            PlainTn3270Only = PlainTn3270Only,
             NewLineReceive = NewLineReceive,
             NewLineTransmit = NewLineTransmit,
             LocalEcho = LocalEcho,
@@ -494,6 +502,7 @@ public class HostConfiguration
             PrinterTractorPaper = PrinterTractorPaper,
             PrinterTractorColour = PrinterTractorColour,
             PrinterAssociate = string.IsNullOrWhiteSpace(PrinterAssociate) ? null : PrinterAssociate.Trim(),
+            PlainTn3270Only = PlainTn3270Only == true,
             NewLineReceive = string.IsNullOrWhiteSpace(NewLineReceive) ? "AUTO" : NewLineReceive,
             NewLineTransmit = string.IsNullOrWhiteSpace(NewLineTransmit) ? "CR" : NewLineTransmit,
             LocalEcho = LocalEcho,

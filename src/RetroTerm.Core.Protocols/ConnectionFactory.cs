@@ -268,6 +268,13 @@ public static class ConnectionFactory
         public string? PrinterAssociate { get; set; }
 
         /// <summary>
+        /// TN3270 only: true refuses TN3270E (WONT TN3270E, RFC 2355 section 4) and speaks plain
+        /// TN3270 (RFC 1576) only, for a host whose TN3270E is broken. False, the default, takes
+        /// TN3270E when the host offers it.
+        /// </summary>
+        public bool PlainTn3270Only { get; set; }
+
+        /// <summary>
         /// Whether the Delete key sends DEL (0x7F) rather than its terminal's own sequence.
         /// </summary>
         public bool DeleteSendsDel { get; set; }
@@ -757,7 +764,7 @@ public static class ConnectionFactory
         {
             ProtocolType.Telnet => CreateTelnetConnection(parameters.Host, parameters.Port, parameters.EmulatorType),
             ProtocolType.SSH => CreateSSHConnection(parameters.Host, parameters.Port, parameters.Username, parameters.Password, parameters.EmulatorType),
-            ProtocolType.TN3270 => CreateTn3270Connection(parameters.Host, parameters.Port, EmulatorTypeFor(ProtocolType.TN3270, parameters.EmulatorType), parameters.Ibm3270ScreenSize, parameters.PrinterAssociate),
+            ProtocolType.TN3270 => CreateTn3270Connection(parameters.Host, parameters.Port, EmulatorTypeFor(ProtocolType.TN3270, parameters.EmulatorType), parameters.Ibm3270ScreenSize, parameters.PrinterAssociate, parameters.PlainTn3270Only),
             ProtocolType.Serial => CreateSerialConnection(parameters),
             ProtocolType.Gateway => throw new InvalidOperationException("Gateway connections are created directly via GatewayConnection, not through the factory."),
             ProtocolType.OpcomSimulator => CreateOpcomSimulatorConnection(),
@@ -1088,7 +1095,7 @@ public static class ConnectionFactory
     /// the RetroIO 3270 packages) and this layer must not depend on them. Pair it with the emulator
     /// of the same model, which expects one whole 3270 record per DataReceived.
     /// </summary>
-    private static IConnection CreateTn3270Connection(string host, int port, string emulatorType, string? screenSize, string? printerAssociate)
+    private static IConnection CreateTn3270Connection(string host, int port, string emulatorType, string? screenSize, string? printerAssociate, bool plainTn3270Only)
     {
         var type = Type.GetType("RetroTerm.Ibm3270.Tn3270Connection, RetroTerm.Ibm3270");
         var emulator = Type.GetType("RetroTerm.Ibm3270.Ibm3270Emulator, RetroTerm.Ibm3270");
@@ -1101,7 +1108,7 @@ public static class ConnectionFactory
         // asks TN3270E for that display's partner printer (ASSOCIATE, RFC 2355 7.1.3).
         if (string.Equals(emulatorType, Ibm3287, StringComparison.Ordinal))
         {
-            return Activator.CreateInstance(type, host, port, Ibm3287, printerAssociate) as IConnection
+            return Activator.CreateInstance(type, host, port, Ibm3287, printerAssociate, plainTn3270Only) as IConnection
                 ?? throw new InvalidOperationException("Failed to create Tn3270Connection instance");
         }
 
@@ -1127,7 +1134,7 @@ public static class ConnectionFactory
             terminalType = (string)emulator.GetMethod("TerminalTypeFor", new[] { typeof(string) })!.Invoke(null, new object[] { emulatorType })!;
         }
 
-        return Activator.CreateInstance(type, host, port, terminalType) as IConnection
+        return Activator.CreateInstance(type, host, port, terminalType, null, plainTn3270Only) as IConnection
             ?? throw new InvalidOperationException("Failed to create Tn3270Connection instance");
     }
 
