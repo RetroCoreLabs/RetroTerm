@@ -60,7 +60,7 @@ public class Ibm3270ColourSchemeTests
     public void EverySchemeHasAColourForEveryHostAndBaseColour()
     {
         IReadOnlyList<Ibm3270ColourScheme> all = Ibm3270ColourSchemes.BuiltIn;
-        Assert.Equal(new[] { "IBM 3279 bright", "IBM 3279 soft", "Reverse", "Green screen two-tone", "Green screen shaded", "Amber", "Background only" }, Ibm3270ColourSchemes.Names);
+        Assert.Equal(new[] { "IBM 3279 bright", "IBM 3279 soft", "Reverse", "Green screen two-tone", "Green screen shaded", "Amber", "Slate", "Clay", "Pine", "Plum", "Background only" }, Ibm3270ColourSchemes.Names);
         for (int i = 0; i < all.Count; i++)
         {
             Ibm3270ColourScheme scheme = all[i];
@@ -81,6 +81,40 @@ public class Ibm3270ColourSchemeTests
             Assert.Null(scheme.HostColour(0xF0));
             Assert.Null(scheme.HostColour(0xF8));
         }
+    }
+
+    [Theory]
+    [InlineData("Slate")]
+    [InlineData("Clay")]
+    [InlineData("Pine")]
+    [InlineData("Plum")]
+    public void RetroTermsOwnSchemesAreReadableInEveryColour(string name)
+    {
+        // Every host colour, every base colour and the default text colour at least 3 to 1
+        // against the background (WCAG 2 contrast ratio, TerminalColourMath.ContrastRatio), the
+        // rule these four were chosen by on 30 November 2026.
+        Ibm3270ColourScheme scheme = Ibm3270ColourSchemes.Find(name)!;
+        Assert.True(TerminalColourMath.TryParseHex(scheme.Background, out var ground));
+        var colours = new List<string>(scheme.HostColours);
+        colours.AddRange(scheme.BaseColours);
+        colours.Add(scheme.Foreground);
+        for (int i = 0; i < colours.Count; i++)
+        {
+            Assert.True(TerminalColourMath.TryParseHex(colours[i], out var ink));
+            double ratio = TerminalColourMath.ContrastRatio(ink, ground);
+            Assert.True(ratio >= 3.0, name + ": " + colours[i] + " on " + scheme.Background + " is only " + ratio.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " to 1");
+        }
+
+        // The text-terminal preset of the same name has the same background and text colour.
+        TerminalColourPreset? preset = null;
+        for (int i = 0; i < TerminalColourPresets.BuiltIn.Count; i++)
+        {
+            if (TerminalColourPresets.BuiltIn[i].Name == name) preset = TerminalColourPresets.BuiltIn[i];
+        }
+
+        Assert.NotNull(preset);
+        Assert.Equal(scheme.Background, preset!.Background);
+        Assert.Equal(scheme.Foreground, preset.Foreground);
     }
 
     [Fact]
@@ -313,6 +347,10 @@ public class Ibm3270ColourSchemeTests
     [InlineData("Green screen two-tone", null)]
     [InlineData("Green screen shaded", null)]
     [InlineData("Amber", null)]
+    [InlineData("Slate", null)]
+    [InlineData("Clay", null)]
+    [InlineData("Pine", null)]
+    [InlineData("Plum", null)]
     [InlineData("Background only", "#203040")]
     public void EachSchemeDrawsItsColoursAndTheBorderIsTheCellBackground(string name, string? background)
     {

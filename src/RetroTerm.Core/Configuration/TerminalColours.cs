@@ -63,10 +63,19 @@ public static class TerminalColourPresets
     {
         new TerminalColourPreset("Amber", "#FFBF00", "#0A0800"),
         new TerminalColourPreset("Blue", "#00BFFF", "#000A14"),
+
+        // Clay, Pine, Plum and Slate are RetroTerm's own (30 November 2026): the background and
+        // default text colour of the 3270 scheme of the same name in Ibm3270ColourSchemes, so a
+        // text tab and a 3270 tab can look alike. Text against background: Clay 11.55, Pine 11.38,
+        // Plum 13.01, Slate 11.49 to 1.
+        new TerminalColourPreset(Ibm3270ColourSchemes.ClayName, "#E8D8C0", "#2B1E16"),
         new TerminalColourPreset("Cyan", "#00FFFF", "#001919"),
         new TerminalColourPreset("Green", "#00FF00", "#000E00"),
         new TerminalColourPreset("Green Phosphor", "#00FF88", "#001911"),
         new TerminalColourPreset("Paper White", "#222222", "#F0F0F5"),
+        new TerminalColourPreset(Ibm3270ColourSchemes.PineName, "#A8E0B0", "#0E1F16"),
+        new TerminalColourPreset(Ibm3270ColourSchemes.PlumName, "#EAD8E4", "#2A0E24"),
+        new TerminalColourPreset(Ibm3270ColourSchemes.SlateName, "#D8DCE0", "#1E2328"),
         new TerminalColourPreset("White", "#F8F8F8", "#000000"),
     };
 

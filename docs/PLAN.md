@@ -22,7 +22,6 @@ September audit were fixed on 8 October 2026).
 
 ## From the web3270 comparison (Ronny, 30 November 2026)
 
-- [ ] New built-in colour schemes of RetroTerm's own, with web3270's other themes (Chalk, Earthsong, FunForrest, Kolorit, Ubuntu) only as inspiration; names entirely our own
 - [ ] moshix's host (www.moshix.tech port 2300, LU optional) as a second test host beside TK5, used from RetroTerm and s3270 directly
 
 **What this program is, in one line:** a Windows desktop terminal emulator (C#, Avalonia) that

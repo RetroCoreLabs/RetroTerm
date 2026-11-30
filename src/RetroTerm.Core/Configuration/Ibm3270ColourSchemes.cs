@@ -308,6 +308,89 @@ public static class Ibm3270ColourSchemes
         new[] { "#B38600", "#FFBF00", "#B38600", "#B38600", "#B38600", "#B38600", "#FFBF00" },
         new[] { "#B38600", "#FFBF00", "#B38600", "#FFBF00" });
 
+    // ---- RetroTerm's own schemes (30 November 2026) ----
+    //
+    // Ronny asked for new schemes "with web3270's other themes (Chalk, Earthsong, FunForrest,
+    // Kolorit, Ubuntu) only as inspiration; names entirely our own". The four below take only an
+    // idea from those (a dark slate, an earth brown, a forest green, an aubergine ground); every
+    // value is chosen here and none is copied from web3270's tables. Each has a text-terminal
+    // preset of the same name in TerminalColourPresets.BuiltIn, with the same background and
+    // default text colour.
+    //
+    // Rule for each: every host colour, every base colour and the default text colour has a
+    // contrast ratio of at least 3 to 1 against the background (WCAG 2 relative luminance, the
+    // same sum as TerminalColourMath.ContrastRatio). Ibm3270ColourSchemeTests checks it. The
+    // ratios, measured when the values were chosen, are in each scheme's remarks. The base colours
+    // follow x3270's order as the other schemes do: green, red, blue, neutral.
+
+    /// <summary>
+    /// The name of <see cref="Slate"/>.
+    /// </summary>
+    public const string SlateName = "Slate";
+
+    /// <summary>
+    /// The name of <see cref="Clay"/>.
+    /// </summary>
+    public const string ClayName = "Clay";
+
+    /// <summary>
+    /// The name of <see cref="Pine"/>.
+    /// </summary>
+    public const string PineName = "Pine";
+
+    /// <summary>
+    /// The name of <see cref="Plum"/>.
+    /// </summary>
+    public const string PlumName = "Plum";
+
+    /// <summary>
+    /// Gets RetroTerm's own Slate scheme: soft chalk colours on a dark blue-grey.
+    /// </summary>
+    /// <remarks>
+    /// Contrast against #1E2328: blue 6.23, red 5.80, pink 6.63, green 8.92, turquoise 8.83,
+    /// yellow 10.52, neutral 12.69, default text 11.49.
+    /// </remarks>
+    public static Ibm3270ColourScheme Slate { get; } = new Ibm3270ColourScheme(
+        SlateName, "#1E2328", "#D8DCE0",
+        new[] { "#6CA6E8", "#F07A6A", "#E08AD8", "#8CD47E", "#5FD3D0", "#E8D36A", "#E6E6E6" },
+        new[] { "#8CD47E", "#F07A6A", "#6CA6E8", "#E6E6E6" });
+
+    /// <summary>
+    /// Gets RetroTerm's own Clay scheme: warm earth colours on a dark brown.
+    /// </summary>
+    /// <remarks>
+    /// Contrast against #2B1E16: blue 6.74, red 5.28, pink 7.42, green 8.15, turquoise 7.71,
+    /// yellow 9.81, neutral 13.13, default text 11.55.
+    /// </remarks>
+    public static Ibm3270ColourScheme Clay { get; } = new Ibm3270ColourScheme(
+        ClayName, "#2B1E16", "#E8D8C0",
+        new[] { "#8AA8E0", "#E8704F", "#E59AB8", "#A8C26A", "#6FC2B0", "#F0C45A", "#F2E6D6" },
+        new[] { "#A8C26A", "#E8704F", "#8AA8E0", "#F2E6D6" });
+
+    /// <summary>
+    /// Gets RetroTerm's own Pine scheme: clear colours on a deep forest green.
+    /// </summary>
+    /// <remarks>
+    /// Contrast against #0E1F16: blue 7.64, red 6.55, pink 8.13, green 10.20, turquoise 10.05,
+    /// yellow 12.48, neutral 14.73, default text 11.38.
+    /// </remarks>
+    public static Ibm3270ColourScheme Pine { get; } = new Ibm3270ColourScheme(
+        PineName, "#0E1F16", "#A8E0B0",
+        new[] { "#7FB0F0", "#F08070", "#E89AD0", "#7FDC8A", "#66D9C8", "#E6E07A", "#E8F0E8" },
+        new[] { "#7FDC8A", "#F08070", "#7FB0F0", "#E8F0E8" });
+
+    /// <summary>
+    /// Gets RetroTerm's own Plum scheme: bright colours on a dark aubergine.
+    /// </summary>
+    /// <remarks>
+    /// Contrast against #2A0E24: blue 7.64, red 6.97, pink 8.89, green 11.11, turquoise 11.31,
+    /// yellow 13.39, neutral 15.47, default text 13.01.
+    /// </remarks>
+    public static Ibm3270ColourScheme Plum { get; } = new Ibm3270ColourScheme(
+        PlumName, "#2A0E24", "#EAD8E4",
+        new[] { "#8CA8F8", "#FF7A70", "#F49AE0", "#8EE08A", "#70E0E0", "#F8E070", "#F4EEF2" },
+        new[] { "#8EE08A", "#FF7A70", "#8CA8F8", "#F4EEF2" });
+
     /// <summary>
     /// Gets the scheme where the connection picks the background and every host colour stays
     /// exactly the IBM 3279 one (Ronny's request, 30 November 2026). Black when none is picked.
@@ -320,7 +403,7 @@ public static class Ibm3270ColourSchemes
     /// </summary>
     public static IReadOnlyList<Ibm3270ColourScheme> BuiltIn { get; } = new[]
     {
-        Ibm3279, Ibm3279Soft, Reverse, GreenScreen, GreenScreenShaded, Amber, BackgroundOnly,
+        Ibm3279, Ibm3279Soft, Reverse, GreenScreen, GreenScreenShaded, Amber, Slate, Clay, Pine, Plum, BackgroundOnly,
     };
 
     /// <summary>
