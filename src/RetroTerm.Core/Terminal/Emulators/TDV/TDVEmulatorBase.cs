@@ -137,9 +137,6 @@ public abstract class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.Core.Ter
     protected TDVCharacterSets.TDVCharacterSetType _g3CharacterSet = TDVCharacterSets.TDVCharacterSetType.GraphicsII;
     protected byte _invokedCharacterSet = 0; // 0=G0, 1=G1, 2=G2, 3=G3
 
-    // Protected areas (SPA/EPA) management
-    public readonly TDVProtectedAreas ProtectedAreas;
-
     // Work areas (NDDWA) support
     public readonly TDVWorkAreas WorkAreas;
 
@@ -163,11 +160,6 @@ public abstract class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.Core.Ter
     /// Gets the maximum scrollback lines for TDV terminals (2000 lines default)
     /// </summary>
     public override int MaxScrollback => 2000;
-
-    /// <summary>
-    /// Gets the current protected area state
-    /// </summary>
-    public bool IsProtectedArea => ProtectedAreas.IsProtected(Cursor.Row, Cursor.Column);
 
     /// <summary>
     /// The four message lamps, in parameter order: EXPAND, APPEND, BUSY, MESSAGE.
@@ -215,7 +207,6 @@ public abstract class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.Core.Ter
     protected TDVEmulatorBase(int width, int height, int maxScrollback = 10000)
         : base(width, height, maxScrollback)
     {
-        ProtectedAreas = new TDVProtectedAreas(width, height);
         WorkAreas = new TDVWorkAreas(width, height);
         MessageLEDs = new TDVMessageLEDs();
 
@@ -298,7 +289,6 @@ public abstract class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.Core.Ter
         _invokedCharacterSet = 0;
 
         // Only reset TDV components if they are initialized
-        ProtectedAreas?.Clear();
         WorkAreas?.Clear();
         MessageLEDs?.Clear();
         RectangleOperations?.Clear();
@@ -1477,14 +1467,6 @@ public abstract class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.Core.Ter
         // This would typically raise an event that the renderer listens to
         // For now, we just invalidate the display
         OnInvalidated();
-    }
-
-    /// <summary>
-    /// Checks if cursor is in a protected area
-    /// </summary>
-    protected virtual bool IsCursorInProtectedArea()
-    {
-        return ProtectedAreas.IsProtected(Cursor.Row, Cursor.Column);
     }
 
     /// <summary>

@@ -578,14 +578,6 @@ Nothing here should be started to look busy.
       national names look like the same invention that put Danish and Finnish into the ISO 646
       variant list. Settling it needs a manual page nobody has found yet, or a real terminal.
 
-- [ ] **`TDVProtectedAreas` is dead state.** The class keeps a whole per-cell protected map and
-      nothing ever writes to it - `SetProtectedArea` and `SetProtectedRectangle` have no callers,
-      so `IsProtectedArea` is always false. What the program really implements is DECSCA, which
-      writes `CharacterAttributes.Protected` on the cell. Found 11 September 2026 when the last
-      reader of the map, `HandleProtectedAreaQuery`, turned out to be dead too and was deleted.
-      Deciding which one is the real model is the work; the ND-1200 control list has neither SPA
-      nor EPA nor DECSCA, so a manual will not settle it.
-
 - [ ] **TestServerApp state is per-process, not per-session.** One instance serves every client, so
       two clients connected AT THE SAME TIME share one menu level and one detected terminal type.
       Resetting the fields on connect (11 September) fixes the sequential case, which is the one

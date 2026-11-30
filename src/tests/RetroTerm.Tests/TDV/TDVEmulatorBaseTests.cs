@@ -38,7 +38,6 @@ public class TDVEmulatorBaseTests
         Assert.Equal(80, emulator.Width);
         Assert.Equal(24, emulator.Height);
         Assert.Equal(2000, emulator.MaxScrollback); // TDV base class default
-        Assert.NotNull(emulator.ProtectedAreas);
         Assert.NotNull(emulator.WorkAreas);
         Assert.NotNull(emulator.MessageLEDs);
         Assert.NotNull(emulator.RectangleOperations);
@@ -58,28 +57,6 @@ public class TDVEmulatorBaseTests
         // Assert
         // TODO: Verify that the sequence was processed correctly
         // This would involve checking the terminal buffer state
-    }
-
-    [Fact]
-    public void ProtectedAreas_ShouldSetAndClearCorrectly()
-    {
-        // Arrange
-        var protectedAreas = _emulator.ProtectedAreas;
-
-        // Act
-        protectedAreas.SetProtectedArea(5, 10);
-        protectedAreas.SetProtectedRectangle(0, 0, 10, 20);
-
-        // Assert
-        Assert.True(protectedAreas.IsProtected(5, 10));
-        Assert.True(protectedAreas.IsProtected(0, 0));
-        Assert.True(protectedAreas.IsProtected(10, 20));
-
-        // Act - Clear protected area
-        protectedAreas.ClearProtectedArea(5, 10);
-
-        // Assert
-        Assert.False(protectedAreas.IsProtected(5, 10));
     }
 
     [Fact]
@@ -228,7 +205,6 @@ public class TDVEmulatorBaseTests
     public void ResetToInitialState_ShouldResetAllState()
     {
         // Arrange
-        _emulator.ProtectedAreas.SetProtectedArea(5, 5);
         _emulator.WorkAreas.DefineWorkArea(10, 10, 20, 20);
         _emulator.MessageLEDs.Light(2);
         _emulator.PushKeys.ProgramKey(1, "test");
@@ -237,7 +213,6 @@ public class TDVEmulatorBaseTests
         _emulator.ResetToInitialState();
 
         // Assert
-        Assert.False(_emulator.ProtectedAreas.IsProtected(5, 5));
         Assert.False(_emulator.WorkAreas.HasWorkArea);
         Assert.False(_emulator.MessageLEDs.AnyLampOn);
         Assert.False(_emulator.PushKeys.IsKeyProgrammed(1));
