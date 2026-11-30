@@ -404,6 +404,13 @@ namespace RetroTerm.Core.Configuration
         /// </summary>
         public const string UnderlineEmptyFieldsArgument = "underline_empty_fields";
 
+        /// <summary>
+        /// The name of the argument naming the colour scheme a connection is drawn in
+        /// (HostConfiguration.ColourScheme): a built-in scheme or one of the user's own, of the
+        /// terminal's family (ColourSchemeCatalogue).
+        /// </summary>
+        public const string ColourSchemeArgument = "colour_scheme";
+
         // RFC 2355 7.1.1: "The length of device-names and resource-names should not exceed 8
         // bytes", NVT ASCII.
         private const int LuNameLength = 8;
@@ -502,6 +509,15 @@ namespace RetroTerm.Core.Configuration
 
                 // The 3270 key map (Ronny, 30 November 2026): Ibm3270KeyMaps.
                 Ibm3270KeyMaps.KeyMapParameter(),
+
+                // The colour scheme, for every terminal (Ronny, 30 November 2026). The names are
+                // not an AllowedValues list: the user's own schemes come and go, and the names
+                // differ by terminal family, so ReadChoices checks them against the terminal.
+                new CommandParameter(ColourSchemeArgument, CommandParameterType.String, required: false, defaultValue: null,
+                    "Any terminal: the colour scheme by name, built in or one of your own (Preferences, Colour schemes). "
+                    + "A 3270 display takes the 3270 schemes (IBM 3279 bright, the default, IBM 3279 soft, Reverse, Green screen two-tone, "
+                    + "Green screen shaded, Amber, Background only); every other terminal takes the text schemes. A name the terminal "
+                    + "does not have is refused with the list"),
 
                 // Plain TN3270 only: the connection is new on every CONNECT, so this works on an
                 // open tab too.
@@ -708,11 +724,15 @@ namespace RetroTerm.Core.Configuration
         /// What was given, for <see cref="Ibm3270Choices.ApplyTo(HostConfiguration)"/> and
         /// <see cref="Ibm3270Choices.ApplyTo(ConnectionFactory.ConnectionParameters)"/>.
         /// </param>
+        /// <param name="schemeStore">
+        /// The user's own colour schemes, for colour_scheme; null for ColourSchemeStore.Default.
+        /// Tests pass their own.
+        /// </param>
         /// <returns>
         /// Null when every argument fits, else what is wrong, naming the argument.
         /// </returns>
         public static string? ReadChoices(CommandArgs args, ConnectionFactory.ProtocolType protocol, string? terminal,
-            out Ibm3270Choices choices)
+            out Ibm3270Choices choices, ColourSchemeStore? schemeStore = null)
         {
             if (args == null) throw new ArgumentNullException(nameof(args));
             choices = new Ibm3270Choices();
@@ -793,6 +813,38 @@ namespace RetroTerm.Core.Configuration
 
                 choices.KeyMapGiven = true;
                 choices.KeyMap = ReferenceEquals(map, Ibm3270KeyMaps.RetroTermDefault) ? null : map.Name;
+            }
+
+            // The colour scheme: any terminal, held to the schemes of that terminal's family,
+            // built in or the user's own (ColourSchemeCatalogue). Stored in the scheme's own
+            // spelling, as the Manage Connections window stores it.
+            if (args.Contains(ColourSchemeArgument))
+            {
+                if (isPrinter || isLinePrinter)
+                {
+                    return "'" + ColourSchemeArgument + "' is for a terminal screen, not a printer";
+                }
+
+                ColourSchemeFamily family = ColourSchemeFamilies.FamilyOf(terminal);
+
+                string? wanted = args.GetString(ColourSchemeArgument);
+                ColourScheme? scheme = ColourSchemeCatalogue.Find(family, wanted, schemeStore);
+                if (scheme == null)
+                {
+                    return "'" + ColourSchemeArgument + "' " + (string.IsNullOrWhiteSpace(wanted) ? "(none)" : wanted!.Trim())
+                        + " is not a " + (family == ColourSchemeFamily.Ibm3270 ? "3270" : "text terminal") + " colour scheme; there are "
+                        + string.Join(", ", ColourSchemeCatalogue.Names(family, schemeStore));
+                }
+
+                choices.ColourSchemeGiven = true;
+                choices.ColourScheme = scheme.Name;
+                if (family == ColourSchemeFamily.Text)
+                {
+                    // A text scheme's two colours are saved too, as the window saves them, so the
+                    // connection keeps them if the scheme is ever deleted.
+                    choices.ColourSchemeForeground = scheme.Foreground;
+                    choices.ColourSchemeBackground = scheme.Background;
+                }
             }
 
             // The font: any terminal, held to the fonts that terminal offers (TerminalFontChoices).
@@ -1166,6 +1218,27 @@ namespace RetroTerm.Core.Configuration
                   .Append('\n');
             }
 
+            // A text terminal's colour scheme (a 3270's is written above). A name that is gone
+            // (the user deleted the scheme) is said, and the saved pair draws instead.
+            if (!isPrinter && !isTn3270)
+            {
+                sb.Append("colour scheme: ");
+                if (string.IsNullOrWhiteSpace(config.ColourScheme))
+                {
+                    sb.Append("none (the connection's colours, the Preferences default or the theme)");
+                }
+                else if (ColourSchemeCatalogue.Find(ColourSchemeFamily.Text, config.ColourScheme) == null)
+                {
+                    sb.Append('"').Append(config.ColourScheme!.Trim()).Append("\" is gone; the saved colours draw instead");
+                }
+                else
+                {
+                    sb.Append(ColourSchemeCatalogue.Find(ColourSchemeFamily.Text, config.ColourScheme)!.Name);
+                }
+
+                sb.Append('\n');
+            }
+
             // The font, for every terminal (TerminalFontChoices).
             sb.Append("font: ").Append(TerminalFontChoices.Resolve(config.EmulatorType, config.Font));
             if (string.IsNullOrWhiteSpace(config.Font))
@@ -1240,6 +1313,26 @@ namespace RetroTerm.Core.Configuration
         /// Whether keymap was given.
         /// </summary>
         public bool KeyMapGiven { get; set; }
+
+        /// <summary>
+        /// Whether colour_scheme was given.
+        /// </summary>
+        public bool ColourSchemeGiven { get; set; }
+
+        /// <summary>
+        /// The colour scheme's name, in its own spelling.
+        /// </summary>
+        public string? ColourScheme { get; set; }
+
+        /// <summary>
+        /// A text scheme's foreground, saved beside its name; null for a 3270 scheme.
+        /// </summary>
+        public string? ColourSchemeForeground { get; set; }
+
+        /// <summary>
+        /// A text scheme's background, saved beside its name; null for a 3270 scheme.
+        /// </summary>
+        public string? ColourSchemeBackground { get; set; }
 
         /// <summary>
         /// Whether font_size was given.
@@ -1448,6 +1541,15 @@ namespace RetroTerm.Core.Configuration
             if (DoubleClickGiven) config.DoubleClickPressesEnter = DoubleClickPressesEnter;
             if (FontGiven) config.Font = Font;
             if (KeyMapGiven) config.KeyMap = KeyMap;
+            if (ColourSchemeGiven)
+            {
+                config.ColourScheme = ColourScheme;
+                if (ColourSchemeForeground != null)
+                {
+                    config.ForegroundColor = ColourSchemeForeground;
+                    config.BackgroundColor = ColourSchemeBackground;
+                }
+            }
             if (FontSizeGiven) config.FontSize = FontSize;
             if (ReaderPortGiven) config.CardReaderPort = ReaderPort;
             if (ReaderHostGiven) config.CardReaderHost = ReaderHost;
@@ -1480,6 +1582,15 @@ namespace RetroTerm.Core.Configuration
             parameters.DoubleClickPressesEnter = DoubleClickPressesEnter;
             parameters.Font = Font;
             parameters.KeyMap = KeyMap;
+            if (ColourSchemeGiven)
+            {
+                parameters.ColourScheme = ColourScheme;
+                if (ColourSchemeForeground != null)
+                {
+                    parameters.ForegroundColor = ColourSchemeForeground;
+                    parameters.BackgroundColor = ColourSchemeBackground;
+                }
+            }
             parameters.FontSize = FontSize;
             parameters.CardReaderPort = ReaderPort;
             parameters.CardReaderHost = ReaderHost;
