@@ -15,7 +15,6 @@ costs to find out, and by who or what each one needs.
 - [ ] 7. Run `src\tools\build-release.bat` so the app has the 30 November work
 - [ ] 8. Look at the print windows (Open/Print/Cancel, Printed Files) and the sample PDF
 - [ ] 9. Look at both IBM keyboards in the running app, the 3270 colours against wc3270, and the two keyboard/symbol comparison pages of 28 November
-- [ ] 11. Look at Preferences, Emulators tab (was Gateway; redone 1 December 2026 in plain words)
 
 ### Phase C - TK5 test container (one sitting, needs the machine; never Ronny's TK5 on 3270)
 - [ ] 12. Run the Hercules tests, including the IND$FILE 256-byte character table; then decide Remap
@@ -349,12 +348,6 @@ Interop is proven, not assumed: RetroTerm's `RethTcpBackend` dialled a running n
 `gateway.js` ethernet segment, its handshake was accepted, and the 60-byte frame it sent arrived
 byte-for-byte at an independent RETH client — `ffffffffffff 025254000001 88b5`.
 
-- [ ] **Look at the Preferences → Emulators tab (was "Gateway").** Redone 1 December 2026 so a
-      normal user can read it: an intro saying who needs the tab, "Let emulators connect" with
-      the port, five plain network choices with hover tips, a picture of where the cable goes,
-      and the Wireshark recording under a closed "advanced (troubleshooting)" part. Rendered in
-      the headless tests (`preferences-emulators-dark.png`, `preferences-emulators-light.png`);
-      needs Ronny's look in the real app.
 - [ ] **pcap has never been run.** SharpPcap 6.3.1 is referenced and the code compiles, but no
       frame has crossed a real adapter: it needs npcap and admin rights on Windows, neither of
       which is available from WSL. First run is Ronny's.
