@@ -2,7 +2,7 @@
 
 **Full path:** `docs\PLAN.md`
 **Updated:** 1 December 2026
-**Next:** Phase A below (small fixes nobody has to wait for), then Phase B (Ronny looks at the new build).
+**Next:** Phase C (a builder is running the TK5 tests against the TK5 test container on 127.0.0.1:23270), Phase B is Ronny looking at the new build.
 
 ## Priority order (1 December 2026)
 
@@ -15,6 +15,8 @@ costs to find out, and by who or what each one needs.
 - [ ] 7. Run `src\tools\build-release.bat` so the app has the 30 November work
 - [ ] 8. Look at the print windows (Open/Print/Cancel, Printed Files) and the sample PDF
 - [ ] 9. Look at both IBM keyboards in the running app, the 3270 colours against wc3270, and the two keyboard/symbol comparison pages of 28 November
+- [ ] 9a. Check that Alt+Shift+letter opens the ISPF menu and does not switch the Windows keyboard layout
+- [ ] 9b. Try the new Automatic Replies window, the Automatic Replies tab in Manage Connections and the All Tabs window
 
 ### Phase C - TK5 test container (one sitting, needs the machine; never Ronny's TK5 on 3270)
 - [ ] 12. Run the Hercules tests, including the IND$FILE 256-byte character table; then decide Remap
