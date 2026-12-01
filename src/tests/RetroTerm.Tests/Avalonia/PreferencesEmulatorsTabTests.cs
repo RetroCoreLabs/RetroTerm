@@ -217,6 +217,64 @@ public sealed class PreferencesEmulatorsTabTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// "Join" has a one-click target for RetroServer's COSMOS hub on this PC: the button fills
+    /// the address from the one constant, saves it like typing would, carries a tip saying what
+    /// it is, and is shown for "Join" only. "Start a private network" says it takes many
+    /// machines and that RetroIO's listen: takes one.
+    /// </summary>
+    [AvaloniaFact]
+    public void TheCosmosHubButtonFillsTheJoinAddress()
+    {
+        var window = Open();
+        try
+        {
+            Button hub = window.FindControl<Button>("EthernetCosmosHubButton")!;
+            TextBox box = window.FindControl<TextBox>("EthernetTargetBox")!;
+            Assert.Equal("RetroServer's COSMOS hub on this PC", hub.Content);
+            string tip = (string)ToolTip.GetTip(hub)!;
+            Assert.Contains("127.0.0.1:5010", tip, StringComparison.Ordinal);
+            Assert.Contains("RetroServer", tip, StringComparison.Ordinal);
+
+            Pick(window, "NetStartRadio");
+            Assert.False(hub.IsVisible);
+            string startTip = (string)ToolTip.GetTip(window.FindControl<RadioButton>("NetStartRadio")!)!;
+            Assert.Contains("many machines", startTip, StringComparison.Ordinal);
+            Assert.Contains("In RetroIO, listen:PORT takes only one machine", startTip, StringComparison.Ordinal);
+            Assert.Contains("Any number of machines", window.FindControl<TextBlock>("EthernetHintText")!.Text!, StringComparison.Ordinal);
+
+            Pick(window, "NetJoinRadio");
+            Assert.True(hub.IsVisible);
+            Assert.Equal("127.0.0.1:3094", box.Text);
+
+            hub.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("127.0.0.1:5010", box.Text);
+            AssertSaved(true, EthernetMappingMode.JoinSegment, "127.0.0.1:5010", "tcp:127.0.0.1:5010");
+
+            // Round trip through the temporary preferences file.
+            ThemeManager.Instance.EthernetTarget = string.Empty;
+            ThemeManager.Instance.LoadPreferencesForTesting();
+            Assert.Equal("127.0.0.1:5010", ThemeManager.Instance.EthernetTarget);
+            Assert.Equal("tcp:127.0.0.1:5010", ThemeManager.Instance.BuildEthernetSpec());
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        var reopened = Open();
+        try
+        {
+            Assert.True(reopened.FindControl<RadioButton>("NetJoinRadio")!.IsChecked);
+            Assert.Equal("127.0.0.1:5010", reopened.FindControl<TextBox>("EthernetTargetBox")!.Text);
+        }
+        finally
+        {
+            reopened.Close();
+        }
+    }
+
     [AvaloniaFact]
     public void ThePictureChangesWithTheChoice()
     {

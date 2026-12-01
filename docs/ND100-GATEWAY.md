@@ -55,12 +55,28 @@ picture under the choices shows where the cable ends:
 |---|---|---|
 | No network (cable unplugged) | the machine has no network | `none` |
 | Your real network - the machine appears on your LAN like another PC | a real network card through pcap; on Windows needs Npcap and admin rights | `pcap:<adapter>` |
-| Join a private network another emulator started | join a TCP/RETH segment, `host:port` | `tcp:<host:port>` |
-| Start a private network other emulators can join | host a TCP/RETH segment on a port | `listen:<port>` |
+| Join a private network another emulator started | join a TCP/RETH segment, `host:port`; the button **RetroServer's COSMOS hub on this PC** fills in `127.0.0.1:5010` | `tcp:<host:port>` |
+| Start a private network other emulators can join | host a TCP/RETH segment on a port; takes any number of machines | `listen:<port>` |
 | Private network shared with emulators on this LAN (no setup needed) | a UDP multicast group, `group:port` | `udp:<group:port>` |
 
 The private networks exist because bridging to a real adapter on Windows (Npcap, admin rights,
 local network setup) often does not work; a private network needs none of that.
+
+**RetroServer's COSMOS hub.** RetroServer can run a COSMOS Ethernet hub (off by default) on
+`127.0.0.1:5010`. It speaks the same RETH bytes, so "Join" reaches it; the button next to the
+address box fills that address in, and its hover tip says what it is. The address is kept in one
+constant, `EthernetBackendFactory.CosmosHubOnThisPc`, because port 5010 is also the default HDLC
+line 0 of nd100x's gateway.js and may move.
+
+**Spec words read from the settings file.** Besides the words above, `hub`, `hub:` and
+`hub:<port>` are read as "start a private network" on that port (3094 when none is given), the way
+RetroIO spells a hub (`TcpHubBackend.CreateFromSpec` in RetroIO). Before 1 December 2026 a
+`hub:` spec was taken as a dial-out to a host called `hub`. **`listen:` differs between the
+programs:** in RetroTerm it takes many machines; in RetroIO `listen:<port>` waits for ONE peer and
+`hub:<port>` is the many-machine form. The "Start a private network" hover tip says so. One
+difference from RetroIO remains: a bad port in `hub:` falls back to 3094 here (RetroTerm never
+stops the gateway over a typo), where RetroIO refuses it; and `hub:0` is 3094 here, where RetroIO
+lets the system pick a port.
 
 The saved values did not change with the new words: `eth-enabled`, `eth-mapping` and
 `eth-target` in `preferences.txt` are written as before, so an older settings file loads

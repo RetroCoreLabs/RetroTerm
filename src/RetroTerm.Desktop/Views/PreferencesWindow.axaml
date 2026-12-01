@@ -556,7 +556,7 @@
                             <RadioButton Name="NetStartRadio" GroupName="EmulatorNetwork"
                                          Content="Start a private network other emulators can join"
                                          Foreground="{DynamicResource PrimaryTextBrush}" FontSize="12" Margin="4,0"
-                                         ToolTip.Tip="RetroTerm starts a private network on this port and other emulators join it with the choice above. Every machine on it sees every other one, so three machines work as well as two. Your real network is not touched."
+                                         ToolTip.Tip="RetroTerm starts a private network on this port and other emulators join it with the choice above. It takes many machines at once, and every machine on it sees every other one, so three machines work as well as two. Your real network is not touched. Settings file word: listen:PORT or hub:PORT. In RetroIO, listen:PORT takes only one machine; use hub:PORT there for many."
                                          IsCheckedChanged="OnEthernetChoiceChanged"/>
                             <RadioButton Name="NetSharedRadio" GroupName="EmulatorNetwork"
                                          Content="Private network shared with emulators on this LAN (no setup needed)"
@@ -564,7 +564,7 @@
                                          ToolTip.Tip="Every emulator on your local network that picks the same group and port is on the same private network, with nobody having to start it. Works on one LAN only, not across the internet."
                                          IsCheckedChanged="OnEthernetChoiceChanged"/>
 
-                            <Grid ColumnDefinitions="150,*" Margin="28,4,4,0">
+                            <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto" Margin="28,4,4,0">
                                 <TextBlock Grid.Column="0" Name="EthernetTargetLabel"
                                            Text="Adapter:"
                                            Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12"
@@ -586,6 +586,16 @@
                                          Foreground="{DynamicResource PrimaryTextBrush}"
                                          BorderBrush="{DynamicResource SecondaryButtonBorderBrush}"
                                          LostFocus="OnEthernetSettingChanged"/>
+
+                                <!-- One click fills the address with RetroServer's COSMOS hub on
+                                     this PC. Shown for "Join" only, on its own row under the address
+                                     so the address box keeps its full width. The address itself
+                                     lives in one constant, EthernetBackendFactory.CosmosHubOnThisPc. -->
+                                <Button Grid.Row="1" Grid.Column="1" Name="EthernetCosmosHubButton" Classes="Secondary"
+                                        Content="RetroServer's COSMOS hub on this PC"
+                                        FontSize="12" Margin="0,4,0,0" HorizontalAlignment="Left"
+                                        IsVisible="False"
+                                        Click="OnEthernetCosmosHubClick"/>
                             </Grid>
 
                             <TextBlock Name="EthernetHintText"

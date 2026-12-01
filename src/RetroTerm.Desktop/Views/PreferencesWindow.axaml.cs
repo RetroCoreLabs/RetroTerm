@@ -84,10 +84,10 @@ public partial class PreferencesWindow : Window
             "Pick your PC's network card. On Windows this needs Npcap and RetroTerm run as administrator; if it does not work, use a private network instead.",
             "Your real network", "router, other PCs, internet"),
         (EthernetMappingMode.JoinSegment, "NetJoinRadio",
-            "The address of the emulator that started the network, as host:port. 127.0.0.1:3094 reaches an nd100x running in WSL on this PC.",
+            "The address of the emulator that started the network, as host:port. 127.0.0.1:3094 reaches an nd100x running in WSL on this PC; the button fills in RetroServer's COSMOS hub.",
             "Other emulators", "private network, joined"),
         (EthernetMappingMode.HostSegment, "NetStartRadio",
-            "The port other emulators join on, for example 3094. They choose \"Join a private network\" and give this PC's address and this port.",
+            "The port other emulators join on, for example 3094. Any number of machines can join. They choose \"Join a private network\" and give this PC's address and this port.",
             "Other emulators", "private network, started here"),
         (EthernetMappingMode.Multicast, "NetSharedRadio",
             "group:port, for example 239.3.9.4:3094. Every emulator on your LAN with the same group:port is on this network.",
@@ -113,6 +113,7 @@ public partial class PreferencesWindow : Window
         LoadIbm3270StartCursor();
         LoadIbm3270IspfMenuKey();
         LoadPrintSettings();
+        SetCosmosHubTip();
         _initializing = false;
     }
 
@@ -804,6 +805,34 @@ public partial class PreferencesWindow : Window
             EthernetMappingMode.Multicast => "Group:",
             _ => string.Empty
         };
+
+        // The COSMOS hub shortcut only means something for "Join".
+        var hubButton = this.FindControl<Button>("EthernetCosmosHubButton");
+        if (hubButton != null) hubButton.IsVisible = mode == EthernetMappingMode.JoinSegment;
+    }
+
+    /// <summary>The hover tip on the COSMOS hub button. Built here, not in the axaml, so the
+    /// address it names comes from the one constant that holds it.</summary>
+    private void SetCosmosHubTip()
+    {
+        var hubButton = this.FindControl<Button>("EthernetCosmosHubButton");
+        if (hubButton == null) return;
+        ToolTip.SetTip(hubButton,
+            "Fills in " + EthernetBackendFactory.CosmosHubOnThisPc + ": the COSMOS network hub that " +
+            "RetroServer runs on this PC (off by default; switch it on in RetroServer). Every ND " +
+            "machine joined to it can reach every other one, and RetroServer's own COSMOS node.");
+    }
+
+    /// <summary>Put RetroServer's COSMOS hub address in the Join box and save it, the same as
+    /// typing it and leaving the box.</summary>
+    private void OnEthernetCosmosHubClick(object? sender, RoutedEventArgs e)
+    {
+        var targetBox = this.FindControl<TextBox>("EthernetTargetBox");
+        if (targetBox == null) return;
+        targetBox.Text = EthernetBackendFactory.CosmosHubOnThisPc;
+        _targetByMode[EthernetMappingMode.JoinSegment] = EthernetBackendFactory.CosmosHubOnThisPc;
+        if (_initializing) return;
+        ApplyEthernetSettings();
     }
 
     private void UpdateEthernetHint(int index)

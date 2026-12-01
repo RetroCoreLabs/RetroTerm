@@ -23,12 +23,27 @@ namespace RetroTerm.Core.Protocols.WebSocket.Gateway.Ethernet;
 ///     &lt;host&gt;:&lt;port&gt;                same, shorthand
 ///     tcp-listen:&lt;port&gt;            BE the segment; peers dial in
 ///     listen:&lt;port&gt;                same, shorthand
+///     hub | hub: | hub:&lt;port&gt;       same: BE the segment, any number of peers (RetroIO's
+///                                  word for a many-member hub; 3094 when no port is given)
 ///     udp                          multicast segment on the defaults
 ///     udp:&lt;port&gt;                   multicast on the default group
 ///     udp:&lt;group&gt;:&lt;port&gt;           multicast, fully specified
+///
+/// Note on <c>listen:</c>: here it is a hub that takes any number of peers. In RetroIO
+/// (<c>TcpEthernetBackend.FromSpec</c>) the same word waits for ONE peer, and RetroIO spells a
+/// many-member hub <c>hub:&lt;port&gt;</c> (<c>TcpHubBackend.CreateFromSpec</c>). Both words are
+/// read here, so a <c>hub:</c> spec copied from RetroIO or RetroCore means the same thing in
+/// RetroTerm instead of being taken as a host called "hub".
 /// </summary>
 public static class EthernetBackendFactory
 {
+    /// <summary>
+    /// Where RetroServer's COSMOS Ethernet hub listens when it runs on this PC: its default port
+    /// 5010 on 127.0.0.1 (RetroIO <c>XmsgHubServerConfiguration</c>). The one place this value
+    /// lives, because port 5010 is also gateway.js's default HDLC line 0 in nd100x and may change.
+    /// </summary>
+    public const string CosmosHubOnThisPc = "127.0.0.1:5010";
+
     /// <summary>Build the backend named by <paramref name="spec"/>. Never returns null and never
     /// throws on a malformed spec: an unparseable mapping becomes the null backend, because a
     /// typo in a settings file must not stop the gateway from serving terminals and disks.</summary>
@@ -71,6 +86,20 @@ public static class EthernetBackendFactory
             return int.TryParse(rest, NumberStyles.Integer, CultureInfo.InvariantCulture, out int onlyPort)
                 ? new UdpEthernetBackend(UdpEthernetBackend.DefaultGroup, onlyPort)
                 : new UdpEthernetBackend(rest, RethProtocol.DefaultPort);
+        }
+
+        // RetroIO's hub word, read as RetroIO reads it (TcpHubBackend.CreateFromSpec): "hub" and
+        // "hub:" on the default port, "hub:<port>" on that port. RetroIO throws on a bad port;
+        // here a bad port falls back to the default, like every other word in this factory,
+        // because a typo must not stop the gateway.
+        if (s.Equals("hub", StringComparison.OrdinalIgnoreCase))
+        {
+            return new RethHubBackend(RethProtocol.DefaultPort);
+        }
+
+        if (s.StartsWith("hub:", StringComparison.OrdinalIgnoreCase))
+        {
+            return new RethHubBackend(ParsePort(s.Substring("hub:".Length)));
         }
 
         if (s.StartsWith("tcp-listen:", StringComparison.OrdinalIgnoreCase))

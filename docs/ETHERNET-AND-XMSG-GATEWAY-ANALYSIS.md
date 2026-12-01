@@ -292,8 +292,10 @@ internet with no Npcap) was not read further.
 | Multicast | built, never run | `docs/PLAN.md:353-354` |
 | Real card (pcap) | built, never run | `docs/PLAN.md:350-352` |
 | More than one guest segment at once | missing; one backend for all | `GatewayEthernetBridge.cs:33-34` |
-| `hub:` spelling, `nat`, `tap`, `select` | missing; `hub:` is misread as a host name | `EthernetBackendFactory.cs:86-96` |
-| `listen:` meaning the same as in RetroIO / RetroCore | differs: hub here, one peer there | b3 above |
+| `hub:` spelling | built 1 December 2026: `hub`, `hub:` and `hub:<port>` start a hub, as in RetroIO (bad port falls back to 3094 instead of being refused) | `EthernetBackendFactory.cs`, `GatewayEthernetTests.Factory_EachSpecWordGivesItsPortAndHost` |
+| `nat`, `tap`, `select` | missing | `EthernetBackendFactory.cs` |
+| `listen:` meaning the same as in RetroIO / RetroCore | differs: hub here, one peer there. Kept; the "Start a private network" tip now says it takes many machines and that RetroIO's `listen:` takes one (1 December 2026) | b3 above |
+| One-click target for RetroServer's COSMOS hub | built 1 December 2026: a button beside the Join address fills in `127.0.0.1:5010`, from one constant `EthernetBackendFactory.CosmosHubOnThisPc`; never run against a live RetroServer hub | `PreferencesWindow.axaml`, `PreferencesEmulatorsTabTests.TheCosmosHubButtonFillsTheJoinAddress` |
 | HDLC frame types 0x10/0x11/0x12 | missing | `docs/ND100-GATEWAY.md:72`, `docs/PLAN.md:356` |
 | HDLC-over-TCP to a peer (listen or dial) | missing | nothing in `Gateway/` handles it |
 

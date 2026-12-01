@@ -99,11 +99,42 @@ public class GatewayEthernetTests
     [InlineData("tcp-listen:3094", typeof(RethHubBackend))]
     [InlineData("udp", typeof(UdpEthernetBackend))]
     [InlineData("udp:239.3.9.4:3094", typeof(UdpEthernetBackend))]
+    [InlineData("hub", typeof(RethHubBackend))]
+    [InlineData("hub:", typeof(RethHubBackend))]
+    [InlineData("hub:4000", typeof(RethHubBackend))]
+    [InlineData("HUB:4000", typeof(RethHubBackend))]
     public void Factory_MapsSpecToBackend(string? spec, Type expected)
     {
         using IEthernetBackend backend = EthernetBackendFactory.FromSpec(spec);
 
         Assert.IsType(expected, backend);
+    }
+
+    /// <summary>
+    /// The port and the host each spec word gives. "hub" is RetroIO's word for a many-member hub
+    /// (TcpHubBackend.CreateFromSpec: bare "hub" and "hub:" are port 3094); before it was read
+    /// here, "hub:4000" was taken as a dial-out to a host called "hub". The other rows pin that
+    /// every older word still means what it did.
+    /// </summary>
+    [Theory]
+    [InlineData("hub", "RETH segment on port 3094 (0 peers)")]
+    [InlineData("hub:", "RETH segment on port 3094 (0 peers)")]
+    [InlineData("hub:4000", "RETH segment on port 4000 (0 peers)")]
+    [InlineData(" Hub:4000 ", "RETH segment on port 4000 (0 peers)")]
+    [InlineData("hub:nonsense", "RETH segment on port 3094 (0 peers)")]
+    [InlineData("listen:4000", "RETH segment on port 4000 (0 peers)")]
+    [InlineData("tcp-listen:4000", "RETH segment on port 4000 (0 peers)")]
+    [InlineData("tcp:10.0.0.5:4000", "RETH segment at 10.0.0.5:4000")]
+    [InlineData("10.0.0.5:4000", "RETH segment at 10.0.0.5:4000")]
+    [InlineData("hubhost:4000", "RETH segment at hubhost:4000")]
+    [InlineData("tcp:hub:4000", "RETH segment at hub:4000")]
+    [InlineData("10.0.0.5", "RETH segment at 10.0.0.5:3094")]
+    [InlineData(EthernetBackendFactory.CosmosHubOnThisPc, "RETH segment at 127.0.0.1:5010")]
+    public void Factory_EachSpecWordGivesItsPortAndHost(string spec, string description)
+    {
+        using IEthernetBackend backend = EthernetBackendFactory.FromSpec(spec);
+
+        Assert.Equal(description, backend.Description);
     }
 
     [Fact]
