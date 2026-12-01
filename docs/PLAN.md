@@ -1,8 +1,60 @@
 # RetroTerm — what is left to do
 
 **Full path:** `docs\PLAN.md`
-**Updated:** 30 November 2026
-**Next:** the 3270 work: the RetroIO IND$FILE record size item, then a VM/370 test host and the s3270 screen-for-screen comparison (both need a machine).
+**Updated:** 1 December 2026
+**Next:** Phase A below (small fixes nobody has to wait for), then Phase B (Ronny looks at the new build).
+
+## Priority order (1 December 2026)
+
+The phases below are the order of work. Each line is one item; the detail for most of them is in
+the sections further down. Phases are ordered by what it costs to be wrong divided by what it
+costs to find out, and by who or what each one needs.
+
+- [ ] 2. Printed Files window: the column headings sit about 6 px left of the rows (`printed-files-window.png`)
+- [ ] 3. Printer settings for tabs opened through MCP without the window (headless session host; section "Every 3270 feature reachable over MCP")
+- [ ] 4. Research host-driven printing on VT (DEC media copy, CSI i, ECMA-48 MC) and TDV, then wire what exists to the shared print code
+- [ ] 5. Print preview
+- [ ] 6. Telnet STARTTLS (telnet option 46)
+
+### Phase B - Ronny looks (one short sitting, no machine)
+- [ ] 7. Run `src\tools\build-release.bat` so the app has the 30 November work
+- [ ] 8. Look at the print windows (Open/Print/Cancel, Printed Files) and the sample PDF
+- [ ] 9. Look at both IBM keyboards in the running app, the 3270 colours against wc3270, and the two keyboard/symbol comparison pages of 28 November
+- [ ] 10. Decide the Alt key split: Alt+letter for ISPF menus against Alt for 3270 keys a PC lacks
+- [ ] 11. Look at Preferences, Gateway tab
+
+### Phase C - TK5 test container (one sitting, needs the machine; never Ronny's TK5 on 3270)
+- [ ] 12. Run the Hercules tests, including the IND$FILE 256-byte character table; then decide Remap
+- [ ] 13. RetroTerm against s3270 screen for screen (the 31 film sequences)
+- [ ] 14. MCP stopped listening (29 November) and B29, the 120 s terminal_send
+- [ ] 15. TK5 checks: LISTCAT/LISTDS paging, a second logon, TRANS error messages, the DFT abort reply, RECFM=U, HTTPD/FTPD, other terminal models, Attn
+- [ ] 16. Then the Host Files work those answers unblock: data set tree, SPACE, cancel during a transfer, live error tests, job status, cancel and purge, the hidden management session
+- [ ] 17. mvsMF writes, cancel and purge, token lifetime; JRP console screen (B11); line printer against Ronny's TK5
+
+### Phase D - RetroIO session (their repository, then a RetroTerm test each)
+- [ ] 18. IND$FILE: use the host's record size from the long Open (B5) and keep the buffer to 2048-32639 (B6)
+- [ ] 19. Refuse extended orders on terminals without -E (3277, 3179, 3180)
+
+### Phase E - larger features, no machine (builders, days)
+- [ ] 20. Before the next release: move from the local package feed to GitHub Packages
+- [ ] 21. .rts script language: WHILE, string functions, plus and minus, read a field into a variable, on-screen triggers
+- [ ] 22. 3270: a row of PF buttons, block copy and cut, macros, several sessions to one host, the real 3270 grid
+- [ ] 23. From ZOC: automatic replies, one line to all tabs, small live pictures of all tabs
+- [ ] 24. One keyboard window: move the TDV keyboard onto the shared description, then a VT100/VT220 keyboard (needs a layout source)
+- [ ] 25. Move RetroTerm's telnet client and server onto RetroIO's telnet code
+- [ ] 26. Second oracle: IBM's tnz library and its test byte streams
+- [ ] 27. JavaScript (Jint) as a second script language, only when real programming is needed
+
+### Phase F - other machines and hosts (when they exist)
+- [ ] 28. VM/370 test host, then its logon screen test and the four CMS transfer checks
+- [ ] 29. A TN3270E host for the printer: a real job, printer not ready, Component Disconnected, PLU name
+- [ ] 30. moshix's host as a second test host; 3287 against pr3287 byte by byte
+- [ ] 31. D100 sitting: OPCOM hardware tests, M4.x TDV keys, s3-config graphics, M6.5, the 17 by-hand cases
+- [ ] 32. Gateway pcap and UDP multicast; Linux save picker; TDV 2200 ROM banks 3-7 and 2215 bare SI (B32)
+
+### Phase G - cannot be settled yet (no source; see Phase 4 and the 3270 sections below)
+- [ ] 33. 3270 spec gaps: split-screen print, UNBIND reply mode, query-reply gaps, partitions, the acknowledgment rule, screens over 16 383 cells, skip suppression, model 5 symbols, 3179/3180, PS keys, ISPF box lines, 3191 ROM leftovers, line-25 symbols, SCS leftovers, RFC 1143, the spec files' open questions
+- [ ] 34. ReGIS and TDV items of Phase 4, VT52, and the other Phase 4 items
 
 ## Line-25 blink on 3270 tabs (Ronny, 29 November 2026)
 
@@ -54,7 +106,7 @@ listed here — it is in the git history, and the evidence is in the M1–M8 doc
 `docs\manual-tests\INDEX.md`. The order and who-does-what for by-hand work is in
 `docs\manual-tests\RUN-SHEET.md`.
 
-**State:** full `dotnet test src\RetroTerm.slnx` - 6913 passing, plus 123 in the Kermit project.
+**State:** full suite without the Hercules tests, 1 December 2026: 8613 passing, 1 known red (B23), 1 skipped, plus 123 in the Kermit project.
 Published `1.10.26.9`. One branch only: `main`, on GitHub under RetroCoreLabs since 28 September
 2026.
 
