@@ -49,6 +49,13 @@ cannot be handed a socket (its only constructor that takes a service factory is 
 TCP connection, opened and closed before its banner. `SshConnectAddressTests` asserts on the
 address handed to SSH.NET, not on time.
 
+## B37 - Two tests failed once under load and passed on a rerun; causes not found
+
+- `SubmitCommandTests.AReaderThatResetsTheConnectionIsAFailure` failed once in a full local run on 1 December 2026 (STARTTLS builder) and passed 12 of 12 alone and in two later full runs.
+- `MvsMfConnectionWindowTests.TheFindButtonFillsTheAddressAndTicksTheBoxWhenMvsMfAnswers` failed once on GitHub (build run for commit 03e6e5b, the test ran 5 s) and passed on the next run of the same code.
+
+Both look like a wait on something that is slower under load, but that is not checked. Neither may be fixed by a longer wait or a rerun (CLAUDE.md, "Never wait on the clock and then assert"); find what each one waits for.
+
 ## B36 - TDV NDVIDEO (alpha video on/off) is not built, and the code had it under the wrong byte
 
 Found 30 November 2026 while clearing the "TDV1200 alpha and graphics mode switching are empty

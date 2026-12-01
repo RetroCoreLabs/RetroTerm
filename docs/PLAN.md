@@ -38,6 +38,10 @@ costs to find out, and by who or what each one needs.
 - [ ] 26. Second oracle: IBM's tnz library and its test byte streams
 - [ ] 27. JavaScript (Jint) as a second script language, only when real programming is needed
 
+- [ ] 27a. ND machines over XMSG (Ronny, 1 December 2026): RetroTerm reaches them by plain telnet to an XMSG-to-telnet bridge (libxmsg `host_tad_telnet` or the XMSGGW board); no XMSG code in RetroTerm. Write down how to connect (host, port, what the bridge shows) and test it once against a bridge. Design study kept for later: `docs\XMSG-TERMINAL-AND-FILE-TRANSFER-DESIGN.md`
+- [ ] 27b. XMSG/COSMOS file transfer belongs in RetroCommander, not RetroTerm (Ronny, 1 December 2026), beside its Kermit and IBM transfer; later maybe XMODEM/ZMODEM. Told to the RetroCommander session
+- [ ] 27c. nd100x: its gateway's HDLC line moves from TCP 5010 to 5020 (`tools/nd100-gateway/gateway.conf.json` line 11 in nd100x, and any gateway.js docs naming 5010), because RetroServer's COSMOS hub keeps 5010 (Ronny, 1 December 2026). Nobody works in nd100x right now; whoever does makes the change
+
 ### Phase F - other machines and hosts (when they exist)
 - [ ] 28. VM/370 test host, then its logon screen test and the four CMS transfer checks
 - [ ] 29. A TN3270E host for the printer: a real job, printer not ready, Component Disconnected, PLU name
