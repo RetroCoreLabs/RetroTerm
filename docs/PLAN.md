@@ -39,7 +39,7 @@ costs to find out, and by who or what each one needs.
 - [ ] 27. JavaScript (Jint) as a second script language, only when real programming is needed
 
 - [ ] 27a. ND machines over XMSG (Ronny, 1 December 2026): RetroTerm reaches them by plain telnet to an XMSG-to-telnet bridge (libxmsg `host_tad_telnet` or the XMSGGW board); no XMSG code in RetroTerm. Write down how to connect (host, port, what the bridge shows) and test it once against a bridge. Design study kept for later: `docs\XMSG-TERMINAL-AND-FILE-TRANSFER-DESIGN.md`
-- [ ] 27b. XMSG/COSMOS file transfer belongs in RetroCommander, not RetroTerm (Ronny, 1 December 2026), beside its Kermit and IBM transfer; later maybe XMODEM/ZMODEM. Told to the RetroCommander session
+- [ ] 27b. XMSG/COSMOS file transfer belongs in RetroCommander, not RetroTerm (Ronny, 1 December 2026). RetroCommander already opens a COSMOS server in a file panel through *FA-SERVER (list, read, write, delete; proved against D100 HDLC line 2), so that half works there; RetroCommander has no Kermit or IBM transfer (those are RetroTerm's). Ronny decides what more, and when
 - [ ] 27c. nd100x: its gateway's HDLC line moves from TCP 5010 to 5020 (`tools/nd100-gateway/gateway.conf.json` line 11 in nd100x, and any gateway.js docs naming 5010), because RetroServer's COSMOS hub keeps 5010 (Ronny, 1 December 2026). Nobody works in nd100x right now; whoever does makes the change
 
 ### Phase F - other machines and hosts (when they exist)
