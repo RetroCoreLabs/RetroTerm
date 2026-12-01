@@ -158,6 +158,12 @@ public sealed class ScriptRunner
             var returnStack = new Stack<int>();
             int executed = 0;
 
+            // On-screen triggers (ON "text" GOSUB label). triggerDepth is the GOSUB depth a
+            // trigger's subroutine runs at, or -1 when none is running: while one runs, no
+            // trigger fires, so a handler cannot set itself off again and again.
+            var triggers = new List<Trigger>();
+            int triggerDepth = -1;
+
             while (pc < steps.Count)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -199,18 +205,88 @@ public sealed class ScriptRunner
                                 connectionLost: false, stopwatch.Elapsed);
                         }
                         pc = returnStack.Pop();
+                        // Leaving a trigger's subroutine: triggers are looked for again.
+                        if (triggerDepth >= 0 && returnStack.Count < triggerDepth)
+                        {
+                            triggerDepth = -1;
+                        }
                         continue;
 
                     case ScriptStepKind.Set:
+                    {
                         // Both name and value may reference other variables.
-                        context.Set(context.Expand(step.SetName!), context.Expand(step.SetValue!));
+                        string value;
+                        if (step.SetFunction == null)
+                        {
+                            value = context.Expand(step.SetValue!);
+                        }
+                        else
+                        {
+                            var operands = new string[step.SetOperands!.Count];
+                            for (int k = 0; k < operands.Length; k++)
+                            {
+                                operands[k] = context.Expand(step.SetOperands[k]);
+                            }
+                            if (!ScriptFunctions.TryEvaluate(step.SetFunction, operands, out value, out var setError))
+                            {
+                                return new ScriptRunResult(false, transcript, step,
+                                    $"Step at line {step.LineNumber} failed: {setError}",
+                                    connectionLost: false, stopwatch.Elapsed);
+                            }
+                        }
+                        context.Set(context.Expand(step.SetName!), value);
                         pc++;
                         continue;
+                    }
 
                     case ScriptStepKind.If:
-                        // Condition false → jump PAST the matching ELSE/ENDIF marker.
-                        pc = EvaluateCondition(context, step) ? pc + 1 : step.JumpIndex + 1;
+                    case ScriptStepKind.While:
+                    {
+                        // Condition false → jump PAST the matching ELSE/ENDIF/ENDWHILE marker.
+                        if (!TryEvaluateCondition(context, step, out bool holds, out var conditionError))
+                        {
+                            return new ScriptRunResult(false, transcript, step,
+                                $"Step at line {step.LineNumber} failed: {conditionError}",
+                                connectionLost: false, stopwatch.Elapsed);
+                        }
+                        pc = holds ? pc + 1 : step.JumpIndex + 1;
                         continue;
+                    }
+
+                    case ScriptStepKind.EndWhile:
+                        // Back to the WHILE, which tests its condition again.
+                        pc = step.JumpIndex;
+                        continue;
+
+                    case ScriptStepKind.On:
+                    {
+                        string text = context.Expand(step.SetValue!);
+                        int existing = FindTrigger(triggers, text);
+                        if (step.TriggerOff)
+                        {
+                            if (existing >= 0)
+                            {
+                                triggers.RemoveAt(existing);
+                            }
+                        }
+                        else if (text.Length == 0)
+                        {
+                            // A variable that expanded to nothing would fire on every screen.
+                            return new ScriptRunResult(false, transcript, step,
+                                $"Step at line {step.LineNumber} failed: the trigger text is empty",
+                                connectionLost: false, stopwatch.Elapsed);
+                        }
+                        else if (existing >= 0)
+                        {
+                            triggers[existing] = new Trigger(text, step.TargetLabel!, pc);
+                        }
+                        else
+                        {
+                            triggers.Add(new Trigger(text, step.TargetLabel!, pc));
+                        }
+                        pc++;
+                        continue;
+                    }
 
                     case ScriptStepKind.Else:
                         // Reached from the true branch: skip over the else block.
@@ -229,14 +305,45 @@ public sealed class ScriptRunner
                         connectionLost: true, stopwatch.Elapsed);
                 }
 
+                // On-screen triggers are looked for before every command. A trigger that fires
+                // runs its subroutine first; its RETURN comes back to this same step.
+                bool watchTriggers = triggerDepth < 0 && triggers.Count > 0;
+                if (watchTriggers)
+                {
+                    int fired = await FindFiredTriggerAsync(session, triggers).ConfigureAwait(false);
+                    if (fired >= 0)
+                    {
+                        pc = FireTrigger(script, triggers[fired], pc, returnStack, transcript, progress);
+                        triggerDepth = returnStack.Count;
+                        continue;
+                    }
+                }
+
                 CommandResult result;
                 try
                 {
                     // Variable expansion happens at EXECUTION time so values captured
                     // earlier in the run are visible: SEND "LOGIN $user".
                     var expandedArgs = step.Args.ExpandWith(context.Expand);
-                    result = await _registry.ExecuteAsync(step.CommandName, session, expandedArgs, lostCts.Token)
-                        .ConfigureAwait(false);
+                    if (watchTriggers && _registry.TryGet(step.CommandName, out var waitCommand) && waitCommand.RestartableWait)
+                    {
+                        // A wait is watched for triggers while it waits (ISessionCommand.RestartableWait).
+                        var (waited, firedDuringWait) = await ExecuteWatchingTriggersAsync(
+                            step.CommandName, session, expandedArgs, triggers, lostCts.Token).ConfigureAwait(false);
+                        if (firedDuringWait >= 0)
+                        {
+                            // The wait was stopped; after the subroutine it starts again from the beginning.
+                            pc = FireTrigger(script, triggers[firedDuringWait], pc, returnStack, transcript, progress);
+                            triggerDepth = returnStack.Count;
+                            continue;
+                        }
+                        result = waited!;
+                    }
+                    else
+                    {
+                        result = await _registry.ExecuteAsync(step.CommandName, session, expandedArgs, lostCts.Token)
+                            .ConfigureAwait(false);
+                    }
                 }
                 catch (OperationCanceledException) when (Volatile.Read(ref connectionLost))
                 {
@@ -307,21 +414,204 @@ public sealed class ScriptRunner
     private const int MaxExecutedSteps = 100_000;
 
     /// <summary>
-    /// Evaluates an IF condition. Both operands are variable-expanded first.
-    /// == and != are ordinal (case-sensitive — SINTRAN talks uppercase and the
-    /// difference matters); CONTAINS is ordinal too; MATCHES is a .NET regex.
+    /// How often a wait is interrupted to look at the screen for a trigger's text, in milliseconds.
     /// </summary>
-    private static bool EvaluateCondition(ScriptContext context, ScriptStep step)
+    private const int TriggerPollMs = 100;
+
+    /// <summary>
+    /// One armed on-screen trigger.
+    /// </summary>
+    private sealed class Trigger
+    {
+        /// <summary>
+        /// The screen text that fires it (already expanded).
+        /// </summary>
+        public string Text { get; }
+
+        /// <summary>
+        /// The label its subroutine starts at.
+        /// </summary>
+        public string Label { get; }
+
+        /// <summary>
+        /// Index of the ON step that armed it, for the transcript.
+        /// </summary>
+        public int OnStepIndex { get; }
+
+        /// <summary>
+        /// False once it has fired, until its text has been seen gone from the screen: one
+        /// appearance fires it once, however long the text stays.
+        /// </summary>
+        public bool Armed { get; set; } = true;
+
+        public Trigger(string text, string label, int onStepIndex)
+        {
+            Text = text;
+            Label = label;
+            OnStepIndex = onStepIndex;
+        }
+    }
+
+    /// <summary>
+    /// The index of the trigger with exactly this text, or -1.
+    /// </summary>
+    private static int FindTrigger(List<Trigger> triggers, string text)
+    {
+        for (int i = 0; i < triggers.Count; i++)
+        {
+            if (string.Equals(triggers[i].Text, text, StringComparison.Ordinal))
+            {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /// <summary>
+    /// Reads the screen once and finds the first armed trigger whose text is on it. Every
+    /// trigger whose text is gone is armed again.
+    /// </summary>
+    /// <returns>
+    /// The index of the trigger that fires, or -1.
+    /// </returns>
+    private static async Task<int> FindFiredTriggerAsync(TerminalSession session, List<Trigger> triggers)
+    {
+        var screen = await session.ReadScreenAsync().ConfigureAwait(false);
+        int fired = -1;
+        for (int i = 0; i < triggers.Count; i++)
+        {
+            var trigger = triggers[i];
+            bool present = screen.Text.IndexOf(trigger.Text, StringComparison.Ordinal) >= 0;
+            if (!present)
+            {
+                trigger.Armed = true;
+            }
+            else if (trigger.Armed && fired < 0)
+            {
+                trigger.Armed = false;
+                fired = i;
+            }
+        }
+        return fired;
+    }
+
+    /// <summary>
+    /// Starts a trigger's subroutine: notes it in the transcript, pushes the step to come back
+    /// to, and returns the label's step index as the new program counter.
+    /// </summary>
+    private static int FireTrigger(ParsedScript script, Trigger trigger, int resumeAt, Stack<int> returnStack,
+        List<ScriptStepResult> transcript, IProgress<ScriptStepResult>? progress)
+    {
+        var note = new ScriptStepResult(script.Steps[trigger.OnStepIndex],
+            CommandResult.Ok($"trigger: \"{trigger.Text}\" is on the screen - GOSUB {trigger.Label}"), showOutput: true);
+        transcript.Add(note);
+        progress?.Report(note);
+        returnStack.Push(resumeAt);
+        return script.Labels[trigger.Label];
+    }
+
+    /// <summary>
+    /// Runs a wait command while looking at the screen for a trigger every
+    /// <see cref="TriggerPollMs"/> milliseconds. When a trigger's text appears the wait is
+    /// stopped.
+    /// </summary>
+    /// <returns>
+    /// The wait's result and -1, or null and the index of the trigger that fired.
+    /// </returns>
+    private async Task<(CommandResult? Result, int Fired)> ExecuteWatchingTriggersAsync(string commandName,
+        TerminalSession session, CommandArgs args, List<Trigger> triggers, CancellationToken token)
+    {
+        using var waitCts = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var wait = _registry.ExecuteAsync(commandName, session, args, waitCts.Token);
+        while (true)
+        {
+            var finished = await Task.WhenAny(wait, Task.Delay(TriggerPollMs, token)).ConfigureAwait(false);
+            if (finished == wait)
+            {
+                return (await wait.ConfigureAwait(false), -1);
+            }
+            token.ThrowIfCancellationRequested();
+
+            int fired = await FindFiredTriggerAsync(session, triggers).ConfigureAwait(false);
+            if (fired < 0)
+            {
+                continue;
+            }
+
+            waitCts.Cancel();
+            try
+            {
+                var late = await wait.ConfigureAwait(false);
+                if (late.Success)
+                {
+                    // The wait finished at the same moment: keep its result. The trigger has
+                    // fired already (it is disarmed), so give it back its chance.
+                    triggers[fired].Armed = true;
+                    return (late, -1);
+                }
+            }
+            catch (OperationCanceledException) when (!token.IsCancellationRequested)
+            {
+                // Stopped by us, for the trigger. Expected.
+            }
+            return (null, fired);
+        }
+    }
+
+    /// <summary>
+    /// Evaluates an IF or WHILE condition. Both operands are variable-expanded first.
+    /// == and != are ordinal (case-sensitive — SINTRAN talks uppercase and the
+    /// difference matters); CONTAINS is ordinal too; MATCHES is a .NET regex;
+    /// the four number comparisons (less, greater, less or equal, greater or equal) compare
+    /// whole numbers and fail when either side is not one.
+    /// </summary>
+    private static bool TryEvaluateCondition(ScriptContext context, ScriptStep step, out bool holds, out string? error)
     {
         var left = context.Expand(step.SetName!);
         var right = context.Expand(step.SetValue!);
-        return step.IfOperator switch
+        error = null;
+        holds = false;
+        string op = step.IfOperator!;
+        if (op == "<" || op == ">" || op == "<=" || op == ">=")
         {
-            "==" => string.Equals(left, right, StringComparison.Ordinal),
-            "!=" => !string.Equals(left, right, StringComparison.Ordinal),
-            "CONTAINS" => left.IndexOf(right, StringComparison.Ordinal) >= 0,
-            "MATCHES" => System.Text.RegularExpressions.Regex.IsMatch(left, right),
-            _ => false // parser guarantees the operator; belt and braces
-        };
+            if (!ScriptFunctions.TryParseWholeNumber(left, out long a))
+            {
+                error = $"'{left}' is not a whole number, so it cannot be compared with {op}";
+                return false;
+            }
+            if (!ScriptFunctions.TryParseWholeNumber(right, out long b))
+            {
+                error = $"'{right}' is not a whole number, so it cannot be compared with {op}";
+                return false;
+            }
+            holds = op switch
+            {
+                "<" => a < b,
+                ">" => a > b,
+                "<=" => a <= b,
+                _ => a >= b
+            };
+            return true;
+        }
+        switch (op)
+        {
+            case "==":
+                holds = string.Equals(left, right, StringComparison.Ordinal);
+                return true;
+            case "!=":
+                holds = !string.Equals(left, right, StringComparison.Ordinal);
+                return true;
+            case "CONTAINS":
+                holds = left.IndexOf(right, StringComparison.Ordinal) >= 0;
+                return true;
+            case "MATCHES":
+                holds = System.Text.RegularExpressions.Regex.IsMatch(left, right);
+                return true;
+            default:
+                // The parser refuses any other operator; reaching here means a step built
+                // without it. Say so rather than treat it as false.
+                error = $"'{op}' is not a condition operator";
+                return false;
+        }
     }
 }

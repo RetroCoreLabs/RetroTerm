@@ -126,6 +126,11 @@ public sealed class ScriptParser
                 errors.Add(new ScriptParseError(step.LineNumber,
                     $"{(step.Kind == ScriptStepKind.Goto ? "GOTO" : "GOSUB")} to unknown label '{step.TargetLabel}'"));
             }
+            if (step.Kind == ScriptStepKind.On && step.TargetLabel != null && !labels.ContainsKey(step.TargetLabel))
+            {
+                errors.Add(new ScriptParseError(step.LineNumber,
+                    $"ON ... GOSUB to unknown label '{step.TargetLabel}'"));
+            }
             if (step.OnTimeoutLabel != null && !labels.ContainsKey(step.OnTimeoutLabel))
             {
                 errors.Add(new ScriptParseError(step.LineNumber,
@@ -133,21 +138,31 @@ public sealed class ScriptParser
             }
         }
 
-        // Third pass: IF/ELSE/ENDIF structure. Each IF learns where its ELSE/ENDIF is
-        // (the jump target when the condition is false); each ELSE learns its ENDIF.
-        var ifStack = new List<int>(); // indexes of open IFs
+        // Third pass: IF/ELSE/ENDIF and WHILE/ENDWHILE structure, on ONE stack so the blocks
+        // must nest properly (an ENDIF cannot close a WHILE). Each IF learns where its
+        // ELSE/ENDIF is (the jump target when the condition is false); each ELSE learns its
+        // ENDIF; each WHILE learns its ENDWHILE and each ENDWHILE its WHILE.
+        var blockStack = new List<int>(); // indexes of open IFs and WHILEs
         var elseSeen = new List<bool>();
         for (int i = 0; i < steps.Count; i++)
         {
             var step = steps[i];
-            if (step.Kind == ScriptStepKind.If)
+            int top = blockStack.Count > 0 ? blockStack[blockStack.Count - 1] : -1;
+            bool topIsIf = top >= 0 && steps[top].Kind == ScriptStepKind.If;
+            bool topIsWhile = top >= 0 && steps[top].Kind == ScriptStepKind.While;
+            if (step.Kind == ScriptStepKind.If || step.Kind == ScriptStepKind.While)
             {
-                ifStack.Add(i);
+                blockStack.Add(i);
                 elseSeen.Add(false);
             }
             else if (step.Kind == ScriptStepKind.Else)
             {
-                if (ifStack.Count == 0)
+                if (topIsWhile)
+                {
+                    errors.Add(new ScriptParseError(step.LineNumber,
+                        $"ELSE inside the WHILE on line {steps[top].LineNumber} - close the WHILE with ENDWHILE first"));
+                }
+                else if (!topIsIf)
                 {
                     errors.Add(new ScriptParseError(step.LineNumber, "ELSE without a matching IF"));
                 }
@@ -157,35 +172,60 @@ public sealed class ScriptParser
                 }
                 else
                 {
-                    steps[ifStack[ifStack.Count - 1]].JumpIndex = i;
+                    steps[top].JumpIndex = i;
                     elseSeen[elseSeen.Count - 1] = true;
                 }
             }
             else if (step.Kind == ScriptStepKind.EndIf)
             {
-                if (ifStack.Count == 0)
+                if (topIsWhile)
+                {
+                    errors.Add(new ScriptParseError(step.LineNumber,
+                        $"ENDIF where the WHILE on line {steps[top].LineNumber} must be closed - use ENDWHILE"));
+                }
+                else if (!topIsIf)
                 {
                     errors.Add(new ScriptParseError(step.LineNumber, "ENDIF without a matching IF"));
                 }
                 else
                 {
-                    int ifIndex = ifStack[ifStack.Count - 1];
-                    if (steps[ifIndex].JumpIndex < 0)
+                    if (steps[top].JumpIndex < 0)
                     {
-                        steps[ifIndex].JumpIndex = i; // no ELSE: false jumps straight here
+                        steps[top].JumpIndex = i; // no ELSE: false jumps straight here
                     }
                     else
                     {
-                        steps[steps[ifIndex].JumpIndex].JumpIndex = i; // the ELSE jumps here
+                        steps[steps[top].JumpIndex].JumpIndex = i; // the ELSE jumps here
                     }
-                    ifStack.RemoveAt(ifStack.Count - 1);
+                    blockStack.RemoveAt(blockStack.Count - 1);
+                    elseSeen.RemoveAt(elseSeen.Count - 1);
+                }
+            }
+            else if (step.Kind == ScriptStepKind.EndWhile)
+            {
+                if (topIsIf)
+                {
+                    errors.Add(new ScriptParseError(step.LineNumber,
+                        $"ENDWHILE where the IF on line {steps[top].LineNumber} must be closed - use ENDIF"));
+                }
+                else if (!topIsWhile)
+                {
+                    errors.Add(new ScriptParseError(step.LineNumber, "ENDWHILE without a matching WHILE"));
+                }
+                else
+                {
+                    steps[top].JumpIndex = i;  // condition false: go past the ENDWHILE
+                    step.JumpIndex = top;      // end of the block: back to the WHILE to test again
+                    blockStack.RemoveAt(blockStack.Count - 1);
                     elseSeen.RemoveAt(elseSeen.Count - 1);
                 }
             }
         }
-        for (int i = 0; i < ifStack.Count; i++)
+        for (int i = 0; i < blockStack.Count; i++)
         {
-            errors.Add(new ScriptParseError(steps[ifStack[i]].LineNumber, "IF without a matching ENDIF"));
+            var open = steps[blockStack[i]];
+            errors.Add(new ScriptParseError(open.LineNumber,
+                open.Kind == ScriptStepKind.If ? "IF without a matching ENDIF" : "WHILE without a matching ENDWHILE"));
         }
 
         return new ParsedScript(steps, errors, labels);
@@ -352,6 +392,45 @@ public sealed class ScriptParser
                 steps.Add(new ScriptStep(lineNumber, line, ScriptStepKind.Set,
                     named[0].Key, named[0].Value, null));
             }
+            else if (positional.Count >= 3 && named.Count == 0)
+            {
+                // A computed value: SET name FUNCTION args, or SET name a + b / a - b.
+                // Unknown words are refused here by name, never run as something else.
+                var function = ScriptFunctions.Find(positional[1]);
+                if (function != null)
+                {
+                    int given = positional.Count - 2;
+                    if (given != function.ArgumentCount)
+                    {
+                        errors.Add(new ScriptParseError(lineNumber,
+                            $"SET with {function.Name} needs {function.ArgumentCount} value(s), got {given}: {function.Help}"));
+                        return true;
+                    }
+                    var operands = new string[given];
+                    for (int k = 0; k < given; k++)
+                    {
+                        operands[k] = positional[k + 2];
+                    }
+                    steps.Add(new ScriptStep(lineNumber, line, positional[0], function.Name, operands));
+                }
+                else if (positional.Count == 4 && ScriptFunctions.IsArithmetic(positional[2]))
+                {
+                    steps.Add(new ScriptStep(lineNumber, line, positional[0], positional[2],
+                        new[] { positional[1], positional[3] }));
+                }
+                else if (positional.Count == 4 && !IsIdentifier(positional[1], positional[1].Length))
+                {
+                    // `SET x $a * 2`: the first value is a value, not a word, so the middle one
+                    // was meant as an operator.
+                    errors.Add(new ScriptParseError(lineNumber,
+                        $"SET: '{positional[2]}' is not + or - (only whole-number plus and minus: SET n $n + 1)"));
+                }
+                else
+                {
+                    errors.Add(new ScriptParseError(lineNumber,
+                        $"SET: '{positional[1]}' is not a function - the functions are {ScriptFunctions.Names()}; for a value with blanks in it use quotes: SET text \"two words\""));
+                }
+            }
             else
             {
                 errors.Add(new ScriptParseError(lineNumber, "SET needs a name and a value: SET user \"GUEST\""));
@@ -359,28 +438,63 @@ public sealed class ScriptParser
             return true;
         }
 
-        if (string.Equals(verb, "IF", StringComparison.OrdinalIgnoreCase))
+        bool isIf = string.Equals(verb, "IF", StringComparison.OrdinalIgnoreCase);
+        bool isWhile = string.Equals(verb, "WHILE", StringComparison.OrdinalIgnoreCase);
+        if (isIf || isWhile)
         {
-            // Form: IF <left> <op> <right>. The tokenizer turns `IF $x == "y"` into
-            // positional ["$x", "==", "y"]: the key=value split only applies when the
-            // text before '=' is a plain identifier, so `==` and `!=` stay whole.
-            if (positional.Count != 3)
+            // Form: IF <left> <op> <right> (WHILE the same). The tokenizer turns `IF $x == "y"`
+            // into positional ["$x", "==", "y"]: the key=value split only applies when the
+            // text before '=' is a plain identifier, so `==`, `!=`, `<=` and `>=` stay whole.
+            string verbName = isIf ? "IF" : "WHILE";
+            if (positional.Count != 3 || named.Count != 0)
             {
                 errors.Add(new ScriptParseError(lineNumber,
-                    "IF needs: IF <left> <op> <right> with op one of == != CONTAINS MATCHES"));
+                    $"{verbName} needs: {verbName} <left> <op> <right> with op one of {ConditionOperators}"));
                 return true;
             }
             var op = positional[1];
-            if (op != "==" && op != "!="
-                && !string.Equals(op, "CONTAINS", StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(op, "MATCHES", StringComparison.OrdinalIgnoreCase))
+            if (!IsConditionOperator(op))
             {
                 errors.Add(new ScriptParseError(lineNumber,
-                    $"IF operator '{op}' is not valid — use == != CONTAINS MATCHES"));
+                    $"{verbName} operator '{op}' is not valid — use {ConditionOperators}"));
                 return true;
             }
-            steps.Add(new ScriptStep(lineNumber, line, ScriptStepKind.If,
+            steps.Add(new ScriptStep(lineNumber, line, isIf ? ScriptStepKind.If : ScriptStepKind.While,
                 positional[0], positional[2], op.ToUpperInvariant()));
+            return true;
+        }
+
+        if (string.Equals(verb, "ENDWHILE", StringComparison.OrdinalIgnoreCase))
+        {
+            if (positional.Count != 0 || named.Count != 0)
+            {
+                errors.Add(new ScriptParseError(lineNumber, "ENDWHILE takes no arguments"));
+                return true;
+            }
+            steps.Add(new ScriptStep(lineNumber, line, ScriptStepKind.EndWhile, (string?)null));
+            return true;
+        }
+
+        if (string.Equals(verb, "ON", StringComparison.OrdinalIgnoreCase))
+        {
+            // ON "text" GOSUB label  - arm an on-screen trigger
+            // ON "text" OFF          - remove it
+            if (named.Count == 0 && positional.Count == 3
+                && string.Equals(positional[1], "GOSUB", StringComparison.OrdinalIgnoreCase)
+                && positional[0].Length > 0 && positional[2].Length > 0)
+            {
+                steps.Add(new ScriptStep(lineNumber, line, positional[0], positional[2]));
+                return true;
+            }
+            if (named.Count == 0 && positional.Count == 2
+                && string.Equals(positional[1], "OFF", StringComparison.OrdinalIgnoreCase)
+                && positional[0].Length > 0)
+            {
+                steps.Add(new ScriptStep(lineNumber, line, positional[0], (string?)null));
+                return true;
+            }
+            errors.Add(new ScriptParseError(lineNumber,
+                "ON needs: ON \"screen text\" GOSUB label, or ON \"screen text\" OFF"));
             return true;
         }
 
@@ -397,6 +511,31 @@ public sealed class ScriptParser
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Every verb of the language level, which this parser reads itself and which never reaches
+    /// the command registry. The script editor highlights these as keywords.
+    /// </summary>
+    public static readonly string[] LanguageVerbs =
+    {
+        "LABEL", "GOTO", "GOSUB", "RETURN", "SET", "IF", "ELSE", "ENDIF", "WHILE", "ENDWHILE", "ON"
+    };
+
+    /// <summary>
+    /// The operators IF and WHILE take, for messages.
+    /// </summary>
+    private const string ConditionOperators = "== != < > <= >= CONTAINS MATCHES";
+
+    /// <summary>
+    /// True for an IF/WHILE operator. The four number comparisons were added with WHILE
+    /// (1 December 2026), since a counted loop needs one.
+    /// </summary>
+    private static bool IsConditionOperator(string op)
+    {
+        return op == "==" || op == "!=" || op == "<" || op == ">" || op == "<=" || op == ">="
+            || string.Equals(op, "CONTAINS", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(op, "MATCHES", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

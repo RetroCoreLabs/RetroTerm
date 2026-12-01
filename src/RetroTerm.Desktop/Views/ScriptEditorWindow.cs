@@ -115,14 +115,13 @@ public sealed class ScriptEditorWindow : Window
         {
             _knownVerbs.Add(registeredCommands[i].Name);
         }
-        _knownVerbs.Add("LABEL");
-        _knownVerbs.Add("GOTO");
-        _knownVerbs.Add("GOSUB");
-        _knownVerbs.Add("RETURN");
-        _knownVerbs.Add("SET");
-        _knownVerbs.Add("IF");
-        _knownVerbs.Add("ELSE");
-        _knownVerbs.Add("ENDIF");
+        // The language verbs come from the parser's own list, so a new one (WHILE, ON, ...)
+        // is highlighted the day the parser takes it.
+        var languageVerbs = RetroTerm.Core.Scripting.ScriptParser.LanguageVerbs;
+        for (int i = 0; i < languageVerbs.Length; i++)
+        {
+            _knownVerbs.Add(languageVerbs[i]);
+        }
 
         Title = "Script Editor";
         Width = 1080;

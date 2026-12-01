@@ -31,6 +31,7 @@ public static class BuiltinCommands
         registry.Register(new WaitIdleCommand());
         registry.Register(new WaitScreenCommand());
         registry.Register(new ReadScreenCommand());
+        registry.Register(new ReadFieldCommand());
         registry.Register(new ReadNewCommand());
         registry.Register(new StatusCommand());
         registry.Register(new UnhandledCommand());
@@ -180,6 +181,7 @@ public sealed class WaitForCommand : ISessionCommand
     public string Summary => "Wait until a pattern appears on the rendered screen (tail = prompt matching)";
     public string Example => "WAITFOR \"X-C:\" timeout=30000   # timeout is in MILLISECONDS: 30000 = 30 s";
     public bool CanTimeOut => true;       // enables ontimeout=label
+    public bool RestartableWait => true;  // an on-screen trigger may stop it and start it again
     public bool ProducesCapture => true;  // into=var stores the match (regex group 1)
 
     public IReadOnlyList<CommandParameter> Parameters { get; } = new[]
@@ -263,6 +265,7 @@ public sealed class WaitIdleCommand : ISessionCommand
     public string Summary => "Wait until the screen has not changed for the given quiet time";
     public string Example => "WAITIDLE 500   # milliseconds: screen quiet for 0.5 s";
     public bool CanTimeOut => true;       // enables ontimeout=label
+    public bool RestartableWait => true;  // an on-screen trigger may stop it and start it again
     public bool ProducesCapture => true;  // into=var stores the settled screen text
 
     public IReadOnlyList<CommandParameter> Parameters { get; } = new[]
@@ -329,6 +332,106 @@ public sealed class ReadScreenCommand : ISessionCommand
         sb.Append(screen.Text);
         sb.Append("\n[cursor ").Append(screen.CursorRow).Append(',').Append(screen.CursorColumn).Append(']');
         return CommandResult.Ok(sb.ToString());
+    }
+}
+
+/// <summary>
+/// READFIELD — the text at one place on the rendered screen: a row, a column and a length,
+/// all counted from 1. With <c>into=var</c> a script reads a screen field into a variable.
+/// </summary>
+/// <remarks>
+/// Works on every terminal type, because it reads the same rendered screen READSCREEN reads, not
+/// a 3270 field table (FIELDS and SETFIELD do that on a 3270). A row or column outside the screen
+/// is refused with the screen's size; a field that runs past the end of the row is refused too,
+/// rather than quietly cut short. Added 1 December 2026 (PLAN.md item 21, "read a screen field
+/// into a variable"); over MCP it is terminal_readfield, from the same metadata.
+/// </remarks>
+public sealed class ReadFieldCommand : ISessionCommand
+{
+    public string Name => "READFIELD";
+    public string Summary => "Read the text at a row and column of the screen (counted from 1), for a given length";
+    public string Example => "READFIELD 3 10 8 into=jobname   # row 3, column 10, 8 characters";
+    public bool ProducesOutput => true; // the text is the whole point; into=var stores it
+
+    public IReadOnlyList<CommandParameter> Parameters { get; } = new[]
+    {
+        new CommandParameter("row", CommandParameterType.Int, required: true, defaultValue: null,
+            "Screen row, counted from 1 at the top"),
+        new CommandParameter("column", CommandParameterType.Int, required: true, defaultValue: null,
+            "Screen column, counted from 1 at the left"),
+        new CommandParameter("length", CommandParameterType.Int, required: true, defaultValue: null,
+            "How many characters to read; the field must end on the same row"),
+        new CommandParameter("trim", CommandParameterType.Bool, required: false, defaultValue: "true",
+            "Leave out blanks at the start and the end of the text")
+    };
+
+    public async Task<CommandResult> ExecuteAsync(TerminalSession session, CommandArgs args, CancellationToken cancellationToken)
+    {
+        int row = args.GetInt("row", 0);
+        int column = args.GetInt("column", 0);
+        int length = args.GetInt("length", 0);
+
+        // Unstripped, so every row is the full screen width and a column means the same cell
+        // on a blank row as on a full one.
+        var screen = await session.ReadScreenAsync(stripTrailingBlanks: false).ConfigureAwait(false);
+        if (row < 1 || row > screen.Height)
+        {
+            return CommandResult.Fail($"row {row} is outside the screen - it has rows 1 to {screen.Height}");
+        }
+        if (column < 1 || column > screen.Width)
+        {
+            return CommandResult.Fail($"column {column} is outside the screen - it has columns 1 to {screen.Width}");
+        }
+        if (length < 1)
+        {
+            return CommandResult.Fail($"length {length} must be 1 or more");
+        }
+        if (column - 1 + length > screen.Width)
+        {
+            return CommandResult.Fail(
+                $"a field of {length} characters from column {column} runs past the end of the row ({screen.Width} columns)");
+        }
+
+        // Find the start of the wanted row in the newline-joined text.
+        string text = screen.Text;
+        int start = 0;
+        for (int r = 1; r < row; r++)
+        {
+            int next = text.IndexOf('\n', start);
+            if (next < 0)
+            {
+                start = text.Length;
+                break;
+            }
+            start = next + 1;
+        }
+        int end = text.IndexOf('\n', start);
+        if (end < 0)
+        {
+            end = text.Length;
+        }
+
+        // A row shorter than the screen (it should not be, unstripped) reads as blanks past its end.
+        int from = start + column - 1;
+        int available = end - from;
+        string value;
+        if (available <= 0)
+        {
+            value = new string(' ', length);
+        }
+        else if (available < length)
+        {
+            value = text.Substring(from, available) + new string(' ', length - available);
+        }
+        else
+        {
+            value = text.Substring(from, length);
+        }
+        if (args.GetBool("trim", true))
+        {
+            value = value.Trim();
+        }
+        return CommandResult.Ok(value);
     }
 }
 
@@ -554,6 +657,7 @@ public sealed class SleepCommand : ISessionCommand
     public string Name => "SLEEP";
     public string Summary => "Wait a fixed time. Discouraged — use WAITFOR/WAITIDLE; fixed delays are how logins race";
     public string Example => "SLEEP 1000   # milliseconds: 1000 = 1 s";
+    public bool RestartableWait => true;  // an on-screen trigger may stop it and start it again
 
     public IReadOnlyList<CommandParameter> Parameters { get; } = new[]
     {

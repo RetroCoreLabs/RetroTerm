@@ -276,9 +276,10 @@ public class ScriptVariableTests : IDisposable
     [Fact]
     public void Parse_BadIfOperator_IsAnError()
     {
-        var script = _parser.Parse("IF \"a\" >= \"b\"\nENDIF\n");
+        // >= became a real operator with WHILE (1 December 2026); => is still not one.
+        var script = _parser.Parse("IF \"a\" => \"b\"\nENDIF\n");
         Assert.False(script.IsValid);
-        Assert.Contains(">=", script.Errors[0].Message);
+        Assert.Contains("=>", script.Errors[0].Message);
     }
 
     [Fact]

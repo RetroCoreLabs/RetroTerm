@@ -262,6 +262,7 @@ Required parameters are in **bold**. Defaults in brackets. Every one also takes 
 | Tool | Parameters | What it does |
 |------|-----------|--------------|
 | `terminal_readscreen` | `strip` [true] | The rendered screen as plain text, with the cursor position. |
+| `terminal_readfield` | **`row`**, **`column`**, **`length`**, `trim` [true] | The text at one place on the screen, row and column counted from 1, for `length` characters. A place outside the screen, or a field that runs past the end of its row, is refused with the screen size. |
 | `terminal_readnew` | none | Scrollback lines added since the last READNEW, then the current screen - for listings that scrolled past. |
 | `terminal_status` | none | Connected or not, terminal type, screen size, bytes in and out, and the time since the last byte (tells busy from broken). |
 | `terminal_unhandled` | none | The sequences this session was sent and did not act on, the ND graphics modes and ReGIS commands included. The first thing to read when a screen looks wrong and nothing has failed. |
@@ -413,6 +414,7 @@ same parameters and defaults; `IND$PUT` and `IND$GET` are script-only aliases of
 | `WAITIDLE` | `WAITIDLE 500` — screen quiet for 500 **ms** |
 | `WAITSCREEN` | `WAITSCREEN READY timeout=30000` — on an IBM 3270 tab, waits until RetroTerm names the host screen as the one given: `READY` (TSO waiting for a command), `MORE` (TSO's `***`), `LOGON`, `PASSWORD`, `ISPF`, `RFE`, `RPF` or `BLANK`. Any other name is refused when the script is parsed, with the list. A timeout (in **ms**) fails with the name of the screen that was showing instead (`UNKNOWN` when RetroTerm cannot name it); `ontimeout=label` works and `into=var` stores the name. Over MCP it is `terminal_waitscreen` |
 | `READSCREEN` | `READSCREEN` — checkpoint: captures the screen into the run's transcript at this point |
+| `READFIELD` | `READFIELD 3 10 8 into=jobname` — the text at row 3, column 10, 8 characters long (counted from 1), blanks at both ends left out unless `trim=false`; works on every terminal type. Over MCP it is `terminal_readfield` |
 | `READNEW` | `READNEW` — checkpoint: new scrollback since last READNEW, into the transcript |
 | `STATUS` | `STATUS` — connected or not, the connection, and on a Telnet or TN3270 connection a `tls:` line: `no`, or the TLS version, whether the certificate was checked and trusted or accepted anyway and why (for example `NOT trusted, accepted anyway because it is self-signed, or signed by an authority this computer does not trust`), its subject and its SHA-256 fingerprint, and at the end `(by STARTTLS)` when the connection switched to TLS by telnet STARTTLS |
 | `SLEEP` | `SLEEP 1000` — 1000 **ms** = 1 s; **discouraged**, fixed delays are how logins race. Use WAITFOR. |
@@ -470,7 +472,7 @@ SET user "SYSTEM"                 # assign (SET works in the console too, persis
 SEND "LOGIN $user\r"              # $name or ${name} expands at execution time; $$ = literal $
 WAITFOR "VERSION ([A-Z])" regex=true into=ver    # into= captures regex GROUP 1
 READSCREEN into=screen            # READ*/STATUS capture their output
-IF $ver == "K"                    # operators: == != CONTAINS MATCHES (regex)
+IF $ver == "K"                    # operators: == != CONTAINS MATCHES (regex), < > <= >= (whole numbers)
 SEND "IS-VERSION-K\r"
 ELSE
 ECHO "unexpected version: $ver"
@@ -534,6 +536,62 @@ SEND "SECRET\r"
 RETURN
 LABEL end
 ```
+
+### Loops, sums, string functions and triggers
+
+Added 1 December 2026. Every word below is checked when the script is parsed: a misspelt
+function, a wrong number of values or an unclosed block is refused by name before anything runs.
+
+```text
+SET n 0
+WHILE $n < 3                       # same operators as IF; < > <= >= compare whole numbers
+SEND "LIST-FILES\r"
+SET n $n + 1                       # plus and minus on whole numbers only
+ENDWHILE
+
+READFIELD 2 7 9 into=line          # row 2, column 7, 9 characters, from the screen
+SET job WORD $line 1               # the first word
+SET job UPPER $job
+
+ON "PRESS ENTER" GOSUB dismiss     # an on-screen trigger
+WAITFOR "READY" timeout=60000
+ON "PRESS ENTER" OFF
+GOTO done
+LABEL dismiss
+SEND "\r"
+RETURN
+LABEL done
+```
+
+- **WHILE** left op right ... **ENDWHILE** repeats the block while the condition holds. It nests
+  with IF, but each block must be closed by its own word (ENDIF cannot close a WHILE). A loop
+  that never ends is stopped by the 100 000 step limit.
+- **SET name a + b** and **SET name a - b** work on whole numbers; anything else fails the
+  script at that line with the reason. The number comparisons fail the same way.
+- **SET name FUNCTION values** - positions count from 1:
+
+| Function | Values | Result |
+|---|---|---|
+| `LENGTH` | text | number of characters |
+| `UPPER` / `LOWER` | text | in capitals / small letters |
+| `TRIM` | text | without blanks at both ends |
+| `LEFT` | text n | the first n characters |
+| `SUBSTR` | text start n | n characters from position start (fewer at the end) |
+| `POS` | text find | where find first starts, 0 when it is not there |
+| `WORD` | text n | the n-th blank-separated word, empty when there are fewer |
+| `REPLACE` | text old new | every old replaced by new |
+
+`SET x UPPER` (two values) is still a plain SET: x becomes the word UPPER.
+
+- **ON "text" GOSUB label** arms a trigger; **ON "text" OFF** removes it. The screen is looked at
+  before every command and, every 100 ms, while a pure wait runs (WAITFOR, WAITIDLE,
+  WAITSCREEN, WAITUNLOCK, SLEEP - the commands that declare `RestartableWait`). When the text
+  is on the screen the subroutine runs; its RETURN comes back to the same step, and a wait that
+  was stopped starts again with its full timeout. A trigger fires once per appearance (again
+  only after its text has gone from the screen), and no trigger fires while a trigger's
+  subroutine runs. Commands that do work (SEND, HOSTSEND, SUBMIT, ...) are never stopped half
+  way. Triggers belong to the script run and end with it; the tab's automatic replies are a
+  separate feature.
 
 ### Running scripts
 

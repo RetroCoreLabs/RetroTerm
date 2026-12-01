@@ -154,6 +154,7 @@ public sealed class WaitUnlockCommand : ISessionCommand
     public string Summary => "Wait until the host unlocks the 3270 keyboard (it has answered)";
     public string Example => "WAITUNLOCK 10000   # give up after 10 s";
     public bool CanTimeOut => true;
+    public bool RestartableWait => true;  // an on-screen trigger may stop it and start it again
 
     public IReadOnlyList<CommandParameter> Parameters { get; } = new[]
     {

@@ -60,7 +60,22 @@ public enum ScriptStepKind
     /// <summary>
     /// ENDIF — closes an IF.
     /// </summary>
-    EndIf
+    EndIf,
+
+    /// <summary>
+    /// WHILE left op right — run the block up to ENDWHILE again and again while the condition holds.
+    /// </summary>
+    While,
+
+    /// <summary>
+    /// ENDWHILE — closes a WHILE; goes back to the WHILE to test the condition again.
+    /// </summary>
+    EndWhile,
+
+    /// <summary>
+    /// ON "text" GOSUB label, or ON "text" OFF — arms or removes an on-screen trigger.
+    /// </summary>
+    On
 }
 
 /// <summary>
@@ -136,7 +151,25 @@ public sealed class ScriptStep
     public string? IfOperator { get; }
 
     /// <summary>
+    /// SET with a computation: the function name (LENGTH, UPPER, ...) or "+" or "-".
+    /// Null for a plain <c>SET name value</c>.
+    /// </summary>
+    public string? SetFunction { get; }
+
+    /// <summary>
+    /// SET with a computation: the values it works on, expanded at run time. For
+    /// <c>SET n $n + 1</c> these are <c>$n</c> and <c>1</c>.
+    /// </summary>
+    public IReadOnlyList<string>? SetOperands { get; }
+
+    /// <summary>
+    /// ON: true for <c>ON "text" OFF</c>, which removes the trigger instead of arming it.
+    /// </summary>
+    public bool TriggerOff { get; }
+
+    /// <summary>
     /// IF: index of the matching ELSE/ENDIF (jump target when false).
+    /// WHILE: index of the matching ENDWHILE. ENDWHILE: index of its WHILE.
     /// ELSE: index of the matching ENDIF. Set by the parser's structure pass.
     /// </summary>
     public int JumpIndex { get; internal set; } = -1;
@@ -186,6 +219,64 @@ public sealed class ScriptStep
         SetName = name;
         SetValue = value;
         IfOperator = ifOperator;
+    }
+
+    /// <summary>
+    /// A SET step that computes its value: <c>SET name FUNCTION args</c> or <c>SET name a + b</c>.
+    /// </summary>
+    /// <param name="lineNumber">
+    /// 1-based source line.
+    /// </param>
+    /// <param name="sourceText">
+    /// The line as written.
+    /// </param>
+    /// <param name="name">
+    /// The variable to set.
+    /// </param>
+    /// <param name="function">
+    /// The function name, or "+" or "-".
+    /// </param>
+    /// <param name="operands">
+    /// The values the function works on.
+    /// </param>
+    public ScriptStep(int lineNumber, string sourceText, string name, string function, IReadOnlyList<string> operands)
+    {
+        LineNumber = lineNumber;
+        SourceText = sourceText;
+        Kind = ScriptStepKind.Set;
+        CommandName = string.Empty;
+        Args = CommandArgs.Empty;
+        SetName = name;
+        SetValue = string.Empty;
+        SetFunction = function;
+        SetOperands = operands;
+    }
+
+    /// <summary>
+    /// An ON step: arm a trigger on screen text, or remove it.
+    /// </summary>
+    /// <param name="lineNumber">
+    /// 1-based source line.
+    /// </param>
+    /// <param name="sourceText">
+    /// The line as written.
+    /// </param>
+    /// <param name="triggerText">
+    /// The screen text that fires the trigger (expanded at run time); kept in SetValue.
+    /// </param>
+    /// <param name="handlerLabel">
+    /// The label GOSUB goes to, or null for ON "text" OFF.
+    /// </param>
+    public ScriptStep(int lineNumber, string sourceText, string triggerText, string? handlerLabel)
+    {
+        LineNumber = lineNumber;
+        SourceText = sourceText;
+        Kind = ScriptStepKind.On;
+        CommandName = string.Empty;
+        Args = CommandArgs.Empty;
+        SetValue = triggerText;
+        TargetLabel = handlerLabel;
+        TriggerOff = handlerLabel == null;
     }
 }
 

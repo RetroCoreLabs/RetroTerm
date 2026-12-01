@@ -30,7 +30,6 @@ costs to find out, and by who or what each one needs.
 
 ### Phase E - larger features, no machine (builders, days)
 - [ ] 20. Before the next release: move from the local package feed to GitHub Packages
-- [ ] 21. .rts script language: WHILE, string functions, plus and minus, read a field into a variable, on-screen triggers
 - [ ] 22. 3270: a row of PF buttons, block copy and cut, macros, several sessions to one host, the real 3270 grid
 - [ ] 23. From ZOC: automatic replies, one line to all tabs, small live pictures of all tabs
 - [ ] 24. One keyboard window: move the TDV keyboard onto the shared description, then a VT100/VT220 keyboard (needs a layout source)
@@ -256,7 +255,7 @@ From now on every picture question goes to him WITH IBM's own figure beside ours
   - [ ] A VT100/VT220 keyboard description, so a VT tab also shows its own keyboard. The key names it must press through exist (`VtNamedKeys`, the SENDKEY VT names); it waits on a source for the layout - no VT100 or LK201 keyboard manual or drawing is held under `docs\spec` (the VT330/340 and VT420 programmer references are held; whether the VT420 one draws its LK401 keyboard well enough is not checked)
   - [ ] A Ronny look at both IBM keyboards in the running app (drawn and clicked headless only so far; `src\tests\RetroTerm.Tests\Avalonia\images\rendered\keyboard-IBM3278.png` and `keyboard-KB3270PLUS.png` are what the test draws)
 - [ ] Look at RetroTerm's 3270 colours against wc3270 by eye (the TK5 comparison checks foreground colour per position against s3270 as a 3279 since 23 November 2026: `Scenario09IspfMenuTests`, colour run; how they are DRAWN is not checked)
-- [ ] Extend the .rts script language (Ronny, 22 November 2026, from `docs\SCRIPTING-LANGUAGE-OPTIONS.md`): a WHILE loop, about six string functions, plus/minus on whole numbers, read a screen field into a variable, and an "on printer output" hook. Build IND$FILE upload/download, the 3287 printer session, PDF export and OS printing as commands in CommandRegistry, so scripts and MCP both get them
+- [ ] .rts: the "on printer output, run script X" hook from `docs\SCRIPTING-LANGUAGE-OPTIONS.md` (WHILE, string functions, plus/minus, READFIELD and ON-screen triggers were built 1 December 2026)
 - [ ] Later, when real programming is needed: add JavaScript (Jint, pure .NET, BSD-2-Clause) as a second script language over the same CommandRegistry. Not REXX (no .NET version; Regina is native LGPL)
 - [ ] BEFORE THE NEXT RELEASE: switch RetroTerm from the local folder feed (`src\nuget.config`, `..\..\localfeed`) to GitHub Packages (`https://nuget.pkg.github.com/retrocorelabs/index.json`, `0.1.0-alpha.*`). Needs a read:packages token on this PC (environment variable, never in git) and, in the release workflow, GITHUB_TOKEN with `packages: read` after RetroIO's package settings grant RetroTerm access. Until then a tag build cannot restore the 3270 packages (Ronny, 22 November 2026: stay local for now)
 - [ ] Align the 3270 with wc3270 (Ronny, 22 November 2026): run the same steps in RetroTerm and in `s3270.exe` (the window-less wc3270, in the Hercules wc3270 folder) against TK5 and compare screen text and cursor after each step; then the layout, colours and keys against wc3270

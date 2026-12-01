@@ -89,6 +89,21 @@ public interface ISessionCommand
     bool TypesIntoTheTab => false;
 
     /// <summary>
+    /// True when the command only WAITS on the screen or the clock and can be stopped and run
+    /// again from the start without harm: WAITFOR, WAITIDLE, WAITSCREEN, WAITUNLOCK and SLEEP.
+    /// </summary>
+    /// <remarks>
+    /// A script's on-screen trigger (<c>ON "text" GOSUB label</c>) is looked for while such a
+    /// command waits: when the text appears, the wait is stopped, the trigger's subroutine runs,
+    /// and the wait starts again with its full timeout. A command that does something on the
+    /// host or on disc (SEND, HOSTSEND, SUBMIT and the rest) keeps the default false and is
+    /// never stopped half way; triggers are looked for before it starts. Declared here, on the
+    /// command, so the rule is one fact read from the registry and not a list kept in the runner.
+    /// Added 1 December 2026 with the on-screen triggers (PLAN.md item 21).
+    /// </remarks>
+    bool RestartableWait => false;
+
+    /// <summary>
     /// Executes the command against a session.
     /// </summary>
     Task<CommandResult> ExecuteAsync(TerminalSession session, CommandArgs args, CancellationToken cancellationToken);
