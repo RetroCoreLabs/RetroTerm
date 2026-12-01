@@ -155,8 +155,8 @@ public class HostConfiguration
     public string? PrinterOutput { get; set; }
 
     /// <summary>
-    /// IBM 3287 printer connections only: the folder for the job files; null for
-    /// Documents\RetroTerm\Printer.
+    /// IBM 3287 printer connections only: the folder for the job files; null for the RetroTerm
+    /// print folder set in Preferences (PrintJobFiles.DefaultFolder).
     /// </summary>
     public string? PrinterFolder { get; set; }
 

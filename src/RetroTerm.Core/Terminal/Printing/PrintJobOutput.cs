@@ -57,11 +57,42 @@ namespace RetroTerm.Core.Terminal.Printing
         /// </summary>
         public const string NoSource = "print";
 
+        // The print folder chosen in Preferences, Printing (Ronny, 1 December 2026); null or
+        // empty for StandardFolder. Volatile: the window thread sets it, session threads read it.
+        private static volatile string? s_globalFolder;
+
         /// <summary>
-        /// The folder used when a connection names none: Documents\RetroTerm\Printer.
+        /// The print folder RetroTerm uses when nothing else is chosen: Documents\RetroTerm\Printer,
+        /// from the system's Documents folder (Environment.SpecialFolder.MyDocuments), so it is
+        /// right on Windows, Linux and macOS alike.
         /// </summary>
-        public static string DefaultFolder =>
+        public static string StandardFolder =>
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "RetroTerm", "Printer");
+
+        /// <summary>
+        /// Gets or sets the RetroTerm print folder set in Preferences; null or empty means
+        /// <see cref="StandardFolder"/>. The desktop sets it from preferences.txt (print-folder)
+        /// at start and whenever Preferences changes it.
+        /// </summary>
+        public static string? GlobalFolder
+        {
+            get => s_globalFolder;
+            set => s_globalFolder = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        }
+
+        /// <summary>
+        /// THE one place that decides the folder used when a connection names none: the RetroTerm
+        /// print folder from Preferences (<see cref="GlobalFolder"/>), else
+        /// <see cref="StandardFolder"/>. A connection's own printer folder still wins over it.
+        /// Until 1 December 2026 this was always Documents\RetroTerm\Printer.
+        /// </summary>
+        public static string DefaultFolder => s_globalFolder ?? StandardFolder;
+
+        /// <summary>
+        /// The words CONNSHOW and the connection dialogs use for the folder a connection gets when
+        /// it names none: "the RetroTerm print folder (path)".
+        /// </summary>
+        public static string DefaultFolderWords => "the RetroTerm print folder (" + DefaultFolder + ")";
 
         /// <summary>
         /// A source name made safe for a file name: letters, digits, '.' and '_' are kept, every

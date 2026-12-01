@@ -970,7 +970,7 @@ public partial class ManageConnectionsWindow : Window
             };
         }
 
-        _printerPanel.Children.Add(CreateLabeledTextBox("Output folder (empty: " + RetroTerm.Core.Terminal.Printing.PrintJobFiles.DefaultFolder + ")", out _printerFolderBox));
+        _printerPanel.Children.Add(CreateLabeledTextBox("Output folder (empty: " + RetroTerm.Core.Terminal.Printing.PrintJobFiles.DefaultFolderWords + ")", out _printerFolderBox));
         if (_printerFolderBox != null)
         {
             _printerFolderBox.Name = "PrinterFolderBox";

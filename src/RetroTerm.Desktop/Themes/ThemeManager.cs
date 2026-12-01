@@ -63,6 +63,31 @@ public sealed class ThemeManager
     /// </summary>
     public string FfmpegPath { get; set; } = string.Empty;
 
+    // ── Printing ────────────────────────────────────────────────────
+    /// <summary>
+    /// Gets the RetroTerm print folder (Preferences, Printing; Ronny, 1 December 2026), or empty
+    /// for the standard one, Documents\RetroTerm\Printer. Every print whose connection names no
+    /// folder of its own goes here. Set it with <see cref="SetPrintFolder"/>, which also hands it
+    /// to Core (PrintJobFiles.GlobalFolder), the one place that decides the folder.
+    /// </summary>
+    public string PrintFolder { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// Sets the RetroTerm print folder, hands it to Core, and saves it.
+    /// </summary>
+    /// <param name="folder">
+    /// The folder; null, empty or blank for the standard one.
+    /// </param>
+    /// <param name="persist">
+    /// False in tests, so a test run never overwrites the user's real preferences.
+    /// </param>
+    public void SetPrintFolder(string? folder, bool persist = true)
+    {
+        PrintFolder = string.IsNullOrWhiteSpace(folder) ? string.Empty : folder.Trim();
+        RetroTerm.Core.Terminal.Printing.PrintJobFiles.GlobalFolder = PrintFolder;
+        if (persist) SavePreferences();
+    }
+
     // ── Gateway Ethernet ────────────────────────────────────────────
     // An APPLICATION setting, not a per-connection one. The mapping describes how THIS
     // machine's network is shared with an emulated guest - which adapter, which segment -
@@ -467,6 +492,7 @@ public sealed class ThemeManager
             writer.WriteLine($"mcp-enabled={McpEnabled}");
             writer.WriteLine($"mcp-port={McpPort}");
             writer.WriteLine($"ffmpeg-path={FfmpegPath}");
+            writer.WriteLine($"print-folder={PrintFolder}");
             writer.WriteLine($"eth-enabled={EthernetEnabled}");
             writer.WriteLine($"eth-mapping={(int)EthernetMapping}");
             writer.WriteLine($"eth-target={EthernetTarget}");
@@ -540,6 +566,9 @@ public sealed class ThemeManager
                     McpPort = mp;
                 else if (key == "ffmpeg-path")
                     FfmpegPath = value;
+                else if (key == "print-folder")
+                    // Empty means the standard folder; Core is told either way.
+                    SetPrintFolder(value, persist: false);
                 else if (key == "eth-enabled")
                     EthernetEnabled = string.Equals(value, "True", StringComparison.OrdinalIgnoreCase);
                 else if (key == "eth-mapping" && int.TryParse(value, out var em) &&

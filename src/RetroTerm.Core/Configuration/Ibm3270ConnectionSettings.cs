@@ -765,7 +765,7 @@ namespace RetroTerm.Core.Configuration
                     + "or Printer (a PDF handed to the system's print command)",
                     allowedValues: ConnectionFactory.PrinterOutputs.Choices),
                 new CommandParameter(PrinterFolderArgument, CommandParameterType.String, required: false, defaultValue: null,
-                    "Printer only (IBM-3287-1 or a line printer): the folder for the job files; empty means Documents\\RetroTerm\\Printer (the default)"),
+                    "Printer only (IBM-3287-1 or a line printer): the folder for the job files; empty means the RetroTerm print folder set in Preferences, Printing (the default)"),
                 new CommandParameter(PrinterDeletePdfArgument, CommandParameterType.Bool, required: false, defaultValue: null,
                     "Printer only (IBM-3287-1 or a line printer), with printer_output=Printer: true deletes the PDF once it has been "
                     + "handed to the printer; false keeps it (the default)"),
@@ -1616,7 +1616,7 @@ namespace RetroTerm.Core.Configuration
             if (isPrinter)
             {
                 sb.Append("printer output: ").Append(ConnectionFactory.PrinterOutputs.Normalise(config.PrinterOutput)).Append('\n');
-                sb.Append("printer folder: ").Append(config.PrinterFolder ?? "the default (Documents\\RetroTerm\\Printer)").Append('\n');
+                sb.Append("printer folder: ").Append(config.PrinterFolder ?? RetroTerm.Core.Terminal.Printing.PrintJobFiles.DefaultFolderWords).Append('\n');
                 sb.Append("delete the PDF after printing: ").Append(config.PrinterDeletePdf == true ? "yes" : "no").Append('\n');
                 sb.Append("seconds with no data that end a job: ")
                   .Append(config.PrinterQuietSeconds?.ToString(CultureInfo.InvariantCulture) ?? "the printer's default (5)").Append('\n');

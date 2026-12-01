@@ -2,7 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="RetroTerm.Desktop.Views.PreferencesWindow"
         Title="Preferences"
-        Width="460"
+        Width="540"
         Background="{DynamicResource ControlBackgroundBrush}"
         WindowStartupLocation="CenterOwner"
         SizeToContent="Height">
@@ -415,6 +415,47 @@
                                        Foreground="{DynamicResource DisabledTextBrush}" FontSize="11"
                                        TextWrapping="Wrap" Margin="4,4,0,0"
                                        Text="RECORDSTOP makes an MP4 (H.264) beside the animated PNG with this ffmpeg. Leave it empty to use the ffmpeg on the PATH. With none, only the animated PNG is written, and RECORDSTOP says why. RetroTerm does not ship ffmpeg."/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </TabItem>
+
+            <!-- ═══════════════ Printing ═══════════════ -->
+            <!-- The RetroTerm print folder (Ronny, 1 December 2026): every print whose connection
+                 names no folder of its own goes here. Empty is Documents\RetroTerm\Printer.
+                 ThemeManager.PrintFolder hands it to Core, PrintJobFiles.DefaultFolder. -->
+            <TabItem Header="Printing" FontSize="13">
+                <StackPanel Spacing="8" Margin="0,8,0,0">
+                    <Border Background="{DynamicResource SectionBackgroundBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="4"
+                            Padding="12,10">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="Print folder"
+                                       Foreground="{DynamicResource SectionHeader1Brush}"
+                                       FontSize="13"
+                                       FontWeight="SemiBold"/>
+
+                            <Grid ColumnDefinitions="70,*,Auto" Margin="4,0">
+                                <TextBlock Grid.Column="0" Text="Folder:"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12"
+                                           VerticalAlignment="Center"/>
+                                <TextBox Grid.Column="1" Name="PrintFolderBox"
+                                         FontSize="12"
+                                         Background="{DynamicResource SecondaryButtonBrush}"
+                                         Foreground="{DynamicResource PrimaryTextBrush}"
+                                         BorderBrush="{DynamicResource SecondaryButtonBorderBrush}"/>
+                                <Button Grid.Column="2" Classes="Secondary" Content="Browse..."
+                                        Name="PrintFolderBrowseButton"
+                                        Margin="6,0,0,0" Padding="10,4"
+                                        Click="OnPrintFolderBrowseClick"/>
+                            </Grid>
+
+                            <TextBlock Name="PrintFolderInfoText"
+                                       Foreground="{DynamicResource DisabledTextBrush}" FontSize="11"
+                                       TextWrapping="Wrap" Margin="4,4,0,0"
+                                       Text="Printed screens and printer jobs go here, and View, Printed Files lists it. A connection with its own printer folder (Manage Connections, Printer) still uses that one. Leave it empty for Documents\RetroTerm\Printer."/>
                         </StackPanel>
                     </Border>
                 </StackPanel>

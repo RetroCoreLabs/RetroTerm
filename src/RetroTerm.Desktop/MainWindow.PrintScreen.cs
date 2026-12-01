@@ -6,6 +6,7 @@
 //
 
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Avalonia.Interactivity;
 using RetroTerm.Core.Commands.Builtin;
@@ -92,12 +93,19 @@ public partial class MainWindow
     /// </summary>
     internal Views.PrintedFilesWindow? LastPrintedFilesWindowForTesting { get; private set; }
 
-    // View, Printed Files: the PDFs in the active tab's printer folder (the default folder when
-    // the tab's connection names none).
+    // View, Printed Files: the PDFs in the RetroTerm print folder (Preferences, Printing) and in
+    // every connection's own printer folder that exists - the saved connections' and the active
+    // tab's (Ronny, 1 December 2026; until then only the active tab's one folder was listed).
     private void OnPrintedFilesClick(object? sender, RoutedEventArgs e)
     {
-        string? folder = _activeTab?.LastConnectionParameters?.PrinterFolder;
-        var window = new Views.PrintedFilesWindow(string.IsNullOrWhiteSpace(folder) ? null : folder, new Printing.PrintedFiles());
+        IReadOnlyList<Core.Configuration.HostConfiguration> saved = _configManager.Configurations;
+        var connectionFolders = new List<string?>(saved.Count + 1) { _activeTab?.LastConnectionParameters?.PrinterFolder };
+        for (int i = 0; i < saved.Count; i++)
+        {
+            connectionFolders.Add(saved[i].PrinterFolder);
+        }
+
+        var window = new Views.PrintedFilesWindow(Core.Terminal.Printing.PrintedFileList.FoldersToList(connectionFolders), new Printing.PrintedFiles());
         LastPrintedFilesWindowForTesting = window;
         window.Show(this);
     }

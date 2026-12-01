@@ -92,6 +92,7 @@ public partial class PreferencesWindow : Window
         LoadKb3270PlusPfColour();
         LoadIbm3270StartCursor();
         LoadIbm3270IspfMenuKey();
+        LoadPrintSettings();
         _initializing = false;
     }
 
@@ -569,6 +570,46 @@ public partial class PreferencesWindow : Window
         if (path == null) return;
 
         var box = this.FindControl<TextBox>("FfmpegPathBox");
+        if (box != null) box.Text = path;
+    }
+
+    // ── Printing ────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Puts the print folder in its box, with the standard folder as the placeholder, and starts
+    /// watching the box.
+    /// </summary>
+    /// <remarks>
+    /// Watched through <see cref="TextBox.TextProperty"/>, not TextChanged, which does not fire on
+    /// the programmatic Text set Browse makes (CLAUDE.md, Avalonia).
+    /// </remarks>
+    private void LoadPrintSettings()
+    {
+        var box = this.FindControl<TextBox>("PrintFolderBox");
+        if (box == null) return;
+        box.PlaceholderText = "empty: " + RetroTerm.Core.Terminal.Printing.PrintJobFiles.StandardFolder;
+        box.Text = ThemeManager.Instance.PrintFolder;
+        box.PropertyChanged += (s, e) =>
+        {
+            if (e.Property == TextBox.TextProperty && !_initializing)
+            {
+                ThemeManager.Instance.SetPrintFolder(box.Text);
+            }
+        };
+    }
+
+    private async void OnPrintFolderBrowseClick(object? sender, RoutedEventArgs e)
+    {
+        var folders = await StorageProvider.OpenFolderPickerAsync(new Avalonia.Platform.Storage.FolderPickerOpenOptions
+        {
+            Title = "Print folder",
+            AllowMultiple = false
+        });
+        if (folders.Count == 0) return;
+        string? path = folders[0].Path.LocalPath;
+        if (string.IsNullOrEmpty(path)) return;
+
+        var box = this.FindControl<TextBox>("PrintFolderBox");
         if (box != null) box.Text = path;
     }
 

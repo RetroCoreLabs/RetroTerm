@@ -229,9 +229,10 @@ public sealed class PrintScreenMenuTests : IDisposable
 
             // Each heading starts at the same x as the text of its column in the rows. Until
             // 1 December 2026 the headings sat 6 px left of the rows (the header's margin was a
-            // guess; the theme's ListBoxItem padding was 12).
+            // guess; the theme's ListBoxItem padding was 12). Since the grid (1 December 2026) the
+            // File column starts with a PDF icon, so its heading lines up with the icon, not
+            // with the name; Host and Printed still start with their text.
             AssertSameLeft(window, "Host", "unix");
-            AssertSameLeft(window, "File", "unix-2026-11-30-1712-screen.pdf");
             AssertSameLeft(window, "Printed", "2026-11-30 17:12");
 
             window.SelectForTesting(1);
@@ -243,7 +244,7 @@ public sealed class PrintScreenMenuTests : IDisposable
 
             // Delete asks first; Keep keeps it.
             window.FindControl<Button>("DeleteButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert.True(window.FindControl<StackPanel>("ConfirmPanel")!.IsVisible);
+            Assert.True(window.FindControl<Border>("ConfirmPanel")!.IsVisible);
             Assert.True(File.Exists(older));
             window.FindControl<Button>("KeepButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.True(File.Exists(older));
@@ -264,9 +265,9 @@ public sealed class PrintScreenMenuTests : IDisposable
     [Fact]
     public void SizesAreInPlainWords()
     {
-        Assert.Equal("900 bytes", PrintedFilesWindow.SizeText(900));
-        Assert.Equal("12 KB", PrintedFilesWindow.SizeText(12 * 1024));
-        Assert.Equal("2.5 MB", PrintedFilesWindow.SizeText(5 * 512 * 1024));
+        Assert.Equal("900 bytes", PrintedFileList.SizeText(900));
+        Assert.Equal("12 KB", PrintedFileList.SizeText(12 * 1024));
+        Assert.Equal("2.5 MB", PrintedFileList.SizeText(5 * 512 * 1024));
     }
 
     // The left edge, in window pixels, of the drawn text block showing exactly this text.

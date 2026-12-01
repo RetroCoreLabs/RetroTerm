@@ -1,0 +1,335 @@
+<!--
+  View, Printed Files (Ronny, 30 November 2026; rebuilt 1 December 2026 as a themed grid).
+  Every colour here comes from the active theme (ThemeManager brushes, DarkTheme.axaml); nothing is
+  hard-coded grey, black or white. The list, the host/kind/time read from each file name and the
+  filter all live in Core (PrintedFileList); this file only shows them.
+-->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:p="using:RetroTerm.Desktop.Printing"
+        x:Class="RetroTerm.Desktop.Views.PrintedFilesWindow"
+        Title="Printed Files"
+        Width="1000" Height="580"
+        MinWidth="820" MinHeight="380"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBackgroundBrush}">
+
+    <Window.Resources>
+        <!-- Small icons, drawn for this window (24 by 24 boxes). -->
+        <StreamGeometry x:Key="PfPrinterIcon">F0 M7,3 H17 V8 H7 Z M4,9 H20 A2,2 0 0 1 22,11 V17 H18 V21 H6 V17 H2 V11 A2,2 0 0 1 4,9 Z M8,14 V19 H16 V14 Z</StreamGeometry>
+        <StreamGeometry x:Key="PfOpenIcon">M5,5 H11 V7 H7 V17 H17 V13 H19 V19 H5 Z M13,5 H19 V11 H17 V8.4 L11.7,13.7 L10.3,12.3 L15.6,7 H13 Z</StreamGeometry>
+        <StreamGeometry x:Key="PfPreviewIcon">F0 M12,5 C7,5 3.3,8.6 1.5,12 C3.3,15.4 7,19 12,19 C17,19 20.7,15.4 22.5,12 C20.7,8.6 17,5 12,5 Z M12,8.5 A3.5,3.5 0 1 1 12,15.5 A3.5,3.5 0 1 1 12,8.5 Z</StreamGeometry>
+        <StreamGeometry x:Key="PfFolderIcon">M2,5 H10 L12,7 H22 V20 H2 Z</StreamGeometry>
+        <StreamGeometry x:Key="PfDeleteIcon">M9,2 H15 V4 H20 V6 H4 V4 H9 Z M5.5,8 H18.5 L17.4,22 H6.6 Z</StreamGeometry>
+        <StreamGeometry x:Key="PfRefreshIcon">M12,4 C14.2,4 16.2,4.9 17.6,6.4 L20,4 V11 H13 L16.2,7.8 C15.1,6.7 13.6,6 12,6 A6,6 0 1 0 17.7,14 H19.8 A8,8 0 1 1 12,4 Z</StreamGeometry>
+        <StreamGeometry x:Key="PfSearchIcon">F0 M10,3 A7,7 0 1 1 10,17 A7,7 0 1 1 10,3 Z M10,5 A5,5 0 1 0 10,15 A5,5 0 1 0 10,5 Z M14.6,16 L16,14.6 L21.4,20 L20,21.4 Z</StreamGeometry>
+        <StreamGeometry x:Key="PfPdfIcon">F0 M5,2 H14 L20,8 V22 H5 Z M14,3.8 V8 H18.2 Z</StreamGeometry>
+    </Window.Resources>
+
+    <Window.Styles>
+        <!-- REQUIRED: without the DataGrid's own theme the grid does not render at all
+             (CLAUDE.md, Avalonia). -->
+        <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml"/>
+
+        <!-- The grid, its header and its rows, all from theme brushes. -->
+        <Style Selector="DataGrid#FileGrid">
+            <Setter Property="Background" Value="{DynamicResource SectionBackgroundBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="GridLinesVisibility" Value="None"/>
+            <Setter Property="RowHeight" Value="34"/>
+            <Setter Property="ColumnHeaderHeight" Value="34"/>
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+        <Style Selector="DataGrid#FileGrid DataGridColumnHeader">
+            <Setter Property="Background" Value="{DynamicResource PanelBackgroundBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+        </Style>
+        <Style Selector="DataGrid#FileGrid DataGridColumnHeader:pointerover /template/ Grid#PART_ColumnHeaderRoot">
+            <Setter Property="Background" Value="{DynamicResource HoverBackgroundBrush}"/>
+        </Style>
+        <Style Selector="DataGrid#FileGrid DataGridCell">
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="DataGrid#FileGrid DataGridCell:focus /template/ Grid#FocusVisual">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <!-- Every second row a shade from the theme (set by LoadingRow in the code). -->
+        <Style Selector="DataGrid#FileGrid DataGridRow">
+            <Setter Property="Background" Value="{DynamicResource SectionBackgroundBrush}"/>
+        </Style>
+        <Style Selector="DataGrid#FileGrid DataGridRow.alt">
+            <Setter Property="Background" Value="{DynamicResource WindowBackgroundBrush}"/>
+        </Style>
+
+        <!-- The kind badge: a rounded pill in the kind's theme colour. -->
+        <Style Selector="Border.kind">
+            <Setter Property="CornerRadius" Value="9"/>
+            <Setter Property="Padding" Value="9,1,9,2"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+        <Style Selector="Border.kind TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource WindowBackgroundBrush}"/>
+        </Style>
+        <Style Selector="Border.kind.screen">
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+        <Style Selector="Border.kind.job">
+            <Setter Property="Background" Value="{DynamicResource SuccessBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SuccessBrush}"/>
+        </Style>
+        <Style Selector="Border.kind.incomplete">
+            <Setter Property="Background" Value="{DynamicResource WarningBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}"/>
+        </Style>
+        <Style Selector="Border.kind.other">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+        </Style>
+        <Style Selector="Border.kind.other TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+        </Style>
+
+        <!-- Action buttons: icon and words, theme colours, dimmed (not greyed white) when off. -->
+        <Style Selector="Button.pf-action">
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="MinWidth" Value="0"/>
+        </Style>
+        <Style Selector="Button.pf-action PathIcon">
+            <Setter Property="Width" Value="14"/>
+            <Setter Property="Height" Value="14"/>
+            <Setter Property="Margin" Value="0,0,7,0"/>
+        </Style>
+        <Style Selector="Button.pf-action:disabled">
+            <Setter Property="Opacity" Value="0.4"/>
+        </Style>
+        <Style Selector="Button.pf-action.dialog-secondary:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource FluentBackgroundSecondaryBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource FluentBorderLightBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource FluentTextPrimaryBrush}"/>
+        </Style>
+        <Style Selector="Button.pf-action.dialog-primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource FluentAccentBlueBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource FluentAccentBlueBrush}"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+        <Style Selector="Button.pf-action.dialog-danger:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource ErrorBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ErrorBrush}"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+    </Window.Styles>
+
+    <DockPanel>
+        <!-- ── Header: icon, title, and which folders are listed ── -->
+        <Border DockPanel.Dock="Top"
+                Background="{DynamicResource PanelBackgroundBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"
+                Padding="20,14">
+            <Grid ColumnDefinitions="Auto,*">
+                <Border Grid.Column="0" Width="40" Height="40" CornerRadius="8"
+                        Background="{DynamicResource AccentBrush}" VerticalAlignment="Top">
+                    <PathIcon Data="{StaticResource PfPrinterIcon}" Width="22" Height="22"
+                              Foreground="{DynamicResource WindowBackgroundBrush}"/>
+                </Border>
+                <StackPanel Grid.Column="1" Margin="14,0,0,0" Spacing="3" VerticalAlignment="Center">
+                    <TextBlock Text="Printed Files" FontSize="18" FontWeight="SemiBold"
+                               Foreground="{DynamicResource PrimaryTextBrush}"/>
+                    <TextBlock Name="FolderText" FontSize="12" TextWrapping="Wrap"
+                               Foreground="{DynamicResource SecondaryTextBrush}"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ── Footer: actions, the delete question, the status line ── -->
+        <Border DockPanel.Dock="Bottom" Classes="dialog-footer" Padding="20,12">
+            <DockPanel>
+                <Border DockPanel.Dock="Top" Name="ConfirmPanel" IsVisible="False"
+                        Background="{DynamicResource SectionBackgroundBrush}"
+                        BorderBrush="{DynamicResource WarningBrush}" BorderThickness="1"
+                        CornerRadius="6" Padding="12,8" Margin="0,0,0,10">
+                    <Grid ColumnDefinitions="*,Auto,Auto">
+                        <TextBlock Grid.Column="0" Name="ConfirmText" VerticalAlignment="Center"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource PrimaryTextBrush}"/>
+                        <Button Grid.Column="1" Name="ConfirmDeleteButton" Content="Delete"
+                                Classes="dialog-danger" Margin="12,0,8,0" Click="OnDeleteConfirmed"/>
+                        <Button Grid.Column="2" Name="KeepButton" Content="Keep"
+                                Classes="dialog-secondary" Click="OnKeepClick"/>
+                    </Grid>
+                </Border>
+
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
+                        <Button Name="OpenButton" Classes="dialog-primary pf-action" Click="OnOpenClick"
+                                ToolTip.Tip="Open in the PDF viewer (or double-click a row)">
+                            <StackPanel Orientation="Horizontal">
+                                <PathIcon Data="{StaticResource PfOpenIcon}"/>
+                                <TextBlock Text="Open" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Name="PreviewButton" Classes="dialog-secondary pf-action" Click="OnPreviewClick">
+                            <StackPanel Orientation="Horizontal">
+                                <PathIcon Data="{StaticResource PfPreviewIcon}"/>
+                                <TextBlock Text="Preview" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Name="PrintButton" Classes="dialog-secondary pf-action" Click="OnPrintClick">
+                            <StackPanel Orientation="Horizontal">
+                                <PathIcon Data="{StaticResource PfPrinterIcon}"/>
+                                <TextBlock Text="Print" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Name="ShowInFolderButton" Classes="dialog-secondary pf-action" Click="OnShowInFolderClick">
+                            <StackPanel Orientation="Horizontal">
+                                <PathIcon Data="{StaticResource PfFolderIcon}"/>
+                                <TextBlock Text="Show in folder" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Name="DeleteButton" Classes="dialog-danger pf-action" Click="OnDeleteClick">
+                            <StackPanel Orientation="Horizontal">
+                                <PathIcon Data="{StaticResource PfDeleteIcon}"/>
+                                <TextBlock Text="Delete..." VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                    <Button Grid.Column="1" Name="CloseButton" Content="Close"
+                            Classes="dialog-secondary" Click="OnCloseClick"/>
+                </Grid>
+            </DockPanel>
+        </Border>
+
+        <!-- ── Filter bar ── -->
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto" Margin="20,14,20,10">
+            <Grid Grid.Column="0">
+                <TextBox Name="FilterBox" PlaceholderText="Filter by host, file name or kind"
+                         Padding="32,6,8,6" VerticalContentAlignment="Center"/>
+                <PathIcon Data="{StaticResource PfSearchIcon}" Width="14" Height="14"
+                          HorizontalAlignment="Left" Margin="11,0,0,0" IsHitTestVisible="False"
+                          Foreground="{DynamicResource SecondaryTextBrush}"/>
+            </Grid>
+            <ComboBox Grid.Column="1" Name="HostCombo" MinWidth="170" Margin="10,0,0,0"
+                      VerticalAlignment="Stretch"/>
+            <Button Grid.Column="2" Name="RefreshButton" Classes="dialog-secondary pf-action"
+                    Margin="10,0,0,0" Click="OnRefreshClick" ToolTip.Tip="Read the folders again">
+                <StackPanel Orientation="Horizontal">
+                    <PathIcon Data="{StaticResource PfRefreshIcon}"/>
+                    <TextBlock Text="Refresh" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Button>
+            <TextBlock Grid.Column="3" Name="CountText" Margin="14,0,0,0" VerticalAlignment="Center"
+                       FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"/>
+        </Grid>
+
+        <!-- Status line, above the footer. -->
+        <TextBlock DockPanel.Dock="Bottom" Name="StatusText" Margin="22,0,20,8" FontSize="12"
+                   TextTrimming="CharacterEllipsis"
+                   Foreground="{DynamicResource SecondaryTextBrush}"/>
+
+        <!-- ── The grid, with the empty-state message over it ── -->
+        <Border Margin="20,0,20,10" CornerRadius="8" ClipToBounds="True"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                Background="{DynamicResource SectionBackgroundBrush}">
+            <Grid>
+                <DataGrid Name="FileGrid"
+                          IsReadOnly="True"
+                          SelectionMode="Single"
+                          CanUserSortColumns="True"
+                          CanUserResizeColumns="True"
+                          CanUserReorderColumns="False"
+                          HeadersVisibility="Column"
+                          AutoGenerateColumns="False">
+                    <DataGrid.Columns>
+                        <DataGridTemplateColumn Header="Host" SortMemberPath="Host" Width="150">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate x:DataType="p:PrintedFileRow">
+                                    <TextBlock Text="{Binding Host}" VerticalAlignment="Center"
+                                               FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource PrimaryTextBrush}"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="File" SortMemberPath="Name" Width="*">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate x:DataType="p:PrintedFileRow">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                                                ToolTip.Tip="{Binding Path}">
+                                        <PathIcon Data="{StaticResource PfPdfIcon}" Width="14" Height="16"
+                                                  Margin="0,0,8,0"
+                                                  Foreground="{DynamicResource ErrorBrush}"/>
+                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource PrimaryTextBrush}"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="Kind" SortMemberPath="Kind" Width="120">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate x:DataType="p:PrintedFileRow">
+                                    <Border Classes="kind"
+                                            Classes.screen="{Binding IsScreen}"
+                                            Classes.job="{Binding IsJob}"
+                                            Classes.incomplete="{Binding IsIncomplete}"
+                                            Classes.other="{Binding IsOther}">
+                                        <TextBlock Text="{Binding Kind}"/>
+                                    </Border>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="Printed" SortMemberPath="Written" Width="150">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate x:DataType="p:PrintedFileRow">
+                                    <TextBlock Text="{Binding WrittenText}" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="Pages" SortMemberPath="Pages" Width="90">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate x:DataType="p:PrintedFileRow">
+                                    <TextBlock Text="{Binding PagesText}" VerticalAlignment="Center"
+                                               TextAlignment="Right"
+                                               Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="Size" SortMemberPath="Bytes" Width="100">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate x:DataType="p:PrintedFileRow">
+                                    <TextBlock Text="{Binding SizeText}" VerticalAlignment="Center"
+                                               TextAlignment="Right"
+                                               Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+
+                <StackPanel Name="EmptyState" IsVisible="False" Spacing="8"
+                            HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <PathIcon Data="{StaticResource PfPrinterIcon}" Width="44" Height="44"
+                              HorizontalAlignment="Center"
+                              Foreground="{DynamicResource DisabledTextBrush}"/>
+                    <TextBlock Name="EmptyTitle" HorizontalAlignment="Center" FontSize="15"
+                               FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                    <TextBlock Name="EmptyHint" HorizontalAlignment="Center" FontSize="12"
+                               TextAlignment="Center" TextWrapping="Wrap" MaxWidth="440"
+                               Foreground="{DynamicResource SecondaryTextBrush}"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </DockPanel>
+</Window>
