@@ -11,7 +11,6 @@ the sections further down. Phases are ordered by what it costs to be wrong divid
 costs to find out, and by who or what each one needs.
 
 - [ ] 4. Research host-driven printing on VT (DEC media copy, CSI i, ECMA-48 MC) and TDV, then wire what exists to the shared print code
-- [ ] 6. Telnet STARTTLS (telnet option 46)
 
 ### Phase B - Ronny looks (one short sitting, no machine)
 - [ ] 7. Run `src\tools\build-release.bat` so the app has the 30 November work
@@ -238,7 +237,6 @@ From now on every picture question goes to him WITH IBM's own figure beside ours
 - [ ] JRP console screen differs from what it should be? (BUGS.md B11): compare RetroTerm and s3270 on the same JRP keys
 - [ ] Move the 3287 printer code to RetroIO together with the rest of RetroTerm's 3270 code, in one planned step (Ronny, 23 November 2026: keep it in RetroTerm until then)
 - [ ] Hercules line printer (built 29 November 2026, `docs\spec\IBM3270\LINE-PRINTER.md`), still open: run it against Ronny's own TK5 once he has changed a printer line to `sockdev` (only the test container has been measured); a Hercules `CODEPAGE` other than the default (RetroTerm reads code page 437 and has no setting for another); an overprinted pass that falls on ink is lost in the text and PDF files (a PDF could draw both passes); two jobs printed within the quiet time go into one file
-- [ ] Telnet STARTTLS (draft-altman-telnet-starttls, telnet option 46): a plain telnet connection that turns into TLS after the two sides agree on it, for hosts that offer TLS on their ordinary telnet port instead of a separate TLS port. Implicit TLS (TLS from the first byte, as on port 992) was built 30 November 2026 (`TlsTransport`); STARTTLS was left out on purpose (Ronny, 30 November 2026). No host that offers it has been seen yet
 - [ ] Move RetroIO's X.25 telnet PAD and switch command line onto the telnet library
 - [ ] Publish the packages; RetroTerm takes them as NuGet packages
 

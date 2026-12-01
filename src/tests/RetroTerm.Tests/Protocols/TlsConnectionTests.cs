@@ -376,7 +376,7 @@ namespace RetroTerm.Tests.Protocols
 
             string? problem = Ibm3270ConnectionSettings.ReadChoices(args, ConnectionFactory.ProtocolType.TN3270, "IBM-3278-2", out _);
 
-            Assert.Equal("'tls_accept_invalid' needs tls=true: there is no certificate on a plain connection", problem);
+            Assert.Equal("'tls_accept_invalid' needs tls=on or tls=starttls: there is no certificate on a plain connection", problem);
         }
 
         // After a refused certificate the host's side must see the connection end with nothing
@@ -402,10 +402,10 @@ namespace RetroTerm.Tests.Protocols
             }
         }
 
-        // Reads from the TLS stream until the expected bytes have arrived, anywhere in what was
+        // Reads from the stream until the expected bytes have arrived, anywhere in what was
         // read: the client's answers to the options that follow (BINARY, EOR) can come in the
-        // same read, after them.
-        private static async Task ReadUntilAsync(SslStream stream, byte[] expected, CancellationToken token)
+        // same read, after them. StartTlsConnectionTests uses it too.
+        internal static async Task ReadUntilAsync(System.IO.Stream stream, byte[] expected, CancellationToken token)
         {
             var seen = new List<byte>();
             byte[] buffer = new byte[256];
@@ -440,8 +440,9 @@ namespace RetroTerm.Tests.Protocols
 
         /// <summary>
         /// A TLS host on 127.0.0.1 with a self-signed certificate made in memory for this test.
+        /// StartTlsConnectionTests uses it too, accepting in plain and switching on its own.
         /// </summary>
-        private sealed class TlsTestHost : IAsyncDisposable
+        internal sealed class TlsTestHost : IAsyncDisposable
         {
             private readonly TcpListener _listener;
             private readonly X509Certificate2 _certificate;
@@ -468,6 +469,45 @@ namespace RetroTerm.Tests.Protocols
             {
                 Socket socket = await _listener.AcceptSocketAsync(token);
                 var ssl = new SslStream(new NetworkStream(socket, ownsSocket: true), leaveInnerStreamOpen: false);
+                lock (_accepted)
+                {
+                    _accepted.Add(ssl);
+                }
+
+                try
+                {
+                    await ssl.AuthenticateAsServerAsync(new SslServerAuthenticationOptions
+                    {
+                        ServerCertificate = _certificate,
+                        ClientCertificateRequired = false,
+                    }, token);
+                    return ssl;
+                }
+                catch (Exception e) when (e is System.Security.Authentication.AuthenticationException || e is System.IO.IOException)
+                {
+                    return null;
+                }
+            }
+
+            // Accepts one connection and leaves it plain, for a host that does telnet STARTTLS:
+            // the test reads and writes the telnet bytes, then calls SwitchToTlsAsync.
+            public async Task<System.IO.Stream> AcceptPlainAsync(CancellationToken token)
+            {
+                Socket socket = await _listener.AcceptSocketAsync(token);
+                var plain = new NetworkStream(socket, ownsSocket: true);
+                lock (_accepted)
+                {
+                    _accepted.Add(plain);
+                }
+
+                return plain;
+            }
+
+            // Runs the server side of the TLS handshake on a connection accepted plain. Null when
+            // the client gave up on the handshake (a refused certificate).
+            public async Task<SslStream?> SwitchToTlsAsync(System.IO.Stream plain, CancellationToken token)
+            {
+                var ssl = new SslStream(plain, leaveInnerStreamOpen: false);
                 lock (_accepted)
                 {
                     _accepted.Add(ssl);

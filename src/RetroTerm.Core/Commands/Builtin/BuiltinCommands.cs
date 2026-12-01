@@ -372,6 +372,12 @@ public sealed class StatusCommand : ISessionCommand
                 sb.Append(tls.Tls.Describe());
             }
 
+            // STARTTLS: the connection began as plain telnet and switched (telnet option 46).
+            if (tls.UseTls && tls.StartTls)
+            {
+                sb.Append(" (by STARTTLS)");
+            }
+
             sb.Append('\n');
         }
 

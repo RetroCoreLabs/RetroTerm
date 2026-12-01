@@ -99,6 +99,12 @@ public class TelnetConnection : IConnection, IBreakConnection, ITlsConnection
     public bool AcceptInvalidCertificate { get; }
 
     /// <summary>
+    /// Gets a value indicating whether TLS starts by telnet STARTTLS (option 46) rather than from
+    /// the first byte.
+    /// </summary>
+    public bool StartTls { get; }
+
+    /// <summary>
     /// Gets what the current TLS connection agreed, or null when not connected or not TLS.
     /// </summary>
     public TlsSessionInfo? Tls => _tls;
@@ -155,7 +161,37 @@ public class TelnetConnection : IConnection, IBreakConnection, ITlsConnection
     /// Seconds between telnet NOPs while connected (TelnetKeepalive); 0 for none.
     /// </param>
     public TelnetConnection(string host, int port, bool useTls, bool acceptInvalidCertificate, int keepaliveSeconds)
+        : this(host, port, useTls, acceptInvalidCertificate, keepaliveSeconds, startTls: false)
     {
+    }
+
+    /// <summary>
+    /// Creates a telnet connection that may use TLS, from the first byte or by STARTTLS, and may
+    /// send a keepalive. Nothing happens until ConnectAsync.
+    /// </summary>
+    /// <param name="host">
+    /// Host name or address; with TLS, also the name the certificate is checked against.
+    /// </param>
+    /// <param name="port">
+    /// TCP port.
+    /// </param>
+    /// <param name="useTls">
+    /// True to run the telnet conversation inside TLS.
+    /// </param>
+    /// <param name="acceptInvalidCertificate">
+    /// With TLS: true to go on with a certificate that fails the check. Ignored without TLS.
+    /// </param>
+    /// <param name="keepaliveSeconds">
+    /// Seconds between telnet NOPs while connected (TelnetKeepalive); 0 for none.
+    /// </param>
+    /// <param name="startTls">
+    /// With TLS: true to start as plain telnet and switch to TLS by telnet STARTTLS (option 46,
+    /// TlsTransport.StartTlsAsync) before anything else is negotiated; false for TLS from the
+    /// first byte. Ignored without TLS.
+    /// </param>
+    public TelnetConnection(string host, int port, bool useTls, bool acceptInvalidCertificate, int keepaliveSeconds, bool startTls)
+    {
+        StartTls = useTls && startTls;
         // The keepalive writes through WriteAsync, the one write path, so a NOP never lands in
         // the middle of another block (and never as a second write on a TLS stream).
         Keepalive = new TelnetKeepalive(keepaliveSeconds, bytes => WriteAsync(bytes, CancellationToken.None), OnKeepaliveFailed);
@@ -189,8 +225,13 @@ public class TelnetConnection : IConnection, IBreakConnection, ITlsConnection
             {
                 // Implicit TLS: the handshake comes before any telnet byte, so the whole
                 // negotiation runs inside it. On a refused certificate the socket is closed.
-                (Stream tlsStream, TlsSessionInfo info) = await TlsTransport.AuthenticateAsync(
-                    socket, _host, _port, AcceptInvalidCertificate, cancellationToken);
+                // STARTTLS: plain telnet first, agreeing the switch (option 46), then the same
+                // handshake on the same socket. It runs before the receive loop starts and before
+                // Connected, so nothing else is written in between; the telnet options are all
+                // negotiated afresh inside TLS, as the draft's section 3.1 item 6 resets them.
+                (Stream tlsStream, TlsSessionInfo info) = StartTls
+                    ? await TlsTransport.StartTlsAsync(socket, _host, _port, AcceptInvalidCertificate, TlsTransport.StartTlsAnswerTime, cancellationToken)
+                    : await TlsTransport.AuthenticateAsync(socket, _host, _port, AcceptInvalidCertificate, cancellationToken);
                 _client = socket;
                 _stream = tlsStream;
                 _tls = info;

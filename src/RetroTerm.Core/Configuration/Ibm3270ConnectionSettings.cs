@@ -389,10 +389,32 @@ namespace RetroTerm.Core.Configuration
         public const string LuNameArgument = "lu_name";
 
         /// <summary>
-        /// The name of the argument that makes a Telnet or TN3270 connection TLS from its first
-        /// byte (implicit TLS, as on port 992; TlsTransport).
+        /// The name of the argument that says whether and how a Telnet or TN3270 connection uses
+        /// TLS: off, on (TLS from its first byte, implicit TLS as on port 992) or starttls (plain
+        /// telnet that switches to TLS by telnet option 46). TlsTransport does both.
         /// </summary>
         public const string TlsArgument = "tls";
+
+        /// <summary>
+        /// The tls value for a plain connection.
+        /// </summary>
+        public const string TlsOff = "off";
+
+        /// <summary>
+        /// The tls value for TLS from the first byte (implicit TLS).
+        /// </summary>
+        public const string TlsOn = "on";
+
+        /// <summary>
+        /// The tls value for plain telnet that switches to TLS by STARTTLS (telnet option 46).
+        /// </summary>
+        public const string TlsStartTls = "starttls";
+
+        /// <summary>
+        /// Every word the tls argument takes. "true" and "false" are kept because tls was a
+        /// true/false setting until 1 December 2026: true still means on, false off.
+        /// </summary>
+        public static readonly string[] TlsChoices = { TlsOff, TlsOn, TlsStartTls, "true", "false" };
 
         /// <summary>
         /// The name of the argument that makes a TLS connection go on with a certificate that
@@ -576,9 +598,14 @@ namespace RetroTerm.Core.Configuration
                 // TLS (Ronny, 30 November 2026): implicit TLS, the connection is TLS from its first
                 // byte as on port 992, below telnet, so TN3270E and the 3287 printer get it too.
                 // The connection is new on every CONNECT, so these work on an open tab as well.
-                new CommandParameter(TlsArgument, CommandParameterType.Bool, required: false, defaultValue: null,
-                    "Telnet or TN3270 (display or printer): true makes the connection TLS from its first byte (implicit TLS, as on port 992); "
-                    + "the host's certificate is checked against this computer's trusted authorities and the host name. False for a plain connection (the default)"),
+                // STARTTLS (1 December 2026): the same TLS, started on the ordinary telnet port
+                // by telnet option 46 (draft-altman-telnet-starttls-02) before anything else.
+                new CommandParameter(TlsArgument, CommandParameterType.String, required: false, defaultValue: null,
+                    "Telnet or TN3270 (display or printer): on makes the connection TLS from its first byte (implicit TLS, as on port 992); "
+                    + "starttls starts as plain telnet on the ordinary port and switches to TLS when the host agrees (telnet STARTTLS, option 46), "
+                    + "and fails the connect if the host refuses; off for a plain connection (the default). true and false are the old words for on and off. "
+                    + "With on or starttls the host's certificate is checked against this computer's trusted authorities and the host name",
+                    allowedValues: TlsChoices),
                 new CommandParameter(TlsAcceptInvalidArgument, CommandParameterType.Bool, required: false, defaultValue: null,
                     "With tls=true: true goes on with a certificate that fails the check (self-signed, expired, issued to another name); "
                     + "STATUS then shows its SHA-256 fingerprint and why it failed. False refuses such a certificate with the reason and the fingerprint (the default)"),
@@ -1018,9 +1045,23 @@ namespace RetroTerm.Core.Configuration
                     return "'" + TlsArgument + "' only applies with protocol=telnet or tn3270";
                 }
 
-                // Stored the way the window's tick stores it: unticked is null.
+                // Stored the way the window stores it: unticked is null. STARTTLS is TLS too
+                // (UseTls true) with TlsStartTls set, so an old saved tls=true keeps meaning TLS
+                // from the first byte.
+                string mode = args.GetString(TlsArgument, TlsOff) ?? TlsOff;
+                bool on = string.Equals(mode, TlsOn, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(mode, "true", StringComparison.OrdinalIgnoreCase);
+                bool startTls = string.Equals(mode, TlsStartTls, StringComparison.OrdinalIgnoreCase);
+                bool off = string.Equals(mode, TlsOff, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(mode, "false", StringComparison.OrdinalIgnoreCase);
+                if (!on && !startTls && !off)
+                {
+                    return "'" + TlsArgument + "' must be one of off, on, starttls, got '" + mode + "'";
+                }
+
                 choices.TlsGiven = true;
-                choices.UseTls = args.GetBool(TlsArgument, false) ? true : null;
+                choices.UseTls = on || startTls ? true : null;
+                choices.TlsStartTls = startTls ? true : null;
             }
 
             if (args.Contains(TlsAcceptInvalidArgument))
@@ -1033,7 +1074,7 @@ namespace RetroTerm.Core.Configuration
                 bool accept = args.GetBool(TlsAcceptInvalidArgument, false);
                 if (accept && choices.TlsGiven && choices.UseTls != true)
                 {
-                    return "'" + TlsAcceptInvalidArgument + "' needs tls=true: there is no certificate on a plain connection";
+                    return "'" + TlsAcceptInvalidArgument + "' needs tls=on or tls=starttls: there is no certificate on a plain connection";
                 }
 
                 choices.TlsAcceptInvalidGiven = true;
@@ -1526,13 +1567,15 @@ namespace RetroTerm.Core.Configuration
                 {
                     sb.Append("no (a plain connection)");
                 }
-                else if (config.TlsAcceptInvalidCertificate == true)
-                {
-                    sb.Append("yes, and a certificate that fails the check is accepted (self-signed, expired or another name)");
-                }
                 else
                 {
-                    sb.Append("yes, the certificate is checked");
+                    // "yes" is TLS from the first byte, as CONNSHOW has said since 30 November 2026.
+                    sb.Append(config.TlsStartTls == true
+                        ? "STARTTLS (plain telnet that switches to TLS when the host agrees, telnet option 46), "
+                        : "yes, ");
+                    sb.Append(config.TlsAcceptInvalidCertificate == true
+                        ? "and a certificate that fails the check is accepted (self-signed, expired or another name)"
+                        : "the certificate is checked");
                 }
 
                 sb.Append('\n');
@@ -1798,6 +1841,12 @@ namespace RetroTerm.Core.Configuration
         public bool? UseTls { get; set; }
 
         /// <summary>
+        /// True when TLS starts by STARTTLS (telnet option 46), null for TLS from the first byte
+        /// or no TLS. Set together with <see cref="UseTls"/> whenever tls is given.
+        /// </summary>
+        public bool? TlsStartTls { get; set; }
+
+        /// <summary>
         /// Whether tls_accept_invalid was given.
         /// </summary>
         public bool TlsAcceptInvalidGiven { get; set; }
@@ -1922,7 +1971,12 @@ namespace RetroTerm.Core.Configuration
             if (PrinterAssociateGiven) config.PrinterAssociate = PrinterAssociate;
             if (PlainTn3270Given) config.PlainTn3270Only = PlainTn3270Only;
             if (LuNameGiven) config.Ibm3270LuName = LuName;
-            if (TlsGiven) config.UseTls = UseTls;
+            if (TlsGiven)
+            {
+                config.UseTls = UseTls;
+                config.TlsStartTls = TlsStartTls;
+            }
+
             if (TlsAcceptInvalidGiven) config.TlsAcceptInvalidCertificate = TlsAcceptInvalidCertificate;
             if (KeepaliveGiven) config.KeepaliveSeconds = KeepaliveSeconds;
             if (MvsMfGiven) config.MvsMfEnabled = MvsMfEnabled;
@@ -1972,6 +2026,7 @@ namespace RetroTerm.Core.Configuration
             parameters.Ibm3270LuName = LuName;
             parameters.UseTls = UseTls == true;
             parameters.TlsAcceptInvalidCertificate = UseTls == true && TlsAcceptInvalidCertificate == true;
+            parameters.TlsStartTls = UseTls == true && TlsStartTls == true;
             parameters.KeepaliveSeconds = KeepaliveSeconds ?? RetroTerm.Core.Protocols.TelnetKeepalive.DefaultSeconds;
             parameters.MvsMfEnabled = MvsMfEnabled == true;
             parameters.MvsMfUrl = MvsMfUrl;

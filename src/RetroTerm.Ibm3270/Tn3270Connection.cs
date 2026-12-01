@@ -192,7 +192,49 @@ namespace RetroTerm.Ibm3270
         /// </param>
         public Tn3270Connection(string host, int port, string terminalType, string? associateLu, bool plainTn3270Only,
             bool useTls, bool acceptInvalidCertificate, int keepaliveSeconds)
+            : this(host, port, terminalType, associateLu, plainTn3270Only, useTls, acceptInvalidCertificate, keepaliveSeconds, startTls: false)
         {
+        }
+
+        /// <summary>
+        /// Creates a connection, saying whether TN3270E may be used, whether and how TLS is used
+        /// (from the first byte, or by telnet STARTTLS), and how often a telnet NOP keeps it
+        /// alive; nothing happens until <see cref="ConnectAsync"/>.
+        /// </summary>
+        /// <param name="host">
+        /// Host name or address; with TLS, also the name the certificate is checked against.
+        /// </param>
+        /// <param name="port">
+        /// TCP port.
+        /// </param>
+        /// <param name="terminalType">
+        /// The TERMINAL-TYPE name, with an optional "@name" LU or device suffix.
+        /// </param>
+        /// <param name="associateLu">
+        /// The display's LU name for a printer's TN3270E ASSOCIATE, or null.
+        /// </param>
+        /// <param name="plainTn3270Only">
+        /// True to refuse TN3270E and speak plain TN3270 only.
+        /// </param>
+        /// <param name="useTls">
+        /// True to run the telnet conversation inside TLS.
+        /// </param>
+        /// <param name="acceptInvalidCertificate">
+        /// With TLS: true to go on with a certificate that fails the check (self-signed, expired,
+        /// another name). Ignored without TLS.
+        /// </param>
+        /// <param name="keepaliveSeconds">
+        /// Seconds between telnet NOPs while connected (TelnetKeepalive); 0 for none.
+        /// </param>
+        /// <param name="startTls">
+        /// With TLS: true to start as plain telnet and switch to TLS by telnet STARTTLS (option
+        /// 46, TlsTransport.StartTlsAsync) before TERMINAL-TYPE or TN3270E is negotiated; false
+        /// for TLS from the first byte. Ignored without TLS.
+        /// </param>
+        public Tn3270Connection(string host, int port, string terminalType, string? associateLu, bool plainTn3270Only,
+            bool useTls, bool acceptInvalidCertificate, int keepaliveSeconds, bool startTls)
+        {
+            StartTls = useTls && startTls;
             // The NOP goes out through WriteToSocket under _gate, the same lock every record and
             // negotiation reply is written under, so it never lands inside a record (TLS or not).
             Keepalive = new TelnetKeepalive(keepaliveSeconds, WriteKeepalive, OnKeepaliveFailed);
@@ -241,6 +283,12 @@ namespace RetroTerm.Ibm3270
         /// Gets a value indicating whether a certificate that fails the check is accepted.
         /// </summary>
         public bool AcceptInvalidCertificate { get; }
+
+        /// <summary>
+        /// Gets a value indicating whether TLS starts by telnet STARTTLS (option 46) rather than
+        /// from the first byte.
+        /// </summary>
+        public bool StartTls { get; }
 
         /// <summary>
         /// Gets what the current TLS connection agreed, or null when not connected or not TLS.
@@ -363,8 +411,13 @@ namespace RetroTerm.Ibm3270
                     // Implicit TLS: the handshake comes before any telnet byte, so the whole
                     // negotiation (TN3270E or plain, display or printer) runs inside it. The TLS
                     // stream owns the socket, and on a refused certificate the socket is closed.
-                    (Stream tlsStream, TlsSessionInfo info) = await TlsTransport.AuthenticateAsync(
-                        socket, _host, _port, AcceptInvalidCertificate, cancellationToken).ConfigureAwait(false);
+                    // STARTTLS: plain telnet first, agreeing the switch (option 46), then the
+                    // same handshake on the same socket. It runs before the receive loop starts,
+                    // so the TN3270 negotiation (TERMINAL-TYPE, TN3270E) only begins inside TLS,
+                    // from a fresh telnet state (draft-altman-telnet-starttls-02 section 3.1).
+                    (Stream tlsStream, TlsSessionInfo info) = StartTls
+                        ? await TlsTransport.StartTlsAsync(socket, _host, _port, AcceptInvalidCertificate, TlsTransport.StartTlsAnswerTime, cancellationToken).ConfigureAwait(false)
+                        : await TlsTransport.AuthenticateAsync(socket, _host, _port, AcceptInvalidCertificate, cancellationToken).ConfigureAwait(false);
                     _client = socket;
                     _stream = tlsStream;
                     _tls = info;

@@ -139,8 +139,8 @@ RetroTerm agrees on TN3270E by itself when the mainframe offers it, and falls ba
 when it does not. TK5 does not offer TN3270E, so with TK5 you are always on plain TN3270.
 
 **TLS.** Some sites only accept TN3270 inside TLS, the same encryption a web browser uses, usually
-on port 992. Tick **Use TLS** on the Protocol tab of Manage Connections (or give `tls=true` to
-`CONNECT`, `CONNSAVE` or `terminal_open`). The connection is then encrypted from its very first
+on port 992. Tick **Use TLS** on the Protocol tab of Manage Connections (or give `tls=on` to
+`CONNECT`, `CONNSAVE` or `terminal_open`; the old `tls=true` means the same). The connection is then encrypted from its very first
 byte, so TN3270, TN3270E and the 3287 printer all run inside it, and the status bar shows
 `host | TLS | terminal`. RetroTerm checks the host's certificate the way a browser does: signed by an
 authority this computer trusts, and issued to the host name you typed. If it is not, the connection
@@ -149,6 +149,16 @@ SHA-256 fingerprint. A home-made server often has a self-signed certificate. If 
 the right one (best: compare the fingerprint with what its owner tells you), tick **Accept an invalid
 certificate** (`tls_accept_invalid=true`). The status bar then shows `TLS (not trusted)`, and
 `STATUS` prints the fingerprint and why the check failed. TK5 has no TLS of its own.
+
+**STARTTLS.** Some hosts offer TLS on their ordinary telnet port instead of a separate one: the
+connection starts as plain telnet and turns into TLS once both sides agree (telnet STARTTLS, option
+46, draft-altman-telnet-starttls-02). Tick **Use TLS** and, under it, **Start with STARTTLS** (or
+give `tls=starttls`). RetroTerm asks for it first, before the terminal type or TN3270E are
+negotiated, and after the switch everything runs inside TLS, with the same certificate check and
+the same **Accept an invalid certificate** tick as above. `STATUS` adds `(by STARTTLS)` to its
+`tls:` line. If the host refuses, the connect fails and says so; RetroTerm never quietly goes on
+without encryption. To connect in plain text, untick **Use TLS** (`tls=off`). Anything the host
+sends in plain text before the switch, such as a greeting, is not shown.
 
 ## 8. Models and screen sizes
 

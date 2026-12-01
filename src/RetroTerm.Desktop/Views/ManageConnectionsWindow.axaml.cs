@@ -1865,13 +1865,19 @@ public partial class ManageConnectionsWindow : Window
     public const string UseTlsText = "Use TLS   (the connection is encrypted from its first byte, as on port 992; the host's certificate is checked)";
 
     /// <summary>
+    /// The text of the tick that starts TLS by telnet STARTTLS instead of from the first byte.
+    /// </summary>
+    public const string TlsStartTlsText = "Start with STARTTLS   (plain telnet on the ordinary port that switches to TLS when the host agrees; the connect fails if it refuses)";
+
+    /// <summary>
     /// The text of the tick that accepts a certificate that fails the check.
     /// </summary>
     public const string TlsAcceptInvalidText = "Accept an invalid certificate   (self-signed, expired or issued to another name; STATUS shows its fingerprint and why it failed)";
 
-    // The TLS ticks (CONNSAVE tls and tls_accept_invalid; Ronny, 30 November 2026). The second
-    // only means something with the first, so it is greyed out until TLS is ticked, and unticking
-    // TLS leaves it as it was, ready for the next time.
+    // The TLS ticks (CONNSAVE tls and tls_accept_invalid; Ronny, 30 November 2026). The others
+    // only mean something with the first, so they are greyed out until TLS is ticked, and
+    // unticking TLS leaves them as they were, ready for the next time. STARTTLS (tls=starttls,
+    // 1 December 2026) is the second tick: TLS ticked alone is tls=on, both ticked tls=starttls.
     private void AddTlsBoxes()
     {
         if (_protocolPanel == null) return;
@@ -1882,6 +1888,16 @@ public partial class ManageConnectionsWindow : Window
             Foreground = TextPrimary,
             FontSize = 13,
             IsChecked = _viewModel.CurrentProfile.UseTls == true,
+        };
+        var startTls = new CheckBox
+        {
+            Name = "TlsStartTlsCheck",
+            Content = TlsStartTlsText,
+            Foreground = TextPrimary,
+            FontSize = 13,
+            Margin = new Avalonia.Thickness(24, 0, 0, 0),
+            IsChecked = _viewModel.CurrentProfile.TlsStartTls == true,
+            IsEnabled = _viewModel.CurrentProfile.UseTls == true,
         };
         var acceptInvalid = new CheckBox
         {
@@ -1896,10 +1912,16 @@ public partial class ManageConnectionsWindow : Window
         useTls.IsCheckedChanged += (_, _) =>
         {
             acceptInvalid.IsEnabled = useTls.IsChecked == true;
+            startTls.IsEnabled = useTls.IsChecked == true;
             if (_suppressSelectionChange) return;
 
             // Stored the way the other ticks are: unticked is null.
             _viewModel.CurrentProfile.UseTls = useTls.IsChecked == true ? true : null;
+        };
+        startTls.IsCheckedChanged += (_, _) =>
+        {
+            if (_suppressSelectionChange) return;
+            _viewModel.CurrentProfile.TlsStartTls = startTls.IsChecked == true ? true : null;
         };
         acceptInvalid.IsCheckedChanged += (_, _) =>
         {
@@ -1907,6 +1929,7 @@ public partial class ManageConnectionsWindow : Window
             _viewModel.CurrentProfile.TlsAcceptInvalidCertificate = acceptInvalid.IsChecked == true ? true : null;
         };
         _protocolPanel.Children.Add(useTls);
+        _protocolPanel.Children.Add(startTls);
         _protocolPanel.Children.Add(acceptInvalid);
     }
 

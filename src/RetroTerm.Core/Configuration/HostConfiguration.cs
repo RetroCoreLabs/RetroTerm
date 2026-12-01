@@ -206,6 +206,14 @@ public class HostConfiguration
     public bool? UseTls { get; set; }
 
     /// <summary>
+    /// With <see cref="UseTls"/>: true starts as plain telnet on the ordinary port and switches to
+    /// TLS when the host agrees (telnet STARTTLS, option 46); null or false for TLS from the first
+    /// byte. A connection saved before 1 December 2026 has no value here, so its tls=true keeps
+    /// meaning TLS from the first byte.
+    /// </summary>
+    public bool? TlsStartTls { get; set; }
+
+    /// <summary>
     /// With <see cref="UseTls"/>: true goes on with a certificate that fails the check
     /// (self-signed, expired, another name); null or false refuses it with the reason and the
     /// fingerprint.
@@ -518,6 +526,7 @@ public class HostConfiguration
             PlainTn3270Only = PlainTn3270Only,
             Ibm3270LuName = Ibm3270LuName,
             UseTls = UseTls,
+            TlsStartTls = TlsStartTls,
             TlsAcceptInvalidCertificate = TlsAcceptInvalidCertificate,
             KeepaliveSeconds = KeepaliveSeconds,
             MvsMfEnabled = MvsMfEnabled,
@@ -597,6 +606,7 @@ public class HostConfiguration
             Ibm3270LuName = string.IsNullOrWhiteSpace(Ibm3270LuName) ? null : Ibm3270LuName.Trim(),
             UseTls = UseTls == true,
             TlsAcceptInvalidCertificate = UseTls == true && TlsAcceptInvalidCertificate == true,
+            TlsStartTls = UseTls == true && TlsStartTls == true,
             KeepaliveSeconds = KeepaliveSeconds ?? RetroTerm.Core.Protocols.TelnetKeepalive.DefaultSeconds,
             MvsMfEnabled = MvsMfEnabled == true,
             MvsMfUrl = string.IsNullOrWhiteSpace(MvsMfUrl) ? null : MvsMfUrl.Trim(),

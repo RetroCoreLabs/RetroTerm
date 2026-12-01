@@ -29,8 +29,10 @@ namespace RetroTerm.Core.Protocols;
 /// <remarks>
 /// <para>
 /// TLS sits below telnet: every telnet byte, the option negotiation included, goes inside it. The
-/// telnet STARTTLS option (a plain connection that turns into TLS after negotiating it) is a
-/// different thing and is not built (docs\PLAN.md).
+/// telnet STARTTLS option (a plain connection that turns into TLS after negotiating it, telnet
+/// option 46, draft-altman-telnet-starttls-02) is <see cref="StartTlsAsync"/>: it agrees the
+/// switch in plain telnet and then hands the same socket to <see cref="AuthenticateAsync"/>, so
+/// both kinds check the certificate by the one rule.
 /// </para>
 /// <para>
 /// The certificate is checked by .NET's SslStream against the computer's trusted authorities and
@@ -137,6 +139,256 @@ public static class TlsTransport
             verified: problem == null,
             problem);
         return (ssl, info);
+    }
+
+    /// <summary>
+    /// The telnet option number of START_TLS (draft-altman-telnet-starttls-02 section 2).
+    /// </summary>
+    public const byte StartTlsOption = 46;
+
+    /// <summary>
+    /// The START_TLS sub-command FOLLOWS (draft-altman-telnet-starttls-02 section 2).
+    /// </summary>
+    public const byte StartTlsFollows = 1;
+
+    /// <summary>
+    /// How long the host has to answer the request for STARTTLS before the connect fails.
+    /// </summary>
+    public static readonly TimeSpan StartTlsAnswerTime = TimeSpan.FromSeconds(15);
+
+    // Telnet command bytes (RFC 854), for the STARTTLS exchange only.
+    private const byte Iac = 255;
+    private const byte Dont = 254;
+    private const byte Do = 253;
+    private const byte Wont = 252;
+    private const byte Will = 251;
+    private const byte Sb = 250;
+    private const byte Se = 240;
+
+    /// <summary>
+    /// Telnet STARTTLS (telnet option 46, draft-altman-telnet-starttls-02): agrees with the host,
+    /// in plain telnet on a connected socket, to switch to TLS, then runs the TLS handshake on the
+    /// same socket with the same certificate check as <see cref="AuthenticateAsync"/>.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The exchange, by the draft's roles (section 3): the server sends DO START_TLS and the client
+    /// WILL START_TLS. RetroTerm is the client and sends IAC WILL START_TLS at once rather than
+    /// waiting, which telnet allows (RFC 854); a host that sent DO first finds it as the answer.
+    /// Once the host's DO and RetroTerm's WILL have both been seen, RetroTerm sends
+    /// IAC SB START_TLS FOLLOWS IAC SE (section 3.1 step 2) and waits for the host's own FOLLOWS.
+    /// After that FOLLOWS the next byte on the wire must be TLS (section 3), and RetroTerm sends
+    /// the ClientHello (section 7.1 shows the client starting the handshake).
+    /// </para>
+    /// <para>
+    /// Bytes are read one at a time, so not a single byte after the host's FOLLOWS is taken from
+    /// the socket here: that byte belongs to TLS. Nothing else is written while this runs, because
+    /// the connection calls it before its receive loop starts and before it reports Connected.
+    /// </para>
+    /// <para>
+    /// Other telnet options the host asks for before FOLLOWS are refused (WONT / DONT): section
+    /// 3.1 item 6 resets every option to WONT/DONT once TLS starts, and the real negotiation runs
+    /// inside TLS afterwards "as if a new connection had just been established". After RetroTerm's
+    /// FOLLOWS nothing is answered at all (section 3: the sender of FOLLOWS "MUST NOT respond to
+    /// nor initiate any additional telnet commands"). Plain data from the host before TLS (a
+    /// banner) is dropped: it is not protected, and the screen starts inside TLS.
+    /// </para>
+    /// <para>
+    /// A host that refuses (DONT START_TLS) fails the connect. RetroTerm does not go on in plain
+    /// text on its own: the user asked for TLS. Section 3.2 says a client whose TLS failed may
+    /// reconnect without START_TLS; that is the user's choice (tls=off), never a silent one.
+    /// </para>
+    /// </remarks>
+    /// <param name="socket">
+    /// The connected socket. The returned stream owns it; on a failure it is closed here.
+    /// </param>
+    /// <param name="host">
+    /// The host name as the user gave it, as for <see cref="AuthenticateAsync"/>.
+    /// </param>
+    /// <param name="port">
+    /// The port, for the messages only.
+    /// </param>
+    /// <param name="acceptInvalidCertificate">
+    /// True to go on with a certificate that fails the check.
+    /// </param>
+    /// <param name="answerTime">
+    /// How long the host has to finish the exchange (its FOLLOWS); <see cref="StartTlsAnswerTime"/>
+    /// normally.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// Stops the exchange or the handshake; the socket is closed.
+    /// </param>
+    /// <returns>
+    /// The TLS stream and what was agreed.
+    /// </returns>
+    /// <exception cref="TlsConnectException">
+    /// The host refused STARTTLS, did not answer in time, closed the connection, or the TLS
+    /// handshake or certificate check failed. The message says which.
+    /// </exception>
+    public static async Task<(Stream Stream, TlsSessionInfo Info)> StartTlsAsync(Socket socket, string host, int port,
+        bool acceptInvalidCertificate, TimeSpan answerTime, CancellationToken cancellationToken)
+    {
+        if (socket == null) throw new ArgumentNullException(nameof(socket));
+        if (host == null) throw new ArgumentNullException(nameof(host));
+
+        string where = host + ":" + port.ToString(CultureInfo.InvariantCulture);
+        try
+        {
+            using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+            {
+                timeout.CancelAfter(answerTime);
+                try
+                {
+                    await NegotiateStartTlsAsync(socket, where, timeout.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                {
+                    throw new TlsConnectException("The host at " + where + " did not finish agreeing to STARTTLS within "
+                        + ((int)answerTime.TotalSeconds).ToString(CultureInfo.InvariantCulture)
+                        + " seconds; RetroTerm does not go on without TLS (set tls=off for a plain connection)", null);
+                }
+            }
+        }
+        catch
+        {
+            socket.Dispose();
+            throw;
+        }
+
+        // The same handshake and check as implicit TLS; it closes the socket on a failure.
+        return await AuthenticateAsync(socket, host, port, acceptInvalidCertificate, cancellationToken).ConfigureAwait(false);
+    }
+
+    // The plain-telnet half of STARTTLS: WILL, the host's DO, both FOLLOWS. Returns when the
+    // host's FOLLOWS has been read; the next byte on the socket is the host's TLS.
+    private static async Task NegotiateStartTlsAsync(Socket socket, string where, CancellationToken cancellationToken)
+    {
+        // ownsSocket false: the TLS stream takes the socket over afterwards.
+        using var plain = new NetworkStream(socket, ownsSocket: false);
+        await plain.WriteAsync(new byte[] { Iac, Will, StartTlsOption }, cancellationToken).ConfigureAwait(false);
+        await plain.FlushAsync(cancellationToken).ConfigureAwait(false);
+
+        bool sentFollows = false;
+        byte[] one = new byte[1];
+
+        // The subnegotiation being read: its option, its first data byte, how many data bytes.
+        int sbOption = -1;
+        int sbFirst = -1;
+
+        // 0 data, 1 after IAC, 2 after IAC WILL/WONT/DO/DONT, 3 inside SB, 4 inside SB after IAC.
+        int state = 0;
+        byte verb = 0;
+        while (true)
+        {
+            int read = await plain.ReadAsync(one, 0, 1, cancellationToken).ConfigureAwait(false);
+            if (read == 0)
+            {
+                throw new TlsConnectException("The host at " + where + " closed the connection while agreeing to STARTTLS", null);
+            }
+
+            byte b = one[0];
+            switch (state)
+            {
+                case 0:
+                    // Plain data before TLS (a banner) is dropped; see the remarks.
+                    if (b == Iac) state = 1;
+                    break;
+
+                case 1:
+                    if (b == Will || b == Wont || b == Do || b == Dont)
+                    {
+                        verb = b;
+                        state = 2;
+                    }
+                    else if (b == Sb)
+                    {
+                        sbOption = -1;
+                        sbFirst = -1;
+                        state = 3;
+                    }
+                    else
+                    {
+                        // IAC IAC (a data 255), NOP, GA and the other two-byte commands.
+                        state = 0;
+                    }
+
+                    break;
+
+                case 2:
+                    state = 0;
+                    if (b == StartTlsOption)
+                    {
+                        if (verb == Dont)
+                        {
+                            throw new TlsConnectException("The host at " + where + " refused STARTTLS (it answered DONT START_TLS); "
+                                + "RetroTerm does not go on without TLS. Set tls=off for a plain connection, or tls=on if the host has a separate TLS port", null);
+                        }
+
+                        if (verb == Do && !sentFollows)
+                        {
+                            // Section 3.1 step 2: WILL sent and DO received, so FOLLOWS at once.
+                            await plain.WriteAsync(new byte[] { Iac, Sb, StartTlsOption, StartTlsFollows, Iac, Se }, cancellationToken).ConfigureAwait(false);
+                            await plain.FlushAsync(cancellationToken).ConfigureAwait(false);
+                            sentFollows = true;
+                        }
+                        else if (verb == Will && !sentFollows)
+                        {
+                            // Section 3: the server MUST NOT send WILL; the client refuses it.
+                            await plain.WriteAsync(new byte[] { Iac, Dont, StartTlsOption }, cancellationToken).ConfigureAwait(false);
+                            await plain.FlushAsync(cancellationToken).ConfigureAwait(false);
+                        }
+
+                        // WONT START_TLS from the server only says it will not be the TLS client,
+                        // which it never is; nothing to answer.
+                    }
+                    else if (!sentFollows && (verb == Do || verb == Will))
+                    {
+                        // Any other option before TLS is refused; it is negotiated again inside
+                        // TLS, where section 3.1 item 6 starts every option from WONT/DONT.
+                        byte answer = verb == Do ? Wont : Dont;
+                        await plain.WriteAsync(new byte[] { Iac, answer, b }, cancellationToken).ConfigureAwait(false);
+                        await plain.FlushAsync(cancellationToken).ConfigureAwait(false);
+                    }
+
+                    break;
+
+                case 3:
+                    if (b == Iac)
+                    {
+                        state = 4;
+                    }
+                    else if (sbOption < 0)
+                    {
+                        sbOption = b;
+                    }
+                    else if (sbFirst < 0)
+                    {
+                        sbFirst = b;
+                    }
+
+                    break;
+
+                case 4:
+                    if (b == Se)
+                    {
+                        state = 0;
+                        if (sentFollows && sbOption == StartTlsOption && sbFirst == StartTlsFollows)
+                        {
+                            // The host's FOLLOWS: the next byte is TLS (section 3).
+                            return;
+                        }
+                    }
+                    else
+                    {
+                        // IAC IAC inside a subnegotiation is a data 255.
+                        if (sbOption < 0) sbOption = b;
+                        else if (sbFirst < 0) sbFirst = b;
+                        state = 3;
+                    }
+
+                    break;
+            }
+        }
     }
 
     /// <summary>
@@ -448,6 +700,12 @@ public interface ITlsConnection
     /// Gets a value indicating whether the connection is made with TLS.
     /// </summary>
     bool UseTls { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether TLS starts by telnet STARTTLS (option 46) on a plain
+    /// connection rather than from the first byte. Only means something with <see cref="UseTls"/>.
+    /// </summary>
+    bool StartTls { get; }
 
     /// <summary>
     /// Gets a value indicating whether a certificate that fails the check is accepted.
