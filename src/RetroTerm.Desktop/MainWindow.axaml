@@ -110,6 +110,12 @@
                 <MenuItem Header="Printed Files..."
                           Name="PrintedFilesMenuItem"
                           Click="OnPrintedFilesClick"/>
+                <Separator Background="{DynamicResource BorderBrush}" Margin="0,4"/>
+                <!-- ZOC's tab overview and send-to-all (PLAN.md item 23): one window, small live
+                     pictures of every tab and a line typed into all of them. -->
+                <MenuItem Header="All Tabs..."
+                          Name="AllTabsMenuItem"
+                          Click="OnAllTabsClick"/>
             </MenuItem>
             <MenuItem Header="Connection">
                 <MenuItem Header="Quick Connect..."
@@ -125,6 +131,13 @@
                           Name="DisconnectMenuItem"
                           Click="OnDisconnectClick"
                           IsEnabled="False"/>
+                <Separator Background="{DynamicResource BorderBrush}" Margin="0,4"/>
+                <MenuItem Header="Automatic Replies..."
+                          Name="AutoRepliesMenuItem"
+                          Click="OnAutoRepliesClick"/>
+                <MenuItem Header="Type to All Tabs..."
+                          Name="TypeToAllTabsMenuItem"
+                          Click="OnAllTabsClick"/>
                 <!-- Changes the terminal type of the tab in front of you, keeping its connection
                      and its screen. Filled in from EmulatorFactory.AvailableEmulators, same list
                      as New Tab As. See BuildEmulationSubmenu. -->

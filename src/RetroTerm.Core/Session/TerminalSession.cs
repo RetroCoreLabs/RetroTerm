@@ -673,6 +673,9 @@ public partial class TerminalSession : IDisposable
             throw new ArgumentNullException(nameof(connection));
         }
 
+        // A new connection: every automatic reply is armed again, once-per-connection ones too.
+        AutoReplies.ResetForNewConnection();
+
         // Store connection and wire up events
         _connection = connection;
         _connection.StatusChanged += OnConnectionStatusChanged;
@@ -1315,11 +1318,15 @@ public partial class TerminalSession : IDisposable
         if (_connection is IHostRecordResponseConnection responder)
         {
             ProcessHostRecord(responder, data);
+            CheckAutoReplies();
             return;
         }
 
         // Business logic: route incoming data to the emulator
         Emulator.ProcessData(data);
+
+        // Automatic replies look at the screen the data just drew (TerminalSession.AutoReply.cs).
+        CheckAutoReplies();
     }
 
     /// <summary>

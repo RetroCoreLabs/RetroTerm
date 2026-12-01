@@ -246,6 +246,13 @@ public static class ConnectionFactory
         public string? ConnectionName { get; set; }
 
         /// <summary>
+        /// The connection's automatic replies (text on the screen, then a typed answer); null or
+        /// empty for none. Put on the session by the one rule every way of opening a tab uses
+        /// (RetroTerm.Core, Ibm3270ConnectionSettings.ApplyToSession).
+        /// </summary>
+        public System.Collections.Generic.List<AutoReplyRule>? AutoReplies { get; set; }
+
+        /// <summary>
         /// Seconds with no data from the host that end a 3287 print job; null for 5, 0 for never.
         /// </summary>
         public int? PrinterQuietSeconds { get; set; }

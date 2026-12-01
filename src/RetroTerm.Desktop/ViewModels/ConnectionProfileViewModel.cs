@@ -6,6 +6,7 @@
 //
 
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using RetroTerm.Core.Configuration;
@@ -41,6 +42,9 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     private bool? _snapshotFollowWindowSize;
     private string _snapshotLanguage = "Norwegian";
     private string? _snapshotOnConnectScript;
+
+    // The connection's automatic replies, carried unchanged through the form (see LoadFrom).
+    private List<RetroTerm.Core.Protocols.AutoReplyRule> _autoReplies = new();
     private string? _snapshotOnDisconnectScript;
     private bool? _snapshotBackspaceSendsDel;
     private int? _snapshotCodePage;
@@ -866,6 +870,9 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _followWindowSize = config.FollowWindowSize;
         _language = config.Language ?? "Norwegian";
         _onConnectScript = config.OnConnectScript;
+        // Automatic replies are edited in their own window (Connection, Automatic Replies), not on
+        // this form; they are carried through so saving the form never drops them.
+        _autoReplies = RetroTerm.Core.Protocols.AutoReplyRule.CopyList(config.AutoReplies) ?? new List<RetroTerm.Core.Protocols.AutoReplyRule>();
         _onDisconnectScript = config.OnDisconnectScript;
         _backspaceSendsDel = config.BackspaceSendsDel;
         _codePage = config.CodePage;
@@ -1018,6 +1025,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             TransmitDelayPerLineMs = _transmitDelayPerLineMs,
             GatewaySelectFirstFree = _gatewaySelectFirstFree,
             OnConnectScript = string.IsNullOrWhiteSpace(_onConnectScript) ? null : _onConnectScript,
+            AutoReplies = RetroTerm.Core.Protocols.AutoReplyRule.CopyList(_autoReplies) ?? new List<RetroTerm.Core.Protocols.AutoReplyRule>(),
             OnDisconnectScript = string.IsNullOrWhiteSpace(_onDisconnectScript) ? null : _onDisconnectScript
         };
     }
@@ -1087,6 +1095,11 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             TransmitDelayPerCharMs = _transmitDelayPerCharMs,
             TransmitDelayPerLineMs = _transmitDelayPerLineMs,
             OnConnectScript = string.IsNullOrWhiteSpace(_onConnectScript) ? null : _onConnectScript,
+            AutoReplies = _autoReplies.Count == 0 ? null : RetroTerm.Core.Protocols.AutoReplyRule.CopyList(_autoReplies),
+            // The stored connection's name, as HostConfiguration.ToConnectionParameters gives it, so a
+            // tab opened from this form is known to be that connection (print file names, and
+            // Connection, Automatic Replies saving back to it). Missing until 1 December 2026.
+            ConnectionName = string.IsNullOrWhiteSpace(_name) ? null : _name.Trim(),
             OnDisconnectScript = string.IsNullOrWhiteSpace(_onDisconnectScript) ? null : _onDisconnectScript
         };
     }

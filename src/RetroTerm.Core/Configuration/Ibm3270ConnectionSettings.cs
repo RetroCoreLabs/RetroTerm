@@ -1380,6 +1380,14 @@ namespace RetroTerm.Core.Configuration
         {
             if (session == null) throw new ArgumentNullException(nameof(session));
             (session.CardReaderHost, session.CardReaderPort) = ConnectionFactory.CardReaderAddress(parameters);
+
+            // The connection's automatic replies, for every terminal (PLAN.md item 23). Here
+            // because this is the one place all three ways of opening a tab pass through; a
+            // connection with none clears whatever the tab had before.
+            // Checked against the screen at once, on the session thread: a host may already be at
+            // its prompt when this runs (the window applies it after the connection opens).
+            _ = session.SetAutoRepliesAsync(parameters?.AutoReplies);
+
             if (session.Emulator is IPointerCursorTerminal pointer)
             {
                 pointer.DoubleClickPressesEnter = parameters?.DoubleClickPressesEnter ?? true;

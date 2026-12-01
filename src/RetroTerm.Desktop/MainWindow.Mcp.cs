@@ -81,8 +81,38 @@ public partial class MainWindow
             // the paste path. Same shape again: Core declares them, the desktop supplies the doing.
             Core.Commands.Builtin.LocalInputCommands.RegisterAll(
                 _commandRegistry, DeliverLocalKey, ChangeSessionZoom, PasteIntoSession);
+
+            // SENDALL types into every tab of this window (PLAN.md item 23). Core declares it and
+            // does the typing (BroadcastInput); the window only knows which tabs there are.
+            Core.Commands.Builtin.SendAllCommand.RegisterAll(_commandRegistry, GetAllTabSessions);
         }
         return _commandRegistry;
+    }
+
+    /// <summary>
+    /// Every tab's session in tab order, popped-out tabs after the ones in this window. Read on the
+    /// UI thread, where the tab list lives; safe to call from any thread.
+    /// </summary>
+    /// <returns>
+    /// The sessions.
+    /// </returns>
+    internal IReadOnlyList<TerminalSession> GetAllTabSessions()
+    {
+        return Dispatcher.UIThread.Invoke(() =>
+        {
+            var sessions = new List<TerminalSession>(_tabs.Count + _popoutWindows.Count);
+            for (int i = 0; i < _tabs.Count; i++)
+            {
+                sessions.Add(_tabs[i].Session);
+            }
+
+            for (int i = 0; i < _popoutWindows.Count; i++)
+            {
+                sessions.Add(_popoutWindows[i].TabSession.Session);
+            }
+
+            return (IReadOnlyList<TerminalSession>)sessions;
+        });
     }
 
     /// <summary>

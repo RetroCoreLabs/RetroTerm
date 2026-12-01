@@ -56,6 +56,8 @@ public static class BuiltinCommands
         TraceCommands.RegisterAll(registry);
         registry.Register(new OpcomDebugCommand());
         registry.Register(new KeyboardCommand());
+        // Automatic replies on a live tab (PLAN.md item 23); the window edits the stored ones.
+        registry.Register(new AutoReplyCommand());
         // HELP is an ordinary command holding a reference to its own registry —
         // no special cases in the parser or the runner.
         registry.Register(new HelpCommand(registry));

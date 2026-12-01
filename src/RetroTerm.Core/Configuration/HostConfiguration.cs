@@ -368,6 +368,12 @@ public class HostConfiguration
     public string? OnConnectScript { get; set; }
     public string? OnDisconnectScript { get; set; }
 
+    /// <summary>
+    /// Automatic replies: when a rule's text appears on the screen its reply is typed (ZOC's auto
+    /// reply, PLAN.md item 23). Edited in Connection, Automatic Replies; empty for none.
+    /// </summary>
+    public List<Protocols.AutoReplyRule> AutoReplies { get; set; } = new();
+
     // Gateway-specific properties
     public bool GatewaySelectFirstFree { get; set; }
 
@@ -503,6 +509,7 @@ public class HostConfiguration
             SinglePhosphor = SinglePhosphor,
             Language = Language,
             GatewaySelectFirstFree = GatewaySelectFirstFree,
+            AutoReplies = Protocols.AutoReplyRule.CopyList(AutoReplies) ?? new List<Protocols.AutoReplyRule>(),
             BackspaceSendsDel = BackspaceSendsDel,
             DeleteSendsDel = DeleteSendsDel,
             CodePage = CodePage,
@@ -572,6 +579,7 @@ public class HostConfiguration
             // form) honoured it.
             FollowWindowSize = FollowWindowSize,
             ConnectionName = Name,
+            AutoReplies = AutoReplies.Count == 0 ? null : Protocols.AutoReplyRule.CopyList(AutoReplies),
             PortName = PortName,
             BaudRate = BaudRate,
             DataBits = DataBits,

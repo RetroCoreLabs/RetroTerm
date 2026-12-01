@@ -31,7 +31,6 @@ costs to find out, and by who or what each one needs.
 ### Phase E - larger features, no machine (builders, days)
 - [ ] 20. Before the next release: move from the local package feed to GitHub Packages
 - [ ] 22. 3270: a row of PF buttons, block copy and cut, macros, several sessions to one host, the real 3270 grid
-- [ ] 23. From ZOC: automatic replies, one line to all tabs, small live pictures of all tabs
 - [ ] 24. One keyboard window: move the TDV keyboard onto the shared description, then a VT100/VT220 keyboard (needs a layout source)
 - [ ] 25. Move RetroTerm's telnet client and server onto RetroIO's telnet code
 - [ ] 26. Second oracle: IBM's tnz library and its test byte streams
@@ -281,10 +280,7 @@ From now on every picture question goes to him WITH IBM's own figure beside ours
   - [ ] Block copy and cut: select a rectangle; copy takes the text, cut also erases it but only in unprotected fields; paste puts it back field by field
   - [ ] Macros: record and replay keys and text, built on RetroTerm's existing script language so MCP and scripts get them too
   - [ ] Several sessions to one host: each tab its own TN3270 connection, with an optional LU name per connection (RFC 1646 / RFC 2355) so each tab can get a set terminal
-- [ ] From ZOC (commercial terminal, emtec.com/zoc/features.html; chosen by Ronny 22 November 2026):
-  - [ ] Automatic replies: when set text appears on screen, type an answer or run a script; built on the script language so MCP gets it too
-  - [ ] Send one typed line to all tabs
-  - [ ] Overview of all open tabs as small live pictures
+- [ ] From ZOC (commercial terminal, emtec.com/zoc/features.html; chosen by Ronny 22 November 2026; automatic replies, typing to all tabs and the tab pictures were built 1 December 2026):
   - [ ] LOW PRIORITY: Telnet over TLS (no TLS code exists in RetroTerm or RetroIO today); for client and server, so the emulators can offer TLS too. Build implicit TLS first: TLS starts straight after the TCP connect, then all telnet negotiation runs inside it, on a configurable port with 992 (IANA "telnets") as the secure default, and the server certificate is checked. The telnet reader and encoder already work on bytes and own no socket, so TLS is a wrapper around the stream. Telnet START-TLS (a plain-text start, then a switch to TLS, from an IETF draft that expired) comes only when a host needs it. Sources from Ronny, 22 November 2026: Boston University and UCLA require TN3270 over TLS on port 992; IBM z/OS supports both forms. The IBM page was not fetched here
 - [ ] **Every 3270 feature reachable over MCP** (Ronny, 22 November 2026), declared on the command metadata so the script DSL gets the same thing (CLAUDE.md, "One behaviour, one place"; `CommandSurfaceEquivalenceTests` checks it):
   - [ ] A CONNECT by stored name of a printer connection in a tab that is already open keeps the tab and does not rebuild its printer, so the 3287 printer settings do not reach it. The headless session host and the desktop tab now both go through `ConnectionPrintSettings.Apply` (1 December 2026); CONNECT needs to call it too, or hand the connection back to the tab

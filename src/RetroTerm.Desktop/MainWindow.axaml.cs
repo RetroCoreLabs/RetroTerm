@@ -634,6 +634,8 @@ public partial class MainWindow : Window
         // Connection-drop hook: reads the tab's CURRENT parameters at fire time, so
         // one subscription covers every reconnect (see MainWindow.Mcp.cs).
         session.ConnectionLost += (reason) => OnTabConnectionLost(tab, reason);
+        // An automatic reply fired: run its script, say so on the status bar (MainWindow.AllTabs.cs).
+        session.AutoReplyFired += (rule, problem) => OnTabAutoReplyFired(tab, rule, problem);
 
         // The terminal type changed underneath a live connection. ONE subscription covers the View
         // menu, a .rts script and an MCP call alike, because all three go through the session - so
