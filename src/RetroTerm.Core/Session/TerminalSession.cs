@@ -384,6 +384,26 @@ public partial class TerminalSession : IDisposable
     }
 
     /// <summary>
+    /// Writes a job the host printed through the terminal's printer port. Runs on the session
+    /// thread. A print that cannot be made (no window to print in, a folder that cannot be
+    /// written) is reported through <see cref="ErrorOccurred"/>, never dropped in silence.
+    /// </summary>
+    /// <param name="job">
+    /// The finished job.
+    /// </param>
+    private void OnHostPrintJob(Terminal.Printing.PrintJob job)
+    {
+        try
+        {
+            Terminal.Printing.ScreenPrinter.PrintHostJob(this, job, DateTime.Now);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException || ex is System.IO.IOException || ex is UnauthorizedAccessException)
+        {
+            ErrorOccurred?.Invoke(ex);
+        }
+    }
+
+    /// <summary>
     /// Wires the emulator's generic byte-oriented reply channel
     /// (<see cref="TerminalEmulatorBase.DataToSend"/>) to the connection. Safe to call
     /// again after the emulator changes — the handler is removed before it is re-added.
@@ -398,6 +418,15 @@ public partial class TerminalSession : IDisposable
         if (Emulator is Terminal.Printing.ILocalCopyTerminal localCopy)
         {
             localCopy.LocalCopyPrinter = () => Terminal.Printing.ScreenPrinter.Print(this, Terminal.Printing.ScreenPrinter.HostPrintOutput, true, DateTime.Now);
+        }
+
+        // A VT or TDV host prints through the terminal's printer port (media copy: screen print,
+        // printer controller or relay mode, autoprint). The port gathers each print into a job
+        // and it goes out through the same shared path, to a PDF named after the connection. A
+        // sink someone already attached (a test, a caller with its own printer) is kept.
+        if (Emulator.PrintSink == null)
+        {
+            Emulator.PrintSink = new Terminal.Printing.HostPrintCollector(OnHostPrintJob);
         }
 
         // A block-mode emulator (the IBM 3270) changes its own screen on key presses, which arrive

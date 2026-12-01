@@ -1832,6 +1832,40 @@ public abstract class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.Core.Ter
     // what a TDV really sends in the manuals before writing one.
 
     /// <summary>
+    /// MC - Media Copy on a TDV, <c>CSI Ps i</c>.
+    /// </summary>
+    /// <remarks>
+    /// TDV 2215 Functional Specifications, section 8.7 (MC) and 7.4; the same three values in
+    /// ND-12054-1 (ND Display Terminal 1200) section 5.35, page 80:
+    ///  - <c>0</c>, the default - hard copy, the screen to the printer (7.4.1);
+    ///  - <c>4</c> - stop relay printing; "accepted for termination of a relay command only";
+    ///  - <c>5</c> - start relay printing: data from the line goes to the printer, not the screen
+    ///    (7.4.2).
+    /// "Parameters other than 0, 5 and default will cause the command to be ignored." The manuals
+    /// have no <c>CSI ? Ps i</c> forms (those are DEC's autoprint and line print), so on a TDV they
+    /// are ignored. The 1200's own LOG mode, <c>CSI > 4 i</c> and <c>CSI > 5 i</c>, is in
+    /// TDV1200Emulator.
+    /// </remarks>
+    /// <param name="privateMarker">
+    /// The marker byte, or zero.
+    /// </param>
+    /// <param name="parameter">
+    /// The MC parameter.
+    /// </param>
+    protected override void HandleMediaCopy(byte privateMarker, int parameter)
+    {
+        if (privateMarker != 0)
+        {
+            return;
+        }
+
+        if (parameter == 0 || parameter == 4 || parameter == 5)
+        {
+            base.HandleMediaCopy(0, parameter);
+        }
+    }
+
+    /// <summary>
     /// Processes query sequences and sends responses
     /// </summary>
     protected override void HandleCsiSequence(EscapeSequenceParser parser)

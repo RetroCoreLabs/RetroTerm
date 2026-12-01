@@ -1203,11 +1203,7 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
                 {
                     // While it is on the terminal is a WIRE: no parsing, no characters, no escape
                     // sequences - a sixel passing through must reach the printer byte for byte.
-                    bool stillPrinting = _printerFilter.Process(data, PrintSink, out int printed);
-                    if (stillPrinting) break;
-
-                    EndPrinterControllerMode();
-                    data = data.Slice(printed);
+                    data = data.Slice(RelayToPrinter(data));
                     continue;
                 }
 
@@ -3340,22 +3336,28 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
             {
                 case 1: // print the cursor's line
                     PrintRows(Cursor.Row, Cursor.Row);
+
+                    // With autoprint on, the line joins the lines autoprint is sending; that print
+                    // ends when autoprint is turned off. On its own it is a whole print.
+                    if (!AutoPrintMode) FinishHostPrint();
                     break;
 
                 case 4:
-                    AutoPrintMode = false;
+                    SetAutoPrintMode(false);
                     break;
 
                 case 5:
-                    AutoPrintMode = true;
+                    SetAutoPrintMode(true);
                     break;
 
                 case 10: // composed display - the whole screen whatever DECPEX says
                     PrintRows(0, Height - 1);
+                    FinishHostPrint();
                     break;
 
                 case 11: // all pages
                     PrintRows(0, Height - 1);
+                    FinishHostPrint();
                     break;
             }
 
@@ -3368,6 +3370,7 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
         {
             case 0: // print screen
                 PrintScreen();
+                FinishHostPrint();
                 break;
 
             case 4:
@@ -3384,6 +3387,52 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
                 _parserStoppedEarly = true;
                 break;
         }
+    }
+
+    /// <summary>
+    /// Turns autoprint (VT <c>CSI ? 5 i</c>, TDV 1200 LOG mode <c>CSI > 5 i</c>) on or off. Turning
+    /// it off ends the print the autoprinted lines were part of.
+    /// </summary>
+    /// <param name="on">
+    /// True to turn it on.
+    /// </param>
+    protected void SetAutoPrintMode(bool on)
+    {
+        bool wasOn = AutoPrintMode;
+        AutoPrintMode = on;
+        if (wasOn && !on) FinishHostPrint();
+    }
+
+    /// <summary>
+    /// Tells a printer port that makes one file per print (<see cref="Printing.IPrintCommandSink"/>)
+    /// that a host print command is complete. A continuous-paper sink is not told, so its page
+    /// stays open as a real printer's would (DECPFF decides that).
+    /// </summary>
+    protected void FinishHostPrint()
+    {
+        if (PrintSink is Printing.IPrintCommandSink commandSink) commandSink.PrintCommandFinished();
+    }
+
+    /// <summary>
+    /// Sends host data to the printer while printer controller mode (TDV: relay printing) is on,
+    /// up to and including the <c>CSI 4 i</c> that ends it, and ends the mode and the job there.
+    /// </summary>
+    /// <remarks>
+    /// One method for both input paths: the base parser loop above and the TDV input processor,
+    /// which feeds its own byte loop and would otherwise put a relayed job on the screen.
+    /// </remarks>
+    /// <param name="data">
+    /// Host data received while the mode is on.
+    /// </param>
+    /// <returns>
+    /// How many bytes were used: all of them while the mode stays on, or up to the end of
+    /// <c>CSI 4 i</c> when it ends; the rest is ordinary terminal data.
+    /// </returns>
+    internal int RelayToPrinter(ReadOnlySpan<byte> data)
+    {
+        bool stillPrinting = _printerFilter.Process(data, PrintSink, out int printed);
+        if (!stillPrinting) EndPrinterControllerMode();
+        return printed;
     }
 
     /// <summary>

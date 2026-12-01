@@ -147,5 +147,39 @@ namespace RetroTerm.Core.Terminal.Printing
             PrintJob job = ScreenPrint.BuildJob(HeadingFor(session), localTime, session.Emulator.PrintableScreenLines());
             return target.Write(job, Interlocked.Increment(ref s_printed), localTime);
         }
+
+        /// <summary>
+        /// Writes a job a VT or TDV host printed through the terminal's printer port
+        /// (<see cref="HostPrintCollector"/>: media copy, printer controller or relay mode,
+        /// autoprint) to the session's PDF output, as a print a person sees happen on their tab:
+        /// the same file name, print setting and Printed Files list as every other print.
+        /// </summary>
+        /// <remarks>
+        /// No heading is added: the host decided every line of the job, as a real printer on the
+        /// terminal's port would have printed it.
+        /// </remarks>
+        /// <param name="session">
+        /// The session.
+        /// </param>
+        /// <param name="job">
+        /// The job.
+        /// </param>
+        /// <param name="localTime">
+        /// The time in the file name.
+        /// </param>
+        /// <returns>
+        /// What the output wrote, normally the full path of the file.
+        /// </returns>
+        /// <exception cref="InvalidOperationException">
+        /// The session has no PDF output (it is not in the RetroTerm window).
+        /// </exception>
+        public static string PrintHostJob(TerminalSession session, PrintJob job, DateTime localTime)
+        {
+            if (session == null) throw new ArgumentNullException(nameof(session));
+            if (job == null) throw new ArgumentNullException(nameof(job));
+            IPrintJobOutput target = session.PrintOutputs?.Invoke(HostPrintOutput, true)
+                ?? throw new InvalidOperationException("the host printed through the terminal's printer port; printing to " + HostPrintOutput + " needs the RetroTerm window, so nothing was printed");
+            return target.Write(job, Interlocked.Increment(ref s_printed), localTime);
+        }
     }
 }

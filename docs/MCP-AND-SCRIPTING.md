@@ -455,6 +455,11 @@ same parameters and defaults; `IND$PUT` and `IND$GET` are script-only aliases of
 | `ZOOM` | `ZOOM percent=300`, `ZOOM step=-1`, or `ZOOM` on its own to report it — the display magnification, 50 to 400 percent. Stepping walks the same ladder the dropdown offers. Giving both `percent` and `step` is refused rather than guessed at. |
 | `PASTE` | `PASTE text="LIST-FILES\r"` — pastes the way the Paste menu does, so national characters are converted and bracketed paste is applied; leave `text` out to use the system clipboard. Not the same as `SEND`, which does neither. |
 
+**A VT or TDV host printing (media copy, 1 December 2026).** A VT or TDV host prints through the terminal's printer port with MC, Media Copy, `CSI Ps i` (ECMA-48 5th edition 8.3.82, p. 50). Every such print is one PDF made the same way as PRINTSCREEN: in the connection's printer folder, named `<connection or host>-<yyyy-MM-dd-HHmm>-job.pdf`, then the connection's `print_action`, and listed in **Printed Files...**. The page holds exactly what the host printed, with no heading. Text only: printer escape sequences and control bytes are left out, so a sixel picture sent to the printer does not appear. With no RetroTerm window (the headless session host) the print is reported as an error and nothing is written. Where one print ends:
+
+- VT: `CSI 5 i` (printer controller mode: the bytes go to the printer, not the screen) up to `CSI 4 i` is one print; `CSI i` / `CSI 0 i` (the screen), `CSI ? 10 i` and `CSI ? 11 i` are one print each; `CSI ? 1 i` (the cursor's line) is one print, unless autoprint is on; `CSI ? 5 i` (autoprint: each line as the cursor leaves it) up to `CSI ? 4 i` is one print.
+- TDV 2200, 2215 and 1200: `CSI i` / `CSI 0 i` prints the screen (hard copy), `CSI 5 i` to `CSI 4 i` is relay printing, one print (TDV 2215 Functional Specifications sections 7.4 and 8.7; ND-12054-1 section 5.35, p. 80). Any other value, and the DEC `CSI ? Ps i` forms, are ignored, as the 2215 manual says. The 1200 also has LOG mode, `CSI > 5 i` on and `CSI > 4 i` off (ND-12054-1 p. 81): each line as the cursor leaves it, one print until it is turned off. What is not built yet is in PLAN.md.
+
 **Windows paths in strings:** `\` starts an escape, so paths need doubled backslashes
 (`"C:\\logs\\x.txt"`) — a single `\l` is a parse error the editor flags immediately.
 

@@ -10,8 +10,7 @@ The phases below are the order of work. Each line is one item; the detail for mo
 the sections further down. Phases are ordered by what it costs to be wrong divided by what it
 costs to find out, and by who or what each one needs.
 
-- [ ] 4. Research host-driven printing on VT (DEC media copy, CSI i, ECMA-48 MC) and TDV, then wire what exists to the shared print code
-
+
 ### Phase B - Ronny looks (one short sitting, no machine)
 - [ ] 7. Run `src\tools\build-release.bat` so the app has the 30 November work
 - [ ] 8. Look at the print windows (Open/Print/Cancel, Printed Files) and the sample PDF
@@ -77,7 +76,14 @@ costs to find out, and by who or what each one needs.
     - [ ] After the transfer: does CMS write `R;` again after the TRANS message (RetroTerm waits for it and presses no Clear), and is the next transfer accepted without any key?
     - [ ] DFT or CUT: does VM/370's IND$FILE use DFT, as TK5 does (`IND-FILE-TRANSFER.md` section 1.3)? RetroTerm has no CUT
 - [ ] Run the IND$FILE character table measurement `IndFileAsciiTableTk5Tests` (Hercules category: uploads all 256 byte values as text and binary, reads them back, writes both tables to %TEMP%) against the TK5 test container, never Ronny's TK5 on 3270 (needs Ronny or a machine). Then decide from the measured tables whether RetroTerm offers Remap (`docs\spec\IBM3270\IND-FILE-TRANSFER.md` section 6.1.1 and Open question 8)
-- [ ] Research host-driven printing for VT (DEC media copy / printer controller mode, ECMA-48 MC) and TDV terminals (the TDV manuals in docs\spec), and wire what exists to the shared print path (Ronny, 30 November 2026). Nothing is claimed here about what those terminals do. Where to look: ECMA-48 MC, Media Copy (`docs\spec\ECMA\ECMA-48_5th_edition_june_1991.md`); the DEC VT330/VT340 manual (`docs\spec\DEC\EK-VT3XX-GP-002_VT330_VT340_Graphics_Programming_May88.pdf`); for the TDV the user guides under `docs\spec\TDV2200\OCR\`, `docs\spec\TDV2200\Testing2200_9S\tdv2200_escape_sequence_table.md`, `docs\spec\TDV2115\TDV2115.md` and the TDV 2215 firmware export in `docs\spec\TDV2200\Export2215Code\`. Already in the code, read but not checked against those manuals: `TerminalEmulatorBase.HandleMediaCopy` (CSI i: print screen, printer controller mode, autoprint) writes to a separate printer port (`IPrintSink`, `PdfPrintSink`), not to the shared path (`Core\Terminal\Printing\ScreenPrinter.cs`), so its PDFs do not get the connection's file names, the after-print setting or the Printed Files window
+- [ ] Host printing on VT and TDV, what is still open after the 1 December 2026 wiring (MCP-AND-SCRIPTING.md, "A VT or TDV host printing"). Each is described from the manual, not guessed:
+  - [ ] A sixel picture (or any printer language) sent in VT printer controller mode prints as nothing: the shared path is text. `PdfPrintSink` can draw sixel but is not on the shared path.
+  - [ ] TDV hard copy rules not followed yet (TDV 2215 Functional Specifications 7.4.1): only X'20'-X'7E' go to the printer and semigraphic and invisible characters print as SPACE. Today the screen prints as drawn (national letters and box characters included). The same section says an FF is sent before a hard copy while the PFF switch (4.2.15, default NONE) says no FF; which wins is not clear from the manual.
+  - [ ] TDV hard copy handshake (7.4.1, Fig. 7.2): with the Handshake switch at XON/XOFF the terminal sends XOFF at MC and XON when the print is done. Not sent; the switch is not modelled.
+  - [ ] TDV 2215 LOG mode is set by SM/RM switch 69 (PM, Printer Mode: LOC/REM, REM, LOG; 7.4.3, 8.7 table) and MC is ignored in LOG mode; switch 69 is not modelled. The 1200's `CSI > 5 i` LOG mode is built.
+  - [ ] ND-12054-1 p. 80: on the 1200, MC 0 prints only the work area when the Origin Mode switch is set. Today the whole screen prints.
+  - [ ] A print still open when the connection closes (printer controller mode never ended, autoprint still on) is not written; it could be written with the `-incomplete` mark the 3287 jobs use.
+  - [ ] The TDV 2200 User's Guide names only the START PRINT and STOP PRINT keys (G52, G51) and Printer Mode switches; no host sequence beyond the 2215's MC is described for it, so the 2200 uses the 2215 rules.
 - [ ] The host's WCC Start Print on a PARTITIONED 3270 screen: a real display prints the designated partition's viewport, as wide as the partition and left-justified (GA23-0059-4 p. 8-6 and 8-7). Not built: `Ibm3270Emulator.LocalCopy` says so as a protocol error and prints nothing. An unpartitioned screen prints (built 30 November 2026). Needs a test host that partitions the screen
 
 **What this program is, in one line:** a Windows desktop terminal emulator (C#, Avalonia) that

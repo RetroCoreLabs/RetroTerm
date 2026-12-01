@@ -39,6 +39,17 @@ public class TDVInputProcessor
     {
         for (int i = 0; i < data.Length; i++)
         {
+            // RELAY PRINTING (MC 5, TDV 2215 Functional Specifications section 7.4.2, ND-12054-1
+            // section 5.35): "all data received from the line will be transferred directly to the
+            // printer without affecting the screen contents. The only exception is MC(4)". So it
+            // comes before everything else here, DLE and ISO 646 included; the rest of the chunk
+            // after MC 4 goes round this loop as ordinary data.
+            if (_emulator.PrinterControllerMode)
+            {
+                i += _emulator.RelayToPrinter(data.Slice(i)) - 1;
+                continue;
+            }
+
             char c = (char)data[i];
 
             // DLE coordinate bytes MUST be consumed before anything else looks at them.

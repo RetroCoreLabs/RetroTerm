@@ -88,6 +88,35 @@ public class TDV1200Emulator : TDVEmulatorBase
         return CompatibilityHandler.Is2115CompatibilityMode;
     }
 
+    /// <summary>
+    /// MC - Media Copy on the ND Display Terminal 1200: the TDV values (0, 4, 5), and the 1200's
+    /// own LOG print mode.
+    /// </summary>
+    /// <remarks>
+    /// ND-12054-1 section 5.35, page 81, "ND private parameters with intermediate character '>'":
+    /// <c>CSI > 4 i</c> "Turn LOG print-mode off", <c>CSI > 5 i</c> "Turn LOG print-mode on". LOG
+    /// mode is the print keys' LOG ON (ND-12045 "Print keys": "When you start writing on a new
+    /// line on the screen, the previous line is sent to the printer"), which is what autoprint
+    /// does, so it is autoprint here.
+    /// </remarks>
+    /// <param name="privateMarker">
+    /// The marker byte, or zero.
+    /// </param>
+    /// <param name="parameter">
+    /// The MC parameter.
+    /// </param>
+    protected override void HandleMediaCopy(byte privateMarker, int parameter)
+    {
+        if (privateMarker == (byte)'>')
+        {
+            if (parameter == 4) SetAutoPrintMode(false);
+            else if (parameter == 5) SetAutoPrintMode(true);
+            return;
+        }
+
+        base.HandleMediaCopy(privateMarker, parameter);
+    }
+
     protected override void HandleCsiSequence(EscapeSequenceParser parser)
     {
         var final = (char)parser.FinalByte;
