@@ -184,6 +184,7 @@ public sealed class WaitForCommand : ISessionCommand
     public string Example => "WAITFOR \"X-C:\" timeout=30000   # timeout is in MILLISECONDS: 30000 = 30 s";
     public bool CanTimeOut => true;       // enables ontimeout=label
     public bool RestartableWait => true;  // an on-screen trigger may stop it and start it again
+    public string WaitTimeParameter => "timeout";  // a restart keeps the first start's deadline
     public bool ProducesCapture => true;  // into=var stores the match (regex group 1)
 
     public IReadOnlyList<CommandParameter> Parameters { get; } = new[]
@@ -268,6 +269,7 @@ public sealed class WaitIdleCommand : ISessionCommand
     public string Example => "WAITIDLE 500   # milliseconds: screen quiet for 0.5 s";
     public bool CanTimeOut => true;       // enables ontimeout=label
     public bool RestartableWait => true;  // an on-screen trigger may stop it and start it again
+    public string WaitTimeParameter => "timeout";  // a restart keeps the first start's deadline
     public bool ProducesCapture => true;  // into=var stores the settled screen text
 
     public IReadOnlyList<CommandParameter> Parameters { get; } = new[]
@@ -660,6 +662,7 @@ public sealed class SleepCommand : ISessionCommand
     public string Summary => "Wait a fixed time. Discouraged — use WAITFOR/WAITIDLE; fixed delays are how logins race";
     public string Example => "SLEEP 1000   # milliseconds: 1000 = 1 s";
     public bool RestartableWait => true;  // an on-screen trigger may stop it and start it again
+    public string WaitTimeParameter => "ms";  // a restart sleeps only what is left
 
     public IReadOnlyList<CommandParameter> Parameters { get; } = new[]
     {

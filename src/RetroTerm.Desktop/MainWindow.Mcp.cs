@@ -85,6 +85,11 @@ public partial class MainWindow
             // SENDALL types into every tab of this window (PLAN.md item 23). Core declares it and
             // does the typing (BroadcastInput); the window only knows which tabs there are.
             Core.Commands.Builtin.SendAllCommand.RegisterAll(_commandRegistry, GetAllTabSessions);
+
+            // AUTOREPLY save=true stores a tab's rules with its stored connection. Core declares the
+            // option; only this window knows which stored connection a tab came from (MainWindow.AllTabs.cs).
+            Core.Commands.Builtin.AutoReplyCommand.UseStore(_commandRegistry, new Core.Commands.Builtin.AutoReplyStore(
+                StoredConnectionNameOf, SaveAutoRepliesForSessionAsync));
         }
         return _commandRegistry;
     }

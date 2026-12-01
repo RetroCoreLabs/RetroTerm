@@ -43,8 +43,12 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     private string _snapshotLanguage = "Norwegian";
     private string? _snapshotOnConnectScript;
 
-    // The connection's automatic replies, carried unchanged through the form (see LoadFrom).
+    // The connection's automatic replies: edited on the form's Automatic Replies tab (and in
+    // Connection, Automatic Replies for a live tab), carried through LoadFrom and saved with the rest.
     private List<RetroTerm.Core.Protocols.AutoReplyRule> _autoReplies = new();
+
+    // The rules as text when the snapshot was taken, so a change to any rule makes the form dirty.
+    private string _snapshotAutoReplies = string.Empty;
     private string? _snapshotOnDisconnectScript;
     private bool? _snapshotBackspaceSendsDel;
     private int? _snapshotCodePage;
@@ -735,6 +739,31 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
+    /// The connection's automatic replies (text on the screen, then a typed answer), as the form
+    /// holds them now.
+    /// </summary>
+    public IReadOnlyList<RetroTerm.Core.Protocols.AutoReplyRule> AutoReplies => _autoReplies;
+
+    // Every field of every rule, in order, as one text: equal text means equal rules. AUTOREPLY's
+    // list text is used so there is one description of a rule, not two.
+    private static string AutoRepliesText(IReadOnlyList<RetroTerm.Core.Protocols.AutoReplyRule> rules)
+        => RetroTerm.Core.Commands.Builtin.AutoReplyCommand.Describe(rules);
+
+    /// <summary>
+    /// Replaces the connection's automatic replies (from the Automatic Replies tab); copied, so the
+    /// tab's editor can go on changing its own list. Saved with the connection by Save.
+    /// </summary>
+    /// <param name="rules">
+    /// The rules.
+    /// </param>
+    public void SetAutoReplies(IReadOnlyList<RetroTerm.Core.Protocols.AutoReplyRule> rules)
+    {
+        _autoReplies = RetroTerm.Core.Protocols.AutoReplyRule.CopyList(rules) ?? new List<RetroTerm.Core.Protocols.AutoReplyRule>();
+        OnPropertyChanged(nameof(AutoReplies));
+        OnPropertyChanged(nameof(IsDirty));
+    }
+
+    /// <summary>
     /// Library script run right after this connection is established (auto-login). Null = none.
     /// </summary>
     public string? OnConnectScript
@@ -788,6 +817,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
                 || _language != _snapshotLanguage
                 || _onConnectScript != _snapshotOnConnectScript
                 || _onDisconnectScript != _snapshotOnDisconnectScript
+                || !string.Equals(AutoRepliesText(_autoReplies), _snapshotAutoReplies, StringComparison.Ordinal)
                 || _backspaceSendsDel != _snapshotBackspaceSendsDel
                 || _codePage != _snapshotCodePage
                 || _ibm3270ScreenSize != _snapshotIbm3270ScreenSize
@@ -950,6 +980,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _followWindowSize = null;
         _language = "Norwegian";
         _onConnectScript = null;
+        _autoReplies = new List<RetroTerm.Core.Protocols.AutoReplyRule>();
         _onDisconnectScript = null;
 
         NotifyAllChanged();
@@ -1126,6 +1157,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _snapshotPassword = _password;
         _snapshotOnConnectScript = _onConnectScript;
         _snapshotOnDisconnectScript = _onDisconnectScript;
+        _snapshotAutoReplies = AutoRepliesText(_autoReplies);
         _snapshotEmulatorType = _emulatorType;
         _snapshotSize = _size;
         _snapshotPortName = _portName;

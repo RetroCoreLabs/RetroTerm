@@ -17,9 +17,9 @@ using Avalonia.Media;
 using RetroTerm.Core.Configuration;
 using RetroTerm.Core.Protocols;
 using RetroTerm.Core.Protocols.WebSocket.Gateway;
+using RetroTerm.Core.Terminal.Printing;
 using RetroTerm.Desktop.Helpers;
 using RetroTerm.Desktop.ViewModels;
-using RetroTerm.Core.Terminal.Printing;
 
 namespace RetroTerm.Desktop.Views;
 
@@ -48,6 +48,13 @@ public partial class ManageConnectionsWindow : Window
     private StackPanel? _terminalPanel;
     private StackPanel? _keyboardPanel;
     private StackPanel? _scriptsPanel;
+
+    // Automatic Replies tab: the shared rule grid and editor (AutoReplyEditor), on the stored
+    // connection's rules, so they can be set before connecting (Ronny, 1 December 2026).
+    private StackPanel? _autoRepliesPanel;
+    private AutoReplyEditor? _autoReplyEditor;
+    private TextBlock? _autoReplyStatus;
+    private bool _loadingAutoReplies;
 
     // Printer tab: where an IBM 3287 printer connection puts its print jobs (Ronny, 23 November 2026).
     private StackPanel? _printerPanel;
@@ -280,6 +287,8 @@ public partial class ManageConnectionsWindow : Window
         if (scriptsTabBtn != null) scriptsTabBtn.Click += (_, _) => SelectTab(4);
         var printerTabBtn = this.FindControl<Button>("PrinterTabBtn");
         if (printerTabBtn != null) printerTabBtn.Click += (_, _) => SelectTab(5);
+        var autoRepliesTabBtn = this.FindControl<Button>("AutoRepliesTabBtn");
+        if (autoRepliesTabBtn != null) autoRepliesTabBtn.Click += (_, _) => SelectTab(6);
 
         // Dirty tracking => update save button
         _viewModel.CurrentProfile.PropertyChanged += (_, args) =>
@@ -652,7 +661,92 @@ public partial class ManageConnectionsWindow : Window
         // Scripts tab: connection event hooks
         BuildScriptsPanel();
         BuildPrinterPanel();
+        BuildAutoRepliesPanel();
     }
+
+    /// <summary>
+    /// Automatic Replies tab: the connection's rules (text on the screen, then a typed answer) in
+    /// the same grid and editor as Connection, Automatic Replies, so they can be set up before the
+    /// connection is ever opened. A change goes into the form at once and is kept by Save, like
+    /// every other tab.
+    /// </summary>
+    private void BuildAutoRepliesPanel()
+    {
+        _autoRepliesPanel = new StackPanel { Spacing = 12 };
+
+        var intro = new TextBlock
+        {
+            Text = "When a rule's text appears on the screen, its reply is typed for you (a login prompt, a --More-- pager). "
+                 + "These rules are put on every tab opened from this connection. Save keeps them with the connection.",
+            FontSize = 13,
+            TextWrapping = TextWrapping.Wrap,
+        };
+        intro[!TextBlock.ForegroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("SecondaryTextBrush");
+        _autoRepliesPanel.Children.Add(intro);
+
+        // A fixed height: the tabs scroll, and a grid in a scrolling panel would otherwise be given
+        // all the height it asks for and draw every row with no scroll bar of its own.
+        _autoReplyEditor = new AutoReplyEditor { Name = "AutoReplyEditor", Height = 400 };
+        _autoReplyEditor.RulesChanged += text =>
+        {
+            if (_loadingAutoReplies) return;
+            _viewModel.CurrentProfile.SetAutoReplies(_autoReplyEditor.CurrentRules());
+            if (_autoReplyStatus != null) _autoReplyStatus.Text = text;
+        };
+        _autoRepliesPanel.Children.Add(_autoReplyEditor);
+
+        _autoReplyStatus = new TextBlock { Name = "AutoReplyStatus", FontSize = 12, TextWrapping = TextWrapping.Wrap };
+        _autoReplyStatus[!TextBlock.ForegroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("SecondaryTextBrush");
+        _autoRepliesPanel.Children.Add(_autoReplyStatus);
+    }
+
+    /// <summary>
+    /// Shows the form's connection's rules on the Automatic Replies tab, with the script library's
+    /// names for the script box (read again each time: scripts may have been added meanwhile).
+    /// </summary>
+    private void LoadAutoRepliesIntoForm()
+    {
+        if (_autoReplyEditor == null) return;
+        IReadOnlyList<string> scripts;
+        try
+        {
+            scripts = RetroTerm.Core.Scripting.ScriptLibrary.CreateDefault().List();
+        }
+        catch (Exception ex)
+        {
+            // An unreadable scripts folder leaves the script box empty and says why; the rules work.
+            scripts = Array.Empty<string>();
+            if (_autoReplyStatus != null) _autoReplyStatus.Text = "The script library could not be read: " + ex.Message;
+        }
+
+        _loadingAutoReplies = true;
+        try
+        {
+            _autoReplyEditor.Load(_viewModel.CurrentProfile.AutoReplies, scripts);
+        }
+        finally
+        {
+            _loadingAutoReplies = false;
+        }
+    }
+
+    /// <summary>
+    /// The Automatic Replies tab's editor (for tests).
+    /// </summary>
+    internal AutoReplyEditor? AutoReplyEditorForTesting => _autoReplyEditor;
+
+    /// <summary>
+    /// Shows the Automatic Replies tab.
+    /// </summary>
+    internal void ShowAutoRepliesTabForTesting() => SelectTab(6);
+
+    /// <summary>
+    /// Saves the form as the Save button does (for tests).
+    /// </summary>
+    /// <returns>
+    /// The save.
+    /// </returns>
+    internal Task SaveForTesting() => OnSaveClick();
 
     /// <summary>
     /// Keyboard tab: what Backspace and Delete send, how line endings are handled in each
@@ -1701,10 +1795,11 @@ public partial class ManageConnectionsWindow : Window
         var keyboardTabBtn = this.FindControl<Button>("KeyboardTabBtn");
         var scriptsTabBtn = this.FindControl<Button>("ScriptsTabBtn");
         var printerTabBtn = this.FindControl<Button>("PrinterTabBtn");
+        var autoRepliesTabBtn = this.FindControl<Button>("AutoRepliesTabBtn");
         var tabContent = this.FindControl<ContentControl>("TabContent");
 
-        Button?[] buttons = { generalTabBtn, protocolTabBtn, terminalTabBtn, keyboardTabBtn, scriptsTabBtn, printerTabBtn };
-        StackPanel?[] panels = { _generalPanel, _protocolPanel, _terminalPanel, _keyboardPanel, _scriptsPanel, _printerPanel };
+        Button?[] buttons = { generalTabBtn, protocolTabBtn, terminalTabBtn, keyboardTabBtn, scriptsTabBtn, printerTabBtn, autoRepliesTabBtn };
+        StackPanel?[] panels = { _generalPanel, _protocolPanel, _terminalPanel, _keyboardPanel, _scriptsPanel, _printerPanel, _autoRepliesPanel };
 
         for (int i = 0; i < buttons.Length; i++)
         {
@@ -2432,6 +2527,9 @@ public partial class ManageConnectionsWindow : Window
     {
         var profile = _viewModel.CurrentProfile;
 
+        // The Automatic Replies tab shows this connection's rules.
+        LoadAutoRepliesIntoForm();
+
         if (_nameBox != null) _nameBox.Text = profile.Name;
 
         // Read the saved terminal BEFORE the protocol is set: setting it refills the terminal box
@@ -2899,6 +2997,15 @@ public partial class ManageConnectionsWindow : Window
 
     private async Task OnSaveClick()
     {
+        // A rule with no text or nothing to do is refused by number, on its own tab, before saving.
+        string? autoReplyProblem = _autoReplyEditor?.Validate();
+        if (autoReplyProblem != null)
+        {
+            SelectTab(6);
+            if (_autoReplyStatus != null) _autoReplyStatus.Text = autoReplyProblem;
+            return;
+        }
+
         try
         {
             await _viewModel.SaveCurrentProfileAsync();

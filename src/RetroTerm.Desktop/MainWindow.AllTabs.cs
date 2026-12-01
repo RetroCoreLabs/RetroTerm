@@ -107,6 +107,29 @@ public partial class MainWindow
             return count + " in use on this tab (not a stored connection, so not saved).";
         }
 
+        string? problem = await StoreAutoRepliesAsync(stored, rules);
+        if (problem != null)
+        {
+            return count + " in use on this tab, but saving to " + stored.Name + " failed: " + problem;
+        }
+
+        return count + " in use on this tab and saved with " + stored.Name + ".";
+    }
+
+    /// <summary>
+    /// Writes rules into a stored connection and saves the connection list.
+    /// </summary>
+    /// <param name="stored">
+    /// The stored connection.
+    /// </param>
+    /// <param name="rules">
+    /// The rules.
+    /// </param>
+    /// <returns>
+    /// Null when saved, else why not.
+    /// </returns>
+    private async Task<string?> StoreAutoRepliesAsync(HostConfiguration stored, List<AutoReplyRule> rules)
+    {
         stored.AutoReplies = AutoReplyRule.CopyList(rules) ?? new List<AutoReplyRule>();
         try
         {
@@ -114,10 +137,78 @@ public partial class MainWindow
         }
         catch (Exception ex)
         {
-            return count + " in use on this tab, but saving to " + stored.Name + " failed: " + ex.Message;
+            return ex.Message;
         }
 
-        return count + " in use on this tab and saved with " + stored.Name + ".";
+        return null;
+    }
+
+    /// <summary>
+    /// The tab (in this window or popped out) that owns a session. Runs on the UI thread.
+    /// </summary>
+    /// <param name="session">
+    /// The session.
+    /// </param>
+    /// <returns>
+    /// The tab, or null.
+    /// </returns>
+    private TabSession? FindAnyTabForSession(Core.Session.TerminalSession session)
+    {
+        TabSession? tab = FindTabForSession(session);
+        for (int i = 0; tab == null && i < _popoutWindows.Count; i++)
+        {
+            if (ReferenceEquals(_popoutWindows[i].TabSession.Session, session)) tab = _popoutWindows[i].TabSession;
+        }
+
+        return tab;
+    }
+
+    /// <summary>
+    /// For AUTOREPLY save=true: the stored connection a session's tab was opened from. Safe from
+    /// any thread.
+    /// </summary>
+    /// <param name="session">
+    /// The tab's session.
+    /// </param>
+    /// <returns>
+    /// The stored connection's name, or null for none.
+    /// </returns>
+    internal string? StoredConnectionNameOf(Core.Session.TerminalSession session)
+    {
+        return Dispatcher.UIThread.Invoke(() =>
+        {
+            TabSession? tab = FindAnyTabForSession(session);
+            return tab == null ? null : FindStoredConnection(tab)?.Name;
+        });
+    }
+
+    /// <summary>
+    /// For AUTOREPLY save=true: saves the rules now on a session with its tab's stored connection,
+    /// and keeps them on the tab's parameters so a Reconnect has them. Safe from any thread.
+    /// </summary>
+    /// <param name="session">
+    /// The tab's session.
+    /// </param>
+    /// <param name="rules">
+    /// The rules, already in use on the tab.
+    /// </param>
+    /// <returns>
+    /// Null when saved, else why not.
+    /// </returns>
+    internal Task<string?> SaveAutoRepliesForSessionAsync(Core.Session.TerminalSession session, List<AutoReplyRule> rules)
+    {
+        return Dispatcher.UIThread.InvokeAsync(async () =>
+        {
+            TabSession? tab = FindAnyTabForSession(session);
+            HostConfiguration? stored = tab == null ? null : FindStoredConnection(tab);
+            if (tab == null || stored == null) return "the tab has no stored connection";
+            if (tab.LastConnectionParameters != null)
+            {
+                tab.LastConnectionParameters.AutoReplies = rules.Count == 0 ? null : AutoReplyRule.CopyList(rules);
+            }
+
+            return await StoreAutoRepliesAsync(stored, rules);
+        });
     }
 
     /// <summary>

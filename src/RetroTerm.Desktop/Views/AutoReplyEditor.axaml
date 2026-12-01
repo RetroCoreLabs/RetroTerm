@@ -1,0 +1,258 @@
+<!--
+  The automatic-reply rule grid and its editor (PLAN.md item 23, from ZOC; 1 December 2026), in ONE
+  control used in two places: the Connection, Automatic Replies window (a live tab's rules) and the
+  Automatic Replies tab of Manage Connections (a stored connection's rules, before connecting).
+  Every colour comes from the active theme (ThemeManager brushes, DarkTheme.axaml).
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="using:RetroTerm.Desktop.Views"
+             x:Class="RetroTerm.Desktop.Views.AutoReplyEditor">
+
+    <UserControl.Resources>
+        <!-- Small icons, drawn for this window (24 by 24 boxes). -->
+        <StreamGeometry x:Key="ArReplyIcon">M10,9 V5 L3,12 L10,19 V14.9 C15,14.9 18.5,16.5 21,20 C20,15 17,10 10,9 Z</StreamGeometry>
+        <StreamGeometry x:Key="ArAddIcon">M11,4 H13 V11 H20 V13 H13 V20 H11 V13 H4 V11 H11 Z</StreamGeometry>
+        <StreamGeometry x:Key="ArDeleteIcon">M9,2 H15 V4 H20 V6 H4 V4 H9 Z M5.5,8 H18.5 L17.4,22 H6.6 Z</StreamGeometry>
+        <StreamGeometry x:Key="ArUpIcon">M12,4 L20,13 H15 V20 H9 V13 H4 Z</StreamGeometry>
+        <StreamGeometry x:Key="ArDownIcon">M12,20 L4,11 H9 V4 H15 V11 H20 Z</StreamGeometry>
+        <StreamGeometry x:Key="ArSaveIcon">F0 M4,3 H17 L21,7 V21 H4 Z M7,5 V9 H15 V5 Z M8,13 H17 V19 H8 Z</StreamGeometry>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <!-- REQUIRED: without the DataGrid's own theme the grid does not render at all
+             (CLAUDE.md, Avalonia). -->
+        <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml"/>
+
+        <Style Selector="DataGrid#RuleGrid">
+            <Setter Property="Background" Value="{DynamicResource SectionBackgroundBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="GridLinesVisibility" Value="None"/>
+            <Setter Property="RowHeight" Value="34"/>
+            <Setter Property="ColumnHeaderHeight" Value="34"/>
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+        <Style Selector="DataGrid#RuleGrid DataGridColumnHeader">
+            <Setter Property="Background" Value="{DynamicResource PanelBackgroundBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+        </Style>
+        <Style Selector="DataGrid#RuleGrid DataGridColumnHeader:pointerover /template/ Grid#PART_ColumnHeaderRoot">
+            <Setter Property="Background" Value="{DynamicResource HoverBackgroundBrush}"/>
+        </Style>
+        <Style Selector="DataGrid#RuleGrid DataGridCell">
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="DataGrid#RuleGrid DataGridCell:focus /template/ Grid#FocusVisual">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="DataGrid#RuleGrid DataGridRow">
+            <Setter Property="Background" Value="{DynamicResource SectionBackgroundBrush}"/>
+        </Style>
+        <Style Selector="DataGrid#RuleGrid DataGridRow.alt">
+            <Setter Property="Background" Value="{DynamicResource WindowBackgroundBrush}"/>
+        </Style>
+
+        <!-- Badges: rounded pills in theme colours. -->
+        <Style Selector="Border.badge">
+            <Setter Property="CornerRadius" Value="9"/>
+            <Setter Property="Padding" Value="9,1,9,2"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+        <Style Selector="Border.badge TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource WindowBackgroundBrush}"/>
+        </Style>
+        <Style Selector="Border.badge.prompt">
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+        <Style Selector="Border.badge.anywhere">
+            <Setter Property="Background" Value="{DynamicResource SuccessBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SuccessBrush}"/>
+        </Style>
+        <Style Selector="Border.badge.off">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+        </Style>
+        <Style Selector="Border.badge.off TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+        </Style>
+
+        <Style Selector="Button.ar-action">
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="MinWidth" Value="0"/>
+        </Style>
+        <Style Selector="Button.ar-action PathIcon">
+            <Setter Property="Width" Value="14"/>
+            <Setter Property="Height" Value="14"/>
+            <Setter Property="Margin" Value="0,0,7,0"/>
+        </Style>
+        <Style Selector="Button.ar-action:disabled">
+            <Setter Property="Opacity" Value="0.4"/>
+        </Style>
+        <Style Selector="Button.ar-action.dialog-secondary:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource FluentBackgroundSecondaryBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource FluentBorderLightBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource FluentTextPrimaryBrush}"/>
+        </Style>
+        <Style Selector="Button.ar-action.dialog-danger:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource ErrorBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ErrorBrush}"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+        <Style Selector="TextBlock.field-label">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+        </Style>
+    </UserControl.Styles>
+
+    <DockPanel>
+        <!-- ── Toolbar ── -->
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto" Margin="0,0,0,10">
+            <Button Grid.Column="0" Name="AddButton" Classes="dialog-secondary ar-action" Click="OnAddClick"
+                    ToolTip.Tip="Add a rule">
+                <StackPanel Orientation="Horizontal">
+                    <PathIcon Data="{StaticResource ArAddIcon}"/>
+                    <TextBlock Text="Add" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Button>
+            <Button Grid.Column="1" Name="DeleteButton" Classes="dialog-danger ar-action" Margin="8,0,0,0"
+                    Click="OnDeleteClick" ToolTip.Tip="Delete the chosen rule">
+                <StackPanel Orientation="Horizontal">
+                    <PathIcon Data="{StaticResource ArDeleteIcon}"/>
+                    <TextBlock Text="Delete" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Button>
+            <Button Grid.Column="2" Name="UpButton" Classes="dialog-secondary ar-action" Margin="8,0,0,0"
+                    Click="OnUpClick" ToolTip.Tip="Move the rule up: rules are checked from the top">
+                <PathIcon Data="{StaticResource ArUpIcon}" Margin="0"/>
+            </Button>
+            <Button Grid.Column="3" Name="DownButton" Classes="dialog-secondary ar-action" Margin="8,0,0,0"
+                    Click="OnDownClick" ToolTip.Tip="Move the rule down">
+                <PathIcon Data="{StaticResource ArDownIcon}" Margin="0"/>
+            </Button>
+            <TextBlock Grid.Column="5" Name="CountText" VerticalAlignment="Center" FontSize="12"
+                       Foreground="{DynamicResource SecondaryTextBrush}"/>
+        </Grid>
+
+        <!-- ── The editor for the chosen rule ── -->
+        <Border DockPanel.Dock="Bottom" Name="EditorPanel" Margin="0,0,0,12" Padding="14,12"
+                CornerRadius="8" BorderThickness="1"
+                BorderBrush="{DynamicResource BorderBrush}"
+                Background="{DynamicResource PanelBackgroundBrush}">
+            <Grid ColumnDefinitions="*,16,*,16,*" RowDefinitions="Auto,Auto">
+                <StackPanel Grid.Column="0">
+                    <TextBlock Classes="field-label" Text="Text to look for"/>
+                    <TextBox Name="PatternBox" PlaceholderText="login:"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Classes="field-label" Text="Reply to type (\r is Return)"/>
+                    <TextBox Name="ReplyBox" PlaceholderText="guest\r"/>
+                </StackPanel>
+                <StackPanel Grid.Column="4">
+                    <TextBlock Classes="field-label" Text="Script to run as well (optional)"/>
+                    <ComboBox Name="ScriptCombo" HorizontalAlignment="Stretch"/>
+                </StackPanel>
+                <WrapPanel Grid.Row="1" Grid.ColumnSpan="5" Margin="0,10,0,0">
+                    <CheckBox Name="EnabledBox" Content="Switched on" Margin="0,0,20,0"/>
+                    <CheckBox Name="AnywhereBox" Content="Anywhere on the screen (not only before the cursor)" Margin="0,0,20,0"/>
+                    <CheckBox Name="IgnoreCaseBox" Content="Ignore upper and lower case" Margin="0,0,20,0"/>
+                    <CheckBox Name="OnceBox" Content="Only once per connection"/>
+                </WrapPanel>
+            </Grid>
+        </Border>
+
+        <!-- ── The grid, with the empty-state message over it ── -->
+        <Border Margin="0,0,0,10" CornerRadius="8" ClipToBounds="True"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                Background="{DynamicResource SectionBackgroundBrush}">
+            <Grid>
+                <DataGrid Name="RuleGrid"
+                          IsReadOnly="True"
+                          SelectionMode="Single"
+                          CanUserSortColumns="True"
+                          CanUserResizeColumns="True"
+                          CanUserReorderColumns="False"
+                          HeadersVisibility="Column"
+                          AutoGenerateColumns="False">
+                    <DataGrid.Columns>
+                        <DataGridTemplateColumn Header="#" SortMemberPath="Number" Width="52">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate x:DataType="v:AutoReplyRow">
+                                    <TextBlock Text="{Binding Number}" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="Look for" SortMemberPath="Pattern" Width="*">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate x:DataType="v:AutoReplyRow">
+                                    <TextBlock Text="{Binding Pattern}" VerticalAlignment="Center"
+                                               FontFamily="Consolas,Menlo,monospace" FontWeight="SemiBold"
+                                               TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource PrimaryTextBrush}"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="Reply" SortMemberPath="ReplyText" Width="*">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate x:DataType="v:AutoReplyRow">
+                                    <TextBlock Text="{Binding ReplyText}" VerticalAlignment="Center"
+                                               FontFamily="Consolas,Menlo,monospace"
+                                               TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource PrimaryTextBrush}"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="Where" SortMemberPath="WhereText" Width="130">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate x:DataType="v:AutoReplyRow">
+                                    <Border Classes="badge"
+                                            Classes.prompt="{Binding IsPrompt}"
+                                            Classes.anywhere="{Binding IsAnywhere}"
+                                            Classes.off="{Binding IsOff}">
+                                        <TextBlock Text="{Binding WhereText}"/>
+                                    </Border>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="Options" SortMemberPath="OptionsText" Width="170">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate x:DataType="v:AutoReplyRow">
+                                    <TextBlock Text="{Binding OptionsText}" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+
+                <StackPanel Name="EmptyState" IsVisible="False" Spacing="8"
+                            HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <PathIcon Data="{StaticResource ArReplyIcon}" Width="44" Height="44"
+                              HorizontalAlignment="Center"
+                              Foreground="{DynamicResource DisabledTextBrush}"/>
+                    <TextBlock Text="No automatic replies yet" HorizontalAlignment="Center" FontSize="15"
+                               FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                    <TextBlock HorizontalAlignment="Center" FontSize="12"
+                               TextAlignment="Center" TextWrapping="Wrap" MaxWidth="460"
+                               Foreground="{DynamicResource SecondaryTextBrush}"
+                               Text="Press Add, then type the text the host shows (such as login:) and the answer to type. The answer is typed each time the text appears."/>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </DockPanel>
+</UserControl>

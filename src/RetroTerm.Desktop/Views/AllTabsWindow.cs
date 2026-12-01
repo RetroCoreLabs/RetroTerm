@@ -29,8 +29,9 @@ namespace RetroTerm.Desktop.Views;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The pictures are drawn by the real terminal renderer (<see cref="TabThumbnail"/>) and redrawn
-/// twice a second while the window is open. The typing is done in Core (BroadcastInput, the same
+/// The pictures are drawn by the real terminal renderer (<see cref="TabThumbnail"/>), and each is
+/// redrawn only when its tab got new screen data (not on a timer). A card's Connected/Offline badge
+/// follows the session's StatusChanged. The typing is done in Core (BroadcastInput, the same
 /// code SENDALL runs), into each ticked tab that is connected; each card then says whether its tab
 /// took the text, so one refusing tab (a locked 3270 keyboard) is plain to see.
 /// </para>
@@ -48,7 +49,6 @@ public sealed class AllTabsWindow : Window
     private readonly CheckBox _returnBox;
     private readonly Button _sendButton;
     private readonly TextBlock _status;
-    private readonly DispatcherTimer _timer;
 
     /// <summary>
     /// Builds the window.
@@ -147,15 +147,13 @@ public sealed class AllTabsWindow : Window
         Content = root;
         UpdateSendButton();
 
-        // Live: redraw every picture twice a second. A DispatcherTimer runs on the UI thread.
-        _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
-        _timer.Tick += (_, _) => RefreshPictures();
-        Opened += (_, _) =>
+        // Live without a timer: each picture redraws itself when its tab's screen changes
+        // (TabThumbnail), and each badge follows its session's connection state.
+        Opened += (_, _) => _input.Focus();
+        Closed += (_, _) =>
         {
-            _timer.Start();
-            _input.Focus();
+            for (int i = 0; i < _cards.Count; i++) _cards[i].Detach();
         };
-        Closed += (_, _) => _timer.Stop();
     }
 
     /// <summary>
@@ -177,9 +175,9 @@ public sealed class AllTabsWindow : Window
     internal void SetInputForTesting(string text) => _input.Text = text;
 
     /// <summary>
-    /// Redraws every picture and the cards' connected badges.
+    /// Brings the cards' connected badges and the Send button up to date. Runs on the UI thread.
     /// </summary>
-    internal void RefreshPictures()
+    internal void RefreshBadges()
     {
         for (int i = 0; i < _cards.Count; i++) _cards[i].Refresh();
         UpdateSendButton();
@@ -265,6 +263,7 @@ public sealed class AllTabsWindow : Window
         private readonly TextBlock _badgeText;
         private readonly TextBlock _outcome;
         private readonly CheckBox _include;
+        private readonly Action<Core.Protocols.ConnectionStatus> _onStatus;
         private bool? _shownConnected;
 
         public Card(TabSession tab, bool isActive, AllTabsWindow owner)
@@ -318,7 +317,16 @@ public sealed class AllTabsWindow : Window
             card.Child = stack;
             View = card;
             Refresh();
+
+            // The badge follows the connection; StatusChanged is raised off the UI thread.
+            _onStatus = _ => Dispatcher.UIThread.Post(_owner.RefreshBadges);
+            Tab.Session.StatusChanged += _onStatus;
         }
+
+        /// <summary>
+        /// Stops following the session (the window closed).
+        /// </summary>
+        public void Detach() => Tab.Session.StatusChanged -= _onStatus;
 
         public TabSession Tab { get; }
 
@@ -335,17 +343,12 @@ public sealed class AllTabsWindow : Window
         public void Refresh()
         {
             bool connected = Tab.IsConnected;
-            if (_shownConnected == connected)
-            {
-                Picture.InvalidateVisual();
-                return;
-            }
+            if (_shownConnected == connected) return;
 
             _shownConnected = connected;
             _badgeText.Text = connected ? "Connected" : "Offline";
             _badge[!Border.BackgroundProperty] = new DynamicResourceExtension(connected ? "SuccessBrush" : "DisabledTextBrush");
             _badge[!Border.BorderBrushProperty] = new DynamicResourceExtension(connected ? "SuccessBrush" : "DisabledTextBrush");
-            Picture.InvalidateVisual();
         }
 
         public void ShowOutcome(string? problem)

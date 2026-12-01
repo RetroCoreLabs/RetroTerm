@@ -6,8 +6,10 @@
 //
 
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using RetroTerm.Core.Commands;
 using RetroTerm.Core.Commands.Builtin;
@@ -428,6 +430,151 @@ public class ScriptLanguageExtensionTests : IDisposable
 
         Assert.True(result.Success, result.Error);
         Assert.Equal("a", AllSent());
+    }
+
+    /// <summary>
+    /// A wait that only waits, for the deadline test: records the wait time it was given each time
+    /// it starts, says when it has started, and on its first start waits until it is stopped.
+    /// </summary>
+    private sealed class ProbeWaitCommand : ISessionCommand
+    {
+        public readonly List<int> TimeoutsGiven = new List<int>();
+        public readonly TaskCompletionSource Started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public string Name => "PROBEWAIT";
+        public string Summary => "Test wait";
+        public string Example => "PROBEWAIT timeout=5000";
+        public bool RestartableWait => true;
+        public string WaitTimeParameter => "timeout";
+
+        public IReadOnlyList<CommandParameter> Parameters { get; } = new[]
+        {
+            new CommandParameter("timeout", CommandParameterType.Int, required: false, defaultValue: "5000", "milliseconds"),
+        };
+
+        public async Task<CommandResult> ExecuteAsync(TerminalSession session, CommandArgs args, CancellationToken cancellationToken)
+        {
+            lock (TimeoutsGiven)
+            {
+                TimeoutsGiven.Add(args.GetInt("timeout", -1));
+            }
+
+            if (TimeoutsGiven.Count > 1) return CommandResult.Ok();
+            Started.TrySetResult();
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return CommandResult.Ok();
+        }
+    }
+
+    /// <summary>
+    /// A wait stopped by a trigger keeps its ORIGINAL deadline when it starts again (Ronny,
+    /// 1 December 2026): the time already waited and the subroutine's 300 ms both count, so the
+    /// restart is given at most 5000 - 300 ms, never the full 5000 again.
+    /// </summary>
+    [Fact]
+    public async Task Trigger_StoppedWait_RestartsWithWhatIsLeftOfItsDeadline()
+    {
+        await _session.ConnectAsync(_connection, TestContext.Current.CancellationToken);
+        var registry = new CommandRegistry();
+        BuiltinCommands.RegisterAll(registry);
+        var probe = new ProbeWaitCommand();
+        registry.Register(probe);
+        var script = new ScriptParser(registry).Parse(
+            "ON \"MORE\" GOSUB more\n" +
+            "PROBEWAIT timeout=5000\n" +
+            "GOTO finish\n" +
+            "LABEL more\n" +
+            "SLEEP 300\n" +
+            "RETURN\n" +
+            "LABEL finish\n");
+        Assert.True(script.IsValid, script.IsValid ? string.Empty : script.Errors[0].ToString());
+
+        var run = new ScriptRunner(registry).RunAsync(script, _session, TestContext.Current.CancellationToken);
+        await probe.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        _connection.SimulateReceive(Encoding.ASCII.GetBytes("MORE"));
+        var result = await run;
+
+        Assert.True(result.Success, result.Error);
+        Assert.Equal(2, probe.TimeoutsGiven.Count);
+        Assert.Equal(5000, probe.TimeoutsGiven[0]);
+        Assert.True(probe.TimeoutsGiven[1] <= 4700, "the restarted wait was given " + probe.TimeoutsGiven[1] + " ms, more than is left of its 5000");
+        Assert.True(probe.TimeoutsGiven[1] >= 0, "the restarted wait was given " + probe.TimeoutsGiven[1] + " ms");
+    }
+
+    /// <summary>
+    /// Every wait a trigger may restart names the parameter that holds its wait time, and it is one
+    /// of its own parameters, so a restart can give it only what is left.
+    /// </summary>
+    [Fact]
+    public void RestartableWaits_EachNameTheirWaitTimeParameter()
+    {
+        var commands = _registry.Commands;
+        for (int i = 0; i < commands.Count; i++)
+        {
+            if (!commands[i].RestartableWait) continue;
+            string? name = commands[i].WaitTimeParameter;
+            Assert.False(name == null, commands[i].Name + " declares no wait time parameter");
+            bool found = false;
+            var parameters = commands[i].Parameters;
+            for (int k = 0; k < parameters.Count; k++)
+            {
+                if (string.Equals(parameters[k].Name, name, StringComparison.Ordinal)) found = true;
+            }
+
+            Assert.True(found, commands[i].Name + " names " + name + ", which is not one of its parameters");
+        }
+    }
+
+    [Fact]
+    public async Task Trigger_WithRegex_FiresOnAMatchingScreen()
+    {
+        await _session.ConnectAsync(_connection, TestContext.Current.CancellationToken);
+        _connection.SimulateReceive(Encoding.ASCII.GetBytes("PRESS RETURN TO GO ON"));
+        await _session.FlushAsync();
+
+        var result = await RunAsync(
+            "ON \"PRESS (ENTER|RETURN)\" GOSUB dismiss regex=true\n" +
+            "SEND \"a\"\n" +
+            "GOTO finish\n" +
+            "LABEL dismiss\n" +
+            "SEND \"enter\"\n" +
+            "RETURN\n" +
+            "LABEL finish\n");
+
+        Assert.True(result.Success, result.Error);
+        Assert.Equal("entera", AllSent());
+    }
+
+    [Fact]
+    public async Task Trigger_WithoutRegex_TakesTheTextAsWritten()
+    {
+        await _session.ConnectAsync(_connection, TestContext.Current.CancellationToken);
+        _connection.SimulateReceive(Encoding.ASCII.GetBytes("PRESS RETURN TO GO ON"));
+        await _session.FlushAsync();
+
+        var result = await RunAsync(
+            "ON \"PRESS (ENTER|RETURN)\" GOSUB dismiss\n" +
+            "SEND \"a\"\n" +
+            "GOTO finish\n" +
+            "LABEL dismiss\n" +
+            "SEND \"enter\"\n" +
+            "RETURN\n" +
+            "LABEL finish\n");
+
+        Assert.True(result.Success, result.Error);
+        Assert.Equal("a", AllSent());
+    }
+
+    [Theory]
+    [InlineData("ON \"(\" GOSUB x regex=true\nLABEL x\n", "is not a valid regular expression")]
+    [InlineData("ON \"X\" GOSUB x regex=maybe\nLABEL x\n", "regex='maybe' is not true or false")]
+    [InlineData("ON \"X\" GOSUB x where=screen\nLABEL x\n", "'where=' is not an option of ON")]
+    public void Trigger_WithBadOptions_IsRefusedByName(string text, string expected)
+    {
+        var script = _parser.Parse(text);
+
+        Assert.False(script.IsValid);
+        Assert.Contains(expected, script.Errors[0].Message, StringComparison.Ordinal);
     }
 
     [Theory]

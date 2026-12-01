@@ -125,6 +125,11 @@
                     <Button Name="PrinterTabBtn"
                             Content="Printer"
                             Classes="ConnectionTab"/>
+                    <!-- The connection's automatic replies, editable before connecting (Ronny,
+                         1 December 2026). The same grid and editor as Connection, Automatic Replies. -->
+                    <Button Name="AutoRepliesTabBtn"
+                            Content="Automatic Replies"
+                            Classes="ConnectionTab"/>
                 </StackPanel>
 
                 <!-- Tab Content Area. It scrolls: a tab taller than the window (the Keyboard tab

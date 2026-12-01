@@ -50,6 +50,7 @@ public sealed class WaitScreenCommand : ISessionCommand
     public string Example => "WAITSCREEN READY timeout=30000   # timeout is in MILLISECONDS: 30000 = 30 s";
     public bool CanTimeOut => true;       // enables ontimeout=label
     public bool RestartableWait => true;  // an on-screen trigger may stop it and start it again
+    public string WaitTimeParameter => "timeout";  // a restart keeps the first start's deadline
     public bool ProducesCapture => true;  // into=var stores the screen's name
 
     public IReadOnlyList<CommandParameter> Parameters { get; } = new[]

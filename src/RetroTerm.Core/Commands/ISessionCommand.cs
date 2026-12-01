@@ -95,13 +95,26 @@ public interface ISessionCommand
     /// <remarks>
     /// A script's on-screen trigger (<c>ON "text" GOSUB label</c>) is looked for while such a
     /// command waits: when the text appears, the wait is stopped, the trigger's subroutine runs,
-    /// and the wait starts again with its full timeout. A command that does something on the
+    /// and the wait starts again, keeping its original deadline (see <see cref="WaitTimeParameter"/>).
+    /// A command that does something on the
     /// host or on disc (SEND, HOSTSEND, SUBMIT and the rest) keeps the default false and is
     /// never stopped half way; triggers are looked for before it starts. Declared here, on the
     /// command, so the rule is one fact read from the registry and not a list kept in the runner.
     /// Added 1 December 2026 with the on-screen triggers (PLAN.md item 21).
     /// </remarks>
     bool RestartableWait => false;
+
+    /// <summary>
+    /// For a <see cref="RestartableWait"/> command: the name of its parameter that says how long it
+    /// may wait, in milliseconds (WAITFOR's <c>timeout</c>, SLEEP's <c>ms</c>); null for none.
+    /// </summary>
+    /// <remarks>
+    /// When an on-screen trigger stops the wait and the wait starts again, the script runner sets
+    /// this parameter to the time LEFT before the first start's deadline, so the time already
+    /// waited and the time the trigger's subroutine took both count (Ronny, 1 December 2026). The
+    /// parameter's default is read from <see cref="Parameters"/> when the script did not give it.
+    /// </remarks>
+    string? WaitTimeParameter => null;
 
     /// <summary>
     /// Executes the command against a session.

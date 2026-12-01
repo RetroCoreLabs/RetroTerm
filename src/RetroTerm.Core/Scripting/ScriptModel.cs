@@ -168,6 +168,12 @@ public sealed class ScriptStep
     public bool TriggerOff { get; }
 
     /// <summary>
+    /// ON: true for <c>ON "pattern" GOSUB label regex=true</c>, where the text is a .NET regular
+    /// expression, as WAITFOR's regex=true reads it.
+    /// </summary>
+    public bool TriggerRegex { get; }
+
+    /// <summary>
     /// IF: index of the matching ELSE/ENDIF (jump target when false).
     /// WHILE: index of the matching ENDWHILE. ENDWHILE: index of its WHILE.
     /// ELSE: index of the matching ENDIF. Set by the parser's structure pass.
@@ -267,7 +273,10 @@ public sealed class ScriptStep
     /// <param name="handlerLabel">
     /// The label GOSUB goes to, or null for ON "text" OFF.
     /// </param>
-    public ScriptStep(int lineNumber, string sourceText, string triggerText, string? handlerLabel)
+    /// <param name="regex">
+    /// True when the text is a regular expression (regex=true).
+    /// </param>
+    public ScriptStep(int lineNumber, string sourceText, string triggerText, string? handlerLabel, bool regex = false)
     {
         LineNumber = lineNumber;
         SourceText = sourceText;
@@ -277,6 +286,7 @@ public sealed class ScriptStep
         SetValue = triggerText;
         TargetLabel = handlerLabel;
         TriggerOff = handlerLabel == null;
+        TriggerRegex = regex;
     }
 }
 

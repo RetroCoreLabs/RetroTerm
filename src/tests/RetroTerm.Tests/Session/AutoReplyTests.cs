@@ -188,6 +188,84 @@ public class AutoReplyTests
         session.Dispose();
     }
 
+    /// <summary>
+    /// AUTOREPLY save=true (Ronny, 1 December 2026): the tab's rules after the change are handed to
+    /// the host's store for the stored connection the tab came from.
+    /// </summary>
+    [Fact]
+    public async Task SaveTrueStoresTheTabsRulesWithItsStoredConnection()
+    {
+        var registry = new CommandRegistry();
+        BuiltinCommands.RegisterAll(registry);
+        List<AutoReplyRule>? saved = null;
+        AutoReplyCommand.UseStore(registry, new AutoReplyStore(_ => "unix", (_, rules) =>
+        {
+            saved = rules;
+            return Task.FromResult<string?>(null);
+        }));
+        var session = new TerminalSession(new VT100Emulator(80, 24), "Test");
+
+        CommandResult added = await registry.ExecuteAsync("AUTOREPLY", session, new CommandArgs()
+            .Set("action", "add").Set("pattern", "login:").Set("reply", "me\\r").Set("save", "true"),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(added.Success, added.Error);
+        Assert.Contains("saved with unix", added.Output, StringComparison.Ordinal);
+        Assert.NotNull(saved);
+        Assert.Single(saved!);
+        Assert.Equal("login:", saved[0].Pattern);
+        Assert.Single(session.AutoReplies.GetRules());
+
+        // save=true on its own saves the rules the tab has, unchanged.
+        saved = null;
+        CommandResult listed = await registry.ExecuteAsync("AUTOREPLY", session, new CommandArgs().Set("save", "true"),
+            TestContext.Current.CancellationToken);
+        Assert.True(listed.Success, listed.Error);
+        Assert.Single(saved!);
+        session.Dispose();
+    }
+
+    [Fact]
+    public async Task SaveTrueOnATabWithNoStoredConnectionIsRefusedAndChangesNothing()
+    {
+        var registry = new CommandRegistry();
+        BuiltinCommands.RegisterAll(registry);
+        bool called = false;
+        AutoReplyCommand.UseStore(registry, new AutoReplyStore(_ => null, (_, _) =>
+        {
+            called = true;
+            return Task.FromResult<string?>(null);
+        }));
+        var session = new TerminalSession(new VT100Emulator(80, 24), "Test");
+
+        CommandResult refused = await registry.ExecuteAsync("AUTOREPLY", session, new CommandArgs()
+            .Set("action", "add").Set("pattern", "login:").Set("reply", "me").Set("save", "true"),
+            TestContext.Current.CancellationToken);
+
+        Assert.False(refused.Success);
+        Assert.Contains("not opened from a stored connection", refused.Error, StringComparison.Ordinal);
+        Assert.Empty(session.AutoReplies.GetRules());
+        Assert.False(called);
+        session.Dispose();
+    }
+
+    [Fact]
+    public async Task SaveTrueWhereTheHostKeepsNoConnectionsIsRefusedByName()
+    {
+        var registry = new CommandRegistry();
+        BuiltinCommands.RegisterAll(registry);
+        var session = new TerminalSession(new VT100Emulator(80, 24), "Test");
+
+        CommandResult refused = await registry.ExecuteAsync("AUTOREPLY", session, new CommandArgs()
+            .Set("action", "add").Set("pattern", "login:").Set("reply", "me").Set("save", "true"),
+            TestContext.Current.CancellationToken);
+
+        Assert.False(refused.Success);
+        Assert.Contains("does not keep stored connections", refused.Error, StringComparison.Ordinal);
+        Assert.Empty(session.AutoReplies.GetRules());
+        session.Dispose();
+    }
+
     [Fact]
     public async Task SendAllTypesIntoEveryConnectedTabAndNamesTheOthers()
     {

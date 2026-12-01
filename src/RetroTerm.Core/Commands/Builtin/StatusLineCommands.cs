@@ -155,6 +155,7 @@ public sealed class WaitUnlockCommand : ISessionCommand
     public string Example => "WAITUNLOCK 10000   # give up after 10 s";
     public bool CanTimeOut => true;
     public bool RestartableWait => true;  // an on-screen trigger may stop it and start it again
+    public string WaitTimeParameter => "timeout";  // a restart keeps the first start's deadline
 
     public IReadOnlyList<CommandParameter> Parameters { get; } = new[]
     {

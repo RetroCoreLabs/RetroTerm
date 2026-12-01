@@ -62,7 +62,7 @@ public sealed class ZocWindowsTests : IDisposable
             try
             {
                 using RenderedScreenshot shot = RenderedScreenshot.CaptureWindow(window, names[t], saveZoom: 1)!;
-                DataGrid grid = window.FindControl<DataGrid>("RuleGrid")!;
+                DataGrid grid = window.Editor.FindControl<DataGrid>("RuleGrid")!;
                 Assert.Equal(5, grid.Columns.Count);
                 for (int i = 0; i < grid.Columns.Count; i++) Assert.True(grid.Columns[i].CanUserSort);
 
@@ -74,10 +74,10 @@ public sealed class ZocWindowsTests : IDisposable
                 Assert.Equal(Theme(window, "SuccessBrush"), PixelIn(window, shot, anywhere, 3, anywhere.Bounds.Height / 2));
 
                 // Row 0 is chosen and the editor shows it; the first row cannot move up.
-                Assert.Equal("login:", window.FindControl<TextBox>("PatternBox")!.Text);
-                Assert.False(window.FindControl<Button>("UpButton")!.IsEnabled);
-                Assert.True(window.FindControl<Button>("DownButton")!.IsEnabled);
-                Assert.False(window.FindControl<StackPanel>("EmptyState")!.IsVisible);
+                Assert.Equal("login:", window.Editor.FindControl<TextBox>("PatternBox")!.Text);
+                Assert.False(window.Editor.FindControl<Button>("UpButton")!.IsEnabled);
+                Assert.True(window.Editor.FindControl<Button>("DownButton")!.IsEnabled);
+                Assert.False(window.Editor.FindControl<StackPanel>("EmptyState")!.IsVisible);
             }
             finally
             {
@@ -97,17 +97,17 @@ public sealed class ZocWindowsTests : IDisposable
         try
         {
             // Empty: the empty-state text, and nothing to delete.
-            Assert.True(window.FindControl<StackPanel>("EmptyState")!.IsVisible);
-            Assert.False(window.FindControl<Button>("DeleteButton")!.IsEnabled);
+            Assert.True(window.Editor.FindControl<StackPanel>("EmptyState")!.IsVisible);
+            Assert.False(window.Editor.FindControl<Button>("DeleteButton")!.IsEnabled);
 
             window.AddRule();
             await window.SaveAsync();
             Assert.Null(saved);
             Assert.Contains("no text to look for", window.StatusTextForTesting);
 
-            window.FindControl<TextBox>("PatternBox")!.Text = "login:";
-            window.FindControl<TextBox>("ReplyBox")!.Text = "me\\r";
-            window.FindControl<CheckBox>("AnywhereBox")!.IsChecked = true;
+            window.Editor.FindControl<TextBox>("PatternBox")!.Text = "login:";
+            window.Editor.FindControl<TextBox>("ReplyBox")!.Text = "me\\r";
+            window.Editor.FindControl<CheckBox>("AnywhereBox")!.IsChecked = true;
             await window.SaveAsync();
 
             Assert.NotNull(saved);
@@ -152,7 +152,6 @@ public sealed class ZocWindowsTests : IDisposable
             Dispatcher.UIThread.RunJobs();
             try
             {
-                window.RefreshPictures();
                 Dispatcher.UIThread.RunJobs();
                 using RenderedScreenshot shot = RenderedScreenshot.CaptureWindow(window, names[t], saveZoom: 1)!;
 
@@ -180,6 +179,122 @@ public sealed class ZocWindowsTests : IDisposable
             }
 
             Assert.Null(chosen);
+        }
+    }
+
+    /// <summary>
+    /// The pictures redraw only when their tab got new screen data, not on a timer (Ronny,
+    /// 1 December 2026): an idle tab asks for no redraw however long the window is open, and data
+    /// arriving asks for one.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task APictureRedrawsWhenItsTabGetsDataAndNotWhileItIsIdle()
+    {
+        var connection = new InMemoryConnection();
+        var session = new TerminalSession(new VT100Emulator(80, 24), "unix");
+        await session.ConnectAsync(connection);
+        connection.SimulateReceive(Encoding.ASCII.GetBytes("$ "));
+        await session.FlushAsync();
+        var tab = new TabSession(session, new TerminalControl());
+        var window = new AllTabsWindow(new List<TabSession> { tab }, tab, _ => { });
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        try
+        {
+            TabThumbnail picture = window.Cards[0].Picture;
+            int before = picture.RedrawRequestsForTesting;
+
+            // Idle for well over the old half-second timer: nothing asks for a redraw.
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            while (clock.ElapsedMilliseconds < 1200)
+            {
+                Dispatcher.UIThread.RunJobs();
+                await Task.Delay(50);
+            }
+
+            Assert.Equal(before, picture.RedrawRequestsForTesting);
+
+            connection.SimulateReceive(Encoding.ASCII.GetBytes("ls\r\nbin etc\r\n$ "));
+            await session.FlushAsync();
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(picture.RedrawRequestsForTesting > before, "new screen data did not ask the picture to redraw");
+        }
+        finally
+        {
+            window.Close();
+            tab.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Manage Connections has an Automatic Replies tab with the SAME rule grid and editor as the
+    /// window (Ronny, 1 December 2026): the stored rules are shown, an edit marks the form changed,
+    /// Save stores it, and a bad rule is refused by number. Drawn in both themes.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task ManageConnectionsEditsAStoredConnectionsRulesBeforeConnecting()
+    {
+        ThemeDefinition[] themes = { BuiltInThemes.Dark, BuiltInThemes.Light };
+        string[] names = { "manage-connections-auto-replies-dark", "manage-connections-auto-replies-light" };
+        for (int t = 0; t < themes.Length; t++)
+        {
+            ThemeManager.Instance.ApplyTheme(themes[t], persist: false);
+
+            // A configuration file of its own in %TEMP%, never the user's real one.
+            string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "RetroTermAutoReplies-" + Guid.NewGuid().ToString("N") + ".json");
+            try
+            {
+                var manager = new RetroTerm.Core.Configuration.ConfigurationManager(path);
+                var config = new RetroTerm.Core.Configuration.HostConfiguration { Name = "unix", Protocol = "Telnet", Host = "localhost", Port = 23 };
+                config.AutoReplies.AddRange(SampleRules());
+                await manager.AddAsync(config);
+
+                var window = new ManageConnectionsWindow(manager);
+                window.Width = 1100;
+                window.Show();
+                window.LoadProfileForTesting(config);
+                window.ProfileForTesting.MarkClean();
+                window.ShowAutoRepliesTabForTesting();
+                Dispatcher.UIThread.RunJobs();
+                try
+                {
+                    AutoReplyEditor editor = window.AutoReplyEditorForTesting!;
+                    Assert.Equal(3, editor.CurrentRules().Count);
+                    DataGrid grid = editor.FindControl<DataGrid>("RuleGrid")!;
+                    Assert.True(grid.IsVisible);
+
+                    using (RenderedScreenshot shot = RenderedScreenshot.CaptureWindow(window, names[t], saveZoom: 1)!)
+                    {
+                        List<Border> badges = FindAll<Border>(grid, b => b.Classes.Contains("badge"));
+                        Assert.Equal(3, badges.Count);
+                        Border prompt = badges.Find(b => b.Classes.Contains("prompt"))!;
+                        Assert.Equal(Theme(window, "AccentBrush"), PixelIn(window, shot, prompt, 3, prompt.Bounds.Height / 2));
+                    }
+
+                    // An edit marks the form changed and Save stores it with the connection.
+                    Assert.False(window.ProfileForTesting.IsDirty);
+                    editor.FindControl<TextBox>("ReplyBox")!.Text = "root\\r";
+                    Assert.True(window.ProfileForTesting.IsDirty);
+                    await window.SaveForTesting();
+                    var reread = new RetroTerm.Core.Configuration.ConfigurationManager(path);
+                    await reread.LoadAsync();
+                    Assert.Equal("root\\r", reread.Configurations[0].AutoReplies[0].Reply);
+
+                    // A rule with no text is refused by number, and nothing is saved.
+                    editor.AddRule();
+                    await window.SaveForTesting();
+                    Assert.True(window.ProfileForTesting.IsDirty);
+                    Assert.Equal(4, editor.CurrentRules().Count);
+                }
+                finally
+                {
+                    window.Close();
+                }
+            }
+            finally
+            {
+                if (System.IO.File.Exists(path)) System.IO.File.Delete(path);
+            }
         }
     }
 

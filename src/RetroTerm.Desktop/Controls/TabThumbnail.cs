@@ -6,9 +6,11 @@
 //
 
 using System;
+using System.Threading;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Threading;
 using RetroTerm.Core.Terminal.Emulators;
 using RetroTerm.Desktop.Rendering;
 
@@ -28,8 +30,14 @@ namespace RetroTerm.Desktop.Controls;
 /// <para>
 /// That is safe because the renderer only ever reads <see cref="TerminalEmulatorBase.LatestFrame"/>,
 /// the frame the session pump publishes after every batch of data, and reading it does not take it
-/// away from the tab's own canvas. The owner calls <c>InvalidateVisual</c> on a timer to keep
-/// it live.
+/// away from the tab's own canvas.
+/// </para>
+/// <para>
+/// It redraws only when the tab got new screen data: the emulator raises Invalidated right after
+/// each frame it publishes (TerminalEmulatorBase.OnInvalidated), on the session thread, and the
+/// picture then asks the UI thread for ONE redraw. Several frames arriving before that redraw is
+/// drawn share it, and an idle tab costs nothing. Until 1 December 2026 every picture was redrawn
+/// twice a second on a timer whether anything had changed or not (Ronny's decision to change it).
 /// </para>
 /// </remarks>
 public sealed class TabThumbnail : Control, IDisposable
@@ -37,6 +45,11 @@ public sealed class TabThumbnail : Control, IDisposable
     private readonly TerminalEmulatorBase _emulator;
     private readonly TerminalRenderer _renderer;
     private bool _disposed;
+
+    // 1 while a redraw has been asked of the UI thread and not yet drawn; set from the session
+    // thread, cleared on the UI thread, so it is read and written with Interlocked.
+    private int _redrawPending;
+    private int _redrawRequests;
 
     /// <summary>
     /// Creates a picture of an emulator's screen.
@@ -55,7 +68,29 @@ public sealed class TabThumbnail : Control, IDisposable
             _renderer.SetTheme(emulator.DisplayTheme);
         }
 
+        _emulator.Invalidated += OnScreenChanged;
         DetachedFromVisualTree += (_, _) => Dispose();
+    }
+
+    /// <summary>
+    /// How many redraws the picture has asked for because its tab got new screen data (for tests:
+    /// an idle tab must ask for none).
+    /// </summary>
+    public int RedrawRequestsForTesting => Volatile.Read(ref _redrawRequests);
+
+    /// <summary>
+    /// The tab's screen changed (a frame was published). Runs on the session thread.
+    /// </summary>
+    private void OnScreenChanged()
+    {
+        if (_disposed) return;
+        if (Interlocked.Exchange(ref _redrawPending, 1) == 1) return;
+        Interlocked.Increment(ref _redrawRequests);
+        Dispatcher.UIThread.Post(() =>
+        {
+            Volatile.Write(ref _redrawPending, 0);
+            if (!_disposed) InvalidateVisual();
+        });
     }
 
     /// <summary>
@@ -93,6 +128,7 @@ public sealed class TabThumbnail : Control, IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        _emulator.Invalidated -= OnScreenChanged;
         _renderer.Dispose();
     }
 }

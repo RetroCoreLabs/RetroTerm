@@ -477,13 +477,41 @@ public sealed class ScriptParser
 
         if (string.Equals(verb, "ON", StringComparison.OrdinalIgnoreCase))
         {
-            // ON "text" GOSUB label  - arm an on-screen trigger
-            // ON "text" OFF          - remove it
-            if (named.Count == 0 && positional.Count == 3
+            // ON "text" GOSUB label             - arm an on-screen trigger
+            // ON "pattern" GOSUB label regex=true - the text is a regular expression, as WAITFOR's
+            // ON "text" OFF                       - remove it
+            if (positional.Count == 3
                 && string.Equals(positional[1], "GOSUB", StringComparison.OrdinalIgnoreCase)
                 && positional[0].Length > 0 && positional[2].Length > 0)
             {
-                steps.Add(new ScriptStep(lineNumber, line, positional[0], positional[2]));
+                bool regex = false;
+                for (int i = 0; i < named.Count; i++)
+                {
+                    var (key, value) = named[i];
+                    if (!string.Equals(key, "regex", StringComparison.OrdinalIgnoreCase))
+                    {
+                        errors.Add(new ScriptParseError(lineNumber,
+                            $"ON: '{key}=' is not an option of ON - the only one is regex=true"));
+                        return true;
+                    }
+                    if (!bool.TryParse(value, out regex))
+                    {
+                        errors.Add(new ScriptParseError(lineNumber,
+                            $"ON: regex='{value}' is not true or false"));
+                        return true;
+                    }
+                }
+
+                // A pattern written in the script is checked now; one built from a variable ($)
+                // is only known when the ON runs, and is checked then.
+                if (regex && positional[0].IndexOf('$') < 0
+                    && !ScriptRunner.TryMakeTriggerRegex(positional[0], out _, out var regexError))
+                {
+                    errors.Add(new ScriptParseError(lineNumber, regexError!));
+                    return true;
+                }
+
+                steps.Add(new ScriptStep(lineNumber, line, positional[0], positional[2], regex));
                 return true;
             }
             if (named.Count == 0 && positional.Count == 2

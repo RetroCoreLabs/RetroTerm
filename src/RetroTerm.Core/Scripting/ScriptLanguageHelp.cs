@@ -66,7 +66,7 @@ public static class ScriptLanguageHelp
             "ENDWHILE — closes a WHILE block; goes back to test the condition again.",
             "ENDWHILE"),
         new ScriptLanguageHelpEntry("ON",
-            "ON \"text\" GOSUB label — an on-screen trigger: whenever the text appears on the screen, before a command or while a WAITFOR, WAITIDLE, WAITSCREEN, WAITUNLOCK or SLEEP waits, the subroutine runs; its RETURN comes back and a stopped wait starts again. Fires once per appearance; not while a trigger's subroutine runs. ON \"text\" OFF removes it.",
+            "ON \"text\" GOSUB label — an on-screen trigger: whenever the text appears on the screen, before a command or while a WAITFOR, WAITIDLE, WAITSCREEN, WAITUNLOCK or SLEEP waits, the subroutine runs; its RETURN comes back and a stopped wait starts again, keeping its original deadline. Fires once per appearance; not while a trigger's subroutine runs. regex=true reads the text as a regular expression, as WAITFOR does. ON \"text\" OFF removes it.",
             "ON \"PRESS ENTER\" GOSUB dismiss"),
         new ScriptLanguageHelpEntry("ELSE",
             "ELSE — the alternative block of the innermost IF.",

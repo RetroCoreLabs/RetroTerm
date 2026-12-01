@@ -8,6 +8,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using RetroTerm.Core.Commands;
@@ -164,6 +165,14 @@ public sealed class ScriptRunner
             var triggers = new List<Trigger>();
             int triggerDepth = -1;
 
+            // A wait a trigger stopped: which step, at which GOSUB depth, and the moment its FIRST
+            // start runs out (Stopwatch ticks). When the wait starts again after the subroutine it
+            // is given only the time left, so a trigger can never make a wait longer than written
+            // (Ronny, 1 December 2026). -1 when no wait is waiting to restart.
+            int restartPc = -1;
+            int restartDepth = -1;
+            long restartDeadline = 0;
+
             while (pc < steps.Count)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -262,6 +271,17 @@ public sealed class ScriptRunner
                     {
                         string text = context.Expand(step.SetValue!);
                         int existing = FindTrigger(triggers, text);
+                        Regex? pattern = null;
+                        if (!step.TriggerOff && step.TriggerRegex && text.Length > 0)
+                        {
+                            // Checked again here: a pattern built from a variable is only known now.
+                            if (!TryMakeTriggerRegex(text, out pattern, out string? regexError))
+                            {
+                                return new ScriptRunResult(false, transcript, step,
+                                    $"Step at line {step.LineNumber} failed: {regexError}",
+                                    connectionLost: false, stopwatch.Elapsed);
+                            }
+                        }
                         if (step.TriggerOff)
                         {
                             if (existing >= 0)
@@ -278,11 +298,11 @@ public sealed class ScriptRunner
                         }
                         else if (existing >= 0)
                         {
-                            triggers[existing] = new Trigger(text, step.TargetLabel!, pc);
+                            triggers[existing] = new Trigger(text, pattern, step.TargetLabel!, pc);
                         }
                         else
                         {
-                            triggers.Add(new Trigger(text, step.TargetLabel!, pc));
+                            triggers.Add(new Trigger(text, pattern, step.TargetLabel!, pc));
                         }
                         pc++;
                         continue;
@@ -325,14 +345,40 @@ public sealed class ScriptRunner
                     // Variable expansion happens at EXECUTION time so values captured
                     // earlier in the run are visible: SEND "LOGIN $user".
                     var expandedArgs = step.Args.ExpandWith(context.Expand);
-                    if (watchTriggers && _registry.TryGet(step.CommandName, out var waitCommand) && waitCommand.RestartableWait)
+                    _registry.TryGet(step.CommandName, out var waitCommand);
+                    bool restartable = waitCommand != null && waitCommand.RestartableWait;
+
+                    // The first start of a wait (not a restart): remember when it began, so a
+                    // restart can be given what is left of ITS deadline.
+                    // Commands in the trigger's subroutine (a SLEEP, a SEND) run in between and must
+                    // not forget the stopped wait, so only the wait's own step clears it.
+                    bool isRestart = restartable && restartPc == pc && restartDepth == returnStack.Count;
+                    if (isRestart)
+                    {
+                        restartPc = -1;
+                    }
+                    long firstStart = isRestart ? 0 : Stopwatch.GetTimestamp();
+                    if (isRestart)
+                    {
+                        expandedArgs = WithTimeLeft(waitCommand!, expandedArgs, restartDeadline);
+                    }
+
+                    if (watchTriggers && restartable)
                     {
                         // A wait is watched for triggers while it waits (ISessionCommand.RestartableWait).
                         var (waited, firedDuringWait) = await ExecuteWatchingTriggersAsync(
                             step.CommandName, session, expandedArgs, triggers, lostCts.Token).ConfigureAwait(false);
                         if (firedDuringWait >= 0)
                         {
-                            // The wait was stopped; after the subroutine it starts again from the beginning.
+                            // The wait was stopped; after the subroutine it starts again with what
+                            // is left of the deadline its FIRST start had.
+                            if (!isRestart && TryGetWaitTime(waitCommand!, expandedArgs, out long waitMs))
+                            {
+                                restartPc = pc;
+                                restartDepth = returnStack.Count;
+                                restartDeadline = firstStart + (waitMs * Stopwatch.Frequency / 1000);
+                            }
+
                             pc = FireTrigger(script, triggers[firedDuringWait], pc, returnStack, transcript, progress);
                             triggerDepth = returnStack.Count;
                             continue;
@@ -419,14 +465,101 @@ public sealed class ScriptRunner
     private const int TriggerPollMs = 100;
 
     /// <summary>
+    /// Builds a trigger's regular expression (ON ... regex=true), or says why it cannot be. Built
+    /// the way WAITFOR regex=true builds its own (TerminalSessionWait), so the two read a pattern alike.
+    /// </summary>
+    /// <param name="text">
+    /// The pattern.
+    /// </param>
+    /// <param name="regex">
+    /// The expression, or null.
+    /// </param>
+    /// <param name="error">
+    /// Why not, or null.
+    /// </param>
+    /// <returns>
+    /// True when it is a valid .NET regular expression.
+    /// </returns>
+    internal static bool TryMakeTriggerRegex(string text, out Regex? regex, out string? error)
+    {
+        try
+        {
+            regex = new Regex(text);
+            error = null;
+            return true;
+        }
+        catch (ArgumentException ex)
+        {
+            regex = null;
+            error = $"ON: \"{text}\" is not a valid regular expression: {ex.Message}";
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// How long a wait command was told it may wait, from the parameter it declares
+    /// (<see cref="ISessionCommand.WaitTimeParameter"/>) or that parameter's default.
+    /// </summary>
+    /// <param name="command">
+    /// The wait command.
+    /// </param>
+    /// <param name="args">
+    /// The step's arguments, expanded.
+    /// </param>
+    /// <param name="ms">
+    /// The time in milliseconds.
+    /// </param>
+    /// <returns>
+    /// False when the command declares no such parameter or the value is not a whole number; the
+    /// wait then starts again as written.
+    /// </returns>
+    private static bool TryGetWaitTime(ISessionCommand command, CommandArgs args, out long ms)
+    {
+        ms = 0;
+        string? name = command.WaitTimeParameter;
+        if (name == null) return false;
+        if (!args.TryGet(name, out string value))
+        {
+            value = string.Empty;
+            var parameters = command.Parameters;
+            for (int i = 0; i < parameters.Count; i++)
+            {
+                if (string.Equals(parameters[i].Name, name, StringComparison.OrdinalIgnoreCase))
+                {
+                    value = parameters[i].DefaultValue ?? string.Empty;
+                }
+            }
+        }
+
+        return long.TryParse(value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out ms);
+    }
+
+    /// <summary>
+    /// The arguments with the wait time set to what is left before the deadline; none left is 0,
+    /// which makes a wait look once and time out, and a SLEEP return at once.
+    /// </summary>
+    private static CommandArgs WithTimeLeft(ISessionCommand command, CommandArgs args, long deadline)
+    {
+        long left = (deadline - Stopwatch.GetTimestamp()) * 1000 / Stopwatch.Frequency;
+        if (left < 0) left = 0;
+        if (left > int.MaxValue) left = int.MaxValue;
+        return args.Set(command.WaitTimeParameter!, left.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>
     /// One armed on-screen trigger.
     /// </summary>
     private sealed class Trigger
     {
         /// <summary>
-        /// The screen text that fires it (already expanded).
+        /// The screen text that fires it (already expanded); with regex=true, the pattern as written.
         /// </summary>
         public string Text { get; }
+
+        /// <summary>
+        /// The regular expression for ON ... regex=true; null for plain text.
+        /// </summary>
+        public Regex? Pattern { get; }
 
         /// <summary>
         /// The label its subroutine starts at.
@@ -444,9 +577,10 @@ public sealed class ScriptRunner
         /// </summary>
         public bool Armed { get; set; } = true;
 
-        public Trigger(string text, string label, int onStepIndex)
+        public Trigger(string text, Regex? pattern, string label, int onStepIndex)
         {
             Text = text;
+            Pattern = pattern;
             Label = label;
             OnStepIndex = onStepIndex;
         }
@@ -481,7 +615,9 @@ public sealed class ScriptRunner
         for (int i = 0; i < triggers.Count; i++)
         {
             var trigger = triggers[i];
-            bool present = screen.Text.IndexOf(trigger.Text, StringComparison.Ordinal) >= 0;
+            bool present = trigger.Pattern == null
+                ? screen.Text.IndexOf(trigger.Text, StringComparison.Ordinal) >= 0
+                : trigger.Pattern.IsMatch(screen.Text);
             if (!present)
             {
                 trigger.Armed = true;
