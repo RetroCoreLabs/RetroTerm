@@ -612,6 +612,13 @@ public partial class MainWindow : Window
             startCursorTerminal.SetStartCursor(Themes.ThemeManager.Instance.Ibm3270StartCursor);
         }
 
+        // The ISPF action-bar shortcut's modifiers, from Preferences (Ronny, 1 December 2026).
+        // New tabs only, like the cursor above.
+        if (emulatorBase is RetroTerm.Core.Terminal.Emulators.IIspfMenuKeyTerminal ispfMenuKeyTerminal)
+        {
+            ispfMenuKeyTerminal.IspfMenuKey = Themes.ThemeManager.Instance.Ibm3270IspfMenuKey;
+        }
+
         // A 3270 tab's colour scheme changed (the connection, the tab menu, COLOURSCHEME): the
         // background and the cursor follow at once. Raised on the thread that chose it.
         if (emulatorBase is RetroTerm.Core.Configuration.IColourSchemeTerminal schemeTerminal)

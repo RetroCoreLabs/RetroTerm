@@ -242,6 +242,30 @@ public sealed class ThemeManager
         if (persist) SavePreferences();
     }
 
+    /// <summary>
+    /// Which modifiers, held with a letter, pick an ISPF action-bar choice on a new 3270 tab:
+    /// Alt+Shift (the default on Windows and Linux), Ctrl+Alt (Ctrl+Option, the default on a Mac)
+    /// or Off. Chosen in Preferences, Appearance (Ronny, 1 December 2026; KEYBOARD.md section 8.1,
+    /// clash 1). Open tabs keep the one they started with.
+    /// </summary>
+    public RetroTerm.Core.Terminal.Emulators.Ibm3270IspfMenuKey Ibm3270IspfMenuKey { get; private set; }
+        = RetroTerm.Core.Terminal.Emulators.Ibm3270IspfMenuKeys.ForThisSystem();
+
+    /// <summary>
+    /// Sets the ISPF shortcut's modifiers for new 3270 tabs, and saves it.
+    /// </summary>
+    /// <param name="key">
+    /// The modifiers, or Off.
+    /// </param>
+    /// <param name="persist">
+    /// False in tests, so a test run never overwrites the user's real preferences.
+    /// </param>
+    public void SetIbm3270IspfMenuKey(RetroTerm.Core.Terminal.Emulators.Ibm3270IspfMenuKey key, bool persist = true)
+    {
+        Ibm3270IspfMenuKey = key;
+        if (persist) SavePreferences();
+    }
+
     private ThemeManager()
     {
         _currentTheme = BuiltInThemes.Dark;
@@ -457,6 +481,7 @@ public sealed class ThemeManager
             writer.WriteLine($"terminal-mono={DefaultTerminalSinglePhosphor}");
             writer.WriteLine($"kb3270plus-pf-blue={Kb3270PlusPfKeysBlue}");
             writer.WriteLine($"ibm3270-start-cursor={Ibm3270StartCursor}");
+            writer.WriteLine($"ibm3270-ispf-menu-key={Ibm3270IspfMenuKey}");
         }
         catch
         {
@@ -541,6 +566,11 @@ public sealed class ThemeManager
                     && Enum.IsDefined(startCursor))
                     // A word this version does not know leaves the default, blinking underline.
                     Ibm3270StartCursor = startCursor;
+                else if (key == "ibm3270-ispf-menu-key"
+                    && Enum.TryParse(value, ignoreCase: true, out RetroTerm.Core.Terminal.Emulators.Ibm3270IspfMenuKey ispfMenuKey)
+                    && Enum.IsDefined(ispfMenuKey))
+                    // A word this version does not know leaves this system's default.
+                    Ibm3270IspfMenuKey = ispfMenuKey;
             }
 
             // Only a complete pair counts, so a half-written file cannot give a terminal one colour

@@ -17,7 +17,6 @@ costs to find out, and by who or what each one needs.
 - [ ] 7. Run `src\tools\build-release.bat` so the app has the 30 November work
 - [ ] 8. Look at the print windows (Open/Print/Cancel, Printed Files) and the sample PDF
 - [ ] 9. Look at both IBM keyboards in the running app, the 3270 colours against wc3270, and the two keyboard/symbol comparison pages of 28 November
-- [ ] 10. Decide the Alt key split: Alt+letter for ISPF menus against Alt for 3270 keys a PC lacks
 - [ ] 11. Look at Preferences, Gateway tab
 
 ### Phase C - TK5 test container (one sitting, needs the machine; never Ronny's TK5 on 3270)
@@ -270,8 +269,6 @@ From now on every picture question goes to him WITH IBM's own figure beside ours
 - [ ] RetroIO: a display without -E (3277, 3179, 3180) still accepts the extended orders and structured fields from the host; a real one would reject them (RetroIO change, owned by the retroio session)
 - [ ] RetroTerm, 3270 PS selection keys and per-dot field colour on a single-plane set: RetroIO has no PS keys yet (section 15); single-plane sets draw in the cell colour, never exercised because the colour screen is always on
 - [ ] Virtual keyboard: 3270 layout with ALT key combinations for keys a PC keyboard lacks, the same way the TDV one works
-- [ ] From tnz's feature list (its README, lines 103-108):
-  - [ ] Alt+letter opens ISPF menus. CLASHES with the plan to use ALT combinations for 3270 keys a PC lacks — decide the split when the keyboard document (A5) is written
 - [ ] Ronny's list, 22 November 2026:
   - [ ] Real 3270 grid: a fixed character grid where each field attribute takes up a blank cell, exactly as the terminal showed it (my reading of "real 3270 grid" — confirm when the screen model is built)
   - [ ] PF keys reachable from the PC keyboard, the on-screen keyboard and a clickable row of PF1-PF24 buttons

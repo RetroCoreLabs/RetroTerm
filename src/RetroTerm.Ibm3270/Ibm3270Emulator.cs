@@ -47,7 +47,7 @@ namespace RetroTerm.Ibm3270
     /// 80 to the host.
     /// </para>
     /// </remarks>
-    public sealed class Ibm3270Emulator : TerminalEmulatorBase, ILocalKeyboard, INamedKeyTerminal, IHasOnScreenKeyboards, IConnectionStatusAware, IBreakSource, IStatusLineTerminal, IPointerCursorTerminal, IFieldPaste, IFieldScreen, IHostFileTransfer, ICodePageTerminal, ITn3270EAware, IRuledRowTerminal, IHostRecordOutcomeTerminal, IModelScreenTerminal, IIndicatorLampTerminal, IWindowStatusTerminal, RetroTerm.Core.Logging.IHiddenInputRedaction, IColourSchemeTerminal, ISpecialKeysTerminal, IKeyMapTerminal, IUnderlineEmptyInputTerminal, IStartCursorTerminal, ITypeAheadTerminal, RetroTerm.Core.Transfer.IHostFileTransferSettings, ILocalCopyTerminal
+    public sealed class Ibm3270Emulator : TerminalEmulatorBase, ILocalKeyboard, INamedKeyTerminal, IHasOnScreenKeyboards, IConnectionStatusAware, IBreakSource, IStatusLineTerminal, IPointerCursorTerminal, IFieldPaste, IFieldScreen, IHostFileTransfer, ICodePageTerminal, ITn3270EAware, IRuledRowTerminal, IHostRecordOutcomeTerminal, IModelScreenTerminal, IIndicatorLampTerminal, IWindowStatusTerminal, RetroTerm.Core.Logging.IHiddenInputRedaction, IColourSchemeTerminal, ISpecialKeysTerminal, IKeyMapTerminal, IUnderlineEmptyInputTerminal, IStartCursorTerminal, IIspfMenuKeyTerminal, ITypeAheadTerminal, RetroTerm.Core.Transfer.IHostFileTransferSettings, ILocalCopyTerminal
     {
         // The 3279 colours as x3270 draws them in RGB mode: Common\c3270\cscreen.c, rgbmap (the
         // table wc3270 also takes its blue from, remap_blue in wc3270\screen.c). Fixed RGB, not
@@ -1167,6 +1167,84 @@ namespace RetroTerm.Ibm3270
         /// </summary>
         public event Ibm3270Message? KeyNotBuilt;
 
+        // The ISPF shortcut's modifiers (IIspfMenuKeyTerminal), kept as an int so the UI thread
+        // can set it while the session thread reads it.
+        private int _ispfMenuKey = (int)Ibm3270IspfMenuKeys.ForThisSystem();
+
+        // What the last ISPF shortcut could not do, for the window status bar; null when nothing.
+        private volatile string? _keyNotice;
+
+        /// <summary>
+        /// Gets or sets which modifiers, held with a letter, pick an ISPF action-bar choice
+        /// (IIspfMenuKeyTerminal). The app sets it on each new tab from Preferences; without that
+        /// it is this system's default (Ibm3270IspfMenuKeys.ForThisSystem).
+        /// </summary>
+        public Ibm3270IspfMenuKey IspfMenuKey
+        {
+            get => (Ibm3270IspfMenuKey)System.Threading.Volatile.Read(ref _ispfMenuKey);
+            set => System.Threading.Volatile.Write(ref _ispfMenuKey, (int)value);
+        }
+
+        // The ISPF shortcut on the session thread: the first character on the screen's first row
+        // that is the letter (either case) and shown underlined - extended highlight X'F4'
+        // underscore, the character's own or else its field's, as CellFor draws it (GA23-0059-4
+        // p. 4-18) - gets the cursor, and Enter is pressed. This is what tnz does on Alt+letter
+        // (zti.py, read only; KEYBOARD.md section 7.1): on an ISPF screen the first row is the
+        // action bar. Only cells of the active partition count, since the cursor lives there
+        // (p. 2-5). No such letter: nothing is sent, and the window status bar says why.
+        private void PickActionBarLetter(char letter)
+        {
+            int columns = _display.Columns;
+            for (int column = 0; column < columns; column++)
+            {
+                if (!_display.TryGetScreenPosition(0, column, out Partition3270? partition, out int address)
+                    || partition == null || partition != _display.ActivePartition
+                    || partition.IsFieldAttribute(address))
+                {
+                    continue;
+                }
+
+                int fa = partition.GetFieldAttributeFor(address);
+                byte attribute = fa >= 0 ? partition.GetByte(fa) : (byte)0;
+                if ((attribute & FieldAttribute.DisplayMask) == FieldAttribute.NonDisplay)
+                {
+                    continue;
+                }
+
+                byte highlight = partition.GetCharacterHighlight(address);
+                if (highlight == 0 && fa >= 0)
+                {
+                    highlight = partition.GetFieldHighlight(fa);
+                }
+
+                if (highlight != 0xF4)
+                {
+                    continue;
+                }
+
+                // Only a character of the screen's own code page can be a letter of a word; a
+                // code page 310 or programmed symbol cell is skipped, as CellFor draws it apart.
+                byte charset = Display3270.GetCharacterSetAt(partition, address);
+                if (charset == GraphicEscapeSetId || (charset >= 0x40 && charset <= 0xEF))
+                {
+                    continue;
+                }
+
+                char c = _display.CodePage.ToUnicode(partition.GetByte(address));
+                if (char.ToUpperInvariant(c) != letter)
+                {
+                    continue;
+                }
+
+                _display.MoveCursor(address);
+                _display.Attention(Aid.Enter);
+                return;
+            }
+
+            _keyNotice = Ibm3270IspfMenuKeys.Describe(IspfMenuKey) + "+" + letter
+                + ": no underlined " + letter + " on the first row, nothing sent";
+        }
+
         // The connection's key map (Ronny, 30 November 2026); see KeyMap.
         private Ibm3270KeyMap _keyMap = Ibm3270KeyMaps.RetroTermDefault;
 
@@ -1212,6 +1290,20 @@ namespace RetroTerm.Ibm3270
                 return false;
             }
 
+            // A note left on the window status bar by the last ISPF shortcut goes at the next key.
+            _keyNotice = null;
+
+            // The ISPF action-bar shortcut (IIspfMenuKeyTerminal; KEYBOARD.md section 7.1 and
+            // section 8.1 clash 1). A key the map gives a 3270 key of its own, exactly as pressed,
+            // stays that key: Alt+Shift+B is ALT CURSR and is not the shortcut for B. The Shift
+            // rule's fallback (Alt+Shift+C pressing what Alt+C presses) gives way to the shortcut.
+            if (Ibm3270IspfMenuKeys.IsShortcut(IspfMenuKey, keyName, shift, control, alt, out char letter)
+                && KeyMap.Lookup(new PcKeyChord(keyName, shift, control, alt)) == null)
+            {
+                Local(() => PickActionBarLetter(letter));
+                return true;
+            }
+
             string? name = KeyMap.Resolve(keyName, shift, control, alt);
 
             // Ctrl+Shift belongs to RetroTerm itself (copy, paste, find, previous tab), except the
@@ -1224,6 +1316,18 @@ namespace RetroTerm.Ibm3270
 
             if (name == null)
             {
+                // Ctrl+Alt with no 3270 key is left untaken. On Windows that is how the AltGr key
+                // arrives (Avalonia reports it as Ctrl and Alt both held), and AltGr+key types a
+                // character on many layouts (Norwegian AltGr+2 @, AltGr+E the euro sign). Avalonia
+                // drops the typed character when the key press is taken (Win32 WindowImpl ignores
+                // the WM_CHAR after a handled WM_KEYDOWN, Avalonia 12.1.3), so taking it here lost
+                // every AltGr character on a 3270 tab. Untaken, the character comes back through
+                // HandleText; a Ctrl+Alt key that types nothing simply does nothing.
+                if (control && alt)
+                {
+                    return false;
+                }
+
                 // Taken but unused: a Ctrl or Alt key is not typed text. Untaken plain keys
                 // (letters, digits) come back through HandleText.
                 return control || alt;
@@ -2734,7 +2838,9 @@ namespace RetroTerm.Ibm3270
         {
             string position = _display.CursorRow.ToString("D3", System.Globalization.CultureInfo.InvariantCulture)
                 + "/" + _display.CursorColumn.ToString("D3", System.Globalization.CultureInfo.InvariantCulture);
-            return string.IsNullOrEmpty(_luName) ? position : "LU " + _luName + " | " + position;
+            string text = string.IsNullOrEmpty(_luName) ? position : "LU " + _luName + " | " + position;
+            string? notice = _keyNotice;
+            return notice == null ? text : text + " | " + notice;
         }
 
         // Whether this display takes the extended data stream (it announces "-E", a 3278 or 3279):

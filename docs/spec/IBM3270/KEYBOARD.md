@@ -526,6 +526,43 @@ is clickable on the on-screen keyboard regardless of this table.
 1. **Alt+letter.** tnz's ISPF shortcut takes every Alt+letter; the table above uses Alt+A, C, D, E,
    F, K, Q, R, S for 3270 keys, and x3270 uses Alt+I, L, M, N, P, Q, V for its own functions. Both
    cannot have the same letters.
+
+   **DECIDED (Ronny, 1 December 2026): the IBM keys stay on Alt; the ISPF shortcut goes on other
+   modifiers**, chosen in Preferences, Appearance, "3270 ISPF menu key": Alt+Shift+letter,
+   Ctrl+Alt+letter (Ctrl+Option on a Mac) or Off. The shortcut does what section 7.1 says tnz does:
+   the first character on the screen's first row that is the letter (either case) and shows
+   extended highlight X'F4' underscore gets the cursor, and Enter is pressed. No such letter: nothing
+   is sent, and the window status bar says so. Only underscore counts, not blink or reverse.
+
+   The candidates, checked on 1 December 2026 (what was read is named; what was not is marked):
+
+   | Modifiers | Windows | macOS | Linux |
+   |---|---|---|---|
+   | Ctrl+Alt | **Clash.** Windows reports the AltGr key as Ctrl+Alt, and Avalonia 12.1.3 has no AltGr flag (`KeyModifiers` is None, Alt, Control, Shift, Meta; read from the assembly). AltGr+letter types characters on many layouts (Polish AltGr+A/C/E/L/N/O/S/X/Z, German AltGr+E and Q, Nordic AltGr+E), letters an action bar uses | Free as Ctrl+Option, which types nothing. VoiceOver uses Ctrl+Option when it is on | **Clash** with desktop keys: GNOME Ctrl+Alt+T (terminal), Ctrl+Alt+L (lock), Ctrl+Alt+D, Ctrl+Alt+Delete (not tested here) |
+   | Alt+Shift | Free for letters. Windows' own layout switch is Left Alt+Shift; **NOT VERIFIED** whether pressing a letter in between stops the switch on release (no test can press real keys here; it needs a person) | **Clash.** Option is Alt, and Option+Shift+letter types characters on the Mac layouts (US Option+Shift+K is the Apple sign) | Free for letters; Alt+Shift is a layout switch only when the xkb option `grp:alt_shift_toggle` is set (not checked on a real desktop) |
+   | Ctrl+Shift | **Clash** with RetroTerm: Ctrl+Shift+C copy, V paste, A select all, F find, N quick connect (`Ibm3270KeyMaps.IsReserved`); action bars use C (Compilers) and F (File) | same | same, and Ctrl+Shift+C/V are copy and paste in most Linux terminals |
+   | Cmd+Option (Mac) | – | **Clash**: Cmd+Option+H hide others, +D Dock, +M minimise all, +Esc force quit | – |
+
+   So no one pair is free on all three. **Default: Alt+Shift on Windows and Linux, Ctrl+Option on a
+   Mac** (`Ibm3270IspfMenuKeys.ForThisSystem`). Ctrl+Alt stays a choice on Windows for a layout with
+   no AltGr letters, with the warning under the box.
+
+   Inside RetroTerm: Alt+Shift+B is ALT CURSR (section 4.9) and stays so; a key the map gives a 3270
+   key exactly as pressed wins over the shortcut, so the shortcut has no B. ISPF's own action-bar
+   words (Menu, Utilities, Compilers, Options, Status, Help; the editor's File, Edit, Edit_Settings,
+   Test) **NOT VERIFIED against a z/OS ISPF manual**: none of these starts with B. Other Alt+Shift
+   letters used to press the Alt key's 3270 key by the Shift rule (Alt+Shift+C was Clear); with the
+   shortcut on they pick the action bar instead, with Off they are as before. The TDV Alt map is
+   not involved: a 3270 tab's keys never reach the TDV key mapper (`TerminalCanvas.OnKeyDown`
+   returns for every block-mode terminal before the mapper). The window has no menu access keys.
+
+   **Found and fixed with this:** a 3270 tab used to take every Ctrl+Alt key with no 3270 key, and
+   Avalonia drops the typed character of a taken key (`WindowImpl` ignores the WM_CHAR after a handled
+   WM_KEYDOWN, Avalonia 12.1.3 source), so AltGr characters (@, the euro sign, braces) could not be
+   typed on a 3270 tab on Windows. Such keys are now left untaken. **Still open, not changed:** the
+   zoom keys look at Ctrl only, so AltGr+0 (Norwegian `}`) resets the zoom and AltGr on the plus key
+   (German `~`) zooms in, on every tab; and the window's Ctrl+Shift keys look at Ctrl and Shift only,
+   so AltGr+Shift+A (Polish capital A with ogonek) selects all.
 2. **Ctrl+C** is Copy in wc3270 and Attn in tnz.
 3. **PgUp/PgDn**: scroll history (x3270) or PF7/PF8 (tnz). ISPF uses PF7/PF8 for up/down, so tnz's
    choice is handy there.

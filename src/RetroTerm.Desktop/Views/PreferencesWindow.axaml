@@ -140,6 +140,24 @@
                             <TextBlock Text="For new 3270 tabs only; open tabs keep their cursor. Alt+B (blink) and Alt+Shift+B (block) still switch it on a tab, and that is not saved."
                                        Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12"
                                        TextWrapping="Wrap" Margin="4,0"/>
+                            <!-- The ISPF action-bar shortcut (Ronny, 1 December 2026). Alt+letter stays with the
+                                 IBM keys; KEYBOARD.md section 8.1, clash 1. The order of the items is the order of
+                                 Ibm3270IspfMenuKey. -->
+                            <Grid ColumnDefinitions="Auto,*" Margin="4,8,4,0">
+                                <TextBlock Grid.Column="0" Text="3270 ISPF menu key:" FontSize="12"
+                                           Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,8,0"
+                                           VerticalAlignment="Center"/>
+                                <ComboBox Grid.Column="1" Name="Ibm3270IspfMenuKeyCombo"
+                                          FontSize="12" Padding="6,4" MinWidth="220" HorizontalAlignment="Left"
+                                          SelectionChanged="OnIbm3270IspfMenuKeyChanged">
+                                    <ComboBoxItem Content="Alt+Shift+letter (Windows, Linux)"/>
+                                    <ComboBoxItem Content="Ctrl+Alt+letter (Ctrl+Option on a Mac)"/>
+                                    <ComboBoxItem Content="Off"/>
+                                </ComboBox>
+                            </Grid>
+                            <TextBlock Text="Picks the underlined letter on the first row of the screen (the ISPF action bar) and presses Enter. Alt+letter stays the IBM keys. On Windows Ctrl+Alt is also AltGr, so it takes letters your layout types with AltGr. For new 3270 tabs only."
+                                       Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12"
+                                       TextWrapping="Wrap" Margin="4,0"/>
                             <!-- The user's own colour schemes, for every kind of terminal (30 November 2026) -->
                             <StackPanel Orientation="Horizontal" Spacing="8" Margin="4,8,4,0">
                                 <Button Name="ColourSchemesButton" Classes="Secondary" Content="Colour schemes..." FontSize="12"

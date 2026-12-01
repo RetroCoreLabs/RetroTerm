@@ -91,6 +91,7 @@ public partial class PreferencesWindow : Window
         LoadTerminalColours();
         LoadKb3270PlusPfColour();
         LoadIbm3270StartCursor();
+        LoadIbm3270IspfMenuKey();
         _initializing = false;
     }
 
@@ -246,6 +247,29 @@ public partial class PreferencesWindow : Window
         var combo = this.FindControl<ComboBox>("Ibm3270StartCursorCombo");
         if (combo == null || combo.SelectedIndex < 0) return;
         ThemeManager.Instance.SetIbm3270StartCursor((RetroTerm.Core.Terminal.Emulators.Ibm3270StartCursor)combo.SelectedIndex);
+    }
+
+    /// <summary>
+    /// Shows the saved ISPF shortcut modifiers, without writing anything back. The item order is
+    /// the order of Ibm3270IspfMenuKey.
+    /// </summary>
+    private void LoadIbm3270IspfMenuKey()
+    {
+        var combo = this.FindControl<ComboBox>("Ibm3270IspfMenuKeyCombo");
+        if (combo == null) return;
+        var wasInitializing = _initializing;
+        _initializing = true;
+        combo.SelectedIndex = (int)ThemeManager.Instance.Ibm3270IspfMenuKey;
+        _initializing = wasInitializing;
+    }
+
+    // Saves the choice. It reaches the next 3270 tab made (MainWindow.CreateTab).
+    private void OnIbm3270IspfMenuKeyChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_initializing) return;
+        var combo = this.FindControl<ComboBox>("Ibm3270IspfMenuKeyCombo");
+        if (combo == null || combo.SelectedIndex < 0) return;
+        ThemeManager.Instance.SetIbm3270IspfMenuKey((RetroTerm.Core.Terminal.Emulators.Ibm3270IspfMenuKey)combo.SelectedIndex);
     }
 
     private void OnTerminalMonoChanged(object? sender, RoutedEventArgs e)
