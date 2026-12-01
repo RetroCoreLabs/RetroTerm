@@ -24,7 +24,20 @@
             <StackPanel Orientation="Horizontal" Spacing="8">
                 <TextBlock Text="Keyboard:" VerticalAlignment="Center" />
                 <ComboBox Name="DescribedChoice" MinWidth="260" />
+                <!-- The colour style of the IBM keyboards, the same setting as Preferences,
+                     Appearance (Ronny, 1 December 2026). Item order is the enum's order. -->
+                <TextBlock Text="Colours:" VerticalAlignment="Center" Margin="12,0,0,0" />
+                <ComboBox Name="ColourStyleChoice" MinWidth="150"
+                          ToolTip.Tip="Colour guide colours each key by what it does; IBM original shows the real keyboard's colours">
+                    <ComboBoxItem Content="Colour guide" />
+                    <ComboBoxItem Content="IBM original" />
+                </ComboBox>
             </StackPanel>
+            <!-- What the Colour guide colours mean. Filled from DescribedKeyboardView.GuideBrush so
+                 the swatches are the very brushes the keys are drawn with; shown only in the
+                 Colour guide style. -->
+            <WrapPanel Name="ColourLegend" Orientation="Horizontal" HorizontalAlignment="Left"
+                       MaxWidth="{Binding #DescribedKeyboard.Bounds.Width}" />
             <controls:DescribedKeyboardView Name="DescribedKeyboard" HorizontalAlignment="Left" />
         </StackPanel>
     </Panel>

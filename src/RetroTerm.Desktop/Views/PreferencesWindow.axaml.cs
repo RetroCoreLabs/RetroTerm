@@ -109,6 +109,7 @@ public partial class PreferencesWindow : Window
         LoadCurrentSettings();
         LoadTerminalColours();
         LoadKb3270PlusPfColour();
+        LoadIbmKeyboardColours();
         LoadIbm3270StartCursor();
         LoadIbm3270IspfMenuKey();
         LoadPrintSettings();
@@ -222,6 +223,30 @@ public partial class PreferencesWindow : Window
     private async void OnKeyMapsClick(object? sender, RoutedEventArgs e)
     {
         await Ibm3270KeyMapEditorWindow.ShowAsync(this);
+    }
+
+    /// <summary>
+    /// Shows the saved IBM keyboard colour style (Ronny, 1 December 2026), without writing anything
+    /// back. The combo's index is the IbmKeyboardColourStyle value.
+    /// </summary>
+    // The IBM keyboard colour style (Ronny, 1 December 2026); index = IbmKeyboardColourStyle.
+    private void LoadIbmKeyboardColours()
+    {
+        var combo = this.FindControl<ComboBox>("IbmKeyboardColoursCombo");
+        if (combo == null) return;
+        _loadingIbmKeyboardColours = true;
+        combo.SelectedIndex = (int)ThemeManager.Instance.IbmKeyboardColourStyle;
+        _loadingIbmKeyboardColours = false;
+    }
+
+    private bool _loadingIbmKeyboardColours;
+
+    private void OnIbmKeyboardColoursChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingIbmKeyboardColours) return;
+        var combo = this.FindControl<ComboBox>("IbmKeyboardColoursCombo");
+        if (combo == null || combo.SelectedIndex < 0) return;
+        ThemeManager.Instance.SetIbmKeyboardColourStyle((RetroTerm.Core.Terminal.Input.Keyboards.IbmKeyboardColourStyle)combo.SelectedIndex);
     }
 
     /// <summary>

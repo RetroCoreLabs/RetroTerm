@@ -26,9 +26,30 @@ namespace RetroTerm.Tests.Avalonia
     /// The shared on-screen keyboard control: it draws a description and turns clicks into presses.
     /// Writes keyboard-IBM3278.png and keyboard-KB3270PLUS.png to the rendered images folder.
     /// </summary>
+    /// <remarks>
+    /// Every test here starts in the IBM original colour style, because these tests pin the real
+    /// keyboards' colours; the Colour guide (the default since 1 December 2026) is tested by the
+    /// tests that choose it, at the end of the class. Each test puts the default back.
+    /// </remarks>
     [Collection("Avalonia")]
-    public class DescribedKeyboardViewTests
+    public class DescribedKeyboardViewTests : System.IDisposable
     {
+        /// <summary>
+        /// Starts each test in the IBM original style, without touching the preferences file.
+        /// </summary>
+        public DescribedKeyboardViewTests()
+        {
+            RetroTerm.Desktop.Themes.ThemeManager.Instance.SetIbmKeyboardColourStyle(IbmKeyboardColourStyle.IbmOriginal, persist: false);
+        }
+
+        /// <summary>
+        /// Puts the default style back for the tests that follow.
+        /// </summary>
+        public void Dispose()
+        {
+            RetroTerm.Desktop.Themes.ThemeManager.Instance.SetIbmKeyboardColourStyle(IbmKeyboardColourStyle.ColourGuide, persist: false);
+        }
+
         [AvaloniaTheory]
         [InlineData("IBM3278")]
         [InlineData("KB3270PLUS")]
@@ -476,6 +497,205 @@ namespace RetroTerm.Tests.Avalonia
             finally
             {
                 manager.SetKb3270PlusPfKeysBlue(false, persist: false);
+                RetroTerm.Desktop.Themes.ThemeManager.PreferencesPathForTesting = null;
+                if (File.Exists(file))
+                {
+                    File.Delete(file);
+                }
+            }
+        }
+
+        // A key found by what it presses (the 3278 has two arrow keys with the same legend, so a
+        // legend does not always name one key).
+        private static KeyCap KeyPressing(KeyboardDescription description, string press)
+        {
+            for (int i = 0; i < description.Keys.Count; i++)
+            {
+                if (description.Keys[i].Press == press)
+                {
+                    return description.Keys[i];
+                }
+            }
+
+            throw new Xunit.Sdk.XunitException("no key pressing " + press);
+        }
+
+        private static void AssertFace(SKBitmap bitmap, KeyCap cap, KeyColourGroup group, string what)
+        {
+            var expected = ((global::Avalonia.Media.ISolidColorBrush)DescribedKeyboardView.GuideBrush(group)).Color;
+            SKColor face = FaceOf(bitmap, cap);
+            Assert.True(
+                RenderedScreenshot.ApproximatelyEqual(face, new SKColor(expected.R, expected.G, expected.B), 6),
+                what + " is " + face + ", not the " + group + " colour " + expected);
+        }
+
+        /// <summary>
+        /// The Colour guide (Ronny, 1 December 2026) colours keys by what they do: a PF key light
+        /// blue, a host key amber, Enter green, Reset and Insert teal, a cursor key grey, a letter
+        /// off-white, on both IBM keyboards. Writes keyboard-IBM3278-colour-guide.png and
+        /// keyboard-KB3270PLUS-colour-guide.png.
+        /// </summary>
+        [AvaloniaTheory]
+        [InlineData("IBM3278")]
+        [InlineData("KB3270PLUS")]
+        public void TheColourGuideColoursEachKeyByWhatItDoes(string id)
+        {
+            RetroTerm.Desktop.Themes.ThemeManager.Instance.SetIbmKeyboardColourStyle(IbmKeyboardColourStyle.ColourGuide, persist: false);
+            KeyboardDescription description = Ibm3270Keyboards.Find(id)!;
+            SKBitmap bitmap = Render(new DescribedKeyboardView { Description = description }, "keyboard-" + id + "-colour-guide");
+
+            AssertFace(bitmap, KeyOf(description, "PF13"), KeyColourGroup.ProgramFunction, "PF13");
+            AssertFace(bitmap, KeyPressing(description, "ENTER"), KeyColourGroup.Enter, "Enter");
+            AssertFace(bitmap, KeyPressing(description, "RESET"), KeyColourGroup.Editing, "Reset");
+            AssertFace(bitmap, KeyPressing(description, "INSERT"), KeyColourGroup.Editing, "Insert");
+            AssertFace(bitmap, KeyPressing(description, "LEFT"), KeyColourGroup.Cursor, "cursor left");
+            AssertFace(bitmap, KeyOf(description, "Q"), KeyColourGroup.Typing, "Q");
+
+            // Clear is its own key on the KB 3270 Plus; on the 3278 it is the Alt function of
+            // Cursor Select, so the host key checked there is ATTN.
+            KeyCap host = id == "KB3270PLUS" ? KeyPressing(description, "CLEAR") : KeyPressing(description, "ATTN");
+            AssertFace(bitmap, host, KeyColourGroup.Host, host.Legend);
+        }
+
+        /// <summary>
+        /// The IBM original style keeps today's colours: the 3278 PF13 key charcoal, the KB 3270
+        /// Plus Clear and Enter the grey of Help.
+        /// </summary>
+        [AvaloniaFact]
+        public void TheIbmOriginalStyleKeepsTheRealKeyboardsColours()
+        {
+            KeyboardDescription ibm3278 = Ibm3270Keyboards.Ibm3278;
+            SKBitmap bitmap = Render(new DescribedKeyboardView { Description = ibm3278 }, "keyboard-IBM3278");
+            SKColor pf13 = FaceOf(bitmap, KeyOf(ibm3278, "PF13"));
+            Assert.True((pf13.Red + pf13.Green + pf13.Blue) / 3 < 90, "PF13 is " + pf13 + ", not charcoal");
+
+            KeyboardDescription plus = Ibm3270Keyboards.Kb3270Plus;
+            SKBitmap plusBitmap = Render(new DescribedKeyboardView { Description = plus }, "keyboard-KB3270PLUS");
+            Assert.True(RenderedScreenshot.ApproximatelyEqual(FaceOf(plusBitmap, KeyOf(plus, "Clear")), FaceOf(plusBitmap, KeyOf(plus, "Help")), 6));
+            Assert.True(RenderedScreenshot.ApproximatelyEqual(FaceOf(plusBitmap, KeyOf(plus, "Enter")), FaceOf(plusBitmap, KeyOf(plus, "Help")), 6));
+        }
+
+        /// <summary>
+        /// Every Colour guide face keeps its legend readable: dark ink on every face except the
+        /// unused keys, which keep light ink on a dark face, at a contrast of at least 4.5 to 1
+        /// (the WCAG figure for normal text).
+        /// </summary>
+        [AvaloniaFact]
+        public void EveryColourGuideFaceKeepsItsLegendReadable()
+        {
+            var groups = (KeyColourGroup[])System.Enum.GetValues(typeof(KeyColourGroup));
+            double dark = Relative(0x1A, 0x1A, 0x1A);
+            double light = Relative(0xDD, 0xDD, 0xDD);
+            for (int i = 0; i < groups.Length; i++)
+            {
+                var face = ((global::Avalonia.Media.ISolidColorBrush)DescribedKeyboardView.GuideBrush(groups[i])).Color;
+                double faceL = Relative(face.R, face.G, face.B);
+                double ratio = groups[i] == KeyColourGroup.Unused
+                    ? (light + 0.05) / (faceL + 0.05)
+                    : (faceL + 0.05) / (dark + 0.05);
+                Assert.True(ratio >= 4.5, groups[i] + " contrast " + ratio.ToString("F2", System.Globalization.CultureInfo.InvariantCulture));
+            }
+        }
+
+        // WCAG relative luminance of an sRGB colour.
+        private static double Relative(byte r, byte g, byte b)
+        {
+            return (0.2126 * Linear(r)) + (0.7152 * Linear(g)) + (0.0722 * Linear(b));
+        }
+
+        private static double Linear(byte v)
+        {
+            double c = v / 255.0;
+            return c <= 0.04045 ? c / 12.92 : System.Math.Pow((c + 0.055) / 1.055, 2.4);
+        }
+
+        /// <summary>
+        /// The keyboard window shows the colour legend only in the Colour guide, and its style
+        /// dropdown sets and saves the preference (a temporary preferences file, never the
+        /// user's). Writes keyboard-window-colour-guide.png and keyboard-window-ibm-original.png.
+        /// </summary>
+        [AvaloniaFact]
+        public void TheKeyboardWindowShowsTheLegendOnlyInTheColourGuide()
+        {
+            var manager = RetroTerm.Desktop.Themes.ThemeManager.Instance;
+            string file = Path.Combine(Path.GetTempPath(), "retroterm-kbcolours-" + System.Guid.NewGuid().ToString("N") + ".txt");
+            RetroTerm.Desktop.Themes.ThemeManager.PreferencesPathForTesting = file;
+            var window = new RetroTerm.Desktop.Views.VirtualKeyboardWindow();
+            try
+            {
+                manager.SetIbmKeyboardColourStyle(IbmKeyboardColourStyle.ColourGuide, persist: false);
+                // Shown first: a window given its keyboard before it is shown keeps the XAML's
+                // 900 px width in the headless platform and the capture cuts the keyboard off.
+                window.Show();
+                window.ShowKeyboardsFor(new[] { Ibm3270Keyboards.Ibm3278, Ibm3270Keyboards.Kb3270Plus });
+                global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var choice = global::Avalonia.Controls.ControlExtensions.FindControl<global::Avalonia.Controls.ComboBox>(window, "ColourStyleChoice")!;
+                Assert.Equal(0, choice.SelectedIndex);
+                Assert.True(window.ColourLegendStrip!.IsVisible);
+                Assert.Equal(7, window.ColourLegendStrip.Children.Count);
+
+                // The legend wraps inside the keyboard's width rather than widening the window.
+                global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var drawn = global::Avalonia.Controls.ControlExtensions.FindControl<DescribedKeyboardView>(window, "DescribedKeyboard")!;
+                Assert.True(window.ColourLegendStrip.Bounds.Width <= drawn.Bounds.Width + 1,
+                    "legend " + window.ColourLegendStrip.Bounds.Width + " wider than keyboard " + drawn.Bounds.Width);
+                RenderedScreenshot.CaptureWindow(window, "keyboard-window-colour-guide")?.Dispose();
+
+                choice.SelectedIndex = 1;
+                global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Assert.Equal(IbmKeyboardColourStyle.IbmOriginal, manager.IbmKeyboardColourStyle);
+                Assert.False(window.ColourLegendStrip.IsVisible);
+                RenderedScreenshot.CaptureWindow(window, "keyboard-window-ibm-original")?.Dispose();
+
+                // A change made elsewhere (Preferences) shows here at once.
+                manager.SetIbmKeyboardColourStyle(IbmKeyboardColourStyle.ColourGuide, persist: false);
+                Assert.True(window.ColourLegendStrip.IsVisible);
+                Assert.Equal(0, choice.SelectedIndex);
+
+                // The dropdown's choice was saved: read back from the file.
+                manager.LoadPreferencesForTesting();
+                Assert.Equal(IbmKeyboardColourStyle.IbmOriginal, manager.IbmKeyboardColourStyle);
+            }
+            finally
+            {
+                window.AllowClose = true;
+                window.Close();
+                RetroTerm.Desktop.Themes.ThemeManager.PreferencesPathForTesting = null;
+                if (File.Exists(file))
+                {
+                    File.Delete(file);
+                }
+            }
+        }
+
+        /// <summary>
+        /// The style is chosen in Preferences too, and kept in the preferences file (a temporary
+        /// one, never the user's).
+        /// </summary>
+        [AvaloniaFact]
+        public void ThePreferencesWindowSetsAndSavesTheKeyboardColourStyle()
+        {
+            var manager = RetroTerm.Desktop.Themes.ThemeManager.Instance;
+            string file = Path.Combine(Path.GetTempPath(), "retroterm-kbstyle-" + System.Guid.NewGuid().ToString("N") + ".txt");
+            RetroTerm.Desktop.Themes.ThemeManager.PreferencesPathForTesting = file;
+            try
+            {
+                manager.SetIbmKeyboardColourStyle(IbmKeyboardColourStyle.ColourGuide, persist: false);
+                var window = new RetroTerm.Desktop.Views.PreferencesWindow();
+                window.Show();
+                var combo = global::Avalonia.Controls.ControlExtensions.FindControl<global::Avalonia.Controls.ComboBox>(window, "IbmKeyboardColoursCombo")!;
+                Assert.Equal(0, combo.SelectedIndex);
+
+                combo.SelectedIndex = 1;
+                Assert.Equal(IbmKeyboardColourStyle.IbmOriginal, manager.IbmKeyboardColourStyle);
+                window.Close();
+
+                manager.SetIbmKeyboardColourStyle(IbmKeyboardColourStyle.ColourGuide, persist: false);
+                manager.LoadPreferencesForTesting();
+                Assert.Equal(IbmKeyboardColourStyle.IbmOriginal, manager.IbmKeyboardColourStyle);
+            }
+            finally
+            {
                 RetroTerm.Desktop.Themes.ThemeManager.PreferencesPathForTesting = null;
                 if (File.Exists(file))
                 {

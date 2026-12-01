@@ -32,6 +32,24 @@ namespace RetroTerm.Desktop.Views
         private IReadOnlyList<KeyboardDescription>? _describedKeyboards;
         private bool _settingChoice;
 
+        // The colour style choice and the legend strip that explains the Colour guide.
+        private ComboBox? _colourStyleChoice;
+        private WrapPanel? _colourLegend;
+        private bool _settingColourStyle;
+
+        // The Colour guide groups in the legend, in reading order, with the words shown.
+        private static readonly KeyColourGroup[] LegendGroups =
+        {
+            KeyColourGroup.ProgramFunction, KeyColourGroup.Host, KeyColourGroup.Enter,
+            KeyColourGroup.Editing, KeyColourGroup.Cursor, KeyColourGroup.Typing, KeyColourGroup.Modifier,
+        };
+
+        private static readonly string[] LegendWords =
+        {
+            "PF keys", "Talk to the host (PA, Clear, Attn, Sys Req)", "Enter",
+            "Editing (Reset, Erase, Ins, Del, Dup, Field Mark)", "Cursor and movement", "Typing", "Shift, Alt, locks",
+        };
+
         /// <summary>
         /// Raised when a key on the shared keyboard control is pressed. MainWindow hands it to the
         /// active tab's terminal.
@@ -98,6 +116,72 @@ namespace RetroTerm.Desktop.Views
                 _settingChoice = false;
                 ShowDescribed(keyboards[chosen]);
             }
+        }
+
+        /// <summary>
+        /// The legend strip that explains the Colour guide colours, for tests.
+        /// </summary>
+        internal WrapPanel? ColourLegendStrip => _colourLegend;
+
+        // One swatch and its words per group, drawn with the brush the keys use.
+        private void BuildColourLegend()
+        {
+            if (_colourLegend == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < LegendGroups.Length; i++)
+            {
+                var row = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 5, Margin = new Thickness(0, 0, 14, 2) };
+                row.Children.Add(new Border
+                {
+                    Width = 16,
+                    Height = 12,
+                    CornerRadius = new CornerRadius(3),
+                    Background = DescribedKeyboardView.GuideBrush(LegendGroups[i]),
+                    [!Border.BorderBrushProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("BorderBrush"),
+                    BorderThickness = new Thickness(1),
+                    VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+                });
+                row.Children.Add(new TextBlock
+                {
+                    Text = LegendWords[i],
+                    FontSize = 11,
+                    VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+                    [!TextBlock.ForegroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("SecondaryTextBrush"),
+                });
+                _colourLegend.Children.Add(row);
+            }
+        }
+
+        // Shows the saved style in the dropdown and the legend only in the Colour guide.
+        private void ShowColourStyle()
+        {
+            IbmKeyboardColourStyle style = RetroTerm.Desktop.Themes.ThemeManager.Instance.IbmKeyboardColourStyle;
+            if (_colourStyleChoice != null)
+            {
+                _settingColourStyle = true;
+                _colourStyleChoice.SelectedIndex = (int)style;
+                _settingColourStyle = false;
+            }
+
+            if (_colourLegend != null)
+            {
+                _colourLegend.IsVisible = style == IbmKeyboardColourStyle.ColourGuide;
+            }
+        }
+
+        private void OnColourStyleChanged(object? sender, SelectionChangedEventArgs e)
+        {
+            if (_settingColourStyle || _colourStyleChoice == null || _colourStyleChoice.SelectedIndex < 0)
+            {
+                return;
+            }
+
+            // Saved as the preference; the keyboard and this window redraw through
+            // KeyboardColoursChanged.
+            RetroTerm.Desktop.Themes.ThemeManager.Instance.SetIbmKeyboardColourStyle((IbmKeyboardColourStyle)_colourStyleChoice.SelectedIndex);
         }
 
         private void OnDescribedChoiceChanged(object? sender, SelectionChangedEventArgs e)
@@ -199,6 +283,20 @@ namespace RetroTerm.Desktop.Views
             {
                 _describedKeyboard.KeyPressed += (cap, keyName, text) => DescribedKeyPressed?.Invoke(cap, keyName, text);
             }
+
+            _colourStyleChoice = this.FindControl<ComboBox>("ColourStyleChoice");
+            _colourLegend = this.FindControl<WrapPanel>("ColourLegend");
+            BuildColourLegend();
+            ShowColourStyle();
+            if (_colourStyleChoice != null)
+            {
+                _colourStyleChoice.SelectionChanged += OnColourStyleChanged;
+            }
+
+            // A style chosen in Preferences shows here at once; the window lives until shutdown
+            // (closing only hides it), so it lets go of the event when it is really closed.
+            RetroTerm.Desktop.Themes.ThemeManager.Instance.KeyboardColoursChanged += ShowColourStyle;
+            this.Closed += (s, e) => RetroTerm.Desktop.Themes.ThemeManager.Instance.KeyboardColoursChanged -= ShowColourStyle;
 
             // Handle window closing to unsubscribe
             this.Closing += OnWindowClosing;

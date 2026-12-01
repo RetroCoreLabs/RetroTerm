@@ -32,6 +32,11 @@ namespace RetroTerm.Desktop.Controls
     /// Key colours are the hardware's, so they are fixed and NOT themed (the same rule the
     /// RetroCore UI keeps for LEDs and printed key legends).
     /// </para>
+    /// <para>
+    /// The IBM keyboards have two colour styles (ThemeManager.IbmKeyboardColourStyle): the
+    /// hardware's own colours, or the Colour guide, which colours each key by what it does
+    /// (KeyColourGroups). Neither follows the window theme.
+    /// </para>
     /// </remarks>
     public sealed class DescribedKeyboardView : Control
     {
@@ -67,6 +72,41 @@ namespace RetroTerm.Desktop.Controls
         // and white scan, so both shades are chosen to read well, not measured.
         private static readonly IBrush CharcoalFaceBrush = new SolidColorBrush(Color.FromRgb(0x3A, 0x3A, 0x3C));
         private static readonly IBrush BlueOnCharcoalBrush = new SolidColorBrush(Color.FromRgb(0x6F, 0xA8, 0xFF));
+
+        // The Colour guide style (Ronny, 1 December 2026): keys coloured by what they do. PF keys
+        // take the light blue of the KB 3270 Plus blue-PF choice (AttentionBrush); typing keys the
+        // KB 3270 Plus off-white; cursor keys its grey. Every face is light enough for the dark
+        // legend ink, except unused keys, which stay dark with light legends so they read as
+        // "nothing here". The amber is redder than LatchedBrush so a latched Shift is not mistaken
+        // for a host key.
+        private static readonly IBrush GuideHostBrush = new SolidColorBrush(Color.FromRgb(0xE2, 0x9A, 0x4A));
+        private static readonly IBrush GuideEnterBrush = new SolidColorBrush(Color.FromRgb(0x84, 0xC4, 0x7C));
+        private static readonly IBrush GuideEditingBrush = new SolidColorBrush(Color.FromRgb(0x6C, 0xC0, 0xB4));
+        private static readonly IBrush GuideModifierBrush = new SolidColorBrush(Color.FromRgb(0x9C, 0x99, 0x91));
+
+        /// <summary>
+        /// The face colour of each Colour guide group, for the legend strip on the keyboard window.
+        /// </summary>
+        /// <param name="group">
+        /// The group.
+        /// </param>
+        /// <returns>
+        /// The brush the keys of that group are drawn with.
+        /// </returns>
+        public static IBrush GuideBrush(KeyColourGroup group)
+        {
+            switch (group)
+            {
+                case KeyColourGroup.ProgramFunction: return AttentionBrush;
+                case KeyColourGroup.Host: return GuideHostBrush;
+                case KeyColourGroup.Enter: return GuideEnterBrush;
+                case KeyColourGroup.Editing: return GuideEditingBrush;
+                case KeyColourGroup.Cursor: return GreyFaceBrush;
+                case KeyColourGroup.Modifier: return GuideModifierBrush;
+                case KeyColourGroup.Unused: return BlankBrush;
+                default: return WhiteFaceBrush;
+            }
+        }
 
         // Lamps. Unlit: the dull brown the photo shows. Lit: the orange the seasip drawing
         // (kb3270_keytops.png) marks the Num Lock, ScrLk and Caps Lock lamps with. The photo only
@@ -369,7 +409,7 @@ namespace RetroTerm.Desktop.Controls
                 context.DrawRectangle(fill, EdgePen, rect, 4, 4);
             }
 
-            List<KeyLabel> labels = LayoutLabels(cap);
+            List<KeyLabel> labels = LayoutLabels(cap, fill);
             for (int i = 0; i < labels.Count; i++)
             {
                 labels[i].Draw(context, default);
@@ -473,12 +513,21 @@ namespace RetroTerm.Desktop.Controls
         /// <summary>
         /// Lays out every legend of a cap.
         /// </summary>
-        internal static List<KeyLabel> LayoutLabels(KeyCap cap)
+        internal static List<KeyLabel> LayoutLabels(KeyCap cap) => LayoutLabels(cap, OriginalFace(cap));
+
+        /// <summary>
+        /// Lays out every legend of a cap drawn in <paramref name="face"/>.
+        /// </summary>
+        internal static List<KeyLabel> LayoutLabels(KeyCap cap, IBrush face)
         {
             Rect rect = CapRect(cap);
             var labels = new List<KeyLabel>(4);
-            // White legends on a dark cap: the dark blank keys, and every 3278 charcoal key.
-            bool darkCap = (cap.Role == KeyRole.Blank && cap.Face == KeyFace.ByRole) || cap.Face == KeyFace.Charcoal;
+
+            // White legends on a dark cap: the dark blank keys, and every 3278 charcoal key in the
+            // IBM original style. Decided by how light the face is, so a key the Colour guide
+            // draws light gets the dark ink whatever its IBM colour (until 1 December 2026 this
+            // looked at the role and face only, which knew nothing of colour styles).
+            bool darkCap = IsDark(face);
             IBrush ink = darkCap ? BlankLegendBrush : LegendBrush;
 
             // Blue lettering (GA27-2890-4: the keypunch numbers and the double-speed arrows): the
@@ -820,6 +869,43 @@ namespace RetroTerm.Desktop.Controls
                 return LatchedBrush;
             }
 
+            return RestingFace(cap, _description);
+        }
+
+        // A face darker than this gets light legends. The measure is the luma of the stored colour
+        // values (Rec. 709 weights, no gamma step), 0 black to 1 white. The IBM original faces
+        // fall on the same sides as the role rule they replaced: charcoal 0x3A (0.22) and blank
+        // 0x5E (0.36) below it, the 0x84 modifier grey (0.51) and everything lighter above it.
+        private const double DarkFaceLuminance = 0.4;
+
+        private static bool IsDark(IBrush face)
+        {
+            if (face is ISolidColorBrush solid)
+            {
+                Color c = solid.Color;
+                double luminance = ((0.2126 * c.R) + (0.7152 * c.G) + (0.0722 * c.B)) / 255.0;
+                return luminance < DarkFaceLuminance;
+            }
+
+            return false;
+        }
+
+        // The face of a key that is not pressed or latched, in the colour style chosen. The style
+        // applies to the IBM keyboards (family "IBM"); any other described keyboard keeps its own.
+        private static IBrush RestingFace(KeyCap cap, KeyboardDescription? description)
+        {
+            if (description != null && description.Family == "IBM"
+                && RetroTerm.Desktop.Themes.ThemeManager.Instance.IbmKeyboardColourStyle == IbmKeyboardColourStyle.ColourGuide)
+            {
+                return GuideBrush(KeyColourGroups.Of(cap));
+            }
+
+            return OriginalFace(cap);
+        }
+
+        // The face in the IBM original style: the keyboard's own colours.
+        private static IBrush OriginalFace(KeyCap cap)
+        {
             switch (cap.Face)
             {
                 case KeyFace.White: return WhiteFaceBrush;

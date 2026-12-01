@@ -245,6 +245,30 @@ public sealed class ThemeManager
     }
 
     /// <summary>
+    /// How the on-screen IBM keyboards (3278 and KB 3270 Plus) colour their keys: Colour guide
+    /// (the default, keys coloured by what they do) or IBM original (the real keyboards' colours,
+    /// where <see cref="Kb3270PlusPfKeysBlue"/> still decides the KB 3270 Plus PF keys). Chosen in
+    /// Preferences or on the keyboard window (Ronny, 1 December 2026).
+    /// </summary>
+    public RetroTerm.Core.Terminal.Input.Keyboards.IbmKeyboardColourStyle IbmKeyboardColourStyle { get; private set; }
+
+    /// <summary>
+    /// Sets how the on-screen IBM keyboards colour their keys, and saves it.
+    /// </summary>
+    /// <param name="style">
+    /// The colour style.
+    /// </param>
+    /// <param name="persist">
+    /// False in tests, so a test run never overwrites the user's real preferences.
+    /// </param>
+    public void SetIbmKeyboardColourStyle(RetroTerm.Core.Terminal.Input.Keyboards.IbmKeyboardColourStyle style, bool persist = true)
+    {
+        IbmKeyboardColourStyle = style;
+        if (persist) SavePreferences();
+        KeyboardColoursChanged?.Invoke();
+    }
+
+    /// <summary>
     /// How the cursor of a new 3270 tab starts: blinking underline (the default), blinking block
     /// or steady underline as on the IBM 3278. Chosen in Preferences, Appearance (Ronny,
     /// 30 November 2026). Open tabs keep their cursor; Alt+B and Alt+Shift+B still switch it
@@ -506,6 +530,7 @@ public sealed class ThemeManager
             }
             writer.WriteLine($"terminal-mono={DefaultTerminalSinglePhosphor}");
             writer.WriteLine($"kb3270plus-pf-blue={Kb3270PlusPfKeysBlue}");
+            writer.WriteLine($"ibm-keyboard-colours={IbmKeyboardColourStyle}");
             writer.WriteLine($"ibm3270-start-cursor={Ibm3270StartCursor}");
             writer.WriteLine($"ibm3270-ispf-menu-key={Ibm3270IspfMenuKey}");
         }
@@ -590,6 +615,11 @@ public sealed class ThemeManager
                     DefaultTerminalSinglePhosphor = string.Equals(value, "True", StringComparison.OrdinalIgnoreCase);
                 else if (key == "kb3270plus-pf-blue")
                     Kb3270PlusPfKeysBlue = string.Equals(value, "True", StringComparison.OrdinalIgnoreCase);
+                else if (key == "ibm-keyboard-colours"
+                    && Enum.TryParse(value, ignoreCase: true, out RetroTerm.Core.Terminal.Input.Keyboards.IbmKeyboardColourStyle keyboardColours)
+                    && Enum.IsDefined(keyboardColours))
+                    // A word this version does not know leaves the default, Colour guide.
+                    IbmKeyboardColourStyle = keyboardColours;
                 else if (key == "ibm3270-start-cursor"
                     && Enum.TryParse(value, ignoreCase: true, out RetroTerm.Core.Terminal.Emulators.Ibm3270StartCursor startCursor)
                     && Enum.IsDefined(startCursor))
