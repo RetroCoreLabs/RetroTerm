@@ -107,29 +107,22 @@ public sealed class TabSession : IDisposable
             Core.Configuration.Ibm3270ConnectionSettings.ApplyToSession(Session, value);
 
             // Every tab, whatever its terminal: where a printed screen goes (PRINTSCREEN, the View
-            // menu, a 3270 host's Start Print), into the connection's printer folder, named after
-            // the connection, and what happens after a PDF is made (its print setting). The
-            // after-print window is posted to the UI thread and never waited on.
-            Session.PrintOutputs = (word, byPerson) =>
-                Printing.PrinterJobOutputFactory.ForScreenPrint(word, value, byPerson, ShowAfterPrint);
-
-            // A 3287 printer connection: where its jobs go and when a job ends, from the
-            // connection's Printer tab. Applied on the session thread, like the code page.
-            if (value != null && Session.Emulator is RetroTerm.Ibm3270.Ibm3287PrinterEmulator printer)
+            // menu, a 3270 host's Start Print), and for a 3287 or a Hercules line printer where
+            // its jobs go and when a job ends, from the connection's Printer tab. The one place
+            // that does this for every host (ConnectionPrintSettings, in Core); the after-print
+            // window is posted to the UI thread and never waited on.
+            IDisposable? quietTime = ConnectionPrintSettings.Apply(Session, value, PrintOutputs);
+            if (quietTime != null)
             {
-                IPrintJobOutput output = Printing.PrinterJobOutputFactory.Create(value, null, ShowAfterPrint);
-                int? quietSeconds = value.PrinterQuietSeconds;
-                _ = Session.RunOnSessionThreadAsync(() => printer.Configure(output, quietSeconds));
-                StartQuietTimeCheck(printer.RetryWhenNotReady, printer.CheckQuietTime);
-            }
-
-            // A Hercules line printer on a socket: the same Printer tab settings, the same rule.
-            if (value != null && Session.Emulator is RetroTerm.Ibm3270.LinePrinterEmulator linePrinter)
-            {
-                IPrintJobOutput output = Printing.PrinterJobOutputFactory.Create(value, null, ShowAfterPrint);
-                int? quietSeconds = value.PrinterQuietSeconds;
-                _ = Session.RunOnSessionThreadAsync(() => linePrinter.Configure(output, quietSeconds));
-                StartQuietTimeCheck(linePrinter.RetryWhenNotReady, linePrinter.CheckQuietTime);
+                // The first timer keeps running; the printer it checks is the same terminal.
+                if (_quietTimeTimer == null)
+                {
+                    _quietTimeTimer = quietTime;
+                }
+                else
+                {
+                    quietTime.Dispose();
+                }
             }
         }
     }
@@ -140,30 +133,13 @@ public sealed class TabSession : IDisposable
     // session thread; the window is posted to the UI thread and nothing waits for it.
     private static void ShowAfterPrint(string path) => Views.PrintedPdfWindow.ShowFor(path, new Printing.PrintedFiles());
 
+    // The outputs this tab's prints go to: PDFs, the system printer and text, with the
+    // after-print window.
+    private static readonly Printing.DesktopPrintOutputs PrintOutputs = new Printing.DesktopPrintOutputs(ShowAfterPrint);
+
     // Ticks once a second while this tab is a printer (3287 or line printer), so a print job ends
-    // after the quiet time. A thread-pool timer: it only posts the check to the session thread,
-    // which does the work.
-    private System.Threading.Timer? _quietTimeTimer;
-
-    private void StartQuietTimeCheck(Func<DateTime, bool> retryWhenNotReady, Func<DateTime, bool> checkQuietTime)
-    {
-        if (_quietTimeTimer != null)
-        {
-            return;
-        }
-
-        _quietTimeTimer = new System.Threading.Timer(
-            _ => _ = Session.RunOnSessionThreadAsync(() =>
-            {
-                // A not-ready printer tries its waiting jobs again first, so a job the quiet time
-                // ends now goes behind them.
-                retryWhenNotReady(DateTime.UtcNow);
-                checkQuietTime(DateTime.UtcNow);
-            }),
-            null,
-            TimeSpan.FromSeconds(1),
-            TimeSpan.FromSeconds(1));
-    }
+    // after the quiet time (made by ConnectionPrintSettings.Apply; disposed with the tab).
+    private IDisposable? _quietTimeTimer;
 
     /// <summary>
     /// The currently applied color preset name (session-only, not saved to config).
@@ -210,7 +186,7 @@ public sealed class TabSession : IDisposable
 
         // Until a connection says otherwise (LastConnectionParameters), prints go to the default
         // printer folder with the default print setting, so the View menu works on every tab.
-        Session.PrintOutputs = (word, byPerson) => Printing.PrinterJobOutputFactory.ForScreenPrint(word, null, byPerson, ShowAfterPrint);
+        ConnectionPrintSettings.Apply(Session, null, PrintOutputs);
     }
 
     private void OnTerminalResizeRequested(int columns, int rows) => _ = Session.ResizeAsync(columns, rows);

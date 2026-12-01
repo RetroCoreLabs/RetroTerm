@@ -11,6 +11,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using RetroTerm.Core.Configuration;
 using RetroTerm.Core.Protocols;
+using RetroTerm.Core.Terminal.Printing;
 
 namespace RetroTerm.Core.Session;
 
@@ -29,13 +30,37 @@ public sealed class InProcessSessionHost : ITerminalSessionHost, IDisposable
     // Connection creation is pluggable so tests can hand out InMemoryConnection.
     private readonly Func<ConnectionFactory.ConnectionParameters, IConnection> _connectionFactory;
 
+    // What makes the print outputs a connection's printer settings ask for, by the same rule the
+    // desktop tab uses (ConnectionPrintSettings.Apply).
+    private readonly IPrintOutputFactory _printOutputs;
+
+    // The quiet-time timer of each printer session (3287, line printer), disposed with it.
+    private readonly Dictionary<Guid, IDisposable> _quietTimeTimers = new Dictionary<Guid, IDisposable>();
+
     public InProcessSessionHost() : this(ConnectionFactory.CreateConnection)
     {
     }
 
     public InProcessSessionHost(Func<ConnectionFactory.ConnectionParameters, IConnection> connectionFactory)
+        : this(connectionFactory, null)
+    {
+    }
+
+    /// <summary>
+    /// Creates the host.
+    /// </summary>
+    /// <param name="connectionFactory">
+    /// Makes the connection for a session's parameters.
+    /// </param>
+    /// <param name="printOutputs">
+    /// Makes the print outputs (PDF, system printer, text) a connection's printer settings ask
+    /// for; null for <see cref="TextOnlyPrintOutputs"/>, which writes text and refuses PDF and the
+    /// system printer by name.
+    /// </param>
+    public InProcessSessionHost(Func<ConnectionFactory.ConnectionParameters, IConnection> connectionFactory, IPrintOutputFactory? printOutputs)
     {
         _connectionFactory = connectionFactory ?? throw new ArgumentNullException(nameof(connectionFactory));
+        _printOutputs = printOutputs ?? TextOnlyPrintOutputs.Instance;
     }
 
     public async Task<Guid> OpenSessionAsync(ConnectionFactory.ConnectionParameters parameters, CancellationToken cancellationToken = default)
@@ -52,7 +77,31 @@ public sealed class InProcessSessionHost : ITerminalSessionHost, IDisposable
         // window here, so nothing ever asks for a new size; it is carried so the session says
         // the same thing whichever host opened it.
         session.AutoResize = parameters.FollowWindowSize;
-        var connection = _connectionFactory(parameters);
+
+        // Where printed screens and a printer's jobs go, by the one rule the desktop tab uses.
+        // A printer connection asking for an output this host cannot make fails the open by name.
+        IDisposable? quietTime;
+        try
+        {
+            quietTime = ConnectionPrintSettings.Apply(session, parameters, _printOutputs);
+        }
+        catch
+        {
+            session.Dispose();
+            throw;
+        }
+
+        IConnection connection;
+        try
+        {
+            connection = _connectionFactory(parameters);
+        }
+        catch
+        {
+            quietTime?.Dispose();
+            session.Dispose();
+            throw;
+        }
 
         try
         {
@@ -69,6 +118,7 @@ public sealed class InProcessSessionHost : ITerminalSessionHost, IDisposable
         }
         catch
         {
+            quietTime?.Dispose();
             session.Dispose();
             throw;
         }
@@ -77,6 +127,10 @@ public sealed class InProcessSessionHost : ITerminalSessionHost, IDisposable
         lock (_lock)
         {
             _sessions.Add(id, session);
+            if (quietTime != null)
+            {
+                _quietTimeTimers.Add(id, quietTime);
+            }
         }
         return id;
     }
@@ -116,6 +170,10 @@ public sealed class InProcessSessionHost : ITerminalSessionHost, IDisposable
                 return;
             }
             _sessions.Remove(id);
+            if (_quietTimeTimers.Remove(id, out IDisposable? timer))
+            {
+                timer.Dispose();
+            }
         }
 
         try

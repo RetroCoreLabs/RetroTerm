@@ -41,6 +41,10 @@ public sealed class PrintedFilesWindow : Window
     private readonly TextBlock _confirmText;
     private List<PrintedFile> _files = new List<PrintedFile>();
 
+    // The space round each row's text inside the list, set on every row here rather than left to
+    // the theme, so the headings above can use the same number (see the constructor).
+    private static readonly Thickness RowInset = new Thickness(12, 8);
+
     /// <summary>
     /// Builds the window for a folder.
     /// </summary>
@@ -55,9 +59,10 @@ public sealed class PrintedFilesWindow : Window
         _folder = folder;
         _actions = actions ?? throw new ArgumentNullException(nameof(actions));
         Title = "Printed Files";
-        Width = 760;
+        // Wide enough for the seven buttons in one row (Preview made it seven, 1 December 2026).
+        Width = 860;
         Height = 460;
-        MinWidth = 520;
+        MinWidth = 780;
         MinHeight = 300;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         this[!BackgroundProperty] = new DynamicResourceExtension("WindowBackgroundBrush");
@@ -72,6 +77,7 @@ public sealed class PrintedFilesWindow : Window
         // The buttons, then the delete question, at the bottom.
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 8, 0, 0) };
         buttons.Children.Add(MakeButton("Open", "OpenButton", () => OnOpen()));
+        buttons.Children.Add(MakeButton("Preview...", "PreviewButton", () => OnPreview()));
         buttons.Children.Add(MakeButton("Print", "PrintButton", () => OnPrint()));
         buttons.Children.Add(MakeButton("Show in folder", "ShowInFolderButton", () => OnShowInFolder()));
         buttons.Children.Add(MakeButton("Delete...", "DeleteButton", () => OnDeleteAsked()));
@@ -96,8 +102,13 @@ public sealed class PrintedFilesWindow : Window
         root.Children.Add(_confirm);
         root.Children.Add(_status);
 
+        // The headings are indented by exactly the space each list row is indented by
+        // (RowInset), so heading and row text start at the same x. Until 1 December 2026 the
+        // header had a guessed 6 px while the theme gave each ListBoxItem 12 px (DarkTheme.axaml),
+        // and every heading sat 6 px left of its column.
         var header = Row("Host", "File", "Printed", "Size");
-        header.Margin = new Thickness(6, 0, 6, 4);
+        header.Name = "ColumnHeadings";
+        header.Margin = new Thickness(RowInset.Left, 0, RowInset.Right, 4);
         DockPanel.SetDock(header, Dock.Top);
         root.Children.Add(header);
 
@@ -141,7 +152,8 @@ public sealed class PrintedFilesWindow : Window
         for (int i = 0; i < _files.Count; i++)
         {
             PrintedFile file = _files[i];
-            rows.Add(Row(file.Source, file.Name, file.Written.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture), SizeText(file.Bytes)));
+            Grid row = Row(file.Source, file.Name, file.Written.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture), SizeText(file.Bytes));
+            rows.Add(new ListBoxItem { Content = row, Padding = RowInset });
         }
 
         _list.ItemsSource = rows;
@@ -182,6 +194,18 @@ public sealed class PrintedFilesWindow : Window
         PrintedFile? file = Selected();
         if (file == null) return;
         Try(() => _actions.Open(file.Path), "open");
+    }
+
+    /// <summary>
+    /// Gets the preview window Preview last opened, for the tests.
+    /// </summary>
+    internal PrintPreviewWindow? LastPreviewForTesting { get; private set; }
+
+    private void OnPreview()
+    {
+        PrintedFile? file = Selected();
+        if (file == null) return;
+        LastPreviewForTesting = PrintPreviewWindow.ShowForFile(file.Path, _actions, this);
     }
 
     private void OnPrint()

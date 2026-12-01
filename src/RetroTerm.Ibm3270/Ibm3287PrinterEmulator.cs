@@ -105,7 +105,7 @@ namespace RetroTerm.Ibm3270
     /// (Core.Protocols.HostRecordOutcome.ComponentDisconnected).
     /// </para>
     /// </remarks>
-    public sealed class Ibm3287PrinterEmulator : TerminalEmulatorBase, IConnectionStatusAware, IPrintJobEndAware, ITn3270EAware, IHostRecordOutcomeTerminal
+    public sealed class Ibm3287PrinterEmulator : TerminalEmulatorBase, IConnectionStatusAware, IPrintJobEndAware, ITn3270EAware, IHostRecordOutcomeTerminal, IPrinterTerminal
     {
         /// <summary>
         /// The terminal type a 3287 announces: the only printer name Hercules accepts ("The only

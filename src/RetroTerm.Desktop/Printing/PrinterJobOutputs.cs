@@ -111,6 +111,10 @@ public sealed class PdfPrintJobOutput : IPrintJobOutput
     internal static void WritePdf(PrintJob job, string path, PdfPaperOptions paper)
     {
         List<IReadOnlyList<string>> sheets = Sheets(job, paper.LinesPerPage);
+
+        // Kept for Preview in the Printed Files and after-print windows: the same sheets, drawn by
+        // the same code into a bitmap (PrintPreview).
+        PrintPreviews.Remember(path, new PrintPreview(sheets, paper));
         if (paper.TractorPaper)
         {
             WriteTractorPdf(sheets, path, paper.TractorColour);
@@ -417,12 +421,7 @@ public static class PrinterJobOutputFactory
     /// The name or host, or null when there is neither.
     /// </returns>
     public static string? SourceFor(ConnectionFactory.ConnectionParameters? parameters)
-    {
-        if (parameters == null) return null;
-        if (!string.IsNullOrWhiteSpace(parameters.ConnectionName)) return parameters.ConnectionName;
-        if (!string.IsNullOrWhiteSpace(parameters.Host)) return parameters.Host;
-        return string.IsNullOrWhiteSpace(parameters.PortName) ? null : parameters.PortName;
-    }
+        => ConnectionPrintSettings.SourceFor(parameters);
 
     /// <summary>
     /// The output for a printer connection's jobs (a 3287 or a line printer).
@@ -508,4 +507,27 @@ public static class PrinterJobOutputFactory
 
         return null;
     }
+}
+
+/// <summary>
+/// The desktop's print outputs for <see cref="ConnectionPrintSettings.Apply"/>: PDFs, the system
+/// printer and text, by <see cref="PrinterJobOutputFactory"/>. Used by the desktop tab and by a
+/// headless session host given it, so both build a print job's output from the same settings
+/// in one place (Ronny, 1 December 2026).
+/// </summary>
+/// <param name="ask">
+/// Shows the after-print window for a PDF; null where there is no window (then Ask is PDF only).
+/// </param>
+/// <param name="command">
+/// The system print command; null for the system's own.
+/// </param>
+public sealed class DesktopPrintOutputs(Action<string>? ask = null, ISystemPrintCommand? command = null) : IPrintOutputFactory
+{
+    /// <inheritdoc/>
+    public IPrintJobOutput ForJobs(ConnectionFactory.ConnectionParameters parameters)
+        => PrinterJobOutputFactory.Create(parameters, command, ask);
+
+    /// <inheritdoc/>
+    public IPrintJobOutput? ForScreen(string output, ConnectionFactory.ConnectionParameters? parameters, bool byPerson)
+        => PrinterJobOutputFactory.ForScreenPrint(output, parameters, byPerson, ask, command);
 }

@@ -20,8 +20,9 @@ namespace RetroTerm.Desktop.Views;
 
 /// <summary>
 /// The small window shown after a print PDF is made, when the connection's print setting is Ask
-/// (Ronny, 30 November 2026): Open (the default PDF viewer), Print (the system printer) or Cancel
-/// (the PDF stays where it is). For every terminal type and every kind of print.
+/// (Ronny, 30 November 2026): Open (the default PDF viewer), Preview (the sheets as they will
+/// print, then Print or Cancel; 1 December 2026), Print (the system printer) or Cancel (the PDF
+/// stays where it is). For every terminal type and every kind of print.
 /// </summary>
 /// <remarks>
 /// Never modal and never waited on: the session that made the PDF has already gone on, and the
@@ -64,12 +65,15 @@ public sealed class PrintedPdfWindow : Window
 
         var open = new Button { Content = "Open", Name = "OpenButton", Classes = { "dialog-primary" }, IsDefault = true };
         open.Click += (_, _) => DoOpen();
+        var preview = new Button { Content = "Preview...", Name = "PreviewButton", Classes = { "dialog-secondary" } };
+        preview.Click += (_, _) => DoPreview();
         var print = new Button { Content = "Print", Name = "PrintButton", Classes = { "dialog-secondary" } };
         print.Click += (_, _) => DoPrint();
         var cancel = new Button { Content = "Cancel", Name = "CancelButton", Classes = { "dialog-secondary" }, IsCancel = true };
         cancel.Click += (_, _) => Close();
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
         buttons.Children.Add(cancel);
+        buttons.Children.Add(preview);
         buttons.Children.Add(print);
         buttons.Children.Add(open);
         panel.Children.Add(buttons);
@@ -117,6 +121,18 @@ public sealed class PrintedPdfWindow : Window
             return;
         }
 
+        Close();
+    }
+
+    /// <summary>
+    /// Gets the preview window Preview opened, for the tests.
+    /// </summary>
+    internal PrintPreviewWindow? LastPreviewForTesting { get; private set; }
+
+    // Preview: the sheets in a window of their own, which has its own Print; this one closes.
+    private void DoPreview()
+    {
+        LastPreviewForTesting = PrintPreviewWindow.ShowForFile(_path, _actions, null);
         Close();
     }
 

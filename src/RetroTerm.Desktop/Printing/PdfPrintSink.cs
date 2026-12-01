@@ -286,26 +286,7 @@ public sealed class PdfPrintSink : IPrintSink, IDisposable
     /// </param>
     private void ComposePage(List<SKBitmap> pictures, List<string> text)
     {
-
-        // The sheet grows rather than cropping. A plotter sheet is bigger than Letter and losing
-        // its edges would be worse than an unusual page size.
-        float contentWidth = 0f;
-        float contentHeight = 0f;
-
-        for (int i = 0; i < pictures.Count; i++)
-        {
-            contentWidth = Math.Max(contentWidth, pictures[i].Width * SixelPointsPerPixelX);
-            contentHeight += pictures[i].Height * SixelPointsPerPixelY;
-        }
-
-        int widestLine = 0;
-        for (int i = 0; i < text.Count; i++) widestLine = Math.Max(widestLine, text[i].Length);
-
-        contentWidth = Math.Max(contentWidth, widestLine * TextPointsPerColumn);
-        contentHeight += text.Count * TextPointsPerLine;
-
-        float sheetWidth = Math.Max(PageWidth, contentWidth + 2 * Margin);
-        float sheetHeight = Math.Max(PageHeight, contentHeight + 2 * Margin);
+        (float sheetWidth, float sheetHeight) = SheetSize(pictures, text, PageWidth, PageHeight);
 
         _document ??= SKDocument.CreatePdf(_output);
 
@@ -324,7 +305,51 @@ public sealed class PdfPrintSink : IPrintSink, IDisposable
     }
 
     /// <summary>
-    /// Draws one composed page.
+    /// The size of one sheet, in points: the page size, grown to fit what is on it. Shared with
+    /// the print preview (PrintPreview), so the preview shows the sheet the PDF gets.
+    /// </summary>
+    /// <param name="pictures">
+    /// The sheet's pictures.
+    /// </param>
+    /// <param name="text">
+    /// The sheet's text lines.
+    /// </param>
+    /// <param name="pageWidth">
+    /// The smallest width, normally <see cref="DefaultPageWidth"/>.
+    /// </param>
+    /// <param name="pageHeight">
+    /// The smallest height, normally <see cref="DefaultPageHeight"/>.
+    /// </param>
+    /// <returns>
+    /// The width and height.
+    /// </returns>
+    internal static (float Width, float Height) SheetSize(List<SKBitmap> pictures, IReadOnlyList<string> text, float pageWidth, float pageHeight)
+    {
+        // The sheet grows rather than cropping. A plotter sheet is bigger than Letter and losing
+        // its edges would be worse than an unusual page size.
+        float contentWidth = 0f;
+        float contentHeight = 0f;
+
+        for (int i = 0; i < pictures.Count; i++)
+        {
+            contentWidth = Math.Max(contentWidth, pictures[i].Width * SixelPointsPerPixelX);
+            contentHeight += pictures[i].Height * SixelPointsPerPixelY;
+        }
+
+        int widestLine = 0;
+        for (int i = 0; i < text.Count; i++) widestLine = Math.Max(widestLine, text[i].Length);
+
+        contentWidth = Math.Max(contentWidth, widestLine * TextPointsPerColumn);
+        contentHeight += text.Count * TextPointsPerLine;
+
+        float sheetWidth = Math.Max(pageWidth, contentWidth + 2 * Margin);
+        float sheetHeight = Math.Max(pageHeight, contentHeight + 2 * Margin);
+        return (sheetWidth, sheetHeight);
+    }
+
+    /// <summary>
+    /// Draws one composed page. Shared with the print preview (PrintPreview), which draws the
+    /// same sheet into a bitmap.
     /// </summary>
     /// <param name="canvas">
     /// The page canvas.
@@ -335,7 +360,7 @@ public sealed class PdfPrintSink : IPrintSink, IDisposable
     /// <param name="text">
     /// Text lines, in the order they arrived.
     /// </param>
-    private static void Draw(SKCanvas canvas, List<SKBitmap> pictures, List<string> text)
+    internal static void Draw(SKCanvas canvas, List<SKBitmap> pictures, IReadOnlyList<string> text)
     {
         canvas.Clear(SKColors.White);
 

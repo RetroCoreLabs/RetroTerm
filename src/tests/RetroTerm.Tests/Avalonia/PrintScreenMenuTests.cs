@@ -227,6 +227,13 @@ public sealed class PrintScreenMenuTests : IDisposable
             Assert.Equal("TK5", window.Files[1].Source);
             Assert.True(File.Exists(SaveWindow(window, "printed-files-window")));
 
+            // Each heading starts at the same x as the text of its column in the rows. Until
+            // 1 December 2026 the headings sat 6 px left of the rows (the header's margin was a
+            // guess; the theme's ListBoxItem padding was 12).
+            AssertSameLeft(window, "Host", "unix");
+            AssertSameLeft(window, "File", "unix-2026-11-30-1712-screen.pdf");
+            AssertSameLeft(window, "Printed", "2026-11-30 17:12");
+
             window.SelectForTesting(1);
             window.FindControl<Button>("OpenButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             window.FindControl<Button>("PrintButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -260,6 +267,33 @@ public sealed class PrintScreenMenuTests : IDisposable
         Assert.Equal("900 bytes", PrintedFilesWindow.SizeText(900));
         Assert.Equal("12 KB", PrintedFilesWindow.SizeText(12 * 1024));
         Assert.Equal("2.5 MB", PrintedFilesWindow.SizeText(5 * 512 * 1024));
+    }
+
+    // The left edge, in window pixels, of the drawn text block showing exactly this text.
+    private static double LeftOf(Window window, string text)
+    {
+        var all = new List<global::Avalonia.Visual>();
+        all.Add(window);
+        for (int i = 0; i < all.Count; i++)
+        {
+            if (all[i] is TextBlock block && block.Text == text)
+            {
+                global::Avalonia.Point? at = global::Avalonia.VisualExtensions.TranslatePoint(block, new global::Avalonia.Point(0, 0), window);
+                Assert.NotNull(at);
+                return at.Value.X;
+            }
+
+            var children = global::Avalonia.VisualTree.VisualExtensions.GetVisualChildren(all[i]);
+            all.AddRange(children);
+        }
+
+        Assert.Fail("No text block shows '" + text + "'.");
+        return 0;
+    }
+
+    private static void AssertSameLeft(Window window, string heading, string rowText)
+    {
+        Assert.Equal(LeftOf(window, heading), LeftOf(window, rowText), 1);
     }
 
     // The window as drawn, saved next to the rendered PNGs for a person to look at.

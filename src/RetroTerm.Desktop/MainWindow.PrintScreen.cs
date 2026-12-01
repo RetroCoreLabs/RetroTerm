@@ -9,6 +9,7 @@ using System;
 using System.Threading.Tasks;
 using Avalonia.Interactivity;
 using RetroTerm.Core.Commands.Builtin;
+using RetroTerm.Core.Terminal.Printing;
 
 namespace RetroTerm.Desktop;
 
@@ -32,6 +33,59 @@ public partial class MainWindow
 
     private void OnPrintScreenToPrinterClick(object? sender, RoutedEventArgs e)
         => LastScreenPrintForTesting = PrintScreenAsync("printer");
+
+    /// <summary>
+    /// Gets the preview window the last Print Screen Preview click opened, for the tests.
+    /// </summary>
+    internal Views.PrintPreviewWindow? LastScreenPreviewForTesting { get; private set; }
+
+    /// <summary>
+    /// Gets the task of the last Print Screen Preview click, which ends once the window is shown.
+    /// </summary>
+    internal Task LastScreenPreviewTaskForTesting { get; private set; } = Task.CompletedTask;
+
+    private void OnPrintScreenPreviewClick(object? sender, RoutedEventArgs e)
+        => LastScreenPreviewTaskForTesting = PreviewScreenAsync();
+
+    // View, Print Screen Preview: the active tab's screen as the printer will get it, the same
+    // one-page job PRINTSCREEN prints (heading, then the screen), on plain paper as every printed
+    // screen is (PrinterJobOutputFactory.ForScreenPrint). Print sends THAT job to the system
+    // printer through the tab's own outputs, so what prints is what was shown, even if the host
+    // has written to the screen since.
+    private async Task PreviewScreenAsync()
+    {
+        var tab = _activeTab;
+        if (tab == null) return;
+
+        var session = tab.Session;
+        DateTime now = DateTime.Now;
+        PrintJob job = await session.RunOnSessionThreadAsync(
+            () => ScreenPrint.BuildJob(ScreenPrinter.HeadingFor(session), now, session.Emulator.PrintableScreenLines()));
+        var window = new Views.PrintPreviewWindow("the screen", Printing.PrintPreview.For(job, Printing.PdfPaperOptions.Plain), async () =>
+        {
+            string said;
+            try
+            {
+                said = await session.RunOnSessionThreadAsync(() =>
+                {
+                    IPrintJobOutput output = session.PrintOutputs?.Invoke("printer", true)
+                        ?? throw new InvalidOperationException("this tab has no printer output");
+                    return output.Write(job, 1, now);
+                });
+            }
+            catch (Exception ex) when (ex is InvalidOperationException || ex is System.IO.IOException || ex is UnauthorizedAccessException)
+            {
+                said = "Screen not printed: " + ex.Message;
+            }
+
+            if (_statusText != null)
+            {
+                _statusText.Text = said;
+            }
+        });
+        LastScreenPreviewForTesting = window;
+        window.Show(this);
+    }
 
     /// <summary>
     /// Gets the Printed Files window the last menu click opened, for the tests.

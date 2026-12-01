@@ -41,7 +41,7 @@ namespace RetroTerm.Ibm3270
     /// it in the first place (Core.Protocols.Net.LinePrinterConnection).
     /// </para>
     /// </remarks>
-    public sealed class LinePrinterEmulator : TerminalEmulatorBase, IConnectionStatusAware
+    public sealed class LinePrinterEmulator : TerminalEmulatorBase, IConnectionStatusAware, IPrinterTerminal
     {
         /// <summary>
         /// The terminal name of a line printer connection. Not sent anywhere: a socket printer has

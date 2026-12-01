@@ -10,10 +10,7 @@ The phases below are the order of work. Each line is one item; the detail for mo
 the sections further down. Phases are ordered by what it costs to be wrong divided by what it
 costs to find out, and by who or what each one needs.
 
-- [ ] 2. Printed Files window: the column headings sit about 6 px left of the rows (`printed-files-window.png`)
-- [ ] 3. Printer settings for tabs opened through MCP without the window (headless session host; section "Every 3270 feature reachable over MCP")
-- [ ] 4. Research host-driven printing on VT (DEC media copy, CSI i, ECMA-48 MC) and TDV, then wire what exists to the shared print code
-- [ ] 5. Print preview
+- [ ] 4. Research host-driven printing on VT (DEC media copy, CSI i, ECMA-48 MC) and TDV, then wire what exists to the shared print code
 - [ ] 6. Telnet STARTTLS (telnet option 46)
 
 ### Phase B - Ronny looks (one short sitting, no machine)
@@ -287,7 +284,7 @@ From now on every picture question goes to him WITH IBM's own figure beside ours
   - [ ] Overview of all open tabs as small live pictures
   - [ ] LOW PRIORITY: Telnet over TLS (no TLS code exists in RetroTerm or RetroIO today); for client and server, so the emulators can offer TLS too. Build implicit TLS first: TLS starts straight after the TCP connect, then all telnet negotiation runs inside it, on a configurable port with 992 (IANA "telnets") as the secure default, and the server certificate is checked. The telnet reader and encoder already work on bytes and own no socket, so TLS is a wrapper around the stream. Telnet START-TLS (a plain-text start, then a switch to TLS, from an IETF draft that expired) comes only when a host needs it. Sources from Ronny, 22 November 2026: Boston University and UCLA require TN3270 over TLS on port 992; IBM z/OS supports both forms. The IBM page was not fetched here
 - [ ] **Every 3270 feature reachable over MCP** (Ronny, 22 November 2026), declared on the command metadata so the script DSL gets the same thing (CLAUDE.md, "One behaviour, one place"; `CommandSurfaceEquivalenceTests` checks it):
-  - [ ] The 3287 printer settings reach a print job only through the desktop tab (`TabSession`, which builds the job output in RetroTerm.Desktop). Two ways miss them: a terminal_open on the headless session host (`InProcessSessionHost`, tests and a future console server), and a CONNECT by stored name of a printer connection in a tab that is already open (CONNECT keeps the tab and does not rebuild its printer). Needs the job output built below the desktop layer, or CONNECT handing the connection back to the tab
+  - [ ] A CONNECT by stored name of a printer connection in a tab that is already open keeps the tab and does not rebuild its printer, so the 3287 printer settings do not reach it. The headless session host and the desktop tab now both go through `ConnectionPrintSettings.Apply` (1 December 2026); CONNECT needs to call it too, or hand the connection back to the tab
 - [ ] Second oracle: drive IBM's Python tnz library the same way, and mine its `test\` folder for known-good byte streams
 
 **C. Needs a machine**

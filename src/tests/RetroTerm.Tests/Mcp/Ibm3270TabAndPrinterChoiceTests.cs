@@ -318,11 +318,12 @@ public sealed class Ibm3270TabAndPrinterChoiceTests : IDisposable
     public async Task TerminalOpenHandsThePrinterSettingsToAPrinterConnection()
     {
         var opened = new List<ConnectionFactory.ConnectionParameters>();
+        // The desktop's PDF outputs with no window, as a console MCP server would use them.
         using var sessions = new InProcessSessionHost(p =>
         {
             opened.Add(p);
             return new InMemoryConnection();
-        });
+        }, new RetroTerm.Desktop.Printing.DesktopPrintOutputs());
         var result = await Provider(sessions).CallToolAsync("terminal_open",
             Args(("protocol", "tn3270"), ("host", "tk5.lab"), ("emulator", "IBM-3287-1"),
                 ("printer_output", "PDF"), ("printer_lines_per_page", 56), ("printer_tractor", true), ("printer_band_colour", "Green")),
@@ -335,6 +336,72 @@ public sealed class Ibm3270TabAndPrinterChoiceTests : IDisposable
         Assert.Equal(56, parameters.PrinterLinesPerPage);
         Assert.True(parameters.PrinterTractorPaper);
         Assert.Equal("Green", parameters.PrinterTractorColour);
+
+        // And they reach the printer's jobs on this headless session, not only on a desktop tab
+        // (until 1 December 2026 only TabSession applied them).
+        var session = sessions.GetSession(SessionId(result))!;
+        await session.FlushAsync();
+        var printer = Assert.IsType<Ibm3287PrinterEmulator>(session.Emulator);
+        var after = Assert.IsType<RetroTerm.Desktop.Printing.AfterPdfOutput>(printer.Output);
+        var pdf = Assert.IsType<RetroTerm.Desktop.Printing.PdfPrintJobOutput>(after.Inner);
+        Assert.Equal(56, pdf.Paper.LinesPerPage);
+        Assert.True(pdf.Paper.TractorPaper);
+        Assert.Equal("Green", pdf.Paper.TractorColour);
+    }
+
+    [Fact]
+    public async Task HeadlessPrinterJobsGoToTheConnectionsFolderAndQuietTime()
+    {
+        string folder = Path.Combine(_tempScripts, "printer");
+        using var sessions = new InProcessSessionHost(_ => new InMemoryConnection());
+        var result = await Provider(sessions).CallToolAsync("terminal_open",
+            Args(("protocol", "tn3270"), ("host", "tk5.lab"), ("emulator", "IBM-3287-1"),
+                ("printer_output", "Text"), ("printer_folder", folder), ("printer_quiet_seconds", 0)),
+            TestContext.Current.CancellationToken);
+
+        Assert.NotEqual(true, result.IsError);
+        var session = sessions.GetSession(SessionId(result))!;
+        await session.FlushAsync();
+        var printer = Assert.IsType<Ibm3287PrinterEmulator>(session.Emulator);
+        Assert.IsType<RetroTerm.Core.Terminal.Printing.TextPrintJobOutput>(printer.Output);
+        Assert.Equal("text files in " + folder, printer.Output.Description);
+    }
+
+    [Fact]
+    public async Task AHeadlessHostWithNoPdfWriterRefusesAPdfPrinterByName()
+    {
+        using var sessions = new InProcessSessionHost(_ => new InMemoryConnection());
+        var result = await Provider(sessions).CallToolAsync("terminal_open",
+            Args(("protocol", "tn3270"), ("host", "tk5.lab"), ("emulator", "IBM-3287-1"), ("printer_output", "PDF")),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsError ?? false);
+        Assert.Contains("printer output PDF needs the RetroTerm window, which writes PDFs; this session host writes text only", Text(result), StringComparison.Ordinal);
+        Assert.Empty(sessions.ListSessions());
+    }
+
+    [Fact]
+    public async Task AHeadlessPrintScreenGoesToTheConnectionsPrinterFolderNamedAfterTheHost()
+    {
+        string folder = Path.Combine(_tempScripts, "screens");
+        Directory.CreateDirectory(folder);
+        using var sessions = new InProcessSessionHost(_ => new InMemoryConnection(), new RetroTerm.Desktop.Printing.DesktopPrintOutputs());
+        // printer_folder is a printer-only argument of terminal_open, so the parameters are
+        // handed to the host as a stored connection with a printer folder would hand them.
+        Guid id = await sessions.OpenSessionAsync(new ConnectionFactory.ConnectionParameters
+        {
+            Host = "vt.lab",
+            PrinterFolder = folder,
+            PrintAction = ConnectionFactory.PrintActions.Ask,
+        }, TestContext.Current.CancellationToken);
+        var session = sessions.GetSession(id)!;
+
+        var printed = await PrintScreenCommand.PrintAsync(session, "pdf");
+
+        Assert.True(printed.Success, printed.Error);
+        string pdf = Assert.Single(Directory.GetFiles(folder));
+        Assert.StartsWith("vt.lab-", Path.GetFileName(pdf), StringComparison.Ordinal);
+        Assert.EndsWith("-screen.pdf", pdf, StringComparison.Ordinal);
     }
 
     [Fact]
