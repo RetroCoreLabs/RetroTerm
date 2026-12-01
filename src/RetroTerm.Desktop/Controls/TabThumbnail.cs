@@ -28,7 +28,7 @@ namespace RetroTerm.Desktop.Controls;
 /// <para>
 /// That is safe because the renderer only ever reads <see cref="TerminalEmulatorBase.LatestFrame"/>,
 /// the frame the session pump publishes after every batch of data, and reading it does not take it
-/// away from the tab's own canvas. The owner calls <see cref="InvalidateVisual"/> on a timer to keep
+/// away from the tab's own canvas. The owner calls <c>InvalidateVisual</c> on a timer to keep
 /// it live.
 /// </para>
 /// </remarks>
