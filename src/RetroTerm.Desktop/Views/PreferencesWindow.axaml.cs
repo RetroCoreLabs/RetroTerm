@@ -33,9 +33,8 @@ public partial class PreferencesWindow : Window
     public static Func<GatewaySettings?>? GatewaySettingsProvider { get; set; }
 
     /// <summary>
-    /// The Ethernet mappings offered, with the hint shown beneath. These are different network
-    /// topologies rather than presets of one another, so each states what its parameter means -
-    /// the same box is an adapter for one and a port for another.
+    /// The real network cards, in the order the adapter list shows them. The list shows each
+    /// card's description; the saved value is its system name (see PopulateAdapters).
     /// </summary>
     private readonly List<PcapEthernetBackend.AdapterInfo> _adapters = new();
 
@@ -69,19 +68,39 @@ public partial class PreferencesWindow : Window
 
     private EthernetMappingMode _shownMode = EthernetMappingMode.None;
 
-    private static readonly (EthernetMappingMode Mode, string Label, string Hint)[] EthernetModes =
+    /// <summary>
+    /// The network choices on the Emulators tab, in the order shown, with the radio button for
+    /// each, the hint shown beneath, and the two lines of the picture's right-hand box. The words
+    /// were redone 1 December 2026 so a normal user can follow them; the mapping saved for each
+    /// (eth-mapping in preferences.txt) and the spec built from it are the same as before, so a
+    /// spec stays portable between RetroTerm and RetroCore.
+    /// </summary>
+    private static readonly (EthernetMappingMode Mode, string Radio, string Hint, string Title, string Detail)[] EthernetModes =
     {
-        (EthernetMappingMode.None, "Not mapped",
-            "Frames are discarded - the guest sees a dead wire."),
-        (EthernetMappingMode.HostAdapter, "Bridge to a host adapter (pcap)",
-            "Adapter index or part of its name. Needs npcap on Windows and puts the guest on your real LAN."),
-        (EthernetMappingMode.JoinSegment, "Join a segment (TCP)",
-            "Address of the other gateway's segment, host:port. 127.0.0.1:3094 reaches an nd100x gateway running in WSL on this PC."),
-        (EthernetMappingMode.HostSegment, "Host a segment (TCP)",
-            "Port to listen on, e.g. 3094. Every member sees every other, so three machines work as readily as two."),
-        (EthernetMappingMode.Multicast, "Multicast segment (UDP)",
-            "group:port, e.g. 239.3.9.4:3094. No relay to start, but local network only.")
+        (EthernetMappingMode.None, "NetNoneRadio",
+            "The machine runs with no network.",
+            "Nothing", "cable unplugged"),
+        (EthernetMappingMode.HostAdapter, "NetLanRadio",
+            "Pick your PC's network card. On Windows this needs Npcap and RetroTerm run as administrator; if it does not work, use a private network instead.",
+            "Your real network", "router, other PCs, internet"),
+        (EthernetMappingMode.JoinSegment, "NetJoinRadio",
+            "The address of the emulator that started the network, as host:port. 127.0.0.1:3094 reaches an nd100x running in WSL on this PC.",
+            "Other emulators", "private network, joined"),
+        (EthernetMappingMode.HostSegment, "NetStartRadio",
+            "The port other emulators join on, for example 3094. They choose \"Join a private network\" and give this PC's address and this port.",
+            "Other emulators", "private network, started here"),
+        (EthernetMappingMode.Multicast, "NetSharedRadio",
+            "group:port, for example 239.3.9.4:3094. Every emulator on your LAN with the same group:port is on this network.",
+            "Other emulators", "private network on this LAN")
     };
+
+    /// <summary>The choice ticked last, as an index into <see cref="EthernetModes"/>. Kept here
+    /// rather than read back from the buttons, because while the group swaps the tick two
+    /// buttons are briefly ticked at once.</summary>
+    private int _chosenEthernet;
+
+    /// <summary>The choice ticked now, as an index into <see cref="EthernetModes"/>.</summary>
+    private int SelectedEthernetChoice() => _chosenEthernet;
 
     public PreferencesWindow()
     {
@@ -632,9 +651,6 @@ public partial class PreferencesWindow : Window
 
         var tm = ThemeManager.Instance;
 
-        var ethEnabled = this.FindControl<CheckBox>("EthernetEnabledCheck");
-        if (ethEnabled != null) ethEnabled.IsChecked = tm.EthernetEnabled;
-
         // Only a text mapping's own value goes in the text box; an adapter's lives in the list.
         if (tm.EthernetMapping != EthernetMappingMode.HostAdapter &&
             FitsMode(tm.EthernetMapping, tm.EthernetTarget))
@@ -653,21 +669,22 @@ public partial class PreferencesWindow : Window
             captureFile.PlaceholderText = Helpers.EthernetCaptureSetting.BaseFile(tm);
         }
 
-        var combo = this.FindControl<ComboBox>("EthernetModeCombo");
-        if (combo != null)
+        // "No network" is shown both for the mapping None and for a mapping that is saved but
+        // switched off (eth-enabled=False): either way the cable goes nowhere. The saved values
+        // are not touched until the user picks a choice.
+        int selected = 0;
+        if (tm.EthernetEnabled)
         {
-            var labels = new string[EthernetModes.Length];
-            int selected = 0;
             for (int i = 0; i < EthernetModes.Length; i++)
             {
-                labels[i] = EthernetModes[i].Label;
                 if (EthernetModes[i].Mode == tm.EthernetMapping) selected = i;
             }
-
-            combo.ItemsSource = labels;
-            combo.SelectedIndex = selected;
-            UpdateEthernetControls(selected);
         }
+
+        _chosenEthernet = selected;
+        var radio = this.FindControl<RadioButton>(EthernetModes[selected].Radio);
+        if (radio != null) radio.IsChecked = true;
+        UpdateEthernetControls(selected);
     }
 
     /// <summary>
@@ -721,6 +738,7 @@ public partial class PreferencesWindow : Window
     private void UpdateEthernetControls(int index)
     {
         UpdateEthernetHint(index);
+        UpdateNetworkPicture(index);
 
         var label = this.FindControl<TextBlock>("EthernetTargetLabel");
         var adapterCombo = this.FindControl<ComboBox>("EthernetAdapterCombo");
@@ -770,6 +788,39 @@ public partial class PreferencesWindow : Window
         {
             hint.Text = EthernetModes[index].Hint;
         }
+    }
+
+    /// <summary>The picture under the choices: the right-hand box says where the cable goes,
+    /// and with no network the cable has a gap and the box is drawn in the faint colour.</summary>
+    private void UpdateNetworkPicture(int index)
+    {
+        if (index < 0 || index >= EthernetModes.Length) return;
+
+        var title = this.FindControl<TextBlock>("NetTargetTitle");
+        var detail = this.FindControl<TextBlock>("NetTargetDetail");
+        var middle = this.FindControl<Border>("NetCableMiddle");
+        var right = this.FindControl<Border>("NetCableRight");
+        var box = this.FindControl<Border>("NetTargetBox");
+        if (title == null || detail == null || middle == null || right == null || box == null) return;
+
+        title.Text = EthernetModes[index].Title;
+        detail.Text = EthernetModes[index].Detail;
+
+        bool plugged = EthernetModes[index].Mode != EthernetMappingMode.None;
+        string lineKey = plugged ? "AccentBrush" : "DisabledTextBrush";
+        middle.Opacity = plugged ? 1 : 0;
+        right.Bind(Border.BackgroundProperty, this.GetResourceObservable(lineKey));
+        box.Bind(Border.BorderBrushProperty, this.GetResourceObservable(lineKey));
+    }
+
+    private void OnEmulatorsAdvancedClick(object? sender, RoutedEventArgs e)
+    {
+        var panel = this.FindControl<StackPanel>("EmulatorsAdvancedPanel");
+        var button = this.FindControl<Button>("EmulatorsAdvancedButton");
+        if (panel == null || button == null) return;
+
+        panel.IsVisible = !panel.IsVisible;
+        button.Content = panel.IsVisible ? "Hide advanced (troubleshooting)" : "Show advanced (troubleshooting)";
     }
 
     private void OnGatewaySettingChanged(object? sender, RoutedEventArgs e)
@@ -822,10 +873,21 @@ public partial class PreferencesWindow : Window
         OnEthernetCaptureChanged(sender, e);
     }
 
-    private void OnEthernetModeChanged(object? sender, SelectionChangedEventArgs e)
+    private void OnEthernetChoiceChanged(object? sender, RoutedEventArgs e)
     {
-        var combo = this.FindControl<ComboBox>("EthernetModeCombo");
-        if (combo != null) UpdateEthernetControls(combo.SelectedIndex);
+        // Each radio button reports both being unticked and being ticked; only the tick counts.
+        // The ticked button is taken from the sender, not by asking every button: the group
+        // unticks the old one only AFTER the new one has reported its tick, so at this moment
+        // two buttons are ticked.
+        if (sender is not RadioButton { IsChecked: true } radio) return;
+        int index = 0;
+        for (int i = 0; i < EthernetModes.Length; i++)
+        {
+            if (EthernetModes[i].Radio == radio.Name) index = i;
+        }
+
+        _chosenEthernet = index;
+        UpdateEthernetControls(index);
 
         if (_initializing) return;
         ApplyEthernetSettings();
@@ -868,16 +930,23 @@ public partial class PreferencesWindow : Window
     {
         var tm = ThemeManager.Instance;
 
-        var enabled = this.FindControl<CheckBox>("EthernetEnabledCheck");
-        var combo = this.FindControl<ComboBox>("EthernetModeCombo");
         var target = this.FindControl<TextBox>("EthernetTargetBox");
 
-        tm.EthernetEnabled = enabled?.IsChecked == true;
+        // There is no separate on/off box any more. "No network" saves eth-enabled=False and
+        // leaves the last mapping and its value saved, exactly as unticking the old "Carry the
+        // machine's Ethernet frames" box did, so the spec is "none" and the old choice is still
+        // there in the settings file. Any other choice switches it on with that mapping.
+        EthernetMappingMode chosen = EthernetModes[SelectedEthernetChoice()].Mode;
+        if (chosen == EthernetMappingMode.None)
+        {
+            tm.EthernetEnabled = false;
+            tm.SavePreferences();
+            GatewayListenerProvider?.Invoke()?.ConfigureEthernet(tm.BuildEthernetSpec(), tm.EthernetSegment);
+            return;
+        }
 
-        int index = combo?.SelectedIndex ?? 0;
-        tm.EthernetMapping = index >= 0 && index < EthernetModes.Length
-            ? EthernetModes[index].Mode
-            : EthernetMappingMode.None;
+        tm.EthernetEnabled = true;
+        tm.EthernetMapping = chosen;
 
         // Read the parameter from the control the mode actually uses. The adapter's stored
         // value is its system name, never the description on screen.

@@ -35,20 +35,41 @@ ND-100 Emulator ──WebSocket──▸ GatewayListener (singleton, background)
 
 ## Configuration
 
-1. Open the **Gateway** tab of Preferences
-   (`src\RetroTerm.Desktop\Views\PreferencesWindow.axaml`). It holds the
-   enable switch and port, plus the Ethernet mapping described below.
-2. Enable the gateway and set the port (default: 8765)
-3. Click Apply — the listener starts immediately
+1. Open the **Emulators** tab of Preferences (it was called "Gateway" before 1 December 2026;
+   `src\RetroTerm.Desktop\Views\PreferencesWindow.axaml`). The tab is only needed by people who
+   run a RetroCore emulator, such as the ND-100 emulator nd100x; everyone else can ignore it.
+2. Tick **Let emulators connect**. The port next to it is 8765 unless another program already
+   uses that port.
+3. The listener starts as soon as the box is ticked.
 
 Settings are persisted to `%AppData%\RetroTerm\gateway-settings.json`.
 
 ### Ethernet
 
 Besides terminals and disks, the gateway carries the emulated machine's Ethernet (frame types
-`0x30`, `0x31` and `0x32`). How a frame leaves the machine is set in Preferences > Gateway: not
-mapped, a real host adapter (pcap), join a TCP/RETH segment, host a TCP/RETH segment, or a UDP
-multicast group. HDLC frame types (`0x10` to `0x12`) are not implemented. What has and has not
+`0x30`, `0x31` and `0x32`). Where the machine's network cable goes is set in Preferences >
+Emulators > **Network for the emulated machines**. Each choice has a hover tip, and a small
+picture under the choices shows where the cable ends:
+
+| Choice on screen | What it is | Spec saved (same grammar as RetroCore) |
+|---|---|---|
+| No network (cable unplugged) | the machine has no network | `none` |
+| Your real network - the machine appears on your LAN like another PC | a real network card through pcap; on Windows needs Npcap and admin rights | `pcap:<adapter>` |
+| Join a private network another emulator started | join a TCP/RETH segment, `host:port` | `tcp:<host:port>` |
+| Start a private network other emulators can join | host a TCP/RETH segment on a port | `listen:<port>` |
+| Private network shared with emulators on this LAN (no setup needed) | a UDP multicast group, `group:port` | `udp:<group:port>` |
+
+The private networks exist because bridging to a real adapter on Windows (Npcap, admin rights,
+local network setup) often does not work; a private network needs none of that.
+
+The saved values did not change with the new words: `eth-enabled`, `eth-mapping` and
+`eth-target` in `preferences.txt` are written as before, so an older settings file loads
+unchanged. "No network" writes `eth-enabled=False` and keeps the last choice and its value.
+
+The Wireshark recording (pcapng) of the machine's network traffic is under **Show advanced
+(troubleshooting)**, closed by default.
+
+HDLC frame types (`0x10` to `0x12`) are not implemented. What has and has not
 been run against real hardware is listed in `docs\PLAN.md`, section "Gateway Ethernet".
 
 ## Connecting
