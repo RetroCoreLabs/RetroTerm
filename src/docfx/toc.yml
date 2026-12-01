@@ -31,6 +31,10 @@
           href: "../../docs/LOGO-DESIGN-GUIDE.md"
     - name: "Documents"
       items:
+        - name: "Ethernet and XMSG through the gateway - what really happens on the wire"
+          href: "../../docs/ETHERNET-AND-XMSG-GATEWAY-ANALYSIS.md"
+        - name: "ND machine over XMSG - terminal session and file transfer (design, not built)"
+          href: "../../docs/XMSG-TERMINAL-AND-FILE-TRANSFER-DESIGN.md"
         - name: "Script language options for RetroTerm"
           href: "../../docs/SCRIPTING-LANGUAGE-OPTIONS.md"
         - name: "The IBM 3270 terminal - an introduction for people who have never used one"
