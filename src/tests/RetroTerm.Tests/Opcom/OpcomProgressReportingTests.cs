@@ -117,6 +117,29 @@ public class OpcomProgressReportingTests
     }
 
     [Fact]
+    public async Task TheOutcomeIsReportedBeforeTheCallerIsToldTheCommandFinished()
+    {
+        // The command's task completes its awaiters on another thread, so if the outcome
+        // were reported AFTER the task completed, a caller could read the status in between
+        // and see the stale "Reading register P". That race failed
+        // AFailedCommandSaysSoAndSaysWhy once under load; this pins the order without
+        // depending on luck: at the moment the FAILED report is raised, the task must not
+        // have completed yet.
+        _protocol.ResponseTimeoutMs = 100;
+        Task<OpcomResult>? read = null;
+        int completedWhenReported = -1;
+        _protocol.ProgressChanged += p =>
+        {
+            if (p.Kind == OpcomProgressKind.Failed)
+                completedWhenReported = read!.IsCompleted ? 1 : 0;
+        };
+        read = _protocol.ReadRegisterAsync(0, "P", TestContext.Current.CancellationToken);
+        var result = await WithTimeout(read, "the watchdog never fired");
+        Assert.False(result.Success);
+        Assert.Equal(0, completedWhenReported);
+    }
+
+    [Fact]
     public async Task AMemoryDumpCountsItsWordsUpAsTheyArrive()
     {
         // The measured reply shape: prompt first, then address-labelled lines of eight.

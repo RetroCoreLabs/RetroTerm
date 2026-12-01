@@ -1545,18 +1545,26 @@ public sealed class OpcomProtocol : IOpcomHandler
         var cmd = _currentCommand;
         _currentCommand = null;
 
+        SetState(OpcomProtocolState.Idle);
+
+        // Say how it went BEFORE starting anything else, so the outcome of this command
+        // is what the window shows unless another command immediately overwrites it.
+        //
+        // And BEFORE the caller's task completes. The completion runs its continuations on
+        // another thread (RunContinuationsAsynchronously), so a caller that awaited the
+        // command could look at the status before this line had run, and see the
+        // "Reading register P" report instead of the outcome. That is how
+        // OpcomProgressReportingTests.AFailedCommandSaysSoAndSaysWhy failed once under load
+        // (1 December 2026): the watchdog's timer thread completed the task, the test read
+        // the last report, and only then was the FAILED report added.
+        ReportOutcome(cmd, result);
+
         // Complete via queue if the command went through the queue, otherwise complete directly.
         // Upload commands bypass the queue and are set as _currentCommand directly.
         if (_queue.IsBusy)
             _queue.Complete(result);
         else
             cmd?.Completion.TrySetResult(result);
-
-        SetState(OpcomProtocolState.Idle);
-
-        // Say how it went BEFORE starting anything else, so the outcome of this command
-        // is what the window shows unless another command immediately overwrites it.
-        ReportOutcome(cmd, result);
 
         // Try to start next command
         TryStartNextCommand();

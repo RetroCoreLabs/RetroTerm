@@ -49,6 +49,14 @@ cannot be handed a socket (its only constructor that takes a service factory is 
 TCP connection, opened and closed before its banner. `SshConnectAddressTests` asserts on the
 address handed to SSH.NET, not on time.
 
+B27 was fixed on 1 December 2026 and is gone from this file: `OpcomProgressReportingTests` failed now
+and then in a full suite run (`AFailedCommandSaysSoAndSaysWhy`, `AMemoryDumpCountsItsWordsUpAsTheyArrive`).
+`OpcomProtocol.CompleteCurrentCommand` completed the caller's task before it reported the outcome; the
+task resumes its awaiters on another thread, so under load the test read the status list while the
+watchdog or settle timer thread had not yet added the FAILED or done report. The outcome is now
+reported first. `TheOutcomeIsReportedBeforeTheCallerIsToldTheCommandFinished` fails with the old order
+and passes with the new one.
+
 ## B37 - Two tests failed once under load and passed on a rerun; causes not found
 
 - `SubmitCommandTests.AReaderThatResetsTheConnectionIsAFailure` failed once in a full local run on 1 December 2026 (STARTTLS builder) and passed 12 of 12 alone and in two later full runs.
@@ -468,15 +476,6 @@ IS, which is why nothing has failed. Not fixed: it needs the client to read the 
 subnegotiation, and a test against a host that only answers SEND.
 The window-size option beside it (RFC 1073, NAWS) was fixed the same day: the size now goes out
 after the WILL, and only once the host has asked.
-
-## B27 - OPCOM progress tests fail now and then when the whole suite runs
-
-Seen 28 November 2026, twice, each time in a full suite run and never when the class runs on its
-own: `OpcomProgressReportingTests.AFailedCommandSaysSoAndSaysWhy` once, and
-`OpcomProgressReportingTests.AMemoryDumpCountsItsWordsUpAsTheyArrive` once. Both passed again on
-the next run, and three runs of the class alone were green. The cause is not known; a test that
-waits on the wall clock instead of on a signal would fail this way on a busy machine, but that has
-not been checked. Not fixed.
 
 ## B28 - Media and other unnamed PC keys send a VT function-key sequence
 
