@@ -161,7 +161,7 @@ namespace RetroTerm.Tests.Oracle
             for (int i = 0; i < records; i++)
             {
                 string mine = TelnetUnit.Hex(ours.Records[i]);
-                string theirs = TelnetUnit.Hex(reference.Records[i]);
+                string theirs = TelnetUnit.Hex(WithoutS3270ExtraBlank(reference.Records[i]));
 
                 // A query reply (AID X'88') lists the terminal's OWN features, and s3270's list is
                 // a different one by design (it has partitions, RPQ names and a longer colour
@@ -204,6 +204,117 @@ namespace RetroTerm.Tests.Oracle
             // Masked like every print of what a client sent (see PasswordMask). The records were
             // compared above unmasked; only the printed report is masked.
             return PasswordMask.Text(report.ToString());
+        }
+
+        // "IND$FILE " in EBCDIC (code page 037).
+        private static readonly byte[] IndFileWord = { 0xC9, 0xD5, 0xC4, 0x5B, 0xC6, 0xC9, 0xD3, 0xC5, 0x40 };
+
+        // The 3270 address code table: the byte that carries each six-bit value in a 12-bit
+        // buffer address (GA23-0059-4, Figure D-1).
+        private static readonly byte[] AddressCodes =
+        {
+            0x40, 0xC1, 0xC2, 0xC3, 0xC4, 0xC5, 0xC6, 0xC7, 0xC8, 0xC9, 0x4A, 0x4B, 0x4C, 0x4D, 0x4E, 0x4F,
+            0x50, 0xD1, 0xD2, 0xD3, 0xD4, 0xD5, 0xD6, 0xD7, 0xD8, 0xD9, 0x5A, 0x5B, 0x5C, 0x5D, 0x5E, 0x5F,
+            0x60, 0x61, 0xE2, 0xE3, 0xE4, 0xE5, 0xE6, 0xE7, 0xE8, 0xE9, 0x6A, 0x6B, 0x6C, 0x6D, 0x6E, 0x6F,
+            0xF0, 0xF1, 0xF2, 0xF3, 0xF4, 0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0x7A, 0x7B, 0x7C, 0x7D, 0x7E, 0x7F,
+        };
+
+        /// <summary>
+        /// Takes out the one blank s3270 types too many in a binary IND$FILE command on TSO, and
+        /// moves its cursor back by that one position. Every other record is returned as it is.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Why (Ronny's decision on BUGS.md B23, 1 December 2026): x3270's Common/ft.c, function
+        /// ft_go, writes "PUT/GET", the data set name and an opening bracket joined by blanks, and on
+        /// TSO the bracket is an empty word. So a blank always follows the name. In ASCII mode the
+        /// word ASCII fills it; in binary mode nothing does, which gives two blanks before the next
+        /// option on a PUT and a trailing blank on a GET. RetroTerm writes one blank between
+        /// operands, as IND-FILE-TRANSFER.md section 2 gives the syntax, and TK5 accepts it.
+        /// </para>
+        /// <para>
+        /// Only that exact shape is changed: an Enter record (AID X'7D') whose typed text starts
+        /// "IND$FILE PUT " or "IND$FILE GET ", where the name is followed by two blanks or by one
+        /// blank that ends the record. Anything else, including any other extra blank, still
+        /// fails the comparison.
+        /// </para>
+        /// </remarks>
+        /// <param name="record">
+        /// A record s3270 sent to the host.
+        /// </param>
+        /// <returns>
+        /// The record with that one blank removed, or the same record.
+        /// </returns>
+        private static byte[] WithoutS3270ExtraBlank(byte[] record)
+        {
+            // AID, two cursor address bytes, then SBA X'11' and two address bytes.
+            const int text = 6;
+            if (record.Length < text + IndFileWord.Length + 4 || record[0] != 0x7D || record[3] != 0x11)
+            {
+                return record;
+            }
+
+            for (int k = 0; k < IndFileWord.Length; k++)
+            {
+                if (record[text + k] != IndFileWord[k])
+                {
+                    return record;
+                }
+            }
+
+            int verb = text + IndFileWord.Length;
+            bool put = record[verb] == 0xD7 && record[verb + 1] == 0xE4 && record[verb + 2] == 0xE3;
+            bool get = record[verb] == 0xC7 && record[verb + 1] == 0xC5 && record[verb + 2] == 0xE3;
+            if ((!put && !get) || record[verb + 3] != 0x40)
+            {
+                return record;
+            }
+
+            int end = record.Length;
+            if (end >= 2 && record[end - 2] == 0xFF && record[end - 1] == 0xEF)
+            {
+                end -= 2;
+            }
+
+            int name = verb + 4;
+            int after = name;
+            while (after < end && record[after] != 0x40)
+            {
+                after++;
+            }
+
+            if (after == name || after >= end)
+            {
+                return record;
+            }
+
+            bool twoBlanks = after + 1 < end && record[after + 1] == 0x40 && (after + 2 >= end || record[after + 2] != 0x40);
+            bool trailingBlank = after + 1 == end;
+            if (!twoBlanks && !trailingBlank)
+            {
+                return record;
+            }
+
+            // The cursor: only the 12-bit form (top two bits of the first byte set) is handled;
+            // a 14-bit address is left alone, and the comparison then fails as it should.
+            if ((record[1] & 0xC0) == 0)
+            {
+                return record;
+            }
+
+            int cursor = ((record[1] & 0x3F) << 6) | (record[2] & 0x3F);
+            if (cursor == 0)
+            {
+                return record;
+            }
+
+            cursor--;
+            var fixedRecord = new byte[record.Length - 1];
+            Array.Copy(record, 0, fixedRecord, 0, after);
+            Array.Copy(record, after + 1, fixedRecord, after, record.Length - after - 1);
+            fixedRecord[1] = AddressCodes[(cursor >> 6) & 0x3F];
+            fixedRecord[2] = AddressCodes[cursor & 0x3F];
+            return fixedRecord;
         }
 
         // AID X'88' (structured field) and a first structured field of ID X'81', Query Reply.

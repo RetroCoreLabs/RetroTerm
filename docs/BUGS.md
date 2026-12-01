@@ -49,6 +49,15 @@ cannot be handed a socket (its only constructor that takes a service factory is 
 TCP connection, opened and closed before its banner. `SshConnectAddressTests` asserts on the
 address handed to SSH.NET, not on time.
 
+B23 was settled on 1 December 2026 and is gone from this file: in a binary IND$FILE command s3270
+types one blank more than RetroTerm (two after the data set name on a PUT, one at the end of a GET).
+x3270's `Common/ft.c`, function `ft_go`, joins PUT/GET, the name and an opening bracket with blanks,
+and on TSO the bracket is an empty word, so a blank always follows the name. RetroTerm's one blank
+follows IND-FILE-TRANSFER.md section 2 and TK5 accepts it. Ronny decided the oracle accepts that one
+known s3270 difference: `HostStreamOracleTests.WithoutS3270ExtraBlank` removes exactly that blank and
+moves s3270's cursor back by one, in the typed command only; every other byte is still compared, and
+a RetroTerm command changed to two blanks fails the case.
+
 B27 was fixed on 1 December 2026 and is gone from this file: `OpcomProgressReportingTests` failed now
 and then in a full suite run (`AFailedCommandSaysSoAndSaysWhy`, `AMemoryDumpCountsItsWordsUpAsTheyArrive`).
 `OpcomProtocol.CompleteCurrentCommand` completed the caller's task before it reported the outcome; the
@@ -440,30 +449,6 @@ test green; following master needs an s3270 built from master as the oracle.
 Seen once on 24 November 2026 in a Scenario10 run with s3270: PF3 from the ISPF primary menu showed
 "CLST020 LIST data set not allocated" instead of READY. It did not happen again and the cause is not
 known. If it comes back, keep the s3270 trace of that run.
-
-## B23 - Binary IND$FILE: s3270 types one blank more than RetroTerm, so the file-transfer-binary oracle case is red
-
-`src\tests\RetroTerm.Tests\Oracle\HostStreamOracleTests.cs`, case `file-transfer-binary` (recording
-`Oracle\Recordings\file-transfer-binary.txt`, made on TK5 24 November 2026).
-
-- **Measured, 24 November 2026:** every file transfer record of the replay is the same in RetroTerm
-  and s3270, both 16384-byte upload blocks, the Read Modified resends, the download blocks and the
-  file that comes back. The only records that differ are the two typed IND$FILE commands:
-  - PUT: RetroTerm `IND$FILE PUT RTTFB.DATA RECFM(F) LRECL(80) BLKSIZE(3120)`, s3270
-    `IND$FILE PUT RTTFB.DATA  RECFM(F) LRECL(80) BLKSIZE(3120)` (two blanks after the name; record 10,
-    `... 4B C4 C1 E3 C1 40 D9 ...` against `... 4B C4 C1 E3 C1 40 40 D9 ...`, and the cursor one further).
-  - GET: RetroTerm `IND$FILE GET RTTFB.DATA`, s3270 `IND$FILE GET RTTFB.DATA ` (a blank at the end;
-    record 23).
-  In ASCII mode the two type the same command, `IND$FILE PUT name ASCII CRLF` (`file-transfer` and
-  `file-transfer-large` are green). How x3270 builds the command was not read (its source is not on
-  this machine); what is measured is only that the extra blank comes where binary mode has no
-  `ASCII CRLF` after the name.
-- **Which is right:** the IND$FILE syntax of the 1986 FTTERM guide (IND-FILE-TRANSFER.md section 2)
-  separates the operands by blanks and TSO takes both forms; TK5 accepted RetroTerm's. Nothing in
-  RetroTerm is wrong, so there is nothing to fix here, and the comparison is not loosened for it.
-- **What would make it green:** an s3270 that does not add the blank, or a decision by Ronny to drop
-  this case from the oracle (it is the only binary transfer compared offline; the live round trip in
-  `HostStreamRecorderTests` checks the binary file comes back byte for byte).
 
 ## B26 - Telnet: TERMINAL-TYPE IS is sent without the host asking (RFC 1091)
 
