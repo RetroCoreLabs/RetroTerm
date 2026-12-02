@@ -211,7 +211,7 @@ public partial class MainWindow
         {
             Text = "Settings",
             FontSize = 12,
-            Foreground = s_tabInactiveText,
+            Foreground = TabInactiveText,
             VerticalAlignment = VerticalAlignment.Center,
         };
 
@@ -234,7 +234,7 @@ public partial class MainWindow
         var header = new Border
         {
             Child = inner,
-            Background = s_tabInactiveBg,
+            Background = TabInactiveBackground,
             BorderThickness = new Thickness(0, 2, 0, 0),
             BorderBrush = s_transparent,
             Padding = new Thickness(12, 7, 8, 7),
@@ -252,15 +252,15 @@ public partial class MainWindow
     private void ApplySettingsHeaderStyle(bool active)
     {
         if (_settingsHeader == null) return;
-        _settingsHeader.Background = active ? s_tabActiveBg : s_tabInactiveBg;
-        _settingsHeader.BorderBrush = active ? s_tabAccent : s_transparent;
+        _settingsHeader.Background = active ? TabActiveBackground : TabInactiveBackground;
+        _settingsHeader.BorderBrush = active ? TabAccent : s_transparent;
         if (_settingsTitle != null)
         {
-            _settingsTitle.Foreground = active ? s_tabActiveText : s_tabInactiveText;
+            _settingsTitle.Foreground = active ? TabActiveText : TabInactiveText;
             _settingsTitle.FontWeight = active ? FontWeight.SemiBold : FontWeight.Normal;
         }
 
         // The close button shows on the Settings tab always: it is how the tab goes away.
-        if (_settingsCloseButton != null) _settingsCloseButton.Foreground = s_tabInactiveText;
+        if (_settingsCloseButton != null) _settingsCloseButton.Foreground = TabInactiveText;
     }
 }

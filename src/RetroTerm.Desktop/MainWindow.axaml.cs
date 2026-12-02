@@ -238,13 +238,15 @@ public partial class MainWindow : Window
         }
     }
 
-    // Cached brushes for tab headers (avoid per-tab allocations)
-    private static readonly SolidColorBrush s_tabActiveBg = new(Color.Parse("#1E1E1E"));
-    private static readonly SolidColorBrush s_tabInactiveBg = new(Color.Parse("#252526"));
-    private static readonly SolidColorBrush s_tabHoverBg = new(Color.Parse("#2D2D30"));
-    private static readonly SolidColorBrush s_tabAccent = new(Color.Parse("#007ACC"));
-    private static readonly SolidColorBrush s_tabActiveText = new(Color.Parse("#FFFFFF"));
-    private static readonly SolidColorBrush s_tabInactiveText = new(Color.Parse("#969696"));
+    // Tab header colours, read from the active theme each time a header is styled (B41, fixed
+    // 2 December 2026). They were fixed dark colours until then, so in a light theme the tab
+    // strip stayed dark. A theme change restyles every header (RestyleTabHeaders).
+    private static IBrush TabActiveBackground => Themes.ThemeBrushes.Get("WindowBackgroundBrush");
+    private static IBrush TabInactiveBackground => Themes.ThemeBrushes.Get("PanelBackgroundBrush");
+    private static IBrush TabHoverBackground => Themes.ThemeBrushes.Get("HoverBackgroundBrush");
+    private static IBrush TabAccent => Themes.ThemeBrushes.Get("AccentBrush");
+    private static IBrush TabActiveText => Themes.ThemeBrushes.Get("PrimaryTextBrush");
+    private static IBrush TabInactiveText => Themes.ThemeBrushes.Get("SecondaryTextBrush");
     private static readonly SolidColorBrush s_connectedDot = new(Color.Parse("#4EC9B0"));
     private static readonly SolidColorBrush s_transparent = new(Colors.Transparent);
 
@@ -260,11 +262,14 @@ public partial class MainWindow : Window
         // Terminals that use the default colours or the window theme's pair follow both live. The
         // subscriptions are on a process-wide singleton, so they are dropped when the window closes.
         Action followColours = () => Avalonia.Threading.Dispatcher.UIThread.Post(RefreshTerminalColours);
+        Action restyleTabs = () => Avalonia.Threading.Dispatcher.UIThread.Post(RestyleTabHeaders);
         Themes.ThemeManager.Instance.ThemeChanged += followColours;
+        Themes.ThemeManager.Instance.ThemeChanged += restyleTabs;
         Themes.ThemeManager.Instance.TerminalDefaultsChanged += followColours;
         Closed += (_, _) =>
         {
             Themes.ThemeManager.Instance.ThemeChanged -= followColours;
+            Themes.ThemeManager.Instance.ThemeChanged -= restyleTabs;
             Themes.ThemeManager.Instance.TerminalDefaultsChanged -= followColours;
         };
 
@@ -867,7 +872,7 @@ public partial class MainWindow : Window
         {
             Text = tab.Title,
             FontSize = 12,
-            Foreground = s_tabInactiveText,
+            Foreground = TabInactiveText,
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
             MaxWidth = 180
@@ -903,7 +908,7 @@ public partial class MainWindow : Window
         var header = new Border
         {
             Child = innerPanel,
-            Background = s_tabInactiveBg,
+            Background = TabInactiveBackground,
             BorderThickness = new Thickness(0, 2, 0, 0),
             BorderBrush = s_transparent,
             Padding = new Thickness(12, 7, 8, 7),
@@ -926,15 +931,15 @@ public partial class MainWindow : Window
         {
             if (tab != _activeTab)
             {
-                header.Background = s_tabHoverBg;
+                header.Background = TabHoverBackground;
             }
-            closeButton.Foreground = s_tabInactiveText; // show close button
+            closeButton.Foreground = TabInactiveText; // show close button
         };
         header.PointerExited += (_, _) =>
         {
             if (tab != _activeTab)
             {
-                header.Background = s_tabInactiveBg;
+                header.Background = TabInactiveBackground;
             }
             if (tab != _activeTab)
             {
@@ -1179,31 +1184,42 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// Styles every tab header again with the active theme's colours, after a theme change.
+    /// </summary>
+    private void RestyleTabHeaders()
+    {
+        for (int i = 0; i < _tabs.Count; i++)
+            ApplyTabHeaderStyle(_tabs[i], _tabs[i] == _activeTab && !_settingsShown);
+        if (_settingsHeader != null)
+            ApplySettingsHeaderStyle(_settingsShown);
+    }
+
     private void ApplyTabHeaderStyle(TabSession tab, bool active)
     {
         if (!_tabHeaders.TryGetValue(tab.Id, out var header)) return;
 
         if (active)
         {
-            header.Background = s_tabActiveBg;
-            header.BorderBrush = s_tabAccent;
+            header.Background = TabActiveBackground;
+            header.BorderBrush = TabAccent;
             if (_tabTitleTexts.TryGetValue(tab.Id, out var title))
             {
-                title.Foreground = s_tabActiveText;
+                title.Foreground = TabActiveText;
                 title.FontWeight = FontWeight.SemiBold;
             }
             if (_tabCloseButtons.TryGetValue(tab.Id, out var close))
             {
-                close.Foreground = s_tabInactiveText; // visible on active tab
+                close.Foreground = TabInactiveText; // visible on active tab
             }
         }
         else
         {
-            header.Background = s_tabInactiveBg;
+            header.Background = TabInactiveBackground;
             header.BorderBrush = s_transparent;
             if (_tabTitleTexts.TryGetValue(tab.Id, out var title))
             {
-                title.Foreground = s_tabInactiveText;
+                title.Foreground = TabInactiveText;
                 title.FontWeight = FontWeight.Normal;
             }
             if (_tabCloseButtons.TryGetValue(tab.Id, out var close))
@@ -1741,6 +1757,9 @@ public partial class MainWindow : Window
     /// How many tabs are open. For tests, which should not reach into private fields.
     /// </summary>
     internal int OpenTabCount => _tabs.Count;
+
+    /// <summary>The header of a tab in the tab strip. For tests.</summary>
+    internal Border? TabHeaderForTesting(TabSession tab) => _tabHeaders.TryGetValue(tab.Id, out Border? header) ? header : null;
 
     /// <summary>
     /// Adds a tab carrying a given host string, for tests that need the tab list populated.

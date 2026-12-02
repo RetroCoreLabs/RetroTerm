@@ -17,6 +17,7 @@ using Avalonia.Threading;
 
 using RetroTerm.Core.Commands;
 using RetroTerm.Desktop;
+using RetroTerm.Desktop.Models;
 using RetroTerm.Desktop.Themes;
 using RetroTerm.Desktop.Views;
 
@@ -270,6 +271,46 @@ public sealed class SettingsTabTests : IDisposable
             {
                 window.Close();
             }
+        }
+    }
+
+    /// <summary>
+    /// B41, fixed 2 December 2026: the main window's tab headers had fixed dark colours, so in the
+    /// light theme the tab strip stayed dark. They take the theme's colours now and follow a theme
+    /// changed while the window is open. Pictures: tab-headers-light.png and tab-headers-dark.png.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task TheTabHeadersFollowTheTheme()
+    {
+        var window = new MainWindow();
+        window.Show();
+        try
+        {
+            TabSession first = window.AddTabForTesting("alpha:23");
+            TabSession second = window.AddTabForTesting("beta:23");
+            window.SelectTabForTesting(second);
+
+            string[] themes = { "Light", "Dark" };
+            string[] pictures = { "tab-headers-light", "tab-headers-dark" };
+            for (int i = 0; i < themes.Length; i++)
+            {
+                CommandResult set = await window.RunUiCommandAsync("ui.theme.set", "theme", themes[i]);
+                Assert.True(set.Success, set.Error);
+                Dispatcher.UIThread.RunJobs();
+
+                Border active = window.TabHeaderForTesting(second)!;
+                Border inactive = window.TabHeaderForTesting(first)!;
+                Assert.Same(window.FindResource("WindowBackgroundBrush"), active.Background);
+                Assert.Same(window.FindResource("AccentBrush"), active.BorderBrush);
+                Assert.Same(window.FindResource("PanelBackgroundBrush"), inactive.Background);
+
+                using RenderedScreenshot shot = RenderedScreenshot.CaptureWindow(window, pictures[i], saveZoom: 1)!;
+                Assert.NotNull(shot);
+            }
+        }
+        finally
+        {
+            window.Close();
         }
     }
 
