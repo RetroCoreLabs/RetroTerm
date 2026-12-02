@@ -90,6 +90,28 @@ public sealed class ThemeManager
     /// </summary>
     public event Action? KeyboardReleaseKeyChanged;
 
+    /// <summary>
+    /// The tool windows that were docked into the main window when RetroTerm last closed, as ui.tool
+    /// names separated by commas (log,protocol-monitor). Empty when none were. The main window docks
+    /// them again when it opens (Ronny, 2 December 2026).
+    /// </summary>
+    public string DockedTools { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// Sets <see cref="DockedTools"/>, and writes the preferences file unless told not to.
+    /// </summary>
+    /// <param name="tools">
+    /// The ui.tool names, separated by commas.
+    /// </param>
+    /// <param name="persist">
+    /// False to change it in memory only.
+    /// </param>
+    public void SetDockedTools(string tools, bool persist = true)
+    {
+        DockedTools = tools ?? string.Empty;
+        if (persist) SavePreferences();
+    }
+
     // ── Recording ───────────────────────────────────────────────────
     /// <summary>
     /// The ffmpeg program RECORDSTOP makes an MP4 with, or empty to use the one on the system
@@ -569,6 +591,7 @@ public sealed class ThemeManager
             writer.WriteLine($"mcp-enabled={McpEnabled}");
             writer.WriteLine($"mcp-port={McpPort}");
             writer.WriteLine($"keyboard-release={KeyboardReleaseKey}");
+            writer.WriteLine($"docked-tools={DockedTools}");
             writer.WriteLine($"ffmpeg-path={FfmpegPath}");
             writer.WriteLine($"print-folder={PrintFolder}");
             writer.WriteLine($"eth-enabled={EthernetEnabled}");
@@ -647,6 +670,8 @@ public sealed class ThemeManager
                     McpPort = mp;
                 else if (key == "keyboard-release" && Enum.TryParse<KeyboardReleaseKey>(value, out var krk) && Enum.IsDefined(krk))
                     KeyboardReleaseKey = krk;
+                else if (key == "docked-tools")
+                    DockedTools = value;
                 else if (key == "ffmpeg-path")
                     FfmpegPath = value;
                 else if (key == "print-folder")

@@ -30,7 +30,11 @@ public partial class App : Application
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.MainWindow = new MainWindow();
+            var window = new MainWindow();
+
+            // The real app (not a test window) docks again what was docked when it last closed.
+            window.KeepDockedToolsAcrossRestarts();
+            desktop.MainWindow = window;
         }
 
         base.OnFrameworkInitializationCompleted();

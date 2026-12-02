@@ -4509,6 +4509,11 @@ public partial class MainWindow : Window
             }
         }
 
+        // The close is decided: write down which tools are docked, before teardown closes any
+        // (only the real app asks for this; see KeepDockedToolsAcrossRestarts).
+        if (_rememberDockedTools)
+            Themes.ThemeManager.Instance.SetDockedTools(DockedToolList());
+
         // Stop the MCP server first so no new LLM calls arrive during teardown
         await ShutdownMcpServerAsync();
 

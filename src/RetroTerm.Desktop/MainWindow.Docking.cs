@@ -7,18 +7,17 @@
 
 using System;
 using System.Collections.Generic;
-
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Layout;
-
+using Avalonia.Styling;
 using Dock.Avalonia.Controls;
 using Dock.Model.Core;
-
 using RetroTerm.Core.Commands;
 using RetroTerm.Desktop.Controls;
 using RetroTerm.Desktop.Docking;
+using RetroTerm.Desktop.Themes;
 
 namespace RetroTerm.Desktop;
 
@@ -42,6 +41,9 @@ public partial class MainWindow
     private DockControl? _dockControl;
 
     /// <summary>The docked tools by their ui.tool name.</summary>
+    // Set by KeepDockedToolsAcrossRestarts: the real app writes the docked tools down on close.
+    private bool _rememberDockedTools;
+
     private readonly Dictionary<string, ToolDockable> _dockedTools = new Dictionary<string, ToolDockable>(StringComparer.Ordinal);
 
     /// <summary>The frames put round each tool window's content, by ui.tool name, so the
@@ -145,6 +147,81 @@ public partial class MainWindow
     }
 
     /// <summary>
+    /// The tools docked now, as ui.tool names separated by commas, in the order they were docked.
+    /// </summary>
+    /// <returns>
+    /// The list; empty when nothing is docked.
+    /// </returns>
+    internal string DockedToolList()
+    {
+        string[] names = new string[_dockedTools.Count];
+        _dockedTools.Keys.CopyTo(names, 0);
+        return string.Join(",", names);
+    }
+
+    /// <summary>
+    /// Opens and docks each tool in a list made by <see cref="DockedToolList"/>, through the same
+    /// steps ui.tool.open and ui.tool.dock take. A name this version does not know (a tool that
+    /// was removed) is said on the bottom row, not skipped in silence.
+    /// </summary>
+    /// <param name="list">
+    /// The ui.tool names, separated by commas.
+    /// </param>
+    internal void RestoreDockedTools(string list)
+    {
+        if (string.IsNullOrEmpty(list)) return;
+        string[] names = list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        for (int i = 0; i < names.Length; i++)
+        {
+            CommandResult opened = OpenTool(names[i]);
+            CommandResult docked = opened.Success ? DockTool(names[i]) : opened;
+            if (!docked.Success && _statusText != null)
+                _statusText.Text = "Could not dock " + names[i] + " again: " + docked.Error;
+        }
+    }
+
+    /// <summary>
+    /// Remembers the docked tools across a restart (Ronny, 2 December 2026): when the window
+    /// opens it docks again what the preferences say, and when it closes it writes down what is
+    /// docked. Only the real app calls this (App.axaml.cs); a test window that never calls it
+    /// neither reads nor writes the user's preferences.
+    /// </summary>
+    internal void KeepDockedToolsAcrossRestarts()
+    {
+        Opened += (_, _) => RestoreDockedTools(ThemeManager.Instance.DockedTools);
+
+        // Written in HandleCloseRequestAsync once the close is decided, before teardown closes
+        // any tool, so the list is whole.
+        _rememberDockedTools = true;
+    }
+
+    /// <summary>
+    /// A docked tool was dragged out of the main window: it goes back into its own window, as
+    /// ui.tool.undock does, and that window opens where the tool was dropped.
+    /// </summary>
+    /// <param name="dockable">
+    /// The tool.
+    /// </param>
+    /// <param name="x">
+    /// Left edge in screen pixels, or NaN for "where it was".
+    /// </param>
+    /// <param name="y">
+    /// Top edge, or NaN.
+    /// </param>
+    /// <param name="width">
+    /// Not used: the tool's window keeps its own size.
+    /// </param>
+    /// <param name="height">
+    /// Not used.
+    /// </param>
+    private void OnToolDraggedOut(ToolDockable dockable, double x, double y, double width, double height)
+    {
+        UndockTool(dockable.ToolName);
+        if (!double.IsNaN(x) && !double.IsNaN(y))
+            dockable.Window.Position = new PixelPoint((int)x, (int)y);
+    }
+
+    /// <summary>
     /// Closes a docked tool as ui.tool.close and the dock's own close button do: it leaves the
     /// dock, and its window is closed (or, for the keyboard, hidden and kept, as its menu item does).
     /// </summary>
@@ -185,6 +262,7 @@ public partial class MainWindow
 
         _dockFactory = new RetroTermDockFactory(new WorkAreaDocument(workArea));
         _dockFactory.ToolClosedFromDock += dockable => CloseDockedTool(dockable.ToolName);
+        _dockFactory.ToolFloatRequested += OnToolDraggedOut;
         var layout = _dockFactory.CreateLayout();
         _dockFactory.InitLayout(layout);
 
@@ -198,6 +276,15 @@ public partial class MainWindow
         };
         _dockControl.DataTemplates.Add(new FuncDataTemplate<ToolDockable>((dockable, _) => dockable.Frame.HostInNew(), supportsRecycling: false));
         _dockControl.DataTemplates.Add(new FuncDataTemplate<WorkAreaDocument>((document, _) => document.HostInNew(), supportsRecycling: false));
+
+        // No "Terminals" tab row (Ronny, 2 December 2026): the work area is the dock's only
+        // document and cannot be closed, dragged or floated, so a tab strip above it only takes room
+        // and repeats the connection tabs. Dock has no switch for it; this style hides the
+        // document tab strip inside this dock only. The tool docks keep their own tab rows.
+        _dockControl.Styles.Add(new Style(x => x.OfType<DocumentControl>().Template().OfType<DocumentTabStrip>())
+        {
+            Setters = { new Setter(Visual.IsVisibleProperty, false) },
+        });
         mainPanel.Children.Insert(at, _dockControl);
     }
 }

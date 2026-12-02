@@ -101,6 +101,101 @@ public sealed class RetroTermDockFactory : Factory
     /// <summary>Raised when a docked tool was closed with the dock's own close button.</summary>
     internal event Action<ToolDockable>? ToolClosedFromDock;
 
+    /// <summary>
+    /// Raised when the user drags a docked tool out of the main window (or the dock asks to float
+    /// it any other way). The tool goes back into its OWN RetroTerm window, never into the Dock
+    /// library's floating window: that one has no Put back button, no theme of its own and no
+    /// place in ui.state (Ronny, 2 December 2026). The arguments are the tool and where the dock
+    /// wanted the window, in screen pixels (NaN when it did not say).
+    /// </summary>
+    internal event Action<ToolDockable, double, double, double, double>? ToolFloatRequested;
+
+    /// <summary>
+    /// The dock's float path. Dragging a tool out and dropping it outside every dock target
+    /// arrives here (DockManager's window operation calls SplitToWindow), and so does a Float
+    /// menu item. A RetroTerm tool is handed to <see cref="ToolFloatRequested"/> instead of being
+    /// put into a new HostWindow; anything else would be the library's own and is refused, since
+    /// the work area cannot float.
+    /// </summary>
+    /// <param name="dock">
+    /// The dock the dockable was dragged from.
+    /// </param>
+    /// <param name="dockable">
+    /// What was dragged.
+    /// </param>
+    /// <param name="x">
+    /// Left edge the dock wanted for the new window.
+    /// </param>
+    /// <param name="y">
+    /// Top edge the dock wanted.
+    /// </param>
+    /// <param name="width">
+    /// Width the dock wanted.
+    /// </param>
+    /// <param name="height">
+    /// Height the dock wanted.
+    /// </param>
+    public override void SplitToWindow(IDock dock, IDockable dockable, double x, double y, double width, double height)
+    {
+        if (dockable is ToolDockable tool)
+            ToolFloatRequested?.Invoke(tool, x, y, width, height);
+    }
+
+    /// <summary>
+    /// The same as the overload without options: a RetroTerm tool goes to its own window.
+    /// </summary>
+    /// <param name="dock">
+    /// The dock the dockable was dragged from.
+    /// </param>
+    /// <param name="dockable">
+    /// What was dragged.
+    /// </param>
+    /// <param name="x">
+    /// Left edge the dock wanted for the new window.
+    /// </param>
+    /// <param name="y">
+    /// Top edge the dock wanted.
+    /// </param>
+    /// <param name="width">
+    /// Width the dock wanted.
+    /// </param>
+    /// <param name="height">
+    /// Height the dock wanted.
+    /// </param>
+    /// <param name="options">
+    /// The dock's window options; not used, the tool's own window has its own.
+    /// </param>
+    public override void SplitToWindow(IDock dock, IDockable dockable, double x, double y, double width, double height, DockWindowOptions? options)
+    {
+        SplitToWindow(dock, dockable, x, y, width, height);
+    }
+
+    /// <summary>
+    /// The Float command: a RetroTerm tool goes to its own window, at no particular place.
+    /// </summary>
+    /// <param name="dockable">
+    /// The dockable to float.
+    /// </param>
+    public override void FloatDockable(IDockable dockable)
+    {
+        if (dockable is ToolDockable tool)
+            ToolFloatRequested?.Invoke(tool, double.NaN, double.NaN, double.NaN, double.NaN);
+    }
+
+    /// <summary>
+    /// The Float command with options: the same as without.
+    /// </summary>
+    /// <param name="dockable">
+    /// The dockable to float.
+    /// </param>
+    /// <param name="options">
+    /// Not used.
+    /// </param>
+    public override void FloatDockable(IDockable dockable, DockWindowOptions? options)
+    {
+        FloatDockable(dockable);
+    }
+
     /// <summary>The root of the layout. For tests.</summary>
     internal IRootDock? Root => _root;
 
