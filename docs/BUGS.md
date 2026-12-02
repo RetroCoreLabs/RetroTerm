@@ -124,8 +124,8 @@ columns). So RetroTerm is not wrong by IBM and neither is wc3270; it is a place 
 
 The comparison now accepts exactly that one-column shift and nothing else
 (`Tk5Screen.OnlyTheCursorPositionColumnDiffers`, pinned by `Line25CursorPositionComparisonTests`): a
-different position, or any other difference on line 25, still fails. If Ronny wants the position in
-wc3270's columns instead, `WriteCursorPosition` moves one left and this acceptance is deleted.
+different position, or any other difference on line 25, still fails. Decided by Ronny, 2 December 2026:
+the cursor position stays on line 25 where RetroTerm draws it. Do not ask about it again.
 
 ## B37 - Tests that failed once under load and passed on a rerun; causes not found
 
