@@ -14,7 +14,7 @@
          title row with the side-panel button, side panel, work area and the bottom row with
          Settings, the theme picker, one status text and the live status on the right. RetroTerm
          fills its slots and builds none of the frame itself. -->
-    <rf:AppFrame Name="Frame" WorkMargin="0" StatusText="Ready" SidePanelState="Hidden">
+    <rf:AppFrame Name="Frame" WorkMargin="0" StatusText="Ready">
         <!-- Title row (UI style guide sections 2 and 12, Ronny 2 December 2026): what is being
              worked on - the connection in front, with its status dot - then the menu. The app
              name is NOT repeated here: the Windows title bar carries it ("RetroTerm - <tab>"). -->
@@ -69,6 +69,21 @@
                           Click="OnFindClick"/>
             </MenuItem>
             <MenuItem Header="_View">
+                <!-- The side panel of connections (UI style guide section 2): the three states,
+                     the one showing ticked. The side-panel button and Ctrl+B move to the next. -->
+                <MenuItem Header="Side_bar of connections">
+                    <MenuItem Name="SidePanelOpenMenuItem" Header="_Open"
+                              ToggleType="Radio" Click="OnSidePanelOpenClick"/>
+                    <MenuItem Name="SidePanelNarrowMenuItem" Header="_Narrow strip of icons"
+                              ToggleType="Radio" Click="OnSidePanelNarrowClick"/>
+                    <MenuItem Name="SidePanelHiddenMenuItem" Header="_Hidden"
+                              ToggleType="Radio" Click="OnSidePanelHiddenClick"/>
+                    <Separator/>
+                    <!-- The gesture is shown only; RetroFrame's AppFrame binds Ctrl+B on the window. -->
+                    <MenuItem Header="Ne_xt: open, strip, hidden" InputGesture="Ctrl+B"
+                              Click="OnSidePanelNextClick"/>
+                </MenuItem>
+                <Separator/>
                 <!-- Discoverability. A shortcut nobody knows about is a shortcut nobody uses, and
                      the status bar dropdown only says what the size IS, not how to change it. -->
                 <MenuItem Header="Zoom _In" InputGesture="Ctrl+OemPlus"

@@ -405,5 +405,7 @@ public partial class MainWindow
         });
 
         public Task<CommandResult> SettingsAsync(string action) => OnUiThread(() => _window.RunSettings(action));
+
+        public Task<CommandResult> SidePanelAsync(string state) => OnUiThread(() => _window.SetSidePanel(state));
     }
 }

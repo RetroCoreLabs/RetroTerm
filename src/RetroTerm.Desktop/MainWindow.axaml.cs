@@ -545,6 +545,7 @@ public partial class MainWindow : Window
         _frame!.SettingsCommand = new SettingsGearCommand(this);
         TextBlock? version = this.FindControl<TextBlock>("VersionText");
         if (version != null) version.Text = "v" + BuildInfo.Version;
+        InitializeSidePanel();
         _zoomSelector = this.FindControl<ComboBox>("ZoomSelector");
         BuildZoomSelector();
         _modeIndicator = this.FindControl<TextBlock>("ModeIndicator");
@@ -980,6 +981,8 @@ public partial class MainWindow : Window
                 {
                     _tabTitleTexts[tab.Id].Text = tab.Title;
                 }
+
+                RefreshSidePanel();
             });
         };
 
@@ -1239,6 +1242,8 @@ public partial class MainWindow : Window
         {
             dot.Fill = tab.IsConnected ? s_connectedDot : s_transparent;
         }
+
+        RefreshSidePanel();
     }
 
     // ───────────────────────────────────────────────────────────────────
@@ -1574,6 +1579,9 @@ public partial class MainWindow : Window
         _tabStatusDots.Remove(tab.Id);
         _tabTitleTexts.Remove(tab.Id);
         _tabCloseButtons.Remove(tab.Id);
+
+        // The side panel loses the row too.
+        RefreshSidePanel();
 
         // One fewer tab may be the one that made the strip fit again.
         UpdateTabScrollButtons();
@@ -3852,6 +3860,7 @@ public partial class MainWindow : Window
         TabSession? tab = _activeTab;
         bool hasConnection = tab != null && !string.IsNullOrEmpty(tab.Host);
         Title = hasConnection ? "RetroTerm - " + tab!.Title : "RetroTerm";
+        RefreshSidePanel();
 
         TextBlock? name = this.FindControl<TextBlock>("ConnectionName");
         Avalonia.Controls.Shapes.Ellipse? dot = this.FindControl<Avalonia.Controls.Shapes.Ellipse>("ConnectionDot");

@@ -187,6 +187,17 @@ public interface IUiHost
     /// What happened; a Save that could not write the file fails with the reason.
     /// </returns>
     Task<CommandResult> SettingsAsync(string action);
+
+    /// <summary>
+    /// Sets the side panel of connections: open, a narrow strip of icons, or hidden.
+    /// </summary>
+    /// <param name="state">
+    /// "open", "narrow" or "hidden"; "next" moves to the next one, as Ctrl+B does.
+    /// </param>
+    /// <returns>
+    /// The state it is in now.
+    /// </returns>
+    Task<CommandResult> SidePanelAsync(string state);
 }
 
 /// <summary>
@@ -316,6 +327,11 @@ public static class UiCommands
         "keyboard-reference", "virtual-keyboard", "kermit-debug", "opcom-debug", "mcp-log",
         "script-editor", "script-console",
     };
+
+    /// <summary>
+    /// The states <c>ui.sidepanel</c> takes.
+    /// </summary>
+    public static readonly IReadOnlyList<string> SidePanelStates = new[] { "open", "narrow", "hidden", "next" };
 
     /// <summary>
     /// Adds every ui command to a registry.
@@ -455,6 +471,16 @@ public static class UiCommands
         registry.Register(new UiCommand(host, "ui.settings.cancel",
             "Press Cancel on the Settings tab: throw the changes away and close the tab",
             "ui.settings.cancel", none, (h, a) => h.SettingsAsync("cancel")));
+
+        registry.Register(new UiCommand(host, "ui.sidepanel",
+            "Show the side panel of connections open, as a narrow strip of icons, or hidden, as View, Side panel and Ctrl+B do",
+            "ui.sidepanel state=narrow",
+            new[]
+            {
+                new CommandParameter("state", CommandParameterType.String, required: true, defaultValue: null,
+                    "open, narrow, hidden, or next for the next of the three", allowedValues: SidePanelStates),
+            },
+            (h, a) => h.SidePanelAsync((a.GetString("state") ?? string.Empty))));
     }
 
     private static int? Optional(CommandArgs args, string name)

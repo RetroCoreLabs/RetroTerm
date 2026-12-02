@@ -9,8 +9,8 @@ using System;
 using RetroTerm.Core.Logging;
 using RetroTerm.Core.Protocols;
 using RetroTerm.Core.Session;
-using RetroTerm.Desktop.Controls;
 using RetroTerm.Core.Terminal.Printing;
+using RetroTerm.Desktop.Controls;
 
 namespace RetroTerm.Desktop.Models;
 
@@ -213,7 +213,9 @@ public sealed class TabSession : IDisposable
                 return $"{Host} ({EmulatorType})";
             if (!string.IsNullOrEmpty(EmulatorType) && IsConnected)
                 return EmulatorType;
-            return "RetroTerm";
+            // The welcome tab: the app name is shown once, in the window's title bar (UI style guide
+            // section 12, Ronny 2 December 2026), so the tab says what it is.
+            return "Welcome";
         }
     }
 
