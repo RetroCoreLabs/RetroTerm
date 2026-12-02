@@ -135,53 +135,45 @@
          them - the "button disappears when I hover" Ronny reported on the Close RetroTerm
          dialog, present in 57 dialog buttons through these classes. FluentTheme.axaml's dialog
          classes had the presenter rule all along; these did not. -->
+    <!-- Since 2 December 2026 (Ronny, after comparing with RetroAdmin: "light and dark themes
+         doesnt really work"): RetroTerm's buttons look exactly like RetroFrame's, the shared look
+         of every Retro app. Primary is RetroFrame's accent button and Secondary its plain button;
+         size, corners and padding come from RetroFrame's Button style (12,6 and 6), colours from
+         its Ui* brushes. Until then these classes had their own padding (20,8), corners and a
+         bordered fill, so RetroTerm's dialogs did not look like RetroAdmin's. -->
     <Style Selector="Button.Primary">
         <!-- UI style guide section 6: at least 80 wide, so short words do not make tiny buttons. -->
         <Setter Property="MinWidth" Value="80"/>
         <Setter Property="HorizontalContentAlignment" Value="Center"/>
-        <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
-        <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource UiAccentBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource UiOnAccentBrush}"/>
         <Setter Property="BorderThickness" Value="0"/>
-        <Setter Property="Padding" Value="20,8"/>
         <Setter Property="Cursor" Value="Hand"/>
     </Style>
 
-    <Style Selector="Button.Primary:pointerover">
-        <Setter Property="Background" Value="{DynamicResource AccentHoverBrush}"/>
+    <Style Selector="Button.Primary /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource UiAccentBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource UiAccentBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource UiOnAccentBrush}"/>
     </Style>
     <Style Selector="Button.Primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource AccentHoverBrush}"/>
-        <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource UiAccentHoverBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource UiAccentHoverBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource UiOnAccentBrush}"/>
     </Style>
     <Style Selector="Button.Primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
-        <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource UiAccentPressedBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource UiOnAccentBrush}"/>
     </Style>
 
+    <!-- RetroFrame's plain button: Fluent's own button fill for the theme RetroFrame applied
+         (light or dark), no border of RetroTerm's own. Hover and pressed are Fluent's too, so
+         nothing here needs to reach the template. -->
     <Style Selector="Button.Secondary">
         <!-- UI style guide section 6: at least 80 wide, so short words do not make tiny buttons. -->
         <Setter Property="MinWidth" Value="80"/>
         <Setter Property="HorizontalContentAlignment" Value="Center"/>
-        <Setter Property="Background" Value="{DynamicResource SecondaryButtonBrush}"/>
-        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource SecondaryButtonBorderBrush}"/>
-        <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="Padding" Value="20,8"/>
         <Setter Property="Cursor" Value="Hand"/>
-    </Style>
-
-    <Style Selector="Button.Secondary:pointerover">
-        <Setter Property="Background" Value="{DynamicResource HoverBackgroundBrush}"/>
-    </Style>
-    <Style Selector="Button.Secondary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource HoverBackgroundBrush}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource SecondaryButtonBorderBrush}"/>
-        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
-    </Style>
-    <Style Selector="Button.Secondary:pressed /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource SecondaryButtonBrush}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource SecondaryButtonBorderBrush}"/>
-        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
     </Style>
 
     <!-- The special-keys bar between the tab strip and the screen (SpecialKeysBar.cs): one small
@@ -219,22 +211,26 @@
         <!-- UI style guide section 6: at least 80 wide, so short words do not make tiny buttons. -->
         <Setter Property="MinWidth" Value="80"/>
         <Setter Property="HorizontalContentAlignment" Value="Center"/>
-        <Setter Property="Background" Value="{DynamicResource ErrorBrush}"/>
-        <Setter Property="Foreground" Value="{DynamicResource OnErrorBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource UiFaultBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource UiOnFaultBrush}"/>
         <Setter Property="BorderThickness" Value="0"/>
-        <Setter Property="Padding" Value="20,8"/>
         <Setter Property="Cursor" Value="Hand"/>
     </Style>
-    <Style Selector="Button.Danger:pointerover">
-        <Setter Property="Opacity" Value="0.90"/>
+    <!-- RetroFrame's danger button (UI style guide section 6): fault fill, the text colour as its
+         border under the mouse. -->
+    <Style Selector="Button.Danger /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource UiFaultBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource UiFaultBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource UiOnFaultBrush}"/>
     </Style>
     <Style Selector="Button.Danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource ErrorBrush}"/>
-        <Setter Property="Foreground" Value="{DynamicResource OnErrorBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource UiFaultBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource UiTextBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource UiOnFaultBrush}"/>
     </Style>
     <Style Selector="Button.Danger:pressed /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource ErrorBrush}"/>
-        <Setter Property="Foreground" Value="{DynamicResource OnErrorBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource UiFaultBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource UiOnFaultBrush}"/>
     </Style>
 
 
@@ -249,16 +245,10 @@
       for, and failed on EthernetCaptureFileBox. The NumericUpDowns and ComboBoxes with the same
       Height rendered identically with and without it (Fluent's MinHeight won); their Height was
       removed too so nobody copies it. -->
+    <!-- Colours and corners are RetroFrame's and Fluent's for the theme in use (2 December 2026,
+         the same text boxes as RetroAdmin); only the padding stays, for the reason above. -->
     <Style Selector="TextBox">
-        <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
-        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
-        <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Padding" Value="8"/>
-    </Style>
-
-    <Style Selector="TextBox:focus">
-        <Setter Property="BorderBrush" Value="{DynamicResource FocusBorderBrush}"/>
     </Style>
 
     <!--
@@ -269,23 +259,8 @@
       tests\RetroTerm.Tests\Avalonia\imagesendered\window-chrome-dark.png, invisible to
       every assertion. Inline values still win, so the hand-set dialogs are unaffected.
     -->
-    <Style Selector="ComboBox">
-        <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
-        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
-        <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="{DynamicResource FluentCornerRadiusSmall}"/>
-    </Style>
-
-    <Style Selector="ComboBox:pointerover /template/ Border#Background">
-        <Setter Property="Background" Value="{DynamicResource HoverBackgroundBrush}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
-    </Style>
-
-    <Style Selector="ComboBox:focus /template/ Border#Background">
-        <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource FocusBorderBrush}"/>
-    </Style>
+    <!-- Since 2 December 2026 the ComboBox itself is RetroFrame's (panel fill, line border,
+         corners 6), as in RetroAdmin; Fluent draws hover and focus for the theme in use. -->
 
     <Style Selector="ComboBoxItem">
         <Setter Property="Background" Value="{DynamicResource PanelBackgroundBrush}"/>

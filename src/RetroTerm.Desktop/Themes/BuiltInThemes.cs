@@ -498,10 +498,12 @@ public static class BuiltInThemes
 
             TerminalForeground = own.TerminalForeground,
             TerminalBackground = own.TerminalBackground,
-            SectionHeader1 = own.SectionHeader1,
-            SectionHeader2 = own.SectionHeader2,
-            SectionHeader3 = own.SectionHeader3,
-            SectionHeader4 = own.SectionHeader4,
+            // Section headings in the text colour, as in RetroAdmin and every RetroFrame app
+            // (2 December 2026); RetroTerm's own blue, green, amber and red headings were leftovers.
+            SectionHeader1 = Pick(FrameKeys.Text, own.SectionHeader1),
+            SectionHeader2 = Pick(FrameKeys.Text, own.SectionHeader2),
+            SectionHeader3 = Pick(FrameKeys.Text, own.SectionHeader3),
+            SectionHeader4 = Pick(FrameKeys.Text, own.SectionHeader4),
             TransferIndicator = own.TransferIndicator,
             RecordIndicator = own.RecordIndicator,
             CodeKeyword = own.CodeKeyword,
