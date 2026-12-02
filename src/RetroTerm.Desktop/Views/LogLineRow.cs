@@ -26,12 +26,13 @@ public sealed class LogLineRow
     public string Text { get; set; } = string.Empty;
 
     /// <summary>
-    /// Brush used to render the line.
+    /// Brush used to render the line, taken from the theme when the row is made; null draws it in
+    /// the list's own text colour.
     /// </summary>
-    public IBrush Brush { get; set; } = Brushes.Gainsboro;
+    public IBrush? Brush { get; set; }
 
     /// <summary>
-    /// True when this row represents an unrecognised sequence (rendered in gold).
+    /// True when this row represents an unrecognised sequence (drawn in the theme's warning colour).
     /// </summary>
     public bool IsUnknown { get; set; }
 

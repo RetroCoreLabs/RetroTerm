@@ -3,13 +3,13 @@
         x:Class="RetroTerm.Desktop.Views.TerminalPopoutWindow"
         Title="RetroTerm"
         Width="800" Height="600"
-        Background="#1E1E1E"
+        Background="{DynamicResource WindowBackgroundBrush}"
         Icon="/Assets/RetroTerm-512.png">
     <DockPanel>
         <!-- Status Bar -->
         <Border DockPanel.Dock="Bottom"
-                Background="#2D2D30"
-                BorderBrush="#3C3C3C"
+                Background="{DynamicResource PanelBackgroundBrush}"
+                BorderBrush="{DynamicResource BorderBrush}"
                 BorderThickness="0,1,0,0"
                 Padding="12,6">
             <Grid>
@@ -21,13 +21,13 @@
 
                 <TextBlock Name="PopoutStatusText"
                            Text="Ready"
-                           Foreground="#CCCCCC"
+                           Foreground="{DynamicResource PrimaryTextBrush}"
                            FontSize="11"
                            Grid.Column="0"/>
 
                 <TextBlock Name="PopoutRecIndicator"
                            Text="REC"
-                           Foreground="#FF4444"
+                           Foreground="{DynamicResource RecordIndicatorBrush}"
                            FontWeight="Bold"
                            FontSize="11"
                            IsVisible="False"
@@ -35,7 +35,7 @@
                            Grid.Column="1"/>
 
                 <TextBlock Name="PopoutConnectionInfo"
-                           Foreground="#999999"
+                           Foreground="{DynamicResource SecondaryTextBrush}"
                            FontSize="11"
                            Grid.Column="2"
                            IsVisible="False"/>

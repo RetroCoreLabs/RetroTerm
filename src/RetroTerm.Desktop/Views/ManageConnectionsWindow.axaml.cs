@@ -19,25 +19,21 @@ using RetroTerm.Core.Protocols;
 using RetroTerm.Core.Protocols.WebSocket.Gateway;
 using RetroTerm.Core.Terminal.Printing;
 using RetroTerm.Desktop.Helpers;
+using RetroTerm.Desktop.Themes;
 using RetroTerm.Desktop.ViewModels;
 
 namespace RetroTerm.Desktop.Views;
 
 public partial class ManageConnectionsWindow : Window
 {
-    // Dark theme colors
-    private static readonly SolidColorBrush BgDark = new(Color.Parse("#1E1E1E"));
-    private static readonly SolidColorBrush BgPanel = new(Color.Parse("#252526"));
-    private static readonly SolidColorBrush BorderDark = new(Color.Parse("#3C3C3C"));
-    private static readonly SolidColorBrush TextPrimary = new(Color.Parse("#CCCCCC"));
-    private static readonly SolidColorBrush TextSecondary = new(Color.Parse("#999999"));
-    private static readonly SolidColorBrush TextDisabled = new(Color.Parse("#656565"));
-    private static readonly SolidColorBrush AccentBlue = new(Color.Parse("#0E639C"));
-    private static readonly SolidColorBrush StarGold = new(Color.Parse("#FFD700"));
-    private static readonly SolidColorBrush BadgeTelnet = new(Color.Parse("#4EC9B0"));
-    private static readonly SolidColorBrush BadgeSSH = new(Color.Parse("#569CD6"));
-    private static readonly SolidColorBrush BadgeSerial = new(Color.Parse("#FF8C00"));
-    private static readonly SolidColorBrush BadgeGateway = new(Color.Parse("#C586C0"));
+    // Theme colours, read when a control is built - never kept in a static field, which would
+    // capture one theme for the life of the program (UI style guide section 9).
+    private static IBrush BgDark => ThemeBrushes.Get("WindowBackgroundBrush");
+    private static IBrush BorderDark => ThemeBrushes.Get("BorderBrush");
+    private static IBrush TextPrimary => ThemeBrushes.Get("PrimaryTextBrush");
+    private static IBrush TextSecondary => ThemeBrushes.Get("SecondaryTextBrush");
+    private static IBrush TextDisabled => ThemeBrushes.Get("DisabledTextBrush");
+    private static IBrush StarGold => ThemeBrushes.Get("WarningBrush");
 
     private readonly ConnectionsManagerViewModel _viewModel;
     private readonly GatewayListener? _gatewayListener;
@@ -395,7 +391,7 @@ public partial class ManageConnectionsWindow : Window
             Name = "SizeProblem",
             FontSize = 12,
             TextWrapping = TextWrapping.Wrap,
-            Foreground = new SolidColorBrush(Color.Parse("#E5A50A")),
+            Foreground = ThemeBrushes.Get("WarningBrush"),
             IsVisible = false,
         };
         _terminalPanel.Children.Add(_sizeProblem);
@@ -459,7 +455,7 @@ public partial class ManageConnectionsWindow : Window
         };
         sizeRow.Children.Add(_fontSizeBox);
         _terminalPanel.Children.Add(sizeRow);
-        _fontNote = new TextBlock { Name = "FontNote", FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.Parse("#E5A50A")), IsVisible = false };
+        _fontNote = new TextBlock { Name = "FontNote", FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = ThemeBrushes.Get("WarningBrush"), IsVisible = false };
         _terminalPanel.Children.Add(_fontNote);
 
         _terminalPanel.Children.Add(CreateLabeledComboBox("Language", out _languageCombo,
@@ -504,7 +500,7 @@ public partial class ManageConnectionsWindow : Window
                 Name = "ColourWarning",
                 FontSize = 12,
                 TextWrapping = TextWrapping.Wrap,
-                Foreground = new SolidColorBrush(Color.Parse("#E5A50A")),
+                Foreground = ThemeBrushes.Get("WarningBrush"),
                 IsVisible = false,
             };
             _terminalPanel.Children.Add(_colourWarning);
@@ -1152,7 +1148,7 @@ public partial class ManageConnectionsWindow : Window
             Name = "PrinterAssociateProblem",
             FontSize = 12,
             TextWrapping = TextWrapping.Wrap,
-            Foreground = new SolidColorBrush(Color.Parse("#E5A50A")),
+            Foreground = ThemeBrushes.Get("WarningBrush"),
             IsVisible = false,
         };
         _printerAssociatePanel.Children.Add(_printerAssociateProblem);
@@ -2109,7 +2105,7 @@ public partial class ManageConnectionsWindow : Window
             Name = "LuNameProblem",
             FontSize = 12,
             TextWrapping = TextWrapping.Wrap,
-            Foreground = new SolidColorBrush(Color.Parse("#E5A50A")),
+            Foreground = ThemeBrushes.Get("WarningBrush"),
             IsVisible = false,
         };
         luPanel.Children.Add(luProblem);
@@ -2196,7 +2192,7 @@ public partial class ManageConnectionsWindow : Window
             Name = "KeepaliveProblem",
             FontSize = 12,
             TextWrapping = TextWrapping.Wrap,
-            Foreground = new SolidColorBrush(Color.Parse("#E5A50A")),
+            Foreground = ThemeBrushes.Get("WarningBrush"),
             IsVisible = false,
         };
         panel.Children.Add(problem);
@@ -2255,7 +2251,7 @@ public partial class ManageConnectionsWindow : Window
             Name = "TransferBufferSizeProblem",
             FontSize = 12,
             TextWrapping = TextWrapping.Wrap,
-            Foreground = new SolidColorBrush(Color.Parse("#E5A50A")),
+            Foreground = ThemeBrushes.Get("WarningBrush"),
             IsVisible = false,
         };
         panel.Children.Add(problem);

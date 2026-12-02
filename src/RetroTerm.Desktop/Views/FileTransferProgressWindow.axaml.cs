@@ -71,13 +71,13 @@ public partial class FileTransferProgressWindow : Window
         if (stateLabel != null)
         {
             stateLabel.Text = progress.State.ToString();
-            stateLabel.Foreground = progress.State switch
+            ThemeBrushes.Bind(stateLabel, TextBlock.ForegroundProperty, progress.State switch
             {
-                TransferState.Completed => Avalonia.Media.Brushes.LightGreen,
-                TransferState.Failed => Avalonia.Media.Brushes.Salmon,
-                TransferState.Cancelled => Avalonia.Media.Brushes.Orange,
-                _ => Avalonia.Media.Brushes.MediumTurquoise
-            };
+                TransferState.Completed => "SuccessBrush",
+                TransferState.Failed => "ErrorBrush",
+                TransferState.Cancelled => "WarningBrush",
+                _ => "AccentBrush"
+            });
         }
 
         if (fileNameLabel != null && progress.FileName != null)

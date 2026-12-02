@@ -631,9 +631,10 @@ public partial class KeyboardReferenceWindow : Window
         {
             Text = "Key",
             FontWeight = FontWeight.Bold,
-            Foreground = new SolidColorBrush(Color.Parse("#CCCCCC")),
             Margin = new Thickness(0, 0, 0, 10)
         };
+        // Theme colour, looked up live so it follows a theme change.
+        keyHeader.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("PrimaryTextBrush"));
         Grid.SetRow(keyHeader, row);
         Grid.SetColumn(keyHeader, 0);
         grid.Children.Add(keyHeader);
@@ -642,9 +643,10 @@ public partial class KeyboardReferenceWindow : Window
         {
             Text = secondColumn,
             FontWeight = FontWeight.Bold,
-            Foreground = new SolidColorBrush(Color.Parse("#CCCCCC")),
             Margin = new Thickness(0, 0, 0, 10)
         };
+        // Theme colour, looked up live so it follows a theme change.
+        seqHeader.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("PrimaryTextBrush"));
         Grid.SetRow(seqHeader, row);
         Grid.SetColumn(seqHeader, 1);
         grid.Children.Add(seqHeader);
@@ -653,9 +655,10 @@ public partial class KeyboardReferenceWindow : Window
         {
             Text = "Description",
             FontWeight = FontWeight.Bold,
-            Foreground = new SolidColorBrush(Color.Parse("#CCCCCC")),
             Margin = new Thickness(0, 0, 0, 10)
         };
+        // Theme colour, looked up live so it follows a theme change.
+        descHeader.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("PrimaryTextBrush"));
         Grid.SetRow(descHeader, row);
         Grid.SetColumn(descHeader, 2);
         grid.Children.Add(descHeader);
@@ -666,10 +669,11 @@ public partial class KeyboardReferenceWindow : Window
         var keyText = new TextBlock
         {
             Text = keyName,
-            Foreground = new SolidColorBrush(Color.Parse("#4EC9B0")),
             FontFamily = new FontFamily("Consolas,Courier New"),
             Margin = new Thickness(0, 0, 0, 8)
         };
+        // Theme colour, looked up live so it follows a theme change.
+        keyText.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("CodeKeywordBrush"));
         Grid.SetRow(keyText, row);
         Grid.SetColumn(keyText, 0);
         grid.Children.Add(keyText);
@@ -677,11 +681,12 @@ public partial class KeyboardReferenceWindow : Window
         var seqText = new TextBlock
         {
             Text = sequence,
-            Foreground = new SolidColorBrush(Color.Parse("#CE9178")),
             FontFamily = new FontFamily("Consolas,Courier New"),
             FontSize = 11,
             Margin = new Thickness(0, 0, 0, 8)
         };
+        // Theme colour, looked up live so it follows a theme change.
+        seqText.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("CodeStringBrush"));
         Grid.SetRow(seqText, row);
         Grid.SetColumn(seqText, 1);
         grid.Children.Add(seqText);
@@ -689,11 +694,12 @@ public partial class KeyboardReferenceWindow : Window
         var descText = new TextBlock
         {
             Text = description,
-            Foreground = new SolidColorBrush(Color.Parse("#999999")),
             FontSize = 11,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 8)
         };
+        // Theme colour, looked up live so it follows a theme change.
+        descText.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("SecondaryTextBrush"));
         Grid.SetRow(descText, row);
         Grid.SetColumn(descText, 2);
         grid.Children.Add(descText);

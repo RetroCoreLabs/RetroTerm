@@ -18,6 +18,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using RetroTerm.Core.Opcom;
 using RetroTerm.Core.Session;
+using RetroTerm.Desktop.Themes;
 
 namespace RetroTerm.Desktop.Views;
 
@@ -443,12 +444,12 @@ public partial class OpcomDebugWindow : Window
         if (_session?.IsConnected == true)
         {
             label.Text = "Connected";
-            label.Foreground = Avalonia.Media.Brushes.LightGreen;
+            ThemeBrushes.Bind(label, TextBlock.ForegroundProperty, "SuccessBrush");
         }
         else
         {
             label.Text = "Disconnected";
-            label.Foreground = Avalonia.Media.Brushes.Gray;
+            ThemeBrushes.Bind(label, TextBlock.ForegroundProperty, "SecondaryTextBrush");
         }
     }
 
@@ -532,22 +533,21 @@ public partial class OpcomDebugWindow : Window
         {
             case OpcomProgressKind.Idle:
                 message.Text = "Ready";
-                message.Foreground = this.FindResource("SecondaryTextBrush") as Avalonia.Media.IBrush
-                                     ?? Avalonia.Media.Brushes.Gray;
+                ThemeBrushes.Bind(message, TextBlock.ForegroundProperty, "SecondaryTextBrush");
                 count.Text = "";
                 bar.IsVisible = false;
                 return;
 
             case OpcomProgressKind.Failed:
                 message.Text = progress.Message;
-                message.Foreground = Avalonia.Media.Brushes.OrangeRed;
+                ThemeBrushes.Bind(message, TextBlock.ForegroundProperty, "ErrorBrush");
                 count.Text = "";
                 bar.IsVisible = false;
                 return;
 
             case OpcomProgressKind.Succeeded:
                 message.Text = progress.Message;
-                message.Foreground = Avalonia.Media.Brushes.LightGreen;
+                ThemeBrushes.Bind(message, TextBlock.ForegroundProperty, "SuccessBrush");
                 count.Text = "";
                 bar.IsVisible = false;
                 return;
@@ -555,8 +555,7 @@ public partial class OpcomDebugWindow : Window
 
         // Running.
         message.Text = progress.Message;
-        message.Foreground = this.FindResource("PrimaryTextBrush") as Avalonia.Media.IBrush
-                             ?? Avalonia.Media.Brushes.White;
+        ThemeBrushes.Bind(message, TextBlock.ForegroundProperty, "PrimaryTextBrush");
 
         if (progress.Total > 0)
         {
@@ -583,15 +582,15 @@ public partial class OpcomDebugWindow : Window
             {
                 case OpcomCpuState.Running:
                     label.Text = "RUNNING";
-                    label.Foreground = Avalonia.Media.Brushes.LightGreen;
+                    ThemeBrushes.Bind(label, TextBlock.ForegroundProperty, "SuccessBrush");
                     break;
                 case OpcomCpuState.Stopped:
                     label.Text = "STOPPED";
-                    label.Foreground = Avalonia.Media.Brushes.Orange;
+                    ThemeBrushes.Bind(label, TextBlock.ForegroundProperty, "WarningBrush");
                     break;
                 default:
                     label.Text = "UNKNOWN";
-                    label.Foreground = Avalonia.Media.Brushes.Gray;
+                    ThemeBrushes.Bind(label, TextBlock.ForegroundProperty, "SecondaryTextBrush");
                     break;
             }
         });
@@ -1189,7 +1188,7 @@ public partial class OpcomDebugWindow : Window
             }
             var cpu = this.FindControl<TextBlock>("CpuStateLabel")!;
             cpu.Text = "RUNNING (NDBoot)";
-            cpu.Foreground = Avalonia.Media.Brushes.LightGreen;
+            ThemeBrushes.Bind(cpu, TextBlock.ForegroundProperty, "SuccessBrush");
             this.FindControl<TextBlock>("NdBootStatusLabel")!.Text = "NDBoot monitor: running, " + info.Describe();
             this.FindControl<TextBlock>("ProgressMessageLabel")!.Text =
                 "NDBoot mode: memory reads and uploads go through the monitor; OPCOM controls disabled until STOP or MCL";

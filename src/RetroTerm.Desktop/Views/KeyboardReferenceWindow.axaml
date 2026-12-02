@@ -4,15 +4,15 @@
         Title="Keyboard Reference"
         Width="700"
         Height="600"
-        Background="#252526"
+        Background="{DynamicResource WindowBackgroundBrush}"
         WindowStartupLocation="CenterOwner"
         CanResize="True">
 
     <DockPanel>
         <!-- Title Bar -->
         <Border DockPanel.Dock="Top"
-                Background="#2D2D30"
-                BorderBrush="#3C3C3C"
+                Background="{DynamicResource PanelBackgroundBrush}"
+                BorderBrush="{DynamicResource BorderBrush}"
                 BorderThickness="0,0,0,1"
                 Padding="20,15">
             <StackPanel>
@@ -20,18 +20,18 @@
                            Text="Keyboard Reference - TDV 2200"
                            FontSize="16"
                            FontWeight="SemiBold"
-                           Foreground="#CCCCCC"/>
+                           Foreground="{DynamicResource PrimaryTextBrush}"/>
                 <TextBlock x:Name="SubtitleText" Text="Special key mappings and escape sequences"
                            FontSize="11"
-                           Foreground="#999999"
+                           Foreground="{DynamicResource SecondaryTextBrush}"
                            Margin="0,5,0,0"/>
             </StackPanel>
         </Border>
 
         <!-- Close Button -->
         <Border DockPanel.Dock="Bottom"
-                Background="#2D2D30"
-                BorderBrush="#3C3C3C"
+                Background="{DynamicResource PanelBackgroundBrush}"
+                BorderBrush="{DynamicResource BorderBrush}"
                 BorderThickness="0,1,0,0"
                 Padding="20,12">
             <Button Content="Close"
@@ -42,7 +42,7 @@
 
         <!-- Tab Control -->
         <TabControl Margin="0"
-                    Background="#252526"
+                    Background="{DynamicResource SectionBackgroundBrush}"
                     BorderThickness="0">
 
             <!-- Application Control Keys Tab -->
@@ -52,7 +52,7 @@
                         <TextBlock Text="Application Control Keys"
                                    FontSize="14"
                                    FontWeight="SemiBold"
-                                   Foreground="#CCCCCC"
+                                   Foreground="{DynamicResource PrimaryTextBrush}"
                                    Margin="0,0,0,15"/>
 
                         <Grid Name="ApplicationKeysGrid" />
@@ -67,7 +67,7 @@
                         <TextBlock Text="PC keys that reach a TDV key"
                                    FontSize="14"
                                    FontWeight="SemiBold"
-                                   Foreground="#CCCCCC"
+                                   Foreground="{DynamicResource PrimaryTextBrush}"
                                    Margin="0,0,0,15"/>
 
                         <Grid Name="EditingKeysGrid" />
@@ -82,12 +82,12 @@
                         <TextBlock Text="Programmable Function Keys"
                                    FontSize="14"
                                    FontWeight="SemiBold"
-                                   Foreground="#CCCCCC"
+                                   Foreground="{DynamicResource PrimaryTextBrush}"
                                    Margin="0,0,0,15"/>
 
                         <TextBlock Text="Alt+1 to Alt+8 or Alt+F1 to Alt+F8 send PUSH 1 to 8; Alt+Shift+F1 to F8 send PUSH 9 to 16"
                                    FontSize="11"
-                                   Foreground="#999999"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
                                    Margin="0,0,0,15"/>
 
                         <Grid Name="PushKeysGrid" />
@@ -102,7 +102,7 @@
                         <TextBlock x:Name="NavigationHeading" Text="Fixed keys - one byte in every mode"
                                    FontSize="14"
                                    FontWeight="SemiBold"
-                                   Foreground="#CCCCCC"
+                                   Foreground="{DynamicResource PrimaryTextBrush}"
                                    Margin="0,0,0,15"/>
 
                         <Grid Name="NavigationKeysGrid" />

@@ -14,6 +14,7 @@ using Avalonia.Input.Platform; // ClipboardExtensions.SetTextAsync (an extension
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using RetroTerm.Core.Logging;
+using RetroTerm.Desktop.Themes;
 
 namespace RetroTerm.Desktop.Views;
 
@@ -61,6 +62,8 @@ public partial class LogViewerWindow : Window
         UpdateFileLogButton();
 
         ApplicationLogger.LogAdded += OnLogAdded;
+        // Rows hold the theme colour they were made with, so a theme change redraws them.
+        ThemeManager.Instance.ThemeChanged += RefreshLogs;
 
         RefreshLogs();
     }
@@ -192,12 +195,12 @@ public partial class LogViewerWindow : Window
     {
         switch (level)
         {
-            case LogLevel.Trace: return Brushes.Gray;
-            case LogLevel.Debug: return Brushes.DarkGray;
-            case LogLevel.Info: return Brushes.Gainsboro;
-            case LogLevel.Warn: return Brushes.Gold;
-            case LogLevel.Error: return Brushes.OrangeRed;
-            default: return Brushes.Gainsboro;
+            case LogLevel.Trace: return ThemeBrushes.Get("DisabledTextBrush");
+            case LogLevel.Debug: return ThemeBrushes.Get("SecondaryTextBrush");
+            case LogLevel.Info: return ThemeBrushes.Get("PrimaryTextBrush");
+            case LogLevel.Warn: return ThemeBrushes.Get("WarningBrush");
+            case LogLevel.Error: return ThemeBrushes.Get("ErrorBrush");
+            default: return ThemeBrushes.Get("PrimaryTextBrush");
         }
     }
 
@@ -379,6 +382,7 @@ public partial class LogViewerWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         ApplicationLogger.LogAdded -= OnLogAdded;
+        ThemeManager.Instance.ThemeChanged -= RefreshLogs;
 
         if (_list != null)
             _list.KeyDown -= OnListKeyDown;

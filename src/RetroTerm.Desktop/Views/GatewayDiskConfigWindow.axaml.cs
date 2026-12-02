@@ -15,6 +15,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using RetroTerm.Core.Protocols.WebSocket.Gateway;
+using RetroTerm.Desktop.Themes;
 
 namespace RetroTerm.Desktop.Views;
 
@@ -24,11 +25,13 @@ public partial class GatewayDiskConfigWindow : Window
     private readonly List<DiskRowEntry> _smdEntries = new();
     private readonly List<DiskRowEntry> _floppyEntries = new();
 
-    private static readonly IBrush LabelBrush = new SolidColorBrush(Color.Parse("#CCCCCC"));
-    private static readonly IBrush DimBrush = new SolidColorBrush(Color.Parse("#999999"));
-    private static readonly IBrush EmptyBrush = new SolidColorBrush(Color.Parse("#666666"));
-    private static readonly IBrush RowBgBrush = new SolidColorBrush(Color.Parse("#2D2D30"));
-    private static readonly IBrush RowAltBgBrush = new SolidColorBrush(Color.Parse("#252526"));
+    // Theme colours, read each time a row is built (never kept in a field, which would not
+    // follow a theme change); a theme change rebuilds both lists.
+    private static IBrush LabelBrush => ThemeBrushes.Get("PrimaryTextBrush");
+    private static IBrush DimBrush => ThemeBrushes.Get("SecondaryTextBrush");
+    private static IBrush EmptyBrush => ThemeBrushes.Get("DisabledTextBrush");
+    private static IBrush RowBgBrush => ThemeBrushes.Get("SectionBackgroundBrush");
+    private static IBrush RowAltBgBrush => ThemeBrushes.Get("WindowBackgroundBrush");
 
     private class DiskRowEntry
     {
@@ -46,6 +49,16 @@ public partial class GatewayDiskConfigWindow : Window
         _listener = listener;
         InitializeComponent();
         LoadFromSettings(settings);
+        RebuildSmdPanel();
+        RebuildFloppyPanel();
+
+        // The rows are built with the theme colours of the moment, so a theme change rebuilds them.
+        ThemeManager.Instance.ThemeChanged += OnThemeChanged;
+        Closed += (_, _) => ThemeManager.Instance.ThemeChanged -= OnThemeChanged;
+    }
+
+    private void OnThemeChanged()
+    {
         RebuildSmdPanel();
         RebuildFloppyPanel();
     }
@@ -167,8 +180,8 @@ public partial class GatewayDiskConfigWindow : Window
 
         return new Border
         {
-            Background = new SolidColorBrush(Color.Parse("#1E1E1E")),
-            BorderBrush = new SolidColorBrush(Color.Parse("#3C3C3C")),
+            Background = ThemeBrushes.Get("PanelBackgroundBrush"),
+            BorderBrush = ThemeBrushes.Get("BorderBrush"),
             BorderThickness = new Thickness(0, 0, 0, 1),
             Padding = new Thickness(0, 2),
             Child = grid

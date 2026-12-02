@@ -31,11 +31,6 @@ public partial class GatewayDebugWindow : Window
     // The 1000-line limit is applied again when auto-scroll is switched back on.
     private readonly DispatcherTimer _statusTimer = new() { Interval = TimeSpan.FromSeconds(1) };
 
-    // Color brushes for direction-based coloring (applied via text prefix)
-    private static readonly IBrush TxColor = new SolidColorBrush(Color.Parse("#4EC9B0"));   // teal for TX
-    private static readonly IBrush RxColor = new SolidColorBrush(Color.Parse("#DCDCAA"));   // yellow for RX
-    private static readonly IBrush EvtColor = new SolidColorBrush(Color.Parse("#C586C0"));  // purple for EVT
-    private static readonly IBrush DefaultColor = new SolidColorBrush(Color.Parse("#CCCCCC"));
 
     public GatewayDebugWindow(GatewayListener listener)
     {

@@ -10,6 +10,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using RetroTerm.Core.Protocols.WebSocket.Gateway;
+using RetroTerm.Desktop.Themes;
 
 namespace RetroTerm.Desktop.Views;
 
@@ -75,17 +76,13 @@ public partial class GatewayStatisticsWindow : Window
         if (emulatorStatus != null)
         {
             emulatorStatus.Text = _listener.IsEmulatorConnected ? "Connected" : "Not connected";
-            emulatorStatus.Foreground = _listener.IsEmulatorConnected
-                ? Avalonia.Media.Brushes.LightGreen
-                : Avalonia.Media.Brushes.Gray;
+            ThemeBrushes.Bind(emulatorStatus, TextBlock.ForegroundProperty, _listener.IsEmulatorConnected ? "SuccessBrush" : "SecondaryTextBrush");
         }
 
         if (diskWorkerStatus != null)
         {
             diskWorkerStatus.Text = _listener.IsDiskWorkerConnected ? "Connected" : "Not connected";
-            diskWorkerStatus.Foreground = _listener.IsDiskWorkerConnected
-                ? Avalonia.Media.Brushes.LightGreen
-                : Avalonia.Media.Brushes.Gray;
+            ThemeBrushes.Bind(diskWorkerStatus, TextBlock.ForegroundProperty, _listener.IsDiskWorkerConnected ? "SuccessBrush" : "SecondaryTextBrush");
         }
     }
 

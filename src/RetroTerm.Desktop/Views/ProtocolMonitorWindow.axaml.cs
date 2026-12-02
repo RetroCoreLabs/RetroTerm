@@ -17,6 +17,7 @@ using Avalonia.Input.Platform; // ClipboardExtensions.SetTextAsync (an extension
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using RetroTerm.Core.Logging;
+using RetroTerm.Desktop.Themes;
 
 namespace RetroTerm.Desktop.Views;
 
@@ -92,6 +93,8 @@ public partial class ProtocolMonitorWindow : Window
         _tracerWasEnabled = ProtocolTracer.Enabled;
         ProtocolTracer.Enabled = true;
         ProtocolTracer.TraceAdded += OnTraceAdded;
+        // Rows hold the theme colour they were made with, so a theme change redraws them.
+        ThemeManager.Instance.ThemeChanged += Refresh;
 
         Refresh();
     }
@@ -132,7 +135,8 @@ public partial class ProtocolMonitorWindow : Window
         _decodedRows.Add(new LogLineRow
         {
             Text = entry.Format(_showHexCheck?.IsChecked == true),
-            Brush = brush
+            Brush = brush,
+            IsUnknown = !entry.IsKnown
         });
 
         // A record (3270, SCS) shows each of its parts on its own line under it.
@@ -141,7 +145,8 @@ public partial class ProtocolMonitorWindow : Window
             _decodedRows.Add(new LogLineRow
             {
                 Text = DetailIndent + entry.Details[i],
-                Brush = brush
+                Brush = brush,
+                IsUnknown = !entry.IsKnown
             });
         }
     }
@@ -225,17 +230,17 @@ public partial class ProtocolMonitorWindow : Window
     {
         // Unrecognised sequences are the point of the exercise, so they win over direction.
         if (!entry.IsKnown)
-            return Brushes.Gold;
+            return ThemeBrushes.Get("WarningBrush");
 
         if (entry.Kind == TraceKind.Text)
-            return entry.Direction == TraceDirection.Rx ? Brushes.Gainsboro : Brushes.LightSkyBlue;
+            return entry.Direction == TraceDirection.Rx ? ThemeBrushes.Get("PrimaryTextBrush") : ThemeBrushes.Get("CodeKeywordBrush");
 
         return BrushForDirection(entry.Direction);
     }
 
     private static IBrush BrushForDirection(TraceDirection direction)
     {
-        return direction == TraceDirection.Rx ? Brushes.MediumSpringGreen : Brushes.DeepSkyBlue;
+        return direction == TraceDirection.Rx ? ThemeBrushes.Get("SuccessBrush") : ThemeBrushes.Get("AccentBrush");
     }
 
     private bool IsChecked(string name)
@@ -297,9 +302,9 @@ public partial class ProtocolMonitorWindow : Window
         int unknown = 0;
         for (int i = 0; i < _decodedRows.Count; i++)
         {
-            // Gold is the unknown-sequence colour; counting rows avoids a second pass over
+            // Each row says whether it came from an unknown sequence; counting rows avoids a second pass over
             // the whole tracer buffer on every update.
-            if (ReferenceEquals(_decodedRows[i].Brush, Brushes.Gold))
+            if (_decodedRows[i].IsUnknown)
                 unknown++;
         }
 
@@ -514,6 +519,7 @@ public partial class ProtocolMonitorWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         ProtocolTracer.TraceAdded -= OnTraceAdded;
+        ThemeManager.Instance.ThemeChanged -= Refresh;
 
         // Only switch capture off if this window is what turned it on.
         if (!_tracerWasEnabled)
