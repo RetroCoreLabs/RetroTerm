@@ -6,7 +6,7 @@
         mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="600"
         x:Class="RetroTerm.Desktop.MainWindow"
         Title="RetroTerm"
-        Width="800" Height="600"
+        MinWidth="640" MinHeight="420" Width="800" Height="600"
         Background="{DynamicResource ControlBackgroundBrush}"
         Icon="/Assets/RetroTerm-512.png">
     <DockPanel Name="MainDockPanel">

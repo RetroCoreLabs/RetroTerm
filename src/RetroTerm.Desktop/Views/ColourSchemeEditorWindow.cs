@@ -79,6 +79,8 @@ public sealed class ColourSchemeEditorWindow : Window
         Title = "Colour Schemes";
         Width = 1080;
         Height = 940;
+        MinWidth = 760;
+        MinHeight = 560;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         this[!BackgroundProperty] = new DynamicResourceExtension("WindowBackgroundBrush");
 

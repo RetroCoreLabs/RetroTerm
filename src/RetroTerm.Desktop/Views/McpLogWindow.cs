@@ -42,6 +42,8 @@ public sealed class McpLogWindow : Window
         Title = "MCP Log";
         Width = 900;
         Height = 500;
+        MinWidth = 560;
+        MinHeight = 300;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         BindTheme(this, BackgroundProperty, "WindowBackgroundBrush");
 

@@ -84,8 +84,9 @@ public sealed class PrintPreviewWindow : Window
         var cancel = new Button { Content = "Cancel", Name = "CancelButton", Classes = { "Secondary" }, IsCancel = true };
         cancel.Click += (_, _) => Close();
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
-        buttons.Children.Add(cancel);
+        // The Windows order (UI style guide section 6): Print first, Cancel last.
         buttons.Children.Add(printButton);
+        buttons.Children.Add(cancel);
         DockPanel.SetDock(buttons, Dock.Bottom);
         root.Children.Add(buttons);
 

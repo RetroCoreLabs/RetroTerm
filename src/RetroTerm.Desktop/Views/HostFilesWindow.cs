@@ -563,6 +563,8 @@ public sealed class HostFileViewWindow : Window
         Title = dataSet;
         Width = 760;
         Height = 520;
+        MinWidth = 480;
+        MinHeight = 300;
         this[!BackgroundProperty] = new DynamicResourceExtension("WindowBackgroundBrush");
         Content = new TextBox
         {

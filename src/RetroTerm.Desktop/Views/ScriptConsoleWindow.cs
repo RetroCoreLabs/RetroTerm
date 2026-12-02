@@ -70,6 +70,8 @@ public sealed class ScriptConsoleWindow : Window
 
         Width = 820;
         Height = 520;
+        MinWidth = 560;
+        MinHeight = 320;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         BindTheme(this, BackgroundProperty, "WindowBackgroundBrush");
         UpdateTitle();

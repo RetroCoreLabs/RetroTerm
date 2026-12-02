@@ -79,6 +79,44 @@ public sealed class DialogButtonsFollowTheGuideTests
         AssertDefaultAndCancel(window, "Close", "Close");
     }
 
+    /// <summary>
+    /// The two print dialogs put Cancel first and the main button last until 2 December 2026.
+    /// </summary>
+    [AvaloniaFact]
+    public void ThePrintDialogsPutTheMainButtonFirst()
+    {
+        var preview = new PrintPreviewWindow("x.pdf", null, () => System.Threading.Tasks.Task.CompletedTask);
+        AssertRow(preview, "PrintButton", "CancelButton");
+
+        var printed = new PrintedPdfWindow(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "x.pdf"), new NoActions());
+        AssertRow(printed, "OpenButton", "PreviewButton", "PrintButton", "CancelButton");
+    }
+
+    private static void AssertRow(Window window, params string[] names)
+    {
+        Button first = window.FindControl<Button>(names[0])!;
+        Assert.NotNull(first);
+        var row = Assert.IsType<StackPanel>(first.Parent);
+        for (int i = 0; i < names.Length; i++)
+        {
+            Assert.Equal(i, row.Children.IndexOf(window.FindControl<Button>(names[i])!));
+        }
+    }
+
+    // Does nothing; the test only looks at the buttons.
+    private sealed class NoActions : RetroTerm.Desktop.Printing.IPrintedFileActions
+    {
+        public void Open(string path)
+        {
+        }
+
+        public System.Threading.Tasks.Task PrintAsync(string path) => System.Threading.Tasks.Task.CompletedTask;
+
+        public void ShowInFolder(string path)
+        {
+        }
+    }
+
     private static void AssertDefaultAndCancel(Window window, string defaultText, string cancelText)
     {
         var buttons = new List<Button>();

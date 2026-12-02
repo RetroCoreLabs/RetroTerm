@@ -104,11 +104,11 @@
                             VerticalContentAlignment="Center"/>
                 </StackPanel>
 
-                <!-- Tab Headers -->
-                <StackPanel DockPanel.Dock="Top"
-                            Orientation="Horizontal"
-                            Spacing="0"
-                            Margin="0,0,0,16">
+                <!-- Tab Headers. A wrapping row: at the window's minimum width the last tabs went
+                     past the right edge (UI style guide section 8, 2 December 2026). -->
+                <WrapPanel DockPanel.Dock="Top"
+                           Orientation="Horizontal"
+                           Margin="0,0,0,16">
                     <Button Name="GeneralTabBtn"
                             Content="General"
                             Classes="ConnectionTab active"/>
@@ -132,7 +132,7 @@
                     <Button Name="AutoRepliesTabBtn"
                             Content="Automatic Replies"
                             Classes="ConnectionTab"/>
-                </StackPanel>
+                </WrapPanel>
 
                 <!-- Tab Content Area. It scrolls: a tab taller than the window (the Keyboard tab
                      once the 3270 code page was added, 23 November 2026) was simply cut off at the

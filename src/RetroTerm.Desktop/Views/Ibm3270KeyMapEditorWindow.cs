@@ -59,6 +59,8 @@ public sealed class Ibm3270KeyMapEditorWindow : Window
         Title = "3270 Key Maps";
         Width = 900;
         Height = 760;
+        MinWidth = 700;
+        MinHeight = 480;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         this[!BackgroundProperty] = new DynamicResourceExtension("WindowBackgroundBrush");
 

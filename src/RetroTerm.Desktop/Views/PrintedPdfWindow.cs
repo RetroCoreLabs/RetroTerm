@@ -72,10 +72,11 @@ public sealed class PrintedPdfWindow : Window
         var cancel = new Button { Content = "Cancel", Name = "CancelButton", Classes = { "Secondary" }, IsCancel = true };
         cancel.Click += (_, _) => Close();
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
-        buttons.Children.Add(cancel);
+        // The Windows order (UI style guide section 6): the main action first, Cancel last.
+        buttons.Children.Add(open);
         buttons.Children.Add(preview);
         buttons.Children.Add(print);
-        buttons.Children.Add(open);
+        buttons.Children.Add(cancel);
         panel.Children.Add(buttons);
         Content = panel;
 

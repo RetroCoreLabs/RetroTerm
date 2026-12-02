@@ -3,7 +3,7 @@
         xmlns:views="using:RetroTerm.Desktop.Views"
         x:Class="RetroTerm.Desktop.Views.ProtocolMonitorWindow"
         Title="Protocol Monitor"
-        Width="1180" Height="700"
+        MinWidth="760" MinHeight="420" Width="1180" Height="700"
         Background="{DynamicResource ControlBackgroundBrush}"
         WindowStartupLocation="CenterOwner">
     <DockPanel>
@@ -13,7 +13,9 @@
                 BorderBrush="{DynamicResource BorderBrush}"
                 BorderThickness="0,0,0,1"
                 Padding="8,4">
-            <StackPanel Orientation="Horizontal" Spacing="6">
+            <!-- A wrapping row: at the window minimum width the search box went past the right
+                 edge (UI style guide section 8, 2 December 2026). -->
+            <WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="4">
                 <ToggleButton Name="CaptureToggle"
                               Content="Capturing"
                               IsChecked="True"
@@ -74,7 +76,7 @@
                          PlaceholderText="Search..."
                          TextChanged="OnSearchChanged"
                          VerticalAlignment="Center"/>
-            </StackPanel>
+            </WrapPanel>
         </Border>
 
         <!-- Status bar -->

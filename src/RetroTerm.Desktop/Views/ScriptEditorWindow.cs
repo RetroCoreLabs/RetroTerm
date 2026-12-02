@@ -126,6 +126,8 @@ public sealed class ScriptEditorWindow : Window
         Title = "Script Editor";
         Width = 1080;
         Height = 700;
+        MinWidth = 860;
+        MinHeight = 440;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         BindTheme(this, BackgroundProperty, "WindowBackgroundBrush");
 
