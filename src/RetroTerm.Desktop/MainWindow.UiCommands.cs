@@ -105,6 +105,13 @@ public partial class MainWindow
     /// </returns>
     private CommandResult OpenTool(string tool)
     {
+        // A docked tool is open already: bring it to the front of the dock.
+        if (IsToolDocked(tool))
+        {
+            if (tool == "keyboard-reference") OpenKeyboardReference();
+            return DockTool(tool);
+        }
+
         // The keyboard reference is rebuilt for the active tab even when it is open, so it goes
         // through its own opener below.
         Window? open = FindToolWindow(tool);
@@ -133,8 +140,11 @@ public partial class MainWindow
             default: return CommandResult.Fail("no tool called " + tool + "; ui.tool.open lists them");
         }
 
-        if (FindToolWindow(tool) != null)
+        Window? opened = FindToolWindow(tool);
+        if (opened != null)
         {
+            // The Dock into main button (UI style guide section 5).
+            AttachToolFrame(tool, opened);
             return CommandResult.Ok(tool + " is open");
         }
 
@@ -164,6 +174,12 @@ public partial class MainWindow
             return CommandResult.Ok(tool + " is not open");
         }
 
+        if (IsToolDocked(tool))
+        {
+            CloseDockedTool(tool);
+            return CommandResult.Ok(tool + " is closed");
+        }
+
         // The keyboard window is hidden and kept, as its menu item does.
         if (tool == "virtual-keyboard")
             ToggleVirtualKeyboard();
@@ -189,9 +205,9 @@ public partial class MainWindow
         return tool switch
         {
             "keyboard-reference" => _keyboardReferenceWindow,
-            "kermit-debug" => _kermitDebugWindow != null && _kermitDebugWindow.IsVisible ? _kermitDebugWindow : null,
-            "opcom-debug" => _opcomDebugWindow != null && _opcomDebugWindow.IsVisible ? _opcomDebugWindow : null,
-            "virtual-keyboard" => _virtualKeyboardWindow != null && _virtualKeyboardWindow.IsVisible ? _virtualKeyboardWindow : null,
+            "kermit-debug" => IsToolWindowOpen(_kermitDebugWindow) ? _kermitDebugWindow : null,
+            "opcom-debug" => IsToolWindowOpen(_opcomDebugWindow) ? _opcomDebugWindow : null,
+            "virtual-keyboard" => IsToolWindowOpen(_virtualKeyboardWindow) ? _virtualKeyboardWindow : null,
             _ => null,
         };
     }
@@ -263,7 +279,7 @@ public partial class MainWindow
         {
             Window? tool = FindToolWindow(UiCommands.ToolNames[i]);
             if (tool != null)
-                text.Append("tool ").Append(UiCommands.ToolNames[i]).Append(": ").Append(PlaceOf(tool)).Append('\n');
+                text.Append("tool ").Append(UiCommands.ToolNames[i]).Append(": ").Append(IsToolDocked(UiCommands.ToolNames[i]) ? "docked in the main window" : PlaceOf(tool)).Append('\n');
         }
 
         text.Append("theme: ").Append(ThemeManager.Instance.CurrentTheme.DisplayName).Append('\n');
@@ -343,6 +359,10 @@ public partial class MainWindow
         public Task<CommandResult> OpenToolAsync(string tool) => OnUiThread(() => _window.OpenTool(tool));
 
         public Task<CommandResult> CloseToolAsync(string tool) => OnUiThread(() => _window.CloseTool(tool));
+
+        public Task<CommandResult> DockToolAsync(string tool) => OnUiThread(() => _window.DockTool(tool));
+
+        public Task<CommandResult> UndockToolAsync(string tool) => OnUiThread(() => _window.UndockTool(tool));
 
         public Task<CommandResult> SetKeyboardCaptureAsync(bool capture) => OnUiThread(() =>
         {

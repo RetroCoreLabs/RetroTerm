@@ -91,7 +91,7 @@ public sealed class AllTabsWindow : Window
             Text = tabs.Count == 1 ? "1 tab open. Click a picture to go to it." : tabs.Count.ToString(CultureInfo.InvariantCulture) + " tabs open. Click a picture to go to it.",
         }, "SecondaryTextBrush"));
         header.Child = headerText;
-        DockPanel.SetDock(header, Dock.Top);
+        DockPanel.SetDock(header, global::Avalonia.Controls.Dock.Top);
         root.Children.Add(header);
 
         // ── Footer: the line typed into every ticked tab ──
@@ -120,7 +120,7 @@ public sealed class AllTabsWindow : Window
         Grid.SetColumnSpan(_status, 4);
         footerGrid.Children.Add(_status);
         footer.Child = footerGrid;
-        DockPanel.SetDock(footer, Dock.Bottom);
+        DockPanel.SetDock(footer, global::Avalonia.Controls.Dock.Bottom);
         root.Children.Add(footer);
 
         // ── The pictures ──

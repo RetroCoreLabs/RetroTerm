@@ -111,13 +111,13 @@ public sealed class ScriptConsoleWindow : Window
         };
         BindTheme(targetLabel, TextBlock.ForegroundProperty, "SecondaryTextBrush");
         var targetStrip = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
-        DockPanel.SetDock(targetLabel, Dock.Left);
+        DockPanel.SetDock(targetLabel, global::Avalonia.Controls.Dock.Left);
         targetStrip.Children.Add(targetLabel);
         targetStrip.Children.Add(_target);
 
         var panel = new DockPanel { Margin = new Thickness(12) };
-        DockPanel.SetDock(targetStrip, Dock.Top);
-        DockPanel.SetDock(_input, Dock.Bottom);
+        DockPanel.SetDock(targetStrip, global::Avalonia.Controls.Dock.Top);
+        DockPanel.SetDock(_input, global::Avalonia.Controls.Dock.Bottom);
         panel.Children.Add(targetStrip);
         panel.Children.Add(_input);
         panel.Children.Add(_output);

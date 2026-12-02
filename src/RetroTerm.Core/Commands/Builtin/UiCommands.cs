@@ -133,6 +133,29 @@ public interface IUiHost
     Task<CommandResult> CloseToolAsync(string tool);
 
     /// <summary>
+    /// Docks a tool into the main window beside the terminal, as one unit (UI style guide
+    /// section 5), opening it first when it is not open.
+    /// </summary>
+    /// <param name="tool">
+    /// A name from <see cref="UiCommands.ToolNames"/>.
+    /// </param>
+    /// <returns>
+    /// What happened.
+    /// </returns>
+    Task<CommandResult> DockToolAsync(string tool);
+
+    /// <summary>
+    /// Takes a docked tool out of the main window into its own window again.
+    /// </summary>
+    /// <param name="tool">
+    /// A name from <see cref="UiCommands.ToolNames"/>.
+    /// </param>
+    /// <returns>
+    /// What happened.
+    /// </returns>
+    Task<CommandResult> UndockToolAsync(string tool);
+
+    /// <summary>
     /// Gives the keyboard to the active terminal, or back to RetroTerm.
     /// </summary>
     /// <param name="capture">
@@ -360,6 +383,26 @@ public static class UiCommands
                     "Which tool window", allowedValues: ToolNames),
             },
             (h, a) => h.CloseToolAsync((a.GetString("tool") ?? string.Empty))));
+
+        registry.Register(new UiCommand(host, "ui.tool.dock",
+            "Dock a tool window into the main window, beside the terminal, as one unit; opens it first if needed",
+            "ui.tool.dock tool=log",
+            new[]
+            {
+                new CommandParameter("tool", CommandParameterType.String, required: true, defaultValue: null,
+                    "Which tool window", allowedValues: ToolNames),
+            },
+            (h, a) => h.DockToolAsync((a.GetString("tool") ?? string.Empty))));
+
+        registry.Register(new UiCommand(host, "ui.tool.undock",
+            "Take a docked tool out of the main window into its own window again",
+            "ui.tool.undock tool=log",
+            new[]
+            {
+                new CommandParameter("tool", CommandParameterType.String, required: true, defaultValue: null,
+                    "Which tool window", allowedValues: ToolNames),
+            },
+            (h, a) => h.UndockToolAsync((a.GetString("tool") ?? string.Empty))));
 
         registry.Register(new UiCommand(host, "ui.keyboard.capture",
             "Give the keyboard to the active terminal, as clicking it does: every key then goes to the host",

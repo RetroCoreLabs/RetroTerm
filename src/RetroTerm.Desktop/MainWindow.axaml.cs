@@ -887,7 +887,7 @@ public partial class MainWindow : Window
         {
             LastChildFill = true
         };
-        DockPanel.SetDock(closeButton, Dock.Right);
+        DockPanel.SetDock(closeButton, global::Avalonia.Controls.Dock.Right);
         innerPanel.Children.Add(closeButton);
 
         var leftPanel = new StackPanel
@@ -1154,7 +1154,7 @@ public partial class MainWindow : Window
         }
 
         // Update virtual keyboard
-        if (_virtualKeyboardWindow != null && _virtualKeyboardWindow.IsVisible)
+        if (_virtualKeyboardWindow != null && IsToolWindowOpen(_virtualKeyboardWindow))
         {
             _virtualKeyboardWindow.SetKeyboardMapper(_activeTab?.Control.GetKeyboardMapper());
             _virtualKeyboardWindow.CurrentTerminalModes = GetCurrentTerminalModes();
@@ -1377,7 +1377,7 @@ public partial class MainWindow : Window
 
     private void OnTabKeyMirrored(TabSession tab, int vkCode, RetroTerm.Core.Terminal.Input.KeyModifiers modifiers, bool pressed)
     {
-        if (tab == _activeTab && _virtualKeyboardWindow != null && _virtualKeyboardWindow.IsVisible)
+        if (tab == _activeTab && _virtualKeyboardWindow != null && IsToolWindowOpen(_virtualKeyboardWindow))
         {
             _virtualKeyboardWindow.MirrorPhysicalKey(vkCode, modifiers, pressed);
         }
@@ -2181,7 +2181,7 @@ public partial class MainWindow : Window
             BorderThickness = new Thickness(0, 0, 0, 1),
             Padding = new Thickness(12, 8)
         };
-        DockPanel.SetDock(_searchBar, Dock.Top);
+        DockPanel.SetDock(_searchBar, global::Avalonia.Controls.Dock.Top);
 
         var searchPanel = new StackPanel
         {
@@ -4107,7 +4107,7 @@ public partial class MainWindow : Window
     private void OpenKermitDebug()
     {
         // Reuse existing window if open
-        if (_kermitDebugWindow != null && _kermitDebugWindow.IsVisible)
+        if (_kermitDebugWindow != null && IsToolWindowOpen(_kermitDebugWindow))
         {
             _kermitDebugWindow.Activate();
             return;
@@ -4131,7 +4131,7 @@ public partial class MainWindow : Window
     private void OpenOpcomDebug()
     {
         // Reuse existing window if open
-        if (_opcomDebugWindow != null && _opcomDebugWindow.IsVisible)
+        if (_opcomDebugWindow != null && IsToolWindowOpen(_opcomDebugWindow))
         {
             _opcomDebugWindow.Activate();
             return;
@@ -4147,7 +4147,7 @@ public partial class MainWindow : Window
 
     private void UpdateKermitDebugStatistics()
     {
-        if (_kermitDebugWindow == null || !_kermitDebugWindow.IsVisible) return;
+        if (_kermitDebugWindow == null || !IsToolWindowOpen(_kermitDebugWindow)) return;
 
         // Only push new statistics when a transfer starts — don't null them out
         // on completion so the debug window keeps showing the final counters
@@ -4218,7 +4218,13 @@ public partial class MainWindow : Window
         if (!string.IsNullOrEmpty(lang))
             _virtualKeyboardWindow.SetLayout(lang);
 
-        if (_virtualKeyboardWindow.IsVisible)
+        if (IsToolDocked("virtual-keyboard"))
+        {
+            // Docked: closing takes it out of the dock and keeps the window hidden, as Hide does.
+            CloseDockedTool("virtual-keyboard");
+            if (menuItem != null) menuItem.Header = "Virtual Keyboard";
+        }
+        else if (_virtualKeyboardWindow.IsVisible)
         {
             _virtualKeyboardWindow.Hide();
             if (menuItem != null) menuItem.Header = "Virtual Keyboard";

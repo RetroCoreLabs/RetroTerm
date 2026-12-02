@@ -77,6 +77,9 @@ public class TestApp : Application
     public override void Initialize()
     {
         Styles.Add(new global::Avalonia.Themes.Fluent.FluentTheme());
+        // The dock's styles, in App.axaml's place: after Fluent, before RetroTerm's own. Loaded
+        // before any control is attached, or a docked tool draws nothing and its test proves nothing.
+        Styles.Add(new global::Dock.Avalonia.Themes.Fluent.DockFluentTheme());
         // Load the app assembly (RetroTerm.dll) before anything asks for an avares://RetroTerm/
         // address. In the real app it is the program itself, so it is always loaded; in a test
         // run it is only loaded once some test has touched one of its types. Measured

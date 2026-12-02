@@ -33,5 +33,9 @@ internal sealed class UnusedUiHost : IUiHost
 
     public Task<CommandResult> CloseToolAsync(string tool) => throw new InvalidOperationException("never asked");
 
+    public Task<CommandResult> DockToolAsync(string tool) => throw new InvalidOperationException("never asked");
+
+    public Task<CommandResult> UndockToolAsync(string tool) => throw new InvalidOperationException("never asked");
+
     public Task<CommandResult> SetKeyboardCaptureAsync(bool capture) => throw new InvalidOperationException("never asked");
 }

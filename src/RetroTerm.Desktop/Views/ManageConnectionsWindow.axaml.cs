@@ -1625,7 +1625,7 @@ public partial class ManageConnectionsWindow : Window
                     await _viewModel.ToggleFavoriteAsync(config);
                     RebuildConnectionList();
                 };
-                DockPanel.SetDock(starBtn, Dock.Left);
+                DockPanel.SetDock(starBtn, global::Avalonia.Controls.Dock.Left);
                 outerPanel.Children.Add(starBtn);
 
                 // Protocol badge
@@ -1648,7 +1648,7 @@ public partial class ManageConnectionsWindow : Window
                         Foreground = badgeColor
                     }
                 };
-                DockPanel.SetDock(badge, Dock.Left);
+                DockPanel.SetDock(badge, global::Avalonia.Controls.Dock.Left);
                 outerPanel.Children.Add(badge);
 
                 // Text

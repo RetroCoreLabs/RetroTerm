@@ -76,7 +76,7 @@ public sealed class PrintPreviewWindow : Window
                 + (preview.Paper.TractorPaper ? " of tractor paper" : string.Empty) + ", as the printer will get them.";
         var text = new TextBlock { Name = "PreviewText", Text = about, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
         text[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("PrimaryTextBrush");
-        DockPanel.SetDock(text, Dock.Top);
+        DockPanel.SetDock(text, global::Avalonia.Controls.Dock.Top);
         root.Children.Add(text);
 
         var printButton = new Button { Content = "Print", Name = "PrintButton", Classes = { "Primary" }, IsDefault = true };
@@ -87,7 +87,7 @@ public sealed class PrintPreviewWindow : Window
         // The Windows order (UI style guide section 6): Print first, Cancel last.
         buttons.Children.Add(printButton);
         buttons.Children.Add(cancel);
-        DockPanel.SetDock(buttons, Dock.Bottom);
+        DockPanel.SetDock(buttons, global::Avalonia.Controls.Dock.Bottom);
         root.Children.Add(buttons);
 
         // The sheets, one under the other, at their real size on the screen; the scroll bars

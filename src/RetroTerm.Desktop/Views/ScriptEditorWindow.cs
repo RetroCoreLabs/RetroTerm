@@ -319,8 +319,8 @@ public sealed class ScriptEditorWindow : Window
         _transcriptPanel.IsVisible = false;
 
         var centerPanel = new DockPanel();
-        DockPanel.SetDock(_problemPanel, Dock.Bottom);
-        DockPanel.SetDock(_transcriptPanel, Dock.Bottom);
+        DockPanel.SetDock(_problemPanel, global::Avalonia.Controls.Dock.Bottom);
+        DockPanel.SetDock(_transcriptPanel, global::Avalonia.Controls.Dock.Bottom);
         centerPanel.Children.Add(_problemPanel);
         centerPanel.Children.Add(_transcriptPanel);
         centerPanel.Children.Add(editorRow);
@@ -439,8 +439,8 @@ public sealed class ScriptEditorWindow : Window
         columns.Children.Add(rightPanel);
 
         var root = new DockPanel();
-        DockPanel.SetDock(toolbarBorder, Dock.Top);
-        DockPanel.SetDock(statusBorder, Dock.Bottom);
+        DockPanel.SetDock(toolbarBorder, global::Avalonia.Controls.Dock.Top);
+        DockPanel.SetDock(statusBorder, global::Avalonia.Controls.Dock.Bottom);
         root.Children.Add(toolbarBorder);
         root.Children.Add(statusBorder);
         root.Children.Add(columns);
@@ -532,7 +532,7 @@ public sealed class ScriptEditorWindow : Window
         BindTheme(header, TextBlock.ForegroundProperty, "SectionHeader1Brush");
 
         var panel = new DockPanel { Margin = new Thickness(8) };
-        DockPanel.SetDock(header, Dock.Top);
+        DockPanel.SetDock(header, global::Avalonia.Controls.Dock.Top);
         panel.Children.Add(header);
         panel.Children.Add(content);
 
@@ -556,7 +556,7 @@ public sealed class ScriptEditorWindow : Window
         BindTheme(header, TextBlock.ForegroundProperty, "SectionHeader2Brush");
 
         var panel = new DockPanel();
-        DockPanel.SetDock(header, Dock.Top);
+        DockPanel.SetDock(header, global::Avalonia.Controls.Dock.Top);
         panel.Children.Add(header);
         panel.Children.Add(content);
 

@@ -306,6 +306,10 @@
             </Grid>
         </Border>
 
+        <!-- The work area: tab strip, special-keys bar and terminal. Docking a tool (UI style guide
+             section 5, MainWindow.Docking.cs) moves this whole panel into the dock as its one
+             document, so tools sit beside it and it is never replaced. -->
+        <DockPanel Name="WorkArea">
         <!-- Tab Bar -->
         <Border DockPanel.Dock="Top"
                 Background="{DynamicResource SectionBackgroundBrush}"
@@ -377,5 +381,6 @@
 
         <!-- Active Tab Content -->
         <ContentControl Name="TabContent"/>
+        </DockPanel>
     </DockPanel>
 </Window>

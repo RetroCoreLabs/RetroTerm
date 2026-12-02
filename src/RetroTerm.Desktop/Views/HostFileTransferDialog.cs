@@ -78,7 +78,7 @@ public sealed class HostFileTransferDialog : Window
         var browse = new Button { Content = "Browse...", Name = "BrowseButton", Classes = { "Secondary" } };
         browse.Click += async (_, _) => await BrowseAsync().ConfigureAwait(true);
         var pathRow = new DockPanel();
-        DockPanel.SetDock(browse, Dock.Right);
+        DockPanel.SetDock(browse, global::Avalonia.Controls.Dock.Right);
         browse.Margin = new Thickness(8, 0, 0, 0);
         pathRow.Children.Add(browse);
         pathRow.Children.Add(_path);

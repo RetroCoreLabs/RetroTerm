@@ -95,6 +95,12 @@
       identical across the suite; deleting the styles would break that instead.
     -->
     <PackageReference Include="Avalonia.Controls.DataGrid" Version="12.1.2" />
+    <!-- Docking the tool windows into the main window (UI style guide section 5). MIT licence.
+         12.1.0.9 asks for Avalonia 12.1.3, the version this app uses; later 12.1.x builds of
+         Dock ask for a newer Avalonia, so moving Dock means moving Avalonia with it. -->
+    <PackageReference Include="Dock.Avalonia" Version="12.1.0.9" />
+    <PackageReference Include="Dock.Avalonia.Themes.Fluent" Version="12.1.0.9" />
+    <PackageReference Include="Dock.Model.Mvvm" Version="12.1.0.9" />
     <!--Condition below is needed to remove Avalonia.Diagnostics package from build output in Release configuration.-->
     <PackageReference Include="Avalonia.Diagnostics" Version="11.3.22">
       <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>

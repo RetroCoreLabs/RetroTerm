@@ -1,11 +1,16 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="RetroTerm.Desktop.App"
+             xmlns:dockFluent="clr-namespace:Dock.Avalonia.Themes.Fluent;assembly=Dock.Avalonia.Themes.Fluent"
              RequestedThemeVariant="Default">
              <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
 
     <Application.Styles>
         <FluentTheme />
+        <!-- The dock's own styles (Dock.Avalonia, used when a tool is docked into the main window).
+             The typed element, not a path StyleInclude, which RetroCore found fails or leaves the
+             dock unstyled. Before RetroTerm's styles, so those win. -->
+        <dockFluent:DockFluentTheme />
         <!-- The suite's shared look first (tokens + fluent-* vocabulary), then RetroTerm's
              own control styles on top. Order matters: the later include wins. -->
         <StyleInclude Source="avares://RetroTerm/Styles/FluentTheme.axaml"/>

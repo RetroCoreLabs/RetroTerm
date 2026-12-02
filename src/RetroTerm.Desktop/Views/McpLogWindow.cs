@@ -125,7 +125,7 @@ public sealed class McpLogWindow : Window
         };
 
         var bottomStrip = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
-        DockPanel.SetDock(clearButton, Dock.Right);
+        DockPanel.SetDock(clearButton, global::Avalonia.Controls.Dock.Right);
         bottomStrip.Children.Add(clearButton);
         var toggles = new StackPanel { Orientation = Orientation.Horizontal };
         toggles.Children.Add(_tailToggle);
@@ -133,8 +133,8 @@ public sealed class McpLogWindow : Window
         bottomStrip.Children.Add(toggles);
 
         var panel = new DockPanel { Margin = new Thickness(12) };
-        DockPanel.SetDock(headerBorder, Dock.Top);
-        DockPanel.SetDock(bottomStrip, Dock.Bottom);
+        DockPanel.SetDock(headerBorder, global::Avalonia.Controls.Dock.Top);
+        DockPanel.SetDock(bottomStrip, global::Avalonia.Controls.Dock.Bottom);
         panel.Children.Add(headerBorder);
         panel.Children.Add(bottomStrip);
         panel.Children.Add(_output);
