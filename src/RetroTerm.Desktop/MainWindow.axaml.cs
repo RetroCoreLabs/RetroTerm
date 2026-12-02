@@ -83,6 +83,12 @@ public partial class MainWindow : Window
     private string? _savedStatusText;
     private readonly ConfigurationManager _configManager;
 
+    /// <summary>
+    /// A saved-connections file for the headless tests to use instead of the user's real one, or
+    /// null for the real one. Read when a MainWindow is made.
+    /// </summary>
+    internal static string? ConfigPathForTesting { get; set; }
+
     // Search UI
     private Border? _searchBar;
     private TextBox? _searchTextBox;
@@ -276,7 +282,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        _configManager = new ConfigurationManager();
+        _configManager = new ConfigurationManager(ConfigPathForTesting);
         InitializeTabSystem();
         InitializeSearch();
         InitializeGateway();
@@ -300,6 +306,13 @@ public partial class MainWindow : Window
 
         // Open where it was left: size, place, monitor and maximised (UI style guide).
         RememberPlacementInApp(this, "main");
+
+        // No size saved (a first run): once laid out, make room for the Welcome page beside the
+        // open side panel. A saved size is the user's and is kept.
+        if (Avalonia.Application.Current is App && Themes.ThemeManager.Instance.PlacementFor("main").Width <= 0)
+        {
+            Opened += (_, _) => Dispatcher.UIThread.Post(FitTheWelcomePage, DispatcherPriority.Loaded);
+        }
 
         // TUNNEL routing, not the bubble-routed OnWindowKeyDown above. TerminalCanvas.OnKeyDown
         // claims a plain Enter unconditionally - it maps it through the keyboard mapper and marks
@@ -370,6 +383,8 @@ public partial class MainWindow : Window
         {
             await _configManager.LoadAsync();
             BuildFavoritesSubmenu();
+            // The side panel lists the saved connections, which are only known from here on.
+            RefreshSidePanel();
         }
         catch (Exception ex)
         {
@@ -1099,12 +1114,11 @@ public partial class MainWindow : Window
         if (_zoomSelector?.SelectedItem is not string chosen) return;
         if (_activeTab == null) return;
 
-        // "150%" - everything before the sign.
+        // "150%" - everything before the sign. Through the ZOOM command, the same one a script,
+        // an MCP client and the View menu use: one behaviour, one place. The dropdown follows the
+        // result through the control's ZoomChanged, as it does for Ctrl+plus and Ctrl+minus.
         string number = chosen.Substring(0, chosen.Length - 1);
-        if (int.TryParse(number, NumberStyles.Integer, CultureInfo.InvariantCulture, out int percent))
-        {
-            _activeTab.Control.ZoomPercent = percent;
-        }
+        _ = RunZoomCommandAsync(_activeTab, "percent", number);
     }
 
     /// <summary>
@@ -1117,7 +1131,16 @@ public partial class MainWindow : Window
     /// Click details, unused.
     /// </param>
     private void OnZoomInClick(object? sender, RoutedEventArgs e)
-        => _activeTab?.Control.StepZoom(1);
+    {
+        if (_activeTab != null) _ = RunZoomCommandAsync(_activeTab, "step", "1");
+    }
+
+    // Runs ZOOM on a tab for the dropdown and the View menu; a refusal goes to the red strip.
+    private async Task RunZoomCommandAsync(TabSession tab, string key, string value)
+    {
+        RetroTerm.Core.Commands.CommandResult result = await RunSessionCommandAsync(tab, "ZOOM", key, value);
+        if (!result.Success) ShowError("Zoom not changed: " + result.Error);
+    }
 
     /// <summary>
     /// View menu: one step down the zoom ladder.
@@ -1129,7 +1152,9 @@ public partial class MainWindow : Window
     /// Click details, unused.
     /// </param>
     private void OnZoomOutClick(object? sender, RoutedEventArgs e)
-        => _activeTab?.Control.StepZoom(-1);
+    {
+        if (_activeTab != null) _ = RunZoomCommandAsync(_activeTab, "step", "-1");
+    }
 
     /// <summary>
     /// View menu: back to letting the window decide the size.
@@ -1142,7 +1167,7 @@ public partial class MainWindow : Window
     /// </param>
     private void OnZoomResetClick(object? sender, RoutedEventArgs e)
     {
-        if (_activeTab != null) _activeTab.Control.ZoomPercent = Controls.TerminalCanvas.NaturalZoomPercent;
+        if (_activeTab != null) _ = RunZoomCommandAsync(_activeTab, "percent", Controls.TerminalCanvas.NaturalZoomPercent.ToString(CultureInfo.InvariantCulture));
     }
 
     private void SelectTab(TabSession tab)
@@ -2487,6 +2512,13 @@ public partial class MainWindow : Window
     // Connect / Disconnect
     // ───────────────────────────────────────────────────────────────────
 
+    /// <summary>
+    /// Gets the Quick Connect dialog the last click opened, for the tests.
+    /// </summary>
+    internal QuickConnectWindow? LastQuickConnectDialogForTesting { get; private set; }
+
+    // Quick Connect: the File and Connection menus, Ctrl+Shift+N and the + at the end of the tab
+    // strip. A tab is made only when the dialog returns a connection.
     private async void OnQuickConnectClick(object? sender, RoutedEventArgs e)
     {
         try
@@ -2494,6 +2526,7 @@ public partial class MainWindow : Window
             await _configManager.LoadAsync();
 
             var dialog = new QuickConnectWindow(_configManager);
+            LastQuickConnectDialogForTesting = dialog;
             var parameters = await dialog.ShowDialog<ConnectionFactory.ConnectionParameters?>(this);
 
             if (parameters != null)
@@ -2693,19 +2726,8 @@ public partial class MainWindow : Window
 
         if (config == null) return;
 
-        try
-        {
-            var parameters = config.ToConnectionParameters();
-            config.MarkAsUsed();
-            _ = _configManager.UpdateAsync(config);
-
-            await ConnectWithParameters(parameters);
-        }
-        catch (Exception ex)
-        {
-            ShowError($"Connection Error: {ex.Message}");
-            System.Diagnostics.Debug.WriteLine($"Favorite connect error: {ex}");
-        }
+        // The same connect as a click in the side panel and ui.connection.open.
+        await ConnectSavedAsync(config);
     }
 
     /// <summary>

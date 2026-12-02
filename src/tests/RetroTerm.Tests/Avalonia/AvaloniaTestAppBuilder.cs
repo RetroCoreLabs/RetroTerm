@@ -124,6 +124,12 @@ public class TestApp : Application
         // %TEMP% (made only if a test loads a font file into it), never the user's real one.
         RetroTerm.Core.Configuration.TerminalFontChoices.Catalogue = new RetroTerm.Desktop.Fonts.InstalledFonts(
             System.IO.Path.Combine(System.IO.Path.GetTempPath(), "RetroTermTestFonts-" + System.Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        // The saved connections (the side panel lists them) from a file of the run's own under
+        // %TEMP%, never the user's real one: until 2 December 2026 every MainWindow a test made
+        // read the real host-configurations.json, and its connection names showed in the pictures.
+        // The file does not exist until a test saves a connection into it.
+        RetroTerm.Desktop.MainWindow.ConfigPathForTesting = System.IO.Path.Combine(System.IO.Path.GetTempPath(),
+            "RetroTermTestConnections-" + System.Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".json");
         base.OnFrameworkInitializationCompleted();
     }
 }

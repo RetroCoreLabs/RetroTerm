@@ -350,9 +350,14 @@
                 BorderThickness="0,0,0,1">
             <DockPanel>
                 <!-- Docked Right in this order, so left-to-right they read: < > list + -->
+                <!-- + opens Quick Connect, the same as Connection, Quick Connect and Ctrl+Shift+N;
+                     the new tab appears only once the user connects (Ronny, 2 December 2026: it
+                     used to open an empty VT100 tab with the welcome text). File, New Tab and
+                     Ctrl+T still open an empty tab. -->
                 <Button Name="NewTabButton"
                         DockPanel.Dock="Right"
-                        Click="OnNewTabClick"
+                        Click="OnQuickConnectClick"
+                        ToolTip.Tip="Quick connect (Ctrl+Shift+N)"
                         Content="+"
                         Classes="NewTabButton"
                         FontSize="17"

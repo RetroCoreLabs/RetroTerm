@@ -44,4 +44,6 @@ internal sealed class UnusedUiHost : IUiHost
     public Task<CommandResult> SettingsAsync(string action) => throw new InvalidOperationException("never asked");
 
     public Task<CommandResult> SidePanelAsync(string state) => throw new InvalidOperationException("never asked");
+
+    public Task<CommandResult> OpenSavedConnectionAsync(string name) => throw new InvalidOperationException("never asked");
 }

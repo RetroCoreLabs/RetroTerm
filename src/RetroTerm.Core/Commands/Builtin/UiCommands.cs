@@ -198,6 +198,19 @@ public interface IUiHost
     /// The state it is in now.
     /// </returns>
     Task<CommandResult> SidePanelAsync(string state);
+
+    /// <summary>
+    /// Opens a saved connection (the address book of Manage Connections) by its name, as a click
+    /// on it in the side panel does: brings the tab already open for it to the front, or connects
+    /// it in a new tab.
+    /// </summary>
+    /// <param name="name">
+    /// The saved connection's name, any case (CONNLIST shows them).
+    /// </param>
+    /// <returns>
+    /// What happened, or why not.
+    /// </returns>
+    Task<CommandResult> OpenSavedConnectionAsync(string name);
 }
 
 /// <summary>
@@ -481,6 +494,16 @@ public static class UiCommands
                     "open, narrow, hidden, or next for the next of the three", allowedValues: SidePanelStates),
             },
             (h, a) => h.SidePanelAsync((a.GetString("state") ?? string.Empty))));
+
+        registry.Register(new UiCommand(host, "ui.connection.open",
+            "Open a saved connection by name, as a click on it in the side panel does: bring its open tab to the front, or connect it in a new tab",
+            "ui.connection.open name=\"ND-lab\"",
+            new[]
+            {
+                new CommandParameter("name", CommandParameterType.String, required: true, defaultValue: null,
+                    "The saved connection's name (CONNLIST shows them)"),
+            },
+            (h, a) => h.OpenSavedConnectionAsync(a.GetString("name") ?? string.Empty)));
     }
 
     private static int? Optional(CommandArgs args, string name)

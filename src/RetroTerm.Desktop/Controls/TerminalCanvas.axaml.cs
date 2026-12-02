@@ -526,6 +526,18 @@ public partial class TerminalCanvas : Control
     }
 
     /// <summary>
+    /// Gets the size of one character cell at the normal view (100 percent), in window units; empty
+    /// before the renderer exists. The main window sizes itself on a first run from it, so the
+    /// Welcome page fits without wrapping.
+    /// </summary>
+    public Size CellSize => _renderer == null ? default : new Size(_renderer.GetCharWidth(), _renderer.GetCharHeight());
+
+    /// <summary>
+    /// Gets the canvas's own size on screen, in window units.
+    /// </summary>
+    public Size ShownSize => Bounds.Size;
+
+    /// <summary>
     /// The control point at the centre of a cell, the reverse of PixelToCell, so a headless test
     /// can click a cell through the real pointer path.
     /// </summary>

@@ -101,6 +101,36 @@ public partial class MainWindow
     }
 
     /// <summary>
+    /// Runs a session command (ZOOM, CONNECT and the rest) on a tab through the window's command
+    /// registry, the same command a script or an MCP client runs: one behaviour, one place.
+    /// </summary>
+    /// <param name="tab">
+    /// The tab whose session the command works on.
+    /// </param>
+    /// <param name="name">
+    /// The command's name.
+    /// </param>
+    /// <param name="key">
+    /// One argument's name, or null for none.
+    /// </param>
+    /// <param name="value">
+    /// That argument's value.
+    /// </param>
+    /// <returns>
+    /// The command's result.
+    /// </returns>
+    internal Task<CommandResult> RunSessionCommandAsync(TabSession tab, string name, string? key = null, string? value = null)
+    {
+        var args = new CommandArgs();
+        if (key != null)
+        {
+            args.Set(key, value ?? string.Empty);
+        }
+
+        return GetOrCreateCommandRegistry().ExecuteAsync(name, tab.Session, args);
+    }
+
+    /// <summary>
     /// Gets the window's command registry, the one the MCP server and the script editor use.
     /// </summary>
     internal CommandRegistry CommandRegistryForTesting => GetOrCreateCommandRegistry();
@@ -430,5 +460,16 @@ public partial class MainWindow
         public Task<CommandResult> SettingsAsync(string action) => OnUiThread(() => _window.RunSettings(action));
 
         public Task<CommandResult> SidePanelAsync(string state) => OnUiThread(() => _window.SetSidePanel(state));
+
+        public async Task<CommandResult> OpenSavedConnectionAsync(string name)
+        {
+            // The connect itself is asynchronous, so this one cannot use OnUiThread.
+            if (Dispatcher.UIThread.CheckAccess())
+            {
+                return await _window.OpenSavedConnectionAsync(name);
+            }
+
+            return await Dispatcher.UIThread.InvokeAsync(() => _window.OpenSavedConnectionAsync(name));
+        }
     }
 }

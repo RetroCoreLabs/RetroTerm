@@ -6,6 +6,7 @@
 //
 
 using System.Collections.Generic;
+using System.IO;
 using System.Threading.Tasks;
 
 using Avalonia.Controls;
@@ -17,6 +18,8 @@ using Avalonia.Threading;
 using RetroFrame.Avalonia.Controls;
 
 using RetroTerm.Core.Commands;
+using RetroTerm.Core.Configuration;
+using RetroTerm.Core.Protocols;
 using RetroTerm.Desktop;
 using RetroTerm.Desktop.Models;
 using RetroTerm.Desktop.Themes;
@@ -27,59 +30,109 @@ using Xunit;
 namespace RetroTerm.Tests.Avalonia;
 
 /// <summary>
-/// The side panel of connections (UI style guide section 2, Ronny 2 December 2026): one row per
-/// tab with its icon, name and status dot; open, a narrow strip of icons, or hidden with a summary;
-/// the ui.sidepanel command, the View menu and Ctrl+B move between them; it starts open.
+/// The side panel of connections (UI style guide section 2, Ronny 2 December 2026): the SAVED
+/// connections, each with its kind's tile, its name and a dot lit while a tab for it is open; a
+/// click brings its tab to the front or connects it in a new tab; a connection typed in and not
+/// saved is only a tab. Open, a narrow strip of icons, or hidden with a summary; the
+/// ui.sidepanel command, the View menu and Ctrl+B move between them; it starts open.
 /// </summary>
 [Collection("Avalonia")]
 public sealed class SidePanelTests
 {
-    [AvaloniaFact]
-    public async Task EveryTabHasARowWithItsNameAndStatus()
+    // A saved-connections file of the test's own, never the user's real one: D100 (Telnet),
+    // Lab (SSH) and Sim (the OPCOM simulator, which runs inside RetroTerm, so connecting it needs
+    // no network).
+    internal static async Task<string> SavedConnectionsFileAsync()
     {
+        string path = Path.Combine(Path.GetTempPath(), "RetroTermSidePanel-" + System.Guid.NewGuid().ToString("N") + ".json");
+        var configs = new ConfigurationManager(path);
+        await configs.AddAsync(new HostConfiguration { Name = "D100", Host = "d100", Port = 9010, Protocol = "Telnet" });
+        await configs.AddAsync(new HostConfiguration { Name = "Lab", Host = "lab", Port = 22, Protocol = "SSH" });
+        await configs.AddAsync(new HostConfiguration { Name = "Sim", Host = string.Empty, Protocol = "OpcomSimulator" });
+        return path;
+    }
+
+    // A tab that came from a saved connection, as ToConnectionParameters marks it.
+    private static TabSession TabFor(MainWindow window, string savedName, string host)
+    {
+        TabSession tab = window.AddTabForTesting(host, "VT100");
+        tab.LastConnectionParameters = new ConnectionFactory.ConnectionParameters { Host = host, ConnectionName = savedName };
+        return tab;
+    }
+
+    [AvaloniaFact]
+    public async Task EverySavedConnectionHasARowLitWhileItsTabIsOpen()
+    {
+        string path = await SavedConnectionsFileAsync();
+        string? before = MainWindow.ConfigPathForTesting;
+        MainWindow.ConfigPathForTesting = path;
         var window = new MainWindow { Width = 1000, Height = 600 };
-        window.Show();
         try
         {
+            window.Show();
+            await window.LoadSavedConnectionsForTesting();
             Dispatcher.UIThread.RunJobs();
             AppFrame frame = window.FrameForTesting!;
             Assert.Equal(SidePanelState.Open, frame.SidePanelState);
 
-            // The welcome tab is called Welcome, not the app name, and has no status dot.
+            // The saved connections, in order, none open; the welcome tab has no row.
             IReadOnlyList<SideNavItem> rows = window.SidePanelRowsForTesting;
-            Assert.Single(rows);
-            Assert.Equal("Welcome", rows[0].Text);
-            Assert.Equal(ItemStatus.None, rows[0].Status);
+            Assert.Equal(3, rows.Count);
+            Assert.Equal("D100", rows[0].Text);
+            Assert.Equal("Lab", rows[1].Text);
+            Assert.Equal("Sim", rows[2].Text);
+            Assert.Equal(RetroFrame.Avalonia.Themes.ItemKind.Telnet, rows[0].Kind);
+            Assert.Equal(RetroFrame.Avalonia.Themes.ItemKind.Ssh, rows[1].Kind);
+            for (int i = 0; i < rows.Count; i++) Assert.Equal(ItemStatus.Off, rows[i].Status);
 
-            TabSession first = window.AddTabForTesting("d100:9010", "TDV2200");
-            await first.Session.ConnectAsync(new InMemoryConnection());
-            TabSession second = window.AddTabForTesting("d102:9102", "VT100");
-            window.SelectTabForTesting(first);
+            // D100 open and connected, Lab open but not connected (any case of the name), and a
+            // connection typed in that is not saved: it gets no row.
+            TabSession d100 = TabFor(window, "D100", "d100:9010");
+            await d100.Session.ConnectAsync(new InMemoryConnection());
+            TabSession lab = TabFor(window, "lab", "lab:22");
+            window.AddTabForTesting("adhoc:23", "VT100");
+            window.SelectTabForTesting(d100);
             Dispatcher.UIThread.RunJobs();
 
             rows = window.SidePanelRowsForTesting;
             Assert.Equal(3, rows.Count);
-            Assert.Equal(first.Title, rows[1].Text);
-            Assert.Equal(ItemStatus.On, rows[1].Status);
-            Assert.True(rows[1].IsSelected, "the tab in front is not marked");
-            Assert.Equal(second.Title, rows[2].Text);
+            Assert.Equal(ItemStatus.On, rows[0].Status);
+            Assert.True(rows[0].IsSelected, "the row of the tab in front is not marked");
+            Assert.Equal(ItemStatus.Warning, rows[1].Status);
             Assert.Equal(ItemStatus.Off, rows[2].Status);
-            Assert.False(rows[2].IsSelected);
+            Assert.Equal("1 of 3 connected", frame.SidePanelSummary);
 
-            // A click on a row brings its tab to the front.
-            rows[2].RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            // A click on an open one brings its tab to the front.
+            rows[1].RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            await Task.Yield();
             Dispatcher.UIThread.RunJobs();
-            Assert.True(window.SidePanelRowsForTesting[2].IsSelected, "clicking the row did not select its tab");
+            Assert.True(window.SidePanelRowsForTesting[1].IsSelected, "clicking the row did not bring its tab to the front");
 
-            // Closing a tab takes its row away.
-            window.CloseTabForTesting(second);
+            // ui.connection.open does the same, and refuses a name that is not saved.
+            CommandResult again = await window.RunUiCommandAsync("ui.connection.open", "name", "d100");
+            Assert.True(again.Success, again.Error);
+            Assert.True(window.SidePanelRowsForTesting[0].IsSelected);
+            Assert.False((await window.RunUiCommandAsync("ui.connection.open", "name", "nowhere")).Success);
+
+            // One that is not open connects in a new tab, and its dot lights.
+            int tabsBefore = window.TabCountForTesting;
+            CommandResult opened = await window.RunUiCommandAsync("ui.connection.open", "name", "Sim");
+            Assert.True(opened.Success, opened.Error);
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal(2, window.SidePanelRowsForTesting.Count);
-            Assert.Equal("1 of 1 connected", frame.SidePanelSummary);
+            Assert.Equal(tabsBefore + 1, window.TabCountForTesting);
+            Assert.NotEqual(ItemStatus.Off, window.SidePanelRowsForTesting[2].Status);
+            Assert.True(window.SidePanelRowsForTesting[2].IsSelected, "the new tab is not in front");
+
+            // Closing a tab puts its dot out.
+            window.CloseTabForTesting(lab);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(ItemStatus.Off, window.SidePanelRowsForTesting[1].Status);
         }
         finally
         {
             window.Close();
+            MainWindow.ConfigPathForTesting = before;
+            File.Delete(path);
         }
     }
 
@@ -123,6 +176,9 @@ public sealed class SidePanelTests
     {
         ThemeDefinition[] themes = { BuiltInThemes.Dark, BuiltInThemes.Light };
         string[] names = { "dark", "light" };
+        string path = await SavedConnectionsFileAsync();
+        string? before = MainWindow.ConfigPathForTesting;
+        MainWindow.ConfigPathForTesting = path;
         try
         {
             for (int t = 0; t < themes.Length; t++)
@@ -132,9 +188,10 @@ public sealed class SidePanelTests
                 window.Show();
                 try
                 {
-                    TabSession tab = window.AddTabForTesting("d100:9010", "TDV2200");
+                    await window.LoadSavedConnectionsForTesting();
+                    TabSession tab = TabFor(window, "D100", "d100:9010");
                     await tab.Session.ConnectAsync(new InMemoryConnection());
-                    window.AddTabForTesting("tk5:3270", "VT220");
+                    TabFor(window, "Lab", "lab:22");
                     window.SelectTabForTesting(tab);
                     Dispatcher.UIThread.RunJobs();
                     using (RenderedScreenshot open = RenderedScreenshot.CaptureWindow(window, "side-panel-open-" + names[t], saveZoom: 1)!)
@@ -154,6 +211,8 @@ public sealed class SidePanelTests
         finally
         {
             ThemeManager.Instance.ApplyTheme(BuiltInThemes.Dark, persist: false);
+            MainWindow.ConfigPathForTesting = before;
+            File.Delete(path);
         }
     }
 }

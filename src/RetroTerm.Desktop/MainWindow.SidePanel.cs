@@ -8,26 +8,37 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Platform;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using RetroFrame.Avalonia.Controls;
 using RetroTerm.Core.Commands;
+using RetroTerm.Core.Commands.Builtin;
+using RetroTerm.Core.Configuration;
 using RetroTerm.Core.Protocols;
 using RetroTerm.Desktop.Models;
 
 namespace RetroTerm.Desktop;
 
 /// <summary>
-/// The side panel of connections (UI style guide section 2, Ronny 2 December 2026): one row per
-/// tab with its icon, name and status dot. RetroFrame's AppFrame draws it open, as a narrow strip
-/// of icons with their dots, or hidden with a one-line summary in the bottom row; the side-panel
-/// button, Ctrl+B, View, Side panel and the ui.sidepanel command move between the three.
+/// The side panel of connections (UI style guide section 2): the SAVED connections, the address
+/// book of Manage Connections, each with its kind's tile, its name and a status dot that is lit
+/// while a tab for it is open (Ronny, 2 December 2026: listing the open tabs there showed every
+/// open connection twice, once in the panel and once in the tabs). The tabs stay the list of open
+/// sessions; a connection typed in and not saved (Quick Connect) is only a tab. RetroFrame's
+/// AppFrame draws the panel open, as a narrow strip of icons with their dots, or hidden with a
+/// one-line summary in the bottom row; the side-panel button, Ctrl+B, View, Side panel and the
+/// ui.sidepanel command move between the three.
 /// </summary>
 public partial class MainWindow
 {
-    // The rows, kept so a refresh only changes what changed and a click keeps its row.
+    // The rows by saved connection id, kept so a refresh only changes what changed and a click
+    // keeps its row.
     private readonly StackPanel _sideList = new StackPanel { Name = "ConnectionList", Spacing = 2, Margin = new global::Avalonia.Thickness(4, 6) };
-    private readonly Dictionary<Guid, SideNavItem> _sideRows = new();
+    private readonly Dictionary<string, SideNavItem> _sideRows = new(StringComparer.Ordinal);
 
     /// <summary>
     /// Puts the connection list in the frame's side panel. Called once, from the constructor.
@@ -41,24 +52,35 @@ public partial class MainWindow
             if (e.Property == AppFrame.SidePanelStateProperty)
                 UpdateSidePanelMenu();
         };
+
+        // A connection saved, renamed or deleted in Manage Connections shows at once.
+        _configManager.ConfigurationsChanged += () => Dispatcher.UIThread.Post(RefreshSidePanel);
         UpdateSidePanelMenu();
+        RefreshSidePanel();
     }
 
     /// <summary>
-    /// Brings the side panel's rows up to date with the tabs: one row per tab, in tab order, the
-    /// tab in front marked, each with its connection's icon and a status dot. Cheap; called
-    /// whenever a tab is added, removed, selected, renamed or connects or disconnects.
+    /// Brings the side panel's rows up to date: one row per saved connection, in the saved order,
+    /// each with its kind's tile (or a plain icon for a type with no kind), its name and a dot:
+    /// on while a tab for it is connected, a warning while its tab is open but not connected,
+    /// off when no tab is open for it. The row of the tab in front is marked. Cheap; called
+    /// whenever a tab is added, removed, selected or connects or disconnects, and whenever the
+    /// saved connections change.
     /// </summary>
     private void RefreshSidePanel()
     {
         if (_frame == null) return;
 
-        // Rows of tabs that are gone.
-        var gone = new List<Guid>();
+        IReadOnlyList<HostConfiguration> saved = _configManager.Configurations;
+
+        // Rows of saved connections that are gone.
+        var keep = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < saved.Count; i++) keep.Add(saved[i].Id);
+        var gone = new List<string>();
         for (int i = 0; i < _sideList.Children.Count; i++)
         {
-            if (_sideList.Children[i] is SideNavItem shown && Guid.TryParse(shown.Key, out Guid id) && FindTabById(id) == null)
-                gone.Add(id);
+            if (_sideList.Children[i] is SideNavItem shown && !keep.Contains(shown.Key))
+                gone.Add(shown.Key);
         }
 
         for (int i = 0; i < gone.Count; i++)
@@ -67,20 +89,20 @@ public partial class MainWindow
             _sideRows.Remove(gone[i]);
         }
 
-        int connected = 0;
-        int connections = 0;
-        for (int i = 0; i < _tabs.Count; i++)
+        string? selectedKey = null;
+        for (int i = 0; i < saved.Count; i++)
         {
-            TabSession tab = _tabs[i];
-            if (!_sideRows.TryGetValue(tab.Id, out SideNavItem? row))
+            HostConfiguration config = saved[i];
+            if (!_sideRows.TryGetValue(config.Id, out SideNavItem? row))
             {
-                row = new SideNavItem { Key = tab.Id.ToString() };
-                TabSession clicked = tab;
-                row.Click += (_, _) => SelectTab(clicked);
-                _sideRows[tab.Id] = row;
+                row = new SideNavItem { Key = config.Id };
+                string id = config.Id;
+                // The click runs the same command an MCP client or a script would.
+                row.Click += (_, _) => RunUiCommand("ui.connection.open", "name", NameOfSaved(id) ?? string.Empty);
+                _sideRows[config.Id] = row;
             }
 
-            // Tab order, also after a tab moved.
+            // Saved order, also after a connection was added or moved.
             int at = _sideList.Children.IndexOf(row);
             if (at != i)
             {
@@ -88,57 +110,114 @@ public partial class MainWindow
                 _sideList.Children.Insert(Math.Min(i, _sideList.Children.Count), row);
             }
 
-            bool isConnection = !string.IsNullOrEmpty(tab.Host);
-            if (isConnection) connections++;
-            if (tab.IsConnected) connected++;
+            TabSession? tab = FindTabForSaved(config.Name);
+            if (tab != null && ReferenceEquals(tab, _activeTab)) selectedKey = config.Id;
 
-            row.Text = tab.Title;
+            ConnectionFactory.ProtocolType protocol = ConnectionFactory.ParseProtocolType(config.Protocol);
+            row.Text = config.Name;
             // A connection type with a kind in RetroFrame gets its tinted tile and icon (UI style
             // guide, item colours); the others keep a plain icon in the text colour.
-            row.Kind = KindFor(tab);
-            row.Icon = row.Kind == RetroFrame.Avalonia.Themes.ItemKind.None ? IconFor(tab) : string.Empty;
-            row.Status = !isConnection && !tab.IsConnected ? ItemStatus.None : (tab.IsConnected ? ItemStatus.On : ItemStatus.Off);
-            row.StatusText = !isConnection && !tab.IsConnected ? string.Empty : (tab.IsConnected ? "Connected" : "Not connected");
-            ToolTip.SetTip(row, row.StatusText.Length == 0 ? tab.Title : tab.Title + " - " + row.StatusText);
+            row.Kind = Helpers.ConnectionDisplayHelper.KindOf(protocol);
+            row.Icon = row.Kind == RetroFrame.Avalonia.Themes.ItemKind.None ? IconFor(protocol) : string.Empty;
+            row.Status = tab == null ? ItemStatus.Off : (tab.IsConnected ? ItemStatus.On : ItemStatus.Warning);
+            row.StatusText = tab == null ? "Not open" : (tab.IsConnected ? "Connected" : "Open, not connected");
+            ToolTip.SetTip(row, config.Name + " - " + row.StatusText);
         }
 
-        _frame.SelectedNavKey = _activeTab?.Id.ToString();
+        _frame.SelectedNavKey = selectedKey;
 
-        // Stands in for the hidden panel (clicking it opens the panel again).
+        // Stands in for the hidden panel (clicking it opens the panel again): the open sessions,
+        // saved or not.
+        int connected = 0;
+        int connections = 0;
+        for (int i = 0; i < _tabs.Count; i++)
+        {
+            if (!string.IsNullOrEmpty(_tabs[i].Host) || _tabs[i].IsConnected) connections++;
+            if (_tabs[i].IsConnected) connected++;
+        }
+
         _frame.SidePanelSummary = connections == 0
             ? "No connections"
             : connected.ToString(CultureInfo.InvariantCulture) + " of " + connections.ToString(CultureInfo.InvariantCulture) + " connected";
     }
 
-    // The tab with the id, or null when it is closed or popped out.
-    private TabSession? FindTabById(Guid id)
+    // The saved connection's name by its id now (it may have been renamed since the row was made).
+    private string? NameOfSaved(string id)
     {
-        for (int i = 0; i < _tabs.Count; i++)
+        IReadOnlyList<HostConfiguration> saved = _configManager.Configurations;
+        for (int i = 0; i < saved.Count; i++)
         {
-            if (_tabs[i].Id == id) return _tabs[i];
+            if (saved[i].Id == id) return saved[i].Name;
         }
 
         return null;
     }
 
-    // RetroFrame's kind for a tab, by how it connects (Telnet, SSH, 3270, serial, gateway; added
-    // to RetroFrame 2 December 2026). None for the welcome tab, the OPCOM simulator and the line
-    // printer, which have no kind.
-    private static RetroFrame.Avalonia.Themes.ItemKind KindFor(TabSession tab)
+    // The open tab for a saved connection: the one whose connection came from it (its
+    // ConnectionName, which HostConfiguration.ToConnectionParameters sets), the connected one
+    // first when there are several. Null when none is open.
+    private TabSession? FindTabForSaved(string name)
     {
-        if (string.IsNullOrEmpty(tab.Host) && !tab.IsConnected)
-            return RetroFrame.Avalonia.Themes.ItemKind.None;
-        ConnectionFactory.ProtocolType? protocol = tab.LastConnectionParameters?.Protocol;
-        return protocol.HasValue ? Helpers.ConnectionDisplayHelper.KindOf(protocol.Value) : RetroFrame.Avalonia.Themes.ItemKind.None;
+        TabSession? found = null;
+        for (int i = 0; i < _tabs.Count; i++)
+        {
+            string? from = _tabs[i].LastConnectionParameters?.ConnectionName;
+            if (from == null || !string.Equals(from, name, StringComparison.OrdinalIgnoreCase)) continue;
+            if (_tabs[i].IsConnected) return _tabs[i];
+            found ??= _tabs[i];
+        }
+
+        return found;
     }
 
-    // The plain line icon for a tab with no kind, drawn in the text colour.
-    private static string IconFor(TabSession tab)
+    /// <summary>
+    /// Opens a saved connection by name, for ui.connection.open and a click in the side panel:
+    /// brings its open tab to the front, or connects it in a new tab as the Favorites menu does.
+    /// </summary>
+    /// <param name="name">
+    /// The saved connection's name, any case.
+    /// </param>
+    /// <returns>
+    /// What happened, or why not.
+    /// </returns>
+    internal async Task<CommandResult> OpenSavedConnectionAsync(string name)
     {
-        if (string.IsNullOrEmpty(tab.Host) && !tab.IsConnected)
-            return LineIcons.Overview;
+        HostConfiguration? config = ConnectionCommands.FindByName(_configManager, name);
+        if (config == null)
+            return CommandResult.Fail("no saved connection named '" + name + "' - CONNLIST shows them");
 
-        ConnectionFactory.ProtocolType? protocol = tab.LastConnectionParameters?.Protocol;
+        TabSession? tab = FindTabForSaved(config.Name);
+        if (tab != null)
+        {
+            SelectTab(tab);
+            return CommandResult.Ok(config.Name + ": its tab is in front");
+        }
+
+        await ConnectSavedAsync(config);
+        return CommandResult.Ok(config.Name + ": connecting in a new tab");
+    }
+
+    // Connects a saved connection in a new tab: the Favorites menu and ui.connection.open.
+    // A failure goes to the red error strip, as every connection failure does.
+    private async Task ConnectSavedAsync(HostConfiguration config)
+    {
+        try
+        {
+            var parameters = config.ToConnectionParameters();
+            config.MarkAsUsed();
+            _ = _configManager.UpdateAsync(config);
+            await ConnectWithParameters(parameters);
+        }
+        catch (Exception ex)
+        {
+            ShowError($"Connection Error: {ex.Message}");
+            System.Diagnostics.Debug.WriteLine($"Saved connection connect error: {ex}");
+        }
+    }
+
+    // The plain line icon for a connection type with no kind, drawn in the text colour.
+    private static string IconFor(ConnectionFactory.ProtocolType protocol)
+    {
         return protocol switch
         {
             ConnectionFactory.ProtocolType.Serial => LineIcons.Plug,
@@ -219,6 +298,101 @@ public partial class MainWindow
             return rows;
         }
     }
+
+    /// <summary>
+    /// Waits until the saved connections are read and the side panel shows them. For tests,
+    /// which cannot see when the window's own load (InitializeFavorites) has finished.
+    /// </summary>
+    /// <returns>
+    /// Completes once the rows are there.
+    /// </returns>
+    internal async Task LoadSavedConnectionsForTesting()
+    {
+        await _configManager.LoadAsync();
+        RefreshSidePanel();
+    }
+
+    /// <summary>
+    /// The lines on the screen of the tab in front, top to bottom, read on the session thread
+    /// once everything posted to it has run (the session thread rule, SessionPump). For tests.
+    /// </summary>
+    /// <returns>
+    /// One string per row.
+    /// </returns>
+    internal async Task<List<string>> ActiveScreenLinesForTestingAsync()
+    {
+        if (_activeTab == null) return new List<string>();
+        RetroTerm.Core.Session.TerminalSession session = _activeTab.Session;
+        await session.FlushAsync();
+        return await session.RunOnSessionThreadAsync(() => session.Emulator.PrintableScreenLines());
+    }
+
+    /// <summary>Sizes the window for the Welcome page as a first run does. For tests.</summary>
+    internal void FitTheWelcomePageForTesting() => FitTheWelcomePage();
+
+    /// <summary>
+    /// Makes the window wide and tall enough for the Welcome page at the normal font and zoom, with
+    /// the side panel open, so no Welcome line wraps (Ronny, 2 December 2026: the lines wrapped
+    /// once the side panel took 240 of the 800 the window opened with). Called on a first run, and
+    /// whenever no size was saved; a saved size is the user's choice and is left alone.
+    /// </summary>
+    /// <remarks>
+    /// The size is worked out, not typed in: the widest Welcome line in characters, times the
+    /// terminal's cell width, plus whatever the frame takes round the terminal (side panel, tab
+    /// strip, borders), measured from the laid-out window. It is kept inside the monitor's working
+    /// area; when the monitor is too narrow for the page with the panel open, the panel becomes
+    /// the narrow strip, which is better than a wrapped page.
+    /// </remarks>
+    private void FitTheWelcomePage()
+    {
+        if (_frame == null || _activeTab == null) return;
+
+        Size cell = _activeTab.Control.CellSize;
+        Size canvas = _activeTab.Control.CanvasSize;
+        if (cell.Width <= 0 || cell.Height <= 0 || canvas.Width <= 0 || canvas.Height <= 0) return;
+
+        // The widest line and the number of lines of the page, in cells.
+        string[] lines = WelcomeText().Replace("\r", string.Empty, StringComparison.Ordinal).Split('\n');
+        int columns = 0;
+        for (int i = 0; i < lines.Length; i++)
+        {
+            int length = lines[i].TrimEnd().Length;
+            if (length > columns) columns = length;
+        }
+
+        int rows = lines.Length;
+
+        // What the frame takes round the terminal now, with the panel as it is.
+        double aroundWidth = ClientSize.Width - canvas.Width;
+        double aroundHeight = ClientSize.Height - canvas.Height;
+
+        // One cell spare, so a rounding down of the column count never costs the last character.
+        double wantWidth = Math.Ceiling(aroundWidth + ((columns + 1) * cell.Width));
+        double wantHeight = Math.Ceiling(aroundHeight + ((rows + 1) * cell.Height));
+
+        // The monitor's working area, in window units; unknown (a headless test) means no limit.
+        double roomWidth = double.MaxValue;
+        double roomHeight = double.MaxValue;
+        Screen? screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
+        if (screen != null)
+        {
+            roomWidth = screen.WorkingArea.Width / screen.Scaling;
+            roomHeight = screen.WorkingArea.Height / screen.Scaling;
+        }
+
+        // Too narrow for the page beside the open panel: the strip instead of a wrapped page.
+        if (wantWidth > roomWidth && _frame.SidePanelState == SidePanelState.Open)
+        {
+            wantWidth -= _frame.SidePanelWidth - AppFrame.NarrowWidth;
+            _frame.SidePanelState = SidePanelState.Narrow;
+        }
+
+        Width = Math.Max(MinWidth, Math.Min(Math.Max(Width, wantWidth), roomWidth));
+        Height = Math.Max(MinHeight, Math.Min(Math.Max(Height, wantHeight), roomHeight));
+    }
+
+    /// <summary>How many tabs are open in the main window. For tests.</summary>
+    internal int TabCountForTesting => _tabs.Count;
 
     /// <summary>The frame round the main window. For tests.</summary>
     internal AppFrame? FrameForTesting => _frame;

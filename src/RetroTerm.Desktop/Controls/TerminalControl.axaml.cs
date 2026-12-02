@@ -83,6 +83,16 @@ public partial class TerminalControl : UserControl
     }
 
     /// <summary>
+    /// Gets the size of one character cell at the normal view, forwarded from the canvas.
+    /// </summary>
+    public Avalonia.Size CellSize => _canvas?.CellSize ?? default;
+
+    /// <summary>
+    /// Gets the size the terminal's canvas has on screen, forwarded from the canvas.
+    /// </summary>
+    public Avalonia.Size CanvasSize => _canvas?.ShownSize ?? default;
+
+    /// <summary>
     /// Whether the Backspace key sends DEL (0x7F) instead of BS (0x08).
     /// </summary>
     /// <remarks>

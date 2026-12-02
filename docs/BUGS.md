@@ -571,3 +571,17 @@ conversion feeds the TDV key-binding popup and the virtual keyboard, so returnin
 unnamed key needs those checked too.
 
 
+
+## B42 - The zoom dropdown in the bottom row does nothing in the release build
+
+Reported by Ronny on 2 December 2026 in the Release publish of `ui-style-guide` 9cae92b: picking
+a percentage in the bottom row's zoom dropdown does not zoom the terminal, and Ctrl+plus does not
+move the dropdown. NOT reproduced headless. `ZoomDropdownTests` captures the keyboard for the
+terminal as the app does, clicks the real dropdown with the mouse, clicks 150% in its list, and the
+terminal's zoom becomes 150 and the picture grows (`zoom-dropdown-150.png`); a ZOOM step then moves
+the dropdown. The handlers (`OnZoomSelectionChanged`, `SyncZoomSelector` in
+`src\RetroTerm.Desktop\MainWindow.axaml.cs`) look right, nothing sets the zoom back, and the window
+has no activation handler. What the headless test does not have: the list as a separate popup
+window, and the real window's size and monitor scale. The dropdown, the View menu's zoom entries
+and the ZOOM command now all go through ZOOM (one behaviour, one place), but the reported fault
+stays open until it is seen in the real window and its cause found.
