@@ -67,6 +67,29 @@ public sealed class ThemeManager
     /// </summary>
     public int McpPort { get; set; } = 5715;
 
+    private KeyboardReleaseKey _keyboardReleaseKey = KeyboardReleaseKey.RightCtrl;
+
+    /// <summary>
+    /// The key that, pressed and let go on its own, takes the keyboard back from a terminal that
+    /// has captured it (UI style guide section 12). Right Ctrl unless the user picks another,
+    /// for hosts that need Right Ctrl themselves.
+    /// </summary>
+    public KeyboardReleaseKey KeyboardReleaseKey
+    {
+        get => _keyboardReleaseKey;
+        set
+        {
+            if (_keyboardReleaseKey == value) return;
+            _keyboardReleaseKey = value;
+            KeyboardReleaseKeyChanged?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// Raised when <see cref="KeyboardReleaseKey"/> changes, so the bottom row can say so.
+    /// </summary>
+    public event Action? KeyboardReleaseKeyChanged;
+
     // ── Recording ───────────────────────────────────────────────────
     /// <summary>
     /// The ffmpeg program RECORDSTOP makes an MP4 with, or empty to use the one on the system
@@ -531,6 +554,7 @@ public sealed class ThemeManager
             writer.WriteLine($"kermit-autodetect={KermitAutoDetectReceive}");
             writer.WriteLine($"mcp-enabled={McpEnabled}");
             writer.WriteLine($"mcp-port={McpPort}");
+            writer.WriteLine($"keyboard-release={KeyboardReleaseKey}");
             writer.WriteLine($"ffmpeg-path={FfmpegPath}");
             writer.WriteLine($"print-folder={PrintFolder}");
             writer.WriteLine($"eth-enabled={EthernetEnabled}");
@@ -605,6 +629,8 @@ public sealed class ThemeManager
                     McpEnabled = string.Equals(value, "True", StringComparison.OrdinalIgnoreCase);
                 else if (key == "mcp-port" && int.TryParse(value, out var mp) && mp > 0 && mp <= 65535)
                     McpPort = mp;
+                else if (key == "keyboard-release" && Enum.TryParse<KeyboardReleaseKey>(value, out var krk) && Enum.IsDefined(krk))
+                    KeyboardReleaseKey = krk;
                 else if (key == "ffmpeg-path")
                     FfmpegPath = value;
                 else if (key == "print-folder")

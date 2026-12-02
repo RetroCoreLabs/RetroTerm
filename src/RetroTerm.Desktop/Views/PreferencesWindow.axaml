@@ -76,6 +76,32 @@
                             </Border>
                         </StackPanel>
                     </Border>
+                    <!-- Keyboard capture (UI style guide section 12): while a terminal has the focus
+                         every key goes to the host; this key, on its own, gives them back. -->
+                    <Border Background="{DynamicResource SectionBackgroundBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="4"
+                            Padding="12,10">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="Keyboard"
+                                       Foreground="{DynamicResource SectionHeader1Brush}"
+                                       FontSize="13"
+                                       FontWeight="SemiBold"/>
+                            <TextBlock Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12"
+                                       TextWrapping="Wrap" Margin="4,0"
+                                       Text="While a terminal has the focus, every key goes to the host, Esc and Alt included. Press and let go of this key on its own to use RetroTerm's menus and shortcuts; click the terminal to go back."/>
+                            <Grid ColumnDefinitions="120,*" RowDefinitions="Auto" Margin="4,0">
+                                <TextBlock Grid.Column="0" Text="Release key:"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12"
+                                           VerticalAlignment="Center"/>
+                                <ComboBox Grid.Column="1" Name="ReleaseKeyCombo"
+                                          FontSize="12" Padding="6,4" MinWidth="180" HorizontalAlignment="Left"
+                                          ToolTip.Tip="Right Ctrl unless the host needs it. Right Alt is not offered: on many keyboards it is AltGr."
+                                          SelectionChanged="OnReleaseKeyChanged"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
                     <!-- Terminal colours: the default for every terminal whose connection saved none -->
                     <Border Background="{DynamicResource SectionBackgroundBrush}"
                             BorderBrush="{DynamicResource BorderBrush}"

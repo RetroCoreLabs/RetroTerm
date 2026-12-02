@@ -279,6 +279,9 @@ public partial class MainWindow : Window
         // intercept Enter ahead of it. Found 31 August 2026 the first time this was written as a
         // bubble handler and a test proved it dead code - never once observed to run.
         AddHandler(KeyDownEvent, OnEnterReconnectsTunnel, RoutingStrategies.Tunnel);
+
+        // Keyboard capture: the release key and the "Keys:" text in the bottom row.
+        InitialiseKeyboardCapture();
     }
 
     /// <summary>

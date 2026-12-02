@@ -189,7 +189,7 @@ public partial class TerminalCanvas : Control
         // Background is drawn in Render() method
 
         // Handle keyboard input
-        KeyDown += OnKeyDown;
+        KeyDown += OnKeyDownKeepingAltKeys;
         KeyUp += OnKeyUp;
         TextInput += OnTextInput;
         PointerPressed += OnPointerPressed;
@@ -1521,6 +1521,29 @@ public partial class TerminalCanvas : Control
             else sb.Append(c);
         }
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// The terminal has captured the keyboard while it has the focus (UI style guide section 12),
+    /// so an Alt key it had nothing to send for is still its key: it is kept here instead of going
+    /// on to the menu bar, where an Alt-letter access key would open a menu (measured 2 December
+    /// 2026: Alt+F on a VT100 tab opened the File menu). Alt+F4 is left alone so the operating
+    /// system can still close the window.
+    /// </summary>
+    /// <param name="sender">
+    /// The canvas.
+    /// </param>
+    /// <param name="e">
+    /// The key.
+    /// </param>
+    private void OnKeyDownKeepingAltKeys(object? sender, KeyEventArgs e)
+    {
+        OnKeyDown(sender, e);
+        if (!e.Handled && e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Alt)
+            && e.Key is not (Key.LeftAlt or Key.RightAlt or Key.F4))
+        {
+            e.Handled = true;
+        }
     }
 
     private void OnKeyDown(object? sender, KeyEventArgs e)

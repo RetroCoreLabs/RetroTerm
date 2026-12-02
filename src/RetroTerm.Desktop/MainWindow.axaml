@@ -210,6 +210,7 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
                 <TextBlock Name="StatusText"
@@ -284,13 +285,21 @@
                     </StackPanel>
                 </StackPanel>
 
+                <!-- Where the keys go (UI style guide section 12): to the terminal, which has
+                     captured the keyboard, or to RetroTerm. -->
+                <TextBlock Name="KeyboardCaptureText"
+                           Grid.Column="7"
+                           Margin="12,0,0,0"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource SecondaryTextBrush}"/>
+
                 <!-- Display size, as a percentage of the normal view. 100% is the picture the
                      window shows on its own, and it also lets the window decide how many columns
                      and rows there are; any other percentage pins the grid and magnifies instead.
                      Ctrl+plus, Ctrl+minus and Ctrl+0 do the same thing from the keyboard, off the
                      same ladder. -->
                 <ComboBox Name="ZoomSelector"
-                          Grid.Column="7"
+                          Grid.Column="8"
                           Margin="12,0,0,0"
                           MinWidth="76"
                           ToolTip.Tip="Display size, as a percentage of the normal view. 100% follows the window; anything else keeps the current columns and rows and scales the picture. Ctrl+ / Ctrl- / Ctrl+0."/>

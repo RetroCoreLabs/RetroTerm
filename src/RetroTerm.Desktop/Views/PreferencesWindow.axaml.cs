@@ -427,6 +427,8 @@ public partial class PreferencesWindow : Window
         var mcpPort = this.FindControl<NumericUpDown>("McpPortUpDown");
         if (mcpPort != null) mcpPort.Value = tm.McpPort;
 
+        LoadReleaseKey();
+
         UpdateMcpInfoText();
 
         LoadRecordingSettings();
@@ -527,6 +529,37 @@ public partial class PreferencesWindow : Window
     }
 
     // ── MCP ─────────────────────────────────────────────────────────
+
+    // The release key choices, in the order the list shows them.
+    private static readonly KeyboardReleaseKey[] ReleaseKeys =
+    {
+        KeyboardReleaseKey.RightCtrl, KeyboardReleaseKey.ScrollLock, KeyboardReleaseKey.Pause, KeyboardReleaseKey.None,
+    };
+
+    private void LoadReleaseKey()
+    {
+        var combo = this.FindControl<ComboBox>("ReleaseKeyCombo");
+        if (combo == null) return;
+        var names = new string[ReleaseKeys.Length];
+        int selected = 0;
+        for (int i = 0; i < ReleaseKeys.Length; i++)
+        {
+            names[i] = ReleaseKeys[i] == KeyboardReleaseKey.None ? "None (click outside the terminal)" : MainWindow.NameOf(ReleaseKeys[i]);
+            if (ReleaseKeys[i] == ThemeManager.Instance.KeyboardReleaseKey) selected = i;
+        }
+
+        combo.ItemsSource = names;
+        combo.SelectedIndex = selected;
+    }
+
+    private void OnReleaseKeyChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_initializing) return;
+        var combo = this.FindControl<ComboBox>("ReleaseKeyCombo");
+        if (combo == null || combo.SelectedIndex < 0) return;
+        ThemeManager.Instance.KeyboardReleaseKey = ReleaseKeys[combo.SelectedIndex];
+        ThemeManager.Instance.SavePreferences();
+    }
 
     private void OnMcpSettingChanged(object? sender, RoutedEventArgs e)
     {
