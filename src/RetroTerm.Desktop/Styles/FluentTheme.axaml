@@ -361,7 +361,7 @@
     <Setter Property="MinWidth" Value="24"/>
   </Style>
   <Style Selector="Border.fkey-cap TextBlock">
-    <Setter Property="Foreground" Value="White"/>
+    <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
     <Setter Property="FontSize" Value="10"/>
     <Setter Property="FontWeight" Value="Bold"/>
     <Setter Property="HorizontalAlignment" Value="Center"/>

@@ -60,6 +60,21 @@ public sealed class ThemeDefinition
     // Accent / Buttons
     public Color Accent { get; init; }
     public Color AccentHover { get; init; }
+
+    /// <summary>
+    /// Text on an accent fill (the main button), chosen per theme for contrast.
+    /// </summary>
+    public Color OnAccent { get; init; } = Colors.White;
+
+    /// <summary>
+    /// Text on a fault fill (the danger button), chosen per theme for contrast.
+    /// </summary>
+    public Color OnError { get; init; } = Colors.White;
+
+    /// <summary>
+    /// Text on a success fill (the Save button with something to save), chosen per theme for contrast.
+    /// </summary>
+    public Color OnSuccess { get; init; } = Colors.White;
     public Color SecondaryButton { get; init; }
     public Color SecondaryButtonBorder { get; init; }
     public Color Error { get; init; }

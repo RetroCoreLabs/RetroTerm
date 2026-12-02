@@ -429,6 +429,9 @@ public sealed class ThemeManager
         // Accent / Buttons
         Add("AccentBrush", t.Accent);
         Add("AccentHoverBrush", t.AccentHover);
+        Add("OnAccentBrush", t.OnAccent);
+        Add("OnErrorBrush", t.OnError);
+        Add("OnSuccessBrush", t.OnSuccess);
         Add("SecondaryButtonBrush", t.SecondaryButton);
         Add("SecondaryButtonBorderBrush", t.SecondaryButtonBorder);
         Add("ErrorBrush", t.Error);

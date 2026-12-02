@@ -59,14 +59,14 @@ public sealed class DialogButtonsFollowTheGuideTests
     }
 
     /// <summary>
-    /// The gateway disc window: Apply then Cancel; Enter is Apply, Esc is Cancel.
+    /// The gateway disc window: Save then Cancel; Enter is Save, Esc is Cancel.
     /// </summary>
     [AvaloniaFact]
     public void TheGatewayDiscWindowHasEnterAndEsc()
     {
         using var listener = new GatewayListener();
         var window = new GatewayDiskConfigWindow(listener, new GatewayDiskSettings());
-        AssertDefaultAndCancel(window, "Apply", "Cancel");
+        AssertDefaultAndCancel(window, "Save", "Cancel");
     }
 
     /// <summary>

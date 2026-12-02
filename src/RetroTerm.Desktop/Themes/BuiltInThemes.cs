@@ -32,6 +32,11 @@ public static class BuiltInThemes
         SecondaryText = C("#A0A0A0"),
         DisabledText = C("#656565"),
         Accent = C("#0A84FF"),
+        // Text on the accent, fault and success fills: black or white, whichever has the higher
+        // contrast on this theme's colour (UI style guide section 9, at least 4.5:1).
+        OnAccent = C("#000000"),
+        OnError = C("#FFFFFF"),
+        OnSuccess = C("#000000"),
         AccentHover = C("#3D9BFF"),
         SecondaryButton = C("#3F3F46"),
         SecondaryButtonBorder = C("#555555"),
@@ -69,6 +74,12 @@ public static class BuiltInThemes
         SecondaryText = C("#666666"),
         DisabledText = C("#AAAAAA"),
         Accent = C("#0078D7"),
+        // Text on the accent, fault and success fills: black or white, whichever has the higher
+        // contrast on this theme's colour (UI style guide section 9, at least 4.5:1).
+        // White on this blue measures 4.497:1, just under 4.5, so black.
+        OnAccent = C("#000000"),
+        OnError = C("#FFFFFF"),
+        OnSuccess = C("#FFFFFF"),
         AccentHover = C("#106EBE"),
         SecondaryButton = C("#DDDDDD"),
         SecondaryButtonBorder = C("#BBBBBB"),
@@ -106,6 +117,11 @@ public static class BuiltInThemes
         SecondaryText = C("#00AA00"),
         DisabledText = C("#005500"),
         Accent = C("#008800"),
+        // Text on the accent, fault and success fills: black or white, whichever has the higher
+        // contrast on this theme's colour (UI style guide section 9, at least 4.5:1).
+        OnAccent = C("#FFFFFF"),
+        OnError = C("#000000"),
+        OnSuccess = C("#000000"),
         AccentHover = C("#00AA00"),
         SecondaryButton = C("#003300"),
         SecondaryButtonBorder = C("#005500"),
@@ -143,6 +159,11 @@ public static class BuiltInThemes
         SecondaryText = C("#CC8800"),
         DisabledText = C("#664400"),
         Accent = C("#CC7700"),
+        // Text on the accent, fault and success fills: black or white, whichever has the higher
+        // contrast on this theme's colour (UI style guide section 9, at least 4.5:1).
+        OnAccent = C("#000000"),
+        OnError = C("#000000"),
+        OnSuccess = C("#000000"),
         AccentHover = C("#FF8C00"),
         SecondaryButton = C("#332200"),
         SecondaryButtonBorder = C("#664400"),
@@ -180,6 +201,11 @@ public static class BuiltInThemes
         SecondaryText = C("#9AA4B5"),
         DisabledText = C("#4C566A"),
         Accent = C("#88C0D0"),
+        // Text on the accent, fault and success fills: black or white, whichever has the higher
+        // contrast on this theme's colour (UI style guide section 9, at least 4.5:1).
+        OnAccent = C("#000000"),
+        OnError = C("#000000"),
+        OnSuccess = C("#000000"),
         AccentHover = C("#8FBCBB"),
         SecondaryButton = C("#434C5E"),
         SecondaryButtonBorder = C("#4C566A"),
@@ -217,6 +243,11 @@ public static class BuiltInThemes
         SecondaryText = C("#B893CE"),
         DisabledText = C("#614D85"),
         Accent = C("#FF7EDB"),
+        // Text on the accent, fault and success fills: black or white, whichever has the higher
+        // contrast on this theme's colour (UI style guide section 9, at least 4.5:1).
+        OnAccent = C("#000000"),
+        OnError = C("#000000"),
+        OnSuccess = C("#000000"),
         AccentHover = C("#03EDF9"),
         SecondaryButton = C("#34294F"),
         SecondaryButtonBorder = C("#614D85"),
@@ -259,6 +290,11 @@ public static class BuiltInThemes
         SecondaryText = C("#657B83"),           // base00
         DisabledText = C("#586E75"),            // base01
         Accent = C("#268BD2"),
+        // Text on the accent, fault and success fills: black or white, whichever has the higher
+        // contrast on this theme's colour (UI style guide section 9, at least 4.5:1).
+        OnAccent = C("#000000"),
+        OnError = C("#FFFFFF"),
+        OnSuccess = C("#000000"),
         AccentHover = C("#4FA3E0"),
         SecondaryButton = C("#08404F"),
         SecondaryButtonBorder = C("#586E75"),
@@ -296,6 +332,11 @@ public static class BuiltInThemes
         SecondaryText = C("#E0E0E0"),
         DisabledText = C("#808080"),
         Accent = C("#1F6FEB"),
+        // Text on the accent, fault and success fills: black or white, whichever has the higher
+        // contrast on this theme's colour (UI style guide section 9, at least 4.5:1).
+        OnAccent = C("#FFFFFF"),
+        OnError = C("#000000"),
+        OnSuccess = C("#000000"),
         AccentHover = C("#FFFFFF"),
         SecondaryButton = C("#333333"),
         SecondaryButtonBorder = C("#FFFFFF"),
