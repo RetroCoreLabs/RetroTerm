@@ -21,6 +21,12 @@ namespace RetroTerm.Desktop;
 /// captures it again. The bottom row always says which of the two it is.
 /// </summary>
 /// <remarks>
+/// RetroTerm's allowed exceptions (Ronny, 2 December 2026; guide section 12): Ctrl+Shift+C, V, A,
+/// F and N and Ctrl+plus, minus and 0 stay with RetroTerm while captured. TerminalCanvas handles
+/// zoom and copy/paste itself and lets the other three bubble to OnWindowKeyDown.
+/// KeyboardCaptureTests.TheAllowedShortcutsStayWithRetroTermWhileCaptured pins them.
+/// </remarks>
+/// <remarks>
 /// Measured 2 December 2026 before this was written, with a connected VT100 tab focused: F10,
 /// F11, Ctrl+T, Ctrl+W, Ctrl+Tab, Esc and Tab already reached the host, because the terminal's
 /// key mapper turns them into bytes and marks them handled before the window's shortcuts see
@@ -31,6 +37,9 @@ public partial class MainWindow
 {
     // The release key went down with no other key since; letting it go now releases.
     private bool _releaseKeyAlone;
+
+    /// <summary>Whether the find bar is open. For tests.</summary>
+    internal bool IsSearchBarVisibleForTesting => _searchBarVisible;
 
     /// <summary>
     /// Gets a value indicating whether the active tab's terminal has captured the keyboard.

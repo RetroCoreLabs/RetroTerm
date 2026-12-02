@@ -67,6 +67,40 @@ public sealed class KeyboardCaptureTests
         }
     }
 
+    /// <summary>
+    /// RetroTerm's allowed exceptions (Ronny, 2 December 2026; UI style guide section 12): while
+    /// the terminal has the keyboard, Ctrl+Shift+C, V, A, F and N and Ctrl+plus, minus and 0 stay
+    /// with RetroTerm. Nothing of them reaches the host, and the keyboard stays captured.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task TheAllowedShortcutsStayWithRetroTermWhileCaptured()
+    {
+        var (window, tab, connection) = await OpenAsync();
+        try
+        {
+            int zoom = tab.Control.ZoomPercent;
+            Press(window, PhysicalKey.Equal, RawInputModifiers.Control);
+            Assert.NotEqual(zoom, tab.Control.ZoomPercent);
+            Press(window, PhysicalKey.Digit0, RawInputModifiers.Control);
+            Assert.Equal(zoom, tab.Control.ZoomPercent);
+            Press(window, PhysicalKey.Minus, RawInputModifiers.Control);
+            Assert.NotEqual(zoom, tab.Control.ZoomPercent);
+            Press(window, PhysicalKey.Digit0, RawInputModifiers.Control);
+
+            Press(window, PhysicalKey.C, RawInputModifiers.Control | RawInputModifiers.Shift);
+            Press(window, PhysicalKey.A, RawInputModifiers.Control | RawInputModifiers.Shift);
+            Press(window, PhysicalKey.F, RawInputModifiers.Control | RawInputModifiers.Shift);
+            Assert.True(window.IsSearchBarVisibleForTesting, "Ctrl+Shift+F did not open the find bar");
+
+            await tab.Session.FlushAsync();
+            Assert.Empty(Sent(connection));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaFact]
     public async Task RightCtrlAloneGivesTheKeyboardBackAndAClickTakesItAgain()
     {
