@@ -74,10 +74,13 @@
                             Spacing="12"
                             HorizontalAlignment="Right"
                             Margin="0,16,0,0">
-                    <Button Classes="Secondary" Padding="11,5,11,6" Name="CancelBtn"
-                            Content="Cancel"
-                            Width="80" Height="32"
+                    <!-- Windows order, main action first: Connect, Save, Cancel. Enter connects, Esc
+                         cancels (UI style guide section 6). -->
+                    <Button Classes="Primary" Padding="11,5,11,6" Name="ConnectBtn" IsDefault="True"
+                            Content="Connect"
+                            Width="100" Height="32"
                             FontSize="13"
+                            FontWeight="SemiBold"
                             HorizontalContentAlignment="Center"
                             VerticalContentAlignment="Center"/>
                     <!-- No inline Background or Foreground: an inline value BEATS a style
@@ -93,11 +96,10 @@
                             IsEnabled="False"
                             HorizontalContentAlignment="Center"
                             VerticalContentAlignment="Center"/>
-                    <Button Classes="Primary" Padding="11,5,11,6" Name="ConnectBtn"
-                            Content="Connect"
-                            Width="100" Height="32"
+                    <Button Classes="Secondary" Padding="11,5,11,6" Name="CancelBtn" IsCancel="True"
+                            Content="Cancel"
+                            Width="80" Height="32"
                             FontSize="13"
-                            FontWeight="SemiBold"
                             HorizontalContentAlignment="Center"
                             VerticalContentAlignment="Center"/>
                 </StackPanel>

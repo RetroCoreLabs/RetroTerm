@@ -21,7 +21,8 @@
                     HorizontalAlignment="Right"
                     Spacing="8"
                     Margin="0,12,0,0">
-            <Button Classes="Primary" Content="Close"
+            <!-- Nothing here waits for a Save, so Enter and Esc both close (UI style guide section 6). -->
+            <Button Classes="Primary" Content="Close" IsDefault="True" IsCancel="True"
                     Click="OnCloseClick"
                     Padding="16,6"/>
         </StackPanel>

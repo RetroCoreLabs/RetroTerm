@@ -22,10 +22,11 @@
                     HorizontalAlignment="Right"
                     Spacing="8"
                     Margin="0,12,0,0">
-            <Button Classes="Primary" Content="Apply"
+            <!-- Enter applies, Esc cancels (UI style guide section 6). -->
+            <Button Classes="Primary" Content="Apply" IsDefault="True"
                     Click="OnApplyClick"
                     Padding="20,6"/>
-            <Button Classes="Secondary" Content="Cancel"
+            <Button Classes="Secondary" Content="Cancel" IsCancel="True"
                     Click="OnCancelClick"
                     Padding="20,6"/>
         </StackPanel>
