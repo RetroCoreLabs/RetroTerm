@@ -35,8 +35,9 @@ namespace RetroTerm.Tests.TDV;
 /// <para><b>The R is the find</b></para>
 /// A CSI ending in R is CPR, the cursor position REPORT - something a terminal sends a host, not
 /// the other way round, and CPR carries two parameters rather than four. So this is a TDV command
-/// that happens to share the final byte, and what it means is not known here. No manual held in
-/// this repository lists it. It is counted, not implemented, which is the same answer mode 62 got.
+/// that happens to share the final byte. It was counted, not implemented, until 2 December 2026:
+/// the TDV 2200/9 User's Guide section 11.2 lists CSI n;... R as clear lamps n (firmware at
+/// 355E), so PED puts the four application lamps out as it shuts down.
 ///
 /// <para><b>Mode 66 is the second new thing</b></para>
 /// The startup reset 30, 7 and 80; the exit resets 66, 62 and 80. Mode 66 appears in a real
@@ -163,13 +164,18 @@ public class PedExitCaptureTests
     }
 
     [Fact]
-    public void TheFourParameterCsiRIsCounted()
+    public void TheFourParameterCsiRTurnsTheFourLampsOff()
     {
-        // The whole reason this file exists. If a later change starts acting on it, or stops
-        // counting it, this says so - and either would be worth knowing about.
-        var unhandled = TdvAfterPedExit().UnrecognisedSequences;
+        // The whole reason this file exists. It was counted until 2 December 2026, when it
+        // turned out to be lamp control: CSI n;... R clears lamps n, TDV 2200/9 User's Guide
+        // section 11.2, firmware at 355E. So PED puts the four application lamps out as it goes.
+        var emulator = (RetroTerm.Core.Terminal.Emulators.TDV.TDV2200Emulator)EmulatorFactory.CreateEmulator("TDV2200", 80, 25, 100);
+        emulator.ProcessData(Encoding.ASCII.GetBytes(Escape + "[1;2S" + Escape + "[3;4T"));
+        emulator.ProcessData(Encoding.ASCII.GetBytes(PedClosingRitual()));
 
-        Assert.True(unhandled.ContainsKey("CSI R"), Keys(unhandled));
+        Assert.False(emulator.UnrecognisedSequences.ContainsKey("CSI R"), Keys(emulator.UnrecognisedSequences));
+        for (int lamp = 1; lamp <= 4; lamp++)
+            Assert.Equal(RetroTerm.Core.Terminal.Emulators.TDV.TDVMessageLampState.Off, emulator.MessageLEDs.GetState(lamp));
     }
 
     [Fact]
@@ -196,9 +202,11 @@ public class PedExitCaptureTests
         // 62 are all absent because all three are handled - 66 always was, and 80 and 62 joined it
         // on 11 September 2026 when the manuals said what they were. A second key is either a
         // regression or a discovery, and both deserve a look.
+        //
+        // NONE now: the CSI R became lamp control on 2 December 2026.
         var unhandled = TdvAfterPedExit().UnrecognisedSequences;
 
-        Assert.Single(unhandled);
+        Assert.Empty(unhandled);
     }
 
     /// <summary>

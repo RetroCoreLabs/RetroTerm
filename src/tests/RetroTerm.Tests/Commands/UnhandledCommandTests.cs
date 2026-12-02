@@ -245,7 +245,9 @@ public class UnhandledCommandTests
         // Real PED opens by sending four of these - "L10" through "L40" - and until this counted
         // them, four whole payloads vanished without trace. Worse than a lost sequence: a DCS
         // carries DATA, so what is dropped is the content as well as the command.
-        var session = NewSession("TDV2200");
+        // The TDV 2200 handles DCS L since 2 December 2026 (lamp control), so this uses a VT100,
+        // which has no handler for it.
+        var session = NewSession("VT100");
         Feed(session, Escape + "PL10" + Escape + "\\" + Escape + "PL20" + Escape + "\\");
 
         Assert.Contains("DCS L x2", Report(session));

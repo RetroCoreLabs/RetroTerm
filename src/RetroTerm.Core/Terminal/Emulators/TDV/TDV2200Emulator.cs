@@ -619,6 +619,24 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
                     HandleDeleteCharactersWithExtent(parameters);
                     return true;
 
+                // Lamp control, as the TDV 2200/9 S firmware (Rev. Lev. 22, 8085) does it, NOT the
+                // DEC scroll SU/SD that every other terminal does with these finals
+                // (TerminalEmulatorBase keeps those). TDV 2200/9 User's Guide section 11.2:
+                // CSI n;... S set lamp, CSI n;... T blink lamp, CSI n;... R clear lamp. Firmware:
+                // S at 3527 (calls 004C, on), T at 3595 (calls 0052, blink), R at 355E (calls 004F,
+                // off). None of them scrolls.
+                case 'S' when privateMarker == 0:
+                    SetLampsFromCsi(parameters, TDVMessageLampState.Lit);
+                    return true;
+
+                case 'T' when privateMarker == 0:
+                    SetLampsFromCsi(parameters, TDVMessageLampState.Blinking);
+                    return true;
+
+                case 'R' when privateMarker == 0:
+                    SetLampsFromCsi(parameters, TDVMessageLampState.Off);
+                    return true;
+
                 default:
                     return false;
             }
@@ -626,6 +644,144 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
 
 
 
+
+        /// <summary>
+        /// CSI n;... S, T and R: sets each lamp named to on, blinking or off, the way the
+        /// firmware at 3527, 3595 and 355E walks the numbers.
+        /// </summary>
+        /// <remarks>
+        /// The rules, from the new-planc session's reading of those routines (their C core,
+        /// RetroTermWeb c/src/tdv2200.c firmware_lamps, test csi_lamps); not checked against
+        /// the ROM bytes here:
+        /// the numbers are taken LAST to FIRST; a number of 9 or more ends the sequence there,
+        /// so the numbers before it in the text are dropped; 1 to 8 are lamps (the firmware
+        /// drives 1 to 8 through port 11, routines at 0CEE, 0CFB and 0D0F), but the keyboard
+        /// has only four, so 5 to 8 change nothing here; 0, or no number at all, is every lamp
+        /// for R and nothing for S and T. User's Guide section 11.2 note 1 says the same for
+        /// the no-number case.
+        /// </remarks>
+        /// <param name="parameters">
+        /// The lamp numbers as written.
+        /// </param>
+        /// <param name="state">
+        /// What to set each to.
+        /// </param>
+        private void SetLampsFromCsi(ReadOnlySpan<int> parameters, TDVMessageLampState state)
+        {
+            // No number at all is read as one number 0, as the firmware does.
+            int last = parameters.Length > 0 ? parameters.Length - 1 : 0;
+            for (int i = last; i >= 0; i--)
+            {
+                int lamp = i < parameters.Length ? parameters[i] : 0;
+                if (lamp > 8) return;
+
+                if (lamp == 0)
+                {
+                    if (state == TDVMessageLampState.Off) MessageLEDs.Clear();
+                    continue;
+                }
+
+                SetLamp(lamp, state);
+            }
+        }
+
+        // One lamp, 1 to 4; 5 to 8 have no lamp on this keyboard and change nothing.
+        private void SetLamp(int lamp, TDVMessageLampState state)
+        {
+            if (lamp < 1 || lamp > TDVMessageLEDs.LampCount) return;
+            switch (state)
+            {
+                case TDVMessageLampState.Lit: MessageLEDs.Light(lamp); break;
+                case TDVMessageLampState.Blinking: MessageLEDs.Blink(lamp); break;
+                default: MessageLEDs.ClearLamp(lamp); break;
+            }
+        }
+
+        // True between DCS L and its end.
+        private bool _dcsLamp;
+
+        // The bytes after the L: n then s. More than two means a bad string.
+        private int _dcsLampLength;
+        private byte _dcsLampNumber;
+        private byte _dcsLampState;
+
+        /// <summary>
+        /// Start of a DCS. DCS L n s ST is lamp control; any other DCS goes to the base class.
+        /// </summary>
+        /// <remarks>
+        /// TDV 2200/9 S firmware at 8B9E: lamp n, 1 to 4; s 0 off, 1 on, 2 blink, any other s
+        /// does nothing (8BBD to 8BDC). One lamp per string. The TDV 1200 manual (ND-12054-1,
+        /// chapter 5) lists the same sequence, "LED control (included for historical reasons)",
+        /// but only the TDV 2200 gets it here.
+        /// Two firmware rules are not done (docs/BUGS.md): a wrong n (8BA3, 8BA4) makes what
+        /// follows ordinary input, and a byte other than ESC after s (8BB1) is taken and ends
+        /// the string. Both need the shared escape reader to end a DCS early, which it cannot.
+        /// </remarks>
+        /// <param name="parser">
+        /// The parser, positioned at the end of the DCS introducer.
+        /// </param>
+        protected override void HandleDCSSequence(EscapeSequenceParser parser)
+        {
+            if (parser.FinalByte == (byte)'L' && parser.Intermediates.Length == 0 && parser.Parameters.Length == 0)
+            {
+                _dcsLamp = true;
+                _dcsLampLength = 0;
+                return;
+            }
+
+            _dcsLamp = false;
+            base.HandleDCSSequence(parser);
+        }
+
+        /// <summary>
+        /// DCS payload. For DCS L the bytes are kept until the end of the string.
+        /// </summary>
+        /// <param name="data">
+        /// Payload bytes; valid only for this call.
+        /// </param>
+        protected override void HandleDCSData(ReadOnlySpan<byte> data)
+        {
+            if (!_dcsLamp)
+            {
+                base.HandleDCSData(data);
+                return;
+            }
+
+            for (int i = 0; i < data.Length; i++)
+            {
+                if (_dcsLampLength == 0) _dcsLampNumber = data[i];
+                else if (_dcsLampLength == 1) _dcsLampState = data[i];
+                _dcsLampLength++;
+            }
+        }
+
+        /// <summary>
+        /// End of a DCS. For DCS L, sets the lamp when the string was exactly n s.
+        /// </summary>
+        protected override void HandleDCSEnd()
+        {
+            if (!_dcsLamp)
+            {
+                base.HandleDCSEnd();
+                return;
+            }
+
+            _dcsLamp = false;
+            bool numberOk = _dcsLampNumber >= (byte)'1' && _dcsLampNumber <= (byte)'4';
+            if (_dcsLampLength != 2 || !numberOk)
+            {
+                CountUnrecognisedSequence("DCS L error");
+                return;
+            }
+
+            switch (_dcsLampState)
+            {
+                case (byte)'0': SetLamp(_dcsLampNumber - '0', TDVMessageLampState.Off); break;
+                case (byte)'1': SetLamp(_dcsLampNumber - '0', TDVMessageLampState.Lit); break;
+                case (byte)'2': SetLamp(_dcsLampNumber - '0', TDVMessageLampState.Blinking); break;
+                default: break; // any other s does nothing (8BBD to 8BDC)
+            }
+        }
 
         /// <summary>
         /// Handles NDLIWA - Insert Lines in Work Area

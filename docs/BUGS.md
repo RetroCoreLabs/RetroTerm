@@ -585,3 +585,24 @@ has no activation handler. What the headless test does not have: the list as a s
 window, and the real window's size and monitor scale. The dropdown, the View menu's zoom entries
 and the ZOOM command now all go through ZOOM (one behaviour, one place), but the reported fault
 stays open until it is seen in the real window and its cause found.
+
+## B43 - TDV 2200 DCS L: two firmware rules for a malformed string are not done
+
+The TDV 2200 does DCS L n s ST (lamp n 1 to 4; s 0 off, 1 on, 2 blink) as the TDV 2200/9 S
+firmware, Rev. Lev. 22, does at 8B9E (`TDV2200Emulator.HandleDCSSequence`, tests
+`TDV2200LampControlTests`). The rules come from the new-planc session's C core (RetroTermWeb
+c/src/parser.c, test dcs_lamps), not from a reading of the ROM bytes in this repository. Not done:
+
+- A wrong n (8BA3, 8BA4): the firmware leaves the string and what follows is ordinary input. Here
+  the rest stays inside the DCS until ST and is thrown away.
+- A byte other than ESC after s (8BB1): the firmware takes it and ends the string; what follows
+  is ordinary input. Here it is kept inside the DCS until ST.
+
+Both need the shared escape reader (`EscapeSequenceParser`) to let an emulator end a DCS in the
+middle and hand the remaining bytes back as ordinary input. It cannot, and it hands DCS payload on
+in chunks and at ST, not one byte at a time.
+
+What SINTRAN sends is known and works: PED's start text, captured from a live session to D100 on
+20 August 2026 (`PedStartupCaptureTests`), is four separate strings, ESC P L10 ESC \ through
+ESC P L40 ESC \, each ended by ST. So the two missing rules only matter for a host that sends a
+malformed DCS L.

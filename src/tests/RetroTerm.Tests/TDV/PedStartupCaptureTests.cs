@@ -151,13 +151,34 @@ public class PedStartupCaptureTests
     }
 
     [Fact]
-    public void TheFourDeviceControlStringsAreCounted()
+    public void TheFourDeviceControlStringsTurnTheFourLampsOff()
     {
         // Until these were counted, four whole payloads vanished in silence. A DCS carries DATA, so
         // what was dropped is the content - "L10" through "L40" - as well as the command.
-        var unhandled = TdvAfterPedStartup().UnrecognisedSequences;
+        //
+        // MOVED FROM COUNTED TO HANDLED on 2 December 2026: DCS L n s is lamp control, the TDV
+        // 2200/9 S firmware at 8B9E (lamp n; s 0 off, 1 on, 2 blink). This capture is also the
+        // answer to what SINTRAN sends: four separate strings, each ended by ST.
+        var emulator = TdvAfterPedStartup();
+        var unhandled = emulator.UnrecognisedSequences;
 
-        Assert.Equal(4, unhandled["DCS L"]);
+        Assert.False(unhandled.ContainsKey("DCS L"), Keys(unhandled));
+        var tdv = (RetroTerm.Core.Terminal.Emulators.TDV.TDV2200Emulator)emulator;
+        for (int lamp = 1; lamp <= 4; lamp++)
+            Assert.Equal(RetroTerm.Core.Terminal.Emulators.TDV.TDVMessageLampState.Off, tdv.MessageLEDs.GetState(lamp));
+    }
+
+    [Fact]
+    public void TheDeviceControlStringsTurnOffLampsThatWereLit()
+    {
+        // The same handshake after the four lamps were lit, so "off" is an effect and not just
+        // where they started.
+        var emulator = (RetroTerm.Core.Terminal.Emulators.TDV.TDV2200Emulator)EmulatorFactory.CreateEmulator("TDV2200", 80, 25, 100);
+        emulator.ProcessData(Encoding.ASCII.GetBytes(Escape + "[1;2;3;4S"));
+        emulator.ProcessData(Encoding.ASCII.GetBytes(PedOpeningHandshake()));
+
+        for (int lamp = 1; lamp <= 4; lamp++)
+            Assert.Equal(RetroTerm.Core.Terminal.Emulators.TDV.TDVMessageLampState.Off, emulator.MessageLEDs.GetState(lamp));
     }
 
     [Fact]
@@ -179,13 +200,14 @@ public class PedStartupCaptureTests
         // The boundary, and the reason this test is worth having at all. If a future change breaks
         // CUP, ED or the DCS framing, the count grows and this goes red naming the newcomer.
         //
-        // THREE keys now: mode 30, mode 7 and DCS L. It was five until mode 80 was looked up in the
-        // 2200 manual on 11 September 2026, then four, and then three when mode 62 turned out to be
-        // GRM in the 2215's own table. The number in this assertion is a measure of how much of a
-        // real PED handshake this program still does not understand, and it is meant to fall.
+        // TWO keys now: mode 30 and mode 7. It was five until mode 80 was looked up in the
+        // 2200 manual on 11 September 2026, then four, then three when mode 62 turned out to be
+        // GRM in the 2215's own table, and two when DCS L became lamp control on 2 December 2026.
+        // The number in this assertion is a measure of how much of a real PED handshake this
+        // program still does not understand, and it is meant to fall.
         var unhandled = TdvAfterPedStartup().UnrecognisedSequences;
 
-        Assert.Equal(3, unhandled.Count);
+        Assert.Equal(2, unhandled.Count);
     }
 
     /// <summary>
