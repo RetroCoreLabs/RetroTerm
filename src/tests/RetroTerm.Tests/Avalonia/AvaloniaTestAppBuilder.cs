@@ -88,6 +88,11 @@ public class TestApp : Application
         // found for avares://RetroTerm/Styles/FluentTheme.axaml", and passed with this line. Why
         // the old name was found without it is not known.
         System.GC.KeepAlive(typeof(RetroTerm.Desktop.App).Assembly);
+        // RetroFrame's shared styles, between Fluent and RetroTerm's own, as in App.axaml.
+        Styles.Add(new StyleInclude(new System.Uri("avares://RetroFrame.Avalonia/Styles/"))
+        {
+            Source = new System.Uri("avares://RetroFrame.Avalonia/Styles/RetroFrame.axaml")
+        });
         // BOTH of RetroTerm's stylesheets, in App.axaml's order. Until 27 September 2026 only
         // DarkTheme.axaml was loaded here, so every class defined in the app's own
         // FluentTheme.axaml - dialog-primary, dialog-secondary, dialog-danger, fluent-button,

@@ -19,6 +19,17 @@ public sealed class ThemeDefinition
     public string Id { get; init; } = "";
     public string DisplayName { get; init; } = "";
 
+    /// <summary>
+    /// The id of the RetroFrame theme this theme takes its window colours from (UI style guide
+    /// section 14); RetroFrame keeps the user's choice and the theme picker by that id.
+    /// </summary>
+    public string FrameId { get; init; } = "";
+
+    /// <summary>
+    /// True for a light theme (dark text on a light window), as RetroFrame says.
+    /// </summary>
+    public bool IsLight { get; init; }
+
     // Backgrounds
     public Color WindowBackground { get; init; }
     public Color PanelBackground { get; init; }

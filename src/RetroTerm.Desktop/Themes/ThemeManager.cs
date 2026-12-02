@@ -12,6 +12,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Styling;
 using RetroTerm.Core.Protocols.WebSocket.Gateway;
+using FrameThemeManager = RetroFrame.Avalonia.Themes.ThemeManager;
 
 namespace RetroTerm.Desktop.Themes;
 
@@ -39,6 +40,11 @@ public sealed class ThemeManager
     /// </summary>
     public ResourceDictionary? CurrentColours => _currentDictionary;
     private ThemeDefinition _currentTheme;
+    private bool _frameStarted;
+
+    // RetroFrame's saved theme choice ("mode;light theme;dark theme"), null when the preferences
+    // file has none yet.
+    private string? _themeChoice;
 
     /// <summary>
     /// Auto-close transfer progress window after completion.
@@ -384,7 +390,61 @@ public sealed class ThemeManager
     public void Initialize()
     {
         LoadPreferences();
-        ApplyTheme(_currentTheme);
+
+        var app = Application.Current;
+        if (app == null) return;
+
+        // RetroFrame keeps the choice (light, dark or Follow Windows, and one theme for each) and
+        // draws the theme picker; RetroTerm follows whatever it applies. A preferences file from
+        // before the switch has only "theme=<id>", which RetroFrame reads as that one theme.
+        string saved = _themeChoice ?? _currentTheme.FrameId;
+        StartFrame(app, saved);
+    }
+
+    /// <summary>
+    /// RetroFrame's saved theme choice, "mode;light theme;dark theme", or null before the first
+    /// choice is saved.
+    /// </summary>
+    public string? ThemeChoice => _themeChoice;
+
+    // Hooks RetroTerm to RetroFrame's theme manager once, and puts its theme on screen.
+    private void StartFrame(Application app, string saved)
+    {
+        if (_frameStarted)
+            return;
+        _frameStarted = true;
+        FrameThemeManager.Instance.Applied += OnFrameApplied;
+        FrameThemeManager.Instance.Initialize(app, saved, SaveThemeChoice);
+    }
+
+    // RetroTerm's id of the theme RetroFrame has in use, or the current one before RetroFrame runs.
+    private string ThemeIdInUse()
+    {
+        if (_frameStarted)
+        {
+            ThemeDefinition? inUse = BuiltInThemes.FindByFrameId(FrameThemeManager.Instance.ActiveThemeId);
+            if (inUse != null)
+                return inUse.Id;
+        }
+
+        return _currentTheme.Id;
+    }
+
+    // RetroFrame's saver: keeps its choice and writes the preferences file.
+    private void SaveThemeChoice(string choice)
+    {
+        _themeChoice = choice;
+        SavePreferences();
+    }
+
+    // RetroFrame has put a theme on screen (a pick in the theme picker, Windows switching between
+    // light and dark, or ApplyTheme below): RetroTerm's own colours follow it.
+    private void OnFrameApplied(string frameId)
+    {
+        ThemeDefinition? theme = BuiltInThemes.FindByFrameId(frameId);
+        if (theme == null)
+            return;
+        ApplyResources(theme);
     }
 
     /// <summary>
@@ -401,10 +461,41 @@ public sealed class ThemeManager
     /// </param>
     public void ApplyTheme(ThemeDefinition theme, bool persist = true)
     {
-        _currentTheme = theme;
-
         var app = Application.Current;
-        if (app == null) return;
+        if (app == null)
+        {
+            _currentTheme = theme;
+            return;
+        }
+
+        // The choice goes through RetroFrame, which keeps it, tells the theme picker and calls
+        // OnFrameApplied. A headless test app never ran Initialize, so RetroFrame is started here.
+        // RetroFrame saves only when asked with persist, so a test that passes persist: false
+        // never writes a preferences file; one that persists writes to PreferencesPathForTesting.
+        // (Until 2 December 2026 the test start had no saver, so a persisted choice was dropped
+        // without a word: SettingsTabTests.TheThemeListGoesThroughUiThemeSet.)
+        if (!_frameStarted)
+            StartFrame(app, theme.FrameId);
+
+        FrameThemeManager.Instance.Apply(theme.FrameId, persist);
+    }
+
+    // Swaps RetroTerm's own colour dictionary for the theme's and tells every listener.
+    private void ApplyResources(ThemeDefinition theme)
+    {
+        var app = Application.Current;
+        if (app == null)
+        {
+            _currentTheme = theme;
+            return;
+        }
+
+        // The window colours are RetroFrame's: read from the brushes it has just put in the
+        // application's resources (BuiltInThemes.WithFrameColours). A missing one fails loudly.
+        if (theme.FrameId.Length != 0)
+            theme = BuiltInThemes.WithFrameColours(theme, key => FrameColour(app, key));
+
+        _currentTheme = theme;
 
         // Remove previous theme dictionary
         if (_currentDictionary != null)
@@ -417,15 +508,18 @@ public sealed class ThemeManager
         _currentDictionary = BuildDictionary(theme);
         app.Resources.MergedDictionaries.Add(_currentDictionary);
 
-        // Set Avalonia theme variant for FluentTheme base
-        app.RequestedThemeVariant = IsLightTheme(theme) ? ThemeVariant.Light : ThemeVariant.Dark;
-
-        if (persist)
-        {
-            SavePreferences();
-        }
-
+        // RetroFrame has already set the application's theme variant (the theme's own variant,
+        // under Light or Dark), so Fluent's built-in controls match.
         ThemeChanged?.Invoke();
+    }
+
+    // One of RetroFrame's colours from the application's resources, for the theme in use.
+    private static Color FrameColour(Application app, string key)
+    {
+        if (app.TryFindResource(key, app.ActualThemeVariant, out object? value) && value is ISolidColorBrush brush)
+            return brush.Color;
+
+        throw new InvalidOperationException("RetroFrame has not published the colour " + key);
     }
 
     /// <summary>
@@ -439,12 +533,6 @@ public sealed class ThemeManager
                 return BuiltInThemes.All[i];
         }
         return BuiltInThemes.Dark;
-    }
-
-    private static bool IsLightTheme(ThemeDefinition theme)
-    {
-        // Simple heuristic: if the window background is bright, it's a light theme
-        return theme.WindowBackground.R + theme.WindowBackground.G + theme.WindowBackground.B > 384;
     }
 
     private static ResourceDictionary BuildDictionary(ThemeDefinition t)
@@ -577,7 +665,11 @@ public sealed class ThemeManager
 
             // Simple key=value format
             using var writer = new StreamWriter(PreferencesPath);
-            writer.WriteLine($"theme={_currentTheme.Id}");
+            // The theme in use as RetroFrame says: it saves its choice BEFORE it tells RetroTerm
+            // the new theme, so _currentTheme is still the old one at that moment.
+            writer.WriteLine($"theme={ThemeIdInUse()}");
+            if (_themeChoice != null)
+                writer.WriteLine($"theme-choice={_themeChoice}");
             writer.WriteLine($"autoclose-transfer={AutoCloseTransferWindow}");
             writer.WriteLine($"kermit-parity={KermitParity}");
             writer.WriteLine($"kermit-force8bit={KermitForce8BitQuoting}");
@@ -644,6 +736,8 @@ public sealed class ThemeManager
 
                 if (key == "theme")
                     _currentTheme = GetThemeById(value);
+                else if (key == "theme-choice")
+                    _themeChoice = value;
                 else if (key == "autoclose-transfer")
                     AutoCloseTransferWindow = string.Equals(value, "True", StringComparison.OrdinalIgnoreCase);
                 else if (key == "kermit-parity" && int.TryParse(value, out var kp))

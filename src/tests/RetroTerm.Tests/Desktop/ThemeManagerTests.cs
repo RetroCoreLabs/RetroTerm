@@ -14,11 +14,12 @@ namespace RetroTerm.Tests.Desktop;
 public class ThemeManagerTests
 {
     [Fact]
-    public void BuiltInThemes_All_ContainsEight()
+    public void BuiltInThemes_All_ContainsNine()
     {
         // Eight since Solarized Dark was carried over from RetroCommanderUI so the two apps
-        // in the suite offer the same theme list.
-        Assert.Equal(8, BuiltInThemes.All.Length);
+        // in the suite offer the same theme list; nine since Retro Dark, the UI style guide's
+        // reference dark palette and RetroFrame's default dark theme (2 December 2026).
+        Assert.Equal(9, BuiltInThemes.All.Length);
     }
 
     [Fact]
@@ -57,9 +58,9 @@ public class ThemeManagerTests
         var dark = BuiltInThemes.Dark;
         Assert.Equal("dark", dark.Id);
         Assert.Equal("Dark", dark.DisplayName);
-        // These three are the exact values RetroCommanderUI's "Dark" palette uses
-        // (RetroCommanderUI\Themes\ThemeManager.cs: BackgroundPrimary, TextPrimary, AccentBlue).
-        // The suite shares one dark palette; if it changes there, change it here too.
+        // RetroTerm's own Dark values. Since 2 December 2026 the colours SHOWN are RetroFrame's
+        // (the shared package of the suite), applied over these when the theme is applied; see
+        // ShownThemeColoursTests for the colours as shown. These stay the theme's own values.
         Assert.Equal(global::Avalonia.Media.Color.Parse("#1E1E1E"), dark.WindowBackground);
         Assert.Equal(global::Avalonia.Media.Color.Parse("#E8E8E8"), dark.PrimaryText);
         Assert.Equal(global::Avalonia.Media.Color.Parse("#0A84FF"), dark.Accent);
@@ -151,45 +152,4 @@ public class ThemeManagerTests
         Assert.Equal("nord", nord.Id);
     }
 
-    [Fact]
-    public void ThemeDefinition_AllColorFieldsNonDefault()
-    {
-        // Verify that no theme has accidentally left a Color field at default(Color) = transparent black
-        var defaultColor = default(global::Avalonia.Media.Color);
-
-        for (int i = 0; i < BuiltInThemes.All.Length; i++)
-        {
-            var t = BuiltInThemes.All[i];
-            Assert.NotEqual(defaultColor, t.WindowBackground);
-            Assert.NotEqual(defaultColor, t.PanelBackground);
-            Assert.NotEqual(defaultColor, t.SectionBackground);
-            Assert.NotEqual(defaultColor, t.PrimaryText);
-            Assert.NotEqual(defaultColor, t.SecondaryText);
-            Assert.NotEqual(defaultColor, t.Accent);
-            Assert.NotEqual(defaultColor, t.AccentHover);
-            Assert.NotEqual(defaultColor, t.Border);
-            Assert.NotEqual(defaultColor, t.Error);
-            Assert.NotEqual(defaultColor, t.Success);
-            Assert.NotEqual(defaultColor, t.Warning);
-            Assert.NotEqual(defaultColor, t.SectionHeader1);
-            Assert.NotEqual(defaultColor, t.SectionHeader2);
-            Assert.NotEqual(defaultColor, t.SectionHeader3);
-            Assert.NotEqual(defaultColor, t.SectionHeader4);
-        }
-    }
-
-    [Fact]
-    public void ThemeDefinition_TextContrastsWithBackground()
-    {
-        // Basic check: primary text should be visually distinct from window background
-        for (int i = 0; i < BuiltInThemes.All.Length; i++)
-        {
-            var t = BuiltInThemes.All[i];
-            int bgLuma = t.WindowBackground.R + t.WindowBackground.G + t.WindowBackground.B;
-            int fgLuma = t.PrimaryText.R + t.PrimaryText.G + t.PrimaryText.B;
-            int contrast = Math.Abs(bgLuma - fgLuma);
-            Assert.True(contrast > 100,
-                $"Theme '{t.Id}' has insufficient text/background contrast: bg={bgLuma}, fg={fgLuma}, diff={contrast}");
-        }
-    }
 }

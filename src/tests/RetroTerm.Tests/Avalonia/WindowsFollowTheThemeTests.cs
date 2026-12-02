@@ -107,7 +107,8 @@ public sealed class WindowsFollowTheThemeTests : System.IDisposable
             ThemeManager.Instance.ApplyTheme(BuiltInThemes.Light, persist: false);
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(ThemeColour(window, "ErrorBrush"), Assert.IsAssignableFrom<ISolidColorBrush>(label.Foreground).Color);
-            Assert.Equal(BuiltInThemes.Light.Error, Assert.IsAssignableFrom<ISolidColorBrush>(label.Foreground).Color);
+            // The theme as shown: its window colours are RetroFrame's (BuiltInThemes.WithFrameColours).
+            Assert.Equal(ThemeManager.Instance.CurrentTheme.Error, Assert.IsAssignableFrom<ISolidColorBrush>(label.Foreground).Color);
         }
         finally
         {

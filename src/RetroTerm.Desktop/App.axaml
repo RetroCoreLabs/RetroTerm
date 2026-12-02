@@ -11,6 +11,10 @@
              The typed element, not a path StyleInclude, which RetroCore found fails or leaves the
              dock unstyled. Before RetroTerm's styles, so those win. -->
         <dockFluent:DockFluentTheme />
+        <!-- The shared look of every Retro app (UI style guide section 14): fonts, text sizes,
+             buttons, cards, status lights, the frame parts. Its colours are the Ui* brushes
+             RetroFrame's theme manager publishes. -->
+        <StyleInclude Source="avares://RetroFrame.Avalonia/Styles/RetroFrame.axaml"/>
         <!-- The suite's shared look first (tokens + fluent-* vocabulary), then RetroTerm's
              own control styles on top. Order matters: the later include wins. -->
         <StyleInclude Source="avares://RetroTerm/Styles/FluentTheme.axaml"/>

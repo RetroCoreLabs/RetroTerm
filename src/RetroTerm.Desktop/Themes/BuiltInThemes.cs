@@ -7,6 +7,10 @@
 
 using Avalonia.Media;
 
+using FrameKeys = RetroFrame.Avalonia.Themes.ThemeKeys;
+using FrameThemeDefinition = RetroFrame.Avalonia.Themes.ThemeDefinition;
+using FrameThemeManager = RetroFrame.Avalonia.Themes.ThemeManager;
+
 namespace RetroTerm.Desktop.Themes;
 
 /// <summary>
@@ -16,7 +20,7 @@ public static class BuiltInThemes
 {
     private static Color C(string hex) => Color.Parse(hex);
 
-    public static readonly ThemeDefinition Dark = new()
+    public static readonly ThemeDefinition Dark = WithFrame("Dark", new()
     {
         Id = "dark",
         TextBoxBackground = C("#000000"),
@@ -54,9 +58,9 @@ public static class BuiltInThemes
         ErrorPanelText = C("#FF99A4"),
         CodeKeyword = C("#4EC9B0"),
         CodeString = C("#CE9178"),
-    };
+    });
 
-    public static readonly ThemeDefinition Light = new()
+    public static readonly ThemeDefinition Light = WithFrame("Light", new()
     {
         Id = "light",
         TerminalForeground = C("#202020"),
@@ -97,9 +101,9 @@ public static class BuiltInThemes
         ErrorPanelText = C("#8B1A1A"),
         CodeKeyword = C("#0F7B0F"),
         CodeString = C("#A31515"),
-    };
+    });
 
-    public static readonly ThemeDefinition RetroGreen = new()
+    public static readonly ThemeDefinition RetroGreen = WithFrame("RetroGreen", new()
     {
         Id = "retro-green",
         TerminalForeground = C("#00FF00"),
@@ -139,9 +143,9 @@ public static class BuiltInThemes
         ErrorPanelText = C("#FF6644"),
         CodeKeyword = C("#00FF88"),
         CodeString = C("#88FF00"),
-    };
+    });
 
-    public static readonly ThemeDefinition AmberCrt = new()
+    public static readonly ThemeDefinition AmberCrt = WithFrame("AmberCrt", new()
     {
         Id = "amber-crt",
         TerminalForeground = C("#FFB000"),
@@ -181,9 +185,9 @@ public static class BuiltInThemes
         ErrorPanelText = C("#FF6644"),
         CodeKeyword = C("#FFCC44"),
         CodeString = C("#FF8C00"),
-    };
+    });
 
-    public static readonly ThemeDefinition Nord = new()
+    public static readonly ThemeDefinition Nord = WithFrame("Nord", new()
     {
         Id = "nord",
         TerminalForeground = C("#D8DEE9"),
@@ -223,9 +227,9 @@ public static class BuiltInThemes
         ErrorPanelText = C("#D99CA3"),
         CodeKeyword = C("#8FBCBB"),
         CodeString = C("#A3BE8C"),
-    };
+    });
 
-    public static readonly ThemeDefinition Synthwave = new()
+    public static readonly ThemeDefinition Synthwave = WithFrame("Synthwave", new()
     {
         Id = "synthwave",
         TerminalForeground = C("#FFFFFF"),
@@ -265,14 +269,14 @@ public static class BuiltInThemes
         ErrorPanelText = C("#F97E72"),
         CodeKeyword = C("#72F1B8"),
         CodeString = C("#FF8B39"),
-    };
+    });
 
     /// <summary>
     /// Solarized Dark (Ethan Schoonover's palette), carried over from RetroCommanderUI so the
     /// two apps in the suite offer the same theme list. The base03/base02/base01/base1/base00
     /// names in the comments are Schoonover's own.
     /// </summary>
-    public static readonly ThemeDefinition SolarizedDark = new()
+    public static readonly ThemeDefinition SolarizedDark = WithFrame("SolarizedDark", new()
     {
         Id = "solarized-dark",
         TerminalForeground = C("#839496"),
@@ -312,9 +316,9 @@ public static class BuiltInThemes
         ErrorPanelText = C("#E8857F"),
         CodeKeyword = C("#2AA198"),
         CodeString = C("#859900"),
-    };
+    });
 
-    public static readonly ThemeDefinition HighContrast = new()
+    public static readonly ThemeDefinition HighContrast = WithFrame("HighContrast", new()
     {
         Id = "high-contrast",
         TerminalForeground = C("#FFFFFF"),
@@ -354,11 +358,154 @@ public static class BuiltInThemes
         ErrorPanelText = C("#FF6666"),
         CodeKeyword = C("#00FF00"),
         CodeString = C("#FFFF00"),
-    };
+    });
+
+    /// <summary>
+    /// Retro Dark, the reference dark palette of the UI style guide (section 9) and RetroFrame's
+    /// default dark theme. The terminal-only colours (section headings, the transfer and record
+    /// lights, code colours, the terminal screen) are the Dark theme's.
+    /// </summary>
+    public static readonly ThemeDefinition RetroDark = WithFrame("RetroDark", new()
+    {
+        Id = "retro-dark",
+        DisplayName = "Retro Dark",
+        TerminalForeground = Dark.TerminalForeground,
+        TerminalBackground = Dark.TerminalBackground,
+        SectionHeader1 = Dark.SectionHeader1,
+        SectionHeader2 = Dark.SectionHeader2,
+        SectionHeader3 = Dark.SectionHeader3,
+        SectionHeader4 = Dark.SectionHeader4,
+        TransferIndicator = Dark.TransferIndicator,
+        RecordIndicator = Dark.RecordIndicator,
+        CodeKeyword = Dark.CodeKeyword,
+        CodeString = Dark.CodeString,
+    });
 
     // IMPORTANT: All must be declared AFTER all individual themes (C# static field initialization order)
     public static readonly ThemeDefinition[] All = new[]
     {
-        Dark, Light, RetroGreen, AmberCrt, Nord, SolarizedDark, Synthwave, HighContrast
+        Dark, Light, RetroGreen, AmberCrt, Nord, SolarizedDark, Synthwave, HighContrast, RetroDark
     };
+
+    /// <summary>
+    /// Finds a theme by the id RetroFrame gives it (for example <c>RetroDark</c>), ignoring capitals.
+    /// </summary>
+    /// <param name="frameId">
+    /// The RetroFrame theme id.
+    /// </param>
+    /// <returns>
+    /// The theme, or null when RetroTerm has none for that id.
+    /// </returns>
+    public static ThemeDefinition? FindByFrameId(string frameId)
+    {
+        for (int i = 0; i < All.Length; i++)
+        {
+            if (string.Equals(All[i].FrameId, frameId, System.StringComparison.OrdinalIgnoreCase))
+                return All[i];
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Ties a RetroTerm theme to the RetroFrame theme with the same name (UI style guide section
+    /// 14). Only the name and whether it is light are taken here: this runs while the class is
+    /// first touched, on whatever thread that is, so it must not make an Avalonia object (a brush
+    /// made off the UI thread ties Avalonia's UI thread to the wrong thread and every UI test after
+    /// it fails, found 2 December 2026). The window colours themselves come from RetroFrame when
+    /// the theme is applied, see <see cref="WithFrameColours"/>.
+    /// </summary>
+    /// <param name="frameId">
+    /// The RetroFrame theme id, such as <c>Dark</c> or <c>Nord</c>.
+    /// </param>
+    /// <param name="own">
+    /// The theme as RetroTerm defined it; its id and name are kept.
+    /// </param>
+    /// <returns>
+    /// The theme, tied to RetroFrame's.
+    /// </returns>
+    private static ThemeDefinition WithFrame(string frameId, ThemeDefinition own)
+    {
+        FrameThemeDefinition frame = FrameThemeManager.Instance.Find(frameId)
+            ?? throw new System.InvalidOperationException("RetroFrame has no theme called " + frameId);
+        return Combine(own, frame.Id, frame.IsLight, null);
+    }
+
+    /// <summary>
+    /// The theme with every window colour (backgrounds, lines, text, accent, warning, fault, and
+    /// the text on the filled buttons) taken from the brushes RetroFrame has put in the
+    /// application's resources, so the shared package is the one place those colours live. Only
+    /// RetroTerm's own colours stay: the terminal screen, the section headings, the transfer and
+    /// record lights and the code colours. Runs on the UI thread, when a theme is applied.
+    /// </summary>
+    /// <param name="theme">
+    /// A theme from <see cref="All"/>.
+    /// </param>
+    /// <param name="frameColour">
+    /// Reads one of RetroFrame's colours by its resource name (RetroFrame ThemeKeys).
+    /// </param>
+    /// <returns>
+    /// The theme as it is shown.
+    /// </returns>
+    internal static ThemeDefinition WithFrameColours(ThemeDefinition theme, System.Func<string, Color> frameColour)
+    {
+        return Combine(theme, theme.FrameId, theme.IsLight, frameColour);
+    }
+
+    // One copy of a theme: RetroTerm's own colours, and the window colours from RetroFrame when
+    // frameColour is given (or the theme's own when it is not).
+    private static ThemeDefinition Combine(ThemeDefinition own, string frameId, bool isLight, System.Func<string, Color>? frameColour)
+    {
+        Color Pick(string key, Color mine) => frameColour == null ? mine : frameColour(key);
+
+        return new ThemeDefinition
+        {
+            Id = own.Id,
+            FrameId = frameId,
+            DisplayName = own.DisplayName,
+            IsLight = isLight,
+
+            WindowBackground = Pick(FrameKeys.Window, own.WindowBackground),
+            PanelBackground = Pick(FrameKeys.Panel, own.PanelBackground),
+            // Sections and every second grid row: the panel colour, which always differs from the
+            // window colour, so striped rows stay visible in every theme.
+            SectionBackground = Pick(FrameKeys.Panel, own.SectionBackground),
+            HoverBackground = Pick(FrameKeys.Hover, own.HoverBackground),
+            SelectedBackground = Pick(FrameKeys.Selected, own.SelectedBackground),
+            TextBoxBackground = Pick(FrameKeys.Raised, own.TextBoxBackground),
+            Border = Pick(FrameKeys.Line, own.Border),
+            FocusBorder = Pick(FrameKeys.Accent, own.FocusBorder),
+            PrimaryText = Pick(FrameKeys.Text, own.PrimaryText),
+            SecondaryText = Pick(FrameKeys.TextSecondary, own.SecondaryText),
+            DisabledText = Pick(FrameKeys.TextMuted, own.DisabledText),
+            Accent = Pick(FrameKeys.Accent, own.Accent),
+            AccentHover = Pick(FrameKeys.AccentHover, own.AccentHover),
+            // Text on the filled buttons: RetroFrame's own choice for its accent and fault colours,
+            // and its same rule (RetroFrame Contrast.TextOn) for the success fill, which has no key
+            // of its own. Leaving them out gave white on RetroFrame's lighter accent, 3.3:1 in Dark
+            // (ButtonTextFromTheThemeTests).
+            OnAccent = Pick(FrameKeys.OnAccent, own.OnAccent),
+            OnError = Pick(FrameKeys.OnFault, own.OnError),
+            OnSuccess = frameColour == null ? own.OnSuccess : RetroFrame.Avalonia.Themes.Contrast.TextOn(frameColour(FrameKeys.Success)),
+            SecondaryButton = Pick(FrameKeys.Raised, own.SecondaryButton),
+            SecondaryButtonBorder = Pick(FrameKeys.LineStrong, own.SecondaryButtonBorder),
+            Error = Pick(FrameKeys.Fault, own.Error),
+            Success = Pick(FrameKeys.Success, own.Success),
+            Warning = Pick(FrameKeys.Warning, own.Warning),
+            ErrorPanelBackground = Pick(FrameKeys.FaultBackground, own.ErrorPanelBackground),
+            ErrorPanelBorder = Pick(FrameKeys.Fault, own.ErrorPanelBorder),
+            ErrorPanelText = Pick(FrameKeys.FaultText, own.ErrorPanelText),
+
+            TerminalForeground = own.TerminalForeground,
+            TerminalBackground = own.TerminalBackground,
+            SectionHeader1 = own.SectionHeader1,
+            SectionHeader2 = own.SectionHeader2,
+            SectionHeader3 = own.SectionHeader3,
+            SectionHeader4 = own.SectionHeader4,
+            TransferIndicator = own.TransferIndicator,
+            RecordIndicator = own.RecordIndicator,
+            CodeKeyword = own.CodeKeyword,
+            CodeString = own.CodeString,
+        };
+    }
 }
