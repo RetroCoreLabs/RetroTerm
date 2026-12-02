@@ -59,9 +59,9 @@ public sealed class PrintScreenMenuTests : IDisposable
             Assert.NotNull(pdfItem);
             Assert.NotNull(printerItem);
             Assert.NotNull(filesItem);
-            Assert.Equal("Print Screen to PDF", pdfItem.Header);
-            Assert.Equal("Print Screen to Printer", printerItem.Header);
-            Assert.Equal("Printed Files...", filesItem.Header);
+            Assert.Equal("Print Screen to P_DF", pdfItem.Header);
+            Assert.Equal("Print Screen to Printe_r", printerItem.Header);
+            Assert.Equal("Printed Fil_es...", filesItem.Header);
 
             // The window opens on a VT tab. Its prints go to this test's folder, PDF only, so
             // the click writes one file and asks nothing.

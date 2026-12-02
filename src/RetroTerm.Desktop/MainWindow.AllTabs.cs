@@ -71,10 +71,15 @@ public partial class MainWindow
             scripts = Array.Empty<string>();
         }
 
-        var window = new Views.AutoReplyWindow(stored?.Name ?? tab.Title, tab.Session.AutoReplies.GetRules(), scripts,
-            stored != null, rules => SaveAutoRepliesAsync(tab, rules));
-        LastAutoReplyWindowForTesting = window;
-        window.Show(this);
+        // One Auto Replies window per tab (each tab has its own rules): a second click brings the
+        // open one to the front.
+        ShowToolWindow("auto-replies:" + tab.Id.ToString("N"), () =>
+        {
+            var window = new Views.AutoReplyWindow(stored?.Name ?? tab.Title, tab.Session.AutoReplies.GetRules(), scripts,
+                stored != null, rules => SaveAutoRepliesAsync(tab, rules));
+            LastAutoReplyWindowForTesting = window;
+            return window;
+        });
     }
 
     /// <summary>

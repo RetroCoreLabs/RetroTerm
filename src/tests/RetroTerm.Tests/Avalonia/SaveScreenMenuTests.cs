@@ -41,8 +41,8 @@ public class SaveScreenMenuTests
             MenuItem? htmlItem = window.FindControl<MenuItem>("SaveScreenAsHtmlMenuItem");
             Assert.NotNull(textItem);
             Assert.NotNull(htmlItem);
-            Assert.Equal("Save Screen as Text...", textItem.Header);
-            Assert.Equal("Save Screen as HTML...", htmlItem.Header);
+            Assert.Equal("Save Screen as Te_xt...", textItem.Header);
+            Assert.Equal("Save Screen as _HTML...", htmlItem.Header);
 
             var tab = window.ActiveTabForTesting;
             Assert.NotNull(tab);

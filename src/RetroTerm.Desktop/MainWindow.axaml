@@ -12,188 +12,188 @@
     <DockPanel Name="MainDockPanel">
         <!-- Menu Bar - Following Design System Dark Theme -->
         <Menu DockPanel.Dock="Top">
-            <MenuItem Header="File">
-                <MenuItem Header="New Tab                   Ctrl+T"
+            <MenuItem Header="_File">
+                <MenuItem Header="_New Tab" InputGesture="Ctrl+T"
                           Click="OnNewTabClick"/>
                 <!-- Filled in from EmulatorFactory.AvailableEmulators at startup, so every
                      terminal the program can build can be opened without saving a connection
                      first. See BuildNewTabAsSubmenu. -->
-                <MenuItem Header="New Tab As"
+                <MenuItem Header="New Tab _As"
                           Name="NewTabAsMenuItem"/>
-                <MenuItem Header="Quick Connect...    Ctrl+Shift+N"
+                <MenuItem Header="_Quick Connect..." InputGesture="Ctrl+Shift+N"
                           Click="OnQuickConnectClick"/>
                 <Separator Background="{DynamicResource BorderBrush}" Margin="0,4"/>
-                <MenuItem Header="Close Tab                 Ctrl+W"
+                <MenuItem Header="_Close Tab" InputGesture="Ctrl+W"
                           Click="OnCloseTabClick"/>
-                <MenuItem Header="Close All Tabs"
+                <MenuItem Header="Close A_ll Tabs"
                           Click="OnCloseAllTabsClick"/>
                 <Separator Background="{DynamicResource BorderBrush}" Margin="0,4"/>
-                <MenuItem Header="Preferences..."
+                <MenuItem Header="_Preferences..."
                           Click="OnPreferencesClick"/>
                 <Separator Background="{DynamicResource BorderBrush}" Margin="0,4"/>
-                <MenuItem Header="Exit"
+                <MenuItem Header="E_xit"
                           Click="OnExitClick"/>
             </MenuItem>
-            <MenuItem Header="Edit">
-                <MenuItem Header="Copy                    Ctrl+Shift+C"
+            <MenuItem Header="_Edit">
+                <MenuItem Header="_Copy" InputGesture="Ctrl+Shift+C"
                           Name="CopyMenuItem"
                           Click="OnCopyClick"/>
-                <MenuItem Header="Paste                   Ctrl+Shift+V"
+                <MenuItem Header="_Paste" InputGesture="Ctrl+Shift+V"
                           Click="OnPasteClick"/>
                 <Separator Background="{DynamicResource BorderBrush}" Margin="0,4"/>
-                <MenuItem Header="Select All            Ctrl+Shift+A"
+                <MenuItem Header="Select _All" InputGesture="Ctrl+Shift+A"
                           Click="OnSelectAllClick"/>
                 <Separator Background="{DynamicResource BorderBrush}" Margin="0,4"/>
-                <MenuItem Header="Find...               Ctrl+Shift+F"
+                <MenuItem Header="_Find..." InputGesture="Ctrl+Shift+F"
                           Click="OnFindClick"/>
             </MenuItem>
-            <MenuItem Header="View">
+            <MenuItem Header="_View">
                 <!-- Discoverability. A shortcut nobody knows about is a shortcut nobody uses, and
                      the status bar dropdown only says what the size IS, not how to change it. -->
-                <MenuItem Header="Zoom In                  Ctrl++"
+                <MenuItem Header="Zoom _In" InputGesture="Ctrl+OemPlus"
                           Click="OnZoomInClick"/>
-                <MenuItem Header="Zoom Out                 Ctrl+-"
+                <MenuItem Header="Zoom _Out" InputGesture="Ctrl+OemMinus"
                           Click="OnZoomOutClick"/>
-                <MenuItem Header="Normal Size              Ctrl+0"
+                <MenuItem Header="_Normal Size" InputGesture="Ctrl+D0"
                           Click="OnZoomResetClick"/>
                 <!-- The font the tab in front of you is drawn in: the fonts its terminal offers,
                      refilled each time the menu opens. Goes through the FONT command, the same
                      one scripts and MCP use. See BuildFontSubmenu. -->
-                <MenuItem Header="Font"
+                <MenuItem Header="_Font"
                           Name="FontMenuItem"/>
                 <Separator Background="{DynamicResource BorderBrush}" Margin="0,4"/>
-                <MenuItem Header="Log"
+                <MenuItem Header="_Log"
                           Click="OnLogClick"/>
-                <MenuItem Header="Protocol Monitor"
+                <MenuItem Header="Protocol _Monitor"
                           Click="OnProtocolMonitorClick"/>
-                <MenuItem Header="Script Editor"
+                <MenuItem Header="_Script Editor"
                           Click="OnScriptEditorClick"/>
-                <MenuItem Header="Script Console"
+                <MenuItem Header="Script _Console"
                           Click="OnScriptConsoleClick"/>
-                <MenuItem Header="MCP Log"
+                <MenuItem Header="MCP Lo_g"
                           Click="OnMcpLogClick"/>
                 <Separator Background="{DynamicResource BorderBrush}" Margin="0,4"/>
-                <MenuItem Header="Virtual Keyboard"
+                <MenuItem Header="_Virtual Keyboard"
                           Name="VirtualKeyboardMenuItem"
                           Click="OnVirtualKeyboardClick"/>
                 <!-- The bar of buttons between the tab strip and the screen, for the tab in
                      front. Each connection saves whether it shows (Manage Connections, Keyboard
                      tab); this flips it for the tab only. See SpecialKeysBar.cs. -->
-                <MenuItem Header="Special Keys Bar"
+                <MenuItem Header="Special _Keys Bar"
                           Name="SpecialKeysMenuItem"
                           ToggleType="CheckBox"
                           Click="OnSpecialKeysClick"/>
                 <Separator Background="{DynamicResource BorderBrush}" Margin="0,4"/>
-                <MenuItem Header="Start Session Log..."
+                <MenuItem Header="S_tart Session Log..."
                           Name="StartSessionLogMenuItem"
                           Click="OnStartSessionLogClick"/>
-                <MenuItem Header="Stop Session Log"
+                <MenuItem Header="Sto_p Session Log"
                           Name="StopSessionLogMenuItem"
                           Click="OnStopSessionLogClick"
                           IsEnabled="False"/>
                 <Separator Background="{DynamicResource BorderBrush}" Margin="0,4"/>
-                <MenuItem Header="Save Screen as Text..."
+                <MenuItem Header="Save Screen as Te_xt..."
                           Name="SaveScreenAsTextMenuItem"
                           Click="OnSaveScreenAsTextClick"/>
-                <MenuItem Header="Save Screen as HTML..."
+                <MenuItem Header="Save Screen as _HTML..."
                           Name="SaveScreenAsHtmlMenuItem"
                           Click="OnSaveScreenAsHtmlClick"/>
-                <MenuItem Header="Print Screen to PDF"
+                <MenuItem Header="Print Screen to P_DF"
                           Name="PrintScreenToPdfMenuItem"
                           Click="OnPrintScreenToPdfClick"/>
-                <MenuItem Header="Print Screen to Printer"
+                <MenuItem Header="Print Screen to Printe_r"
                           Name="PrintScreenToPrinterMenuItem"
                           Click="OnPrintScreenToPrinterClick"/>
-                <MenuItem Header="Print Screen Preview..."
+                <MenuItem Header="Print Screen Previe_w..."
                           Name="PrintScreenPreviewMenuItem"
                           Click="OnPrintScreenPreviewClick"/>
-                <MenuItem Header="Printed Files..."
+                <MenuItem Header="Printed Fil_es..."
                           Name="PrintedFilesMenuItem"
                           Click="OnPrintedFilesClick"/>
                 <Separator Background="{DynamicResource BorderBrush}" Margin="0,4"/>
                 <!-- ZOC's tab overview and send-to-all (PLAN.md item 23): one window, small live
                      pictures of every tab and a line typed into all of them. -->
-                <MenuItem Header="All Tabs..."
+                <MenuItem Header="_All Tabs..."
                           Name="AllTabsMenuItem"
                           Click="OnAllTabsClick"/>
             </MenuItem>
-            <MenuItem Header="Connection">
-                <MenuItem Header="Quick Connect..."
+            <MenuItem Header="_Connection">
+                <MenuItem Header="_Quick Connect..."
                           Click="OnQuickConnectClick"/>
-                <MenuItem Header="Manage Connections..."
+                <MenuItem Header="_Manage Connections..."
                           Click="OnManageConnectionsClick"/>
                 <Separator Background="{DynamicResource BorderBrush}" Margin="0,4"/>
-                <MenuItem Header="Reconnect"
+                <MenuItem Header="_Reconnect"
                           Name="ReconnectMenuItem"
                           Click="OnReconnectClick"
                           IsEnabled="False"/>
-                <MenuItem Header="Disconnect"
+                <MenuItem Header="_Disconnect"
                           Name="DisconnectMenuItem"
                           Click="OnDisconnectClick"
                           IsEnabled="False"/>
                 <Separator Background="{DynamicResource BorderBrush}" Margin="0,4"/>
-                <MenuItem Header="Automatic Replies..."
+                <MenuItem Header="_Automatic Replies..."
                           Name="AutoRepliesMenuItem"
                           Click="OnAutoRepliesClick"/>
-                <MenuItem Header="Type to All Tabs..."
+                <MenuItem Header="_Type to All Tabs..."
                           Name="TypeToAllTabsMenuItem"
                           Click="OnAllTabsClick"/>
                 <!-- Changes the terminal type of the tab in front of you, keeping its connection
                      and its screen. Filled in from EmulatorFactory.AvailableEmulators, same list
                      as New Tab As. See BuildEmulationSubmenu. -->
-                <MenuItem Header="Emulation"
+                <MenuItem Header="_Emulation"
                           Name="EmulationMenuItem"/>
                 <Separator Background="{DynamicResource BorderBrush}" Margin="0,4"/>
-                <MenuItem Header="Favorites"
+                <MenuItem Header="Fa_vorites"
                           Name="FavoritesMenuItem">
                     <MenuItem Header="(No favorites)"
                               IsEnabled="False"/>
                 </MenuItem>
                 <Separator Background="{DynamicResource BorderBrush}" Margin="0,4"/>
-                <MenuItem Header="Gateway Disk Images..."
+                <MenuItem Header="Gateway Disk _Images..."
                           Click="OnGatewayDiskImagesClick"/>
-                <MenuItem Header="Gateway Statistics..."
+                <MenuItem Header="Gateway _Statistics..."
                           Click="OnGatewayStatisticsClick"/>
-                <MenuItem Header="Gateway Debug..."
+                <MenuItem Header="_Gateway Debug..."
                           Click="OnGatewayDebugClick"/>
                 <Separator Background="{DynamicResource BorderBrush}" Margin="0,4"/>
-                <MenuItem Header="Kermit Debug..."
+                <MenuItem Header="_Kermit Debug..."
                           Click="OnKermitDebugClick"/>
-                <MenuItem Header="OPCOM Debug..."
+                <MenuItem Header="_OPCOM Debug..."
                           Click="OnOpcomDebugClick"/>
             </MenuItem>
-            <MenuItem Header="Transfer">
-                <MenuItem Header="Send File(s)..."
+            <MenuItem Header="_Transfer">
+                <MenuItem Header="_Send File(s)..."
                           Name="SendFileMenuItem"
                           Click="OnSendFileClick"
                           IsEnabled="False"/>
-                <MenuItem Header="Receive File(s)..."
+                <MenuItem Header="_Receive File(s)..."
                           Name="ReceiveFileMenuItem"
                           Click="OnReceiveFileClick"
                           IsEnabled="False"/>
-                <MenuItem Header="IBM Host Files..."
+                <MenuItem Header="IBM _Host Files..."
                           Name="HostFilesMenuItem"
                           Click="OnHostFilesClick"
                           IsEnabled="False"/>
                 <Separator Background="{DynamicResource BorderBrush}" Margin="0,4"/>
-                <MenuItem Header="Cancel Transfer"
+                <MenuItem Header="_Cancel Transfer"
                           Name="CancelTransferMenuItem"
                           Click="OnCancelTransferClick"
                           IsEnabled="False"/>
             </MenuItem>
-            <MenuItem Header="Keyboard">
-                <MenuItem Header="Key Reference"
+            <MenuItem Header="_Keyboard">
+                <MenuItem Header="Key _Reference"
                           Click="OnKeyboardReferenceClick"/>
                 <Separator Background="{DynamicResource BorderBrush}" Margin="0,4"/>
-                <MenuItem Header="Configure PUSH Keys..."
+                <MenuItem Header="Configure _PUSH Keys..."
                           Click="OnConfigurePushKeysClick"/>
             </MenuItem>
-            <MenuItem Header="Help">
+            <MenuItem Header="_Help">
                 <MenuItem Name="Ibm3270IntroductionMenuItem"
-                          Header="IBM 3270 Introduction (web page)"
+                          Header="IBM 3270 _Introduction (web page)"
                           Click="OnIbm3270IntroductionClick"/>
                 <Separator/>
-                <MenuItem Header="About"
+                <MenuItem Header="_About"
                           Click="OnAboutClick"/>
             </MenuItem>
         </Menu>

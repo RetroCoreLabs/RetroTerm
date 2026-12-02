@@ -3994,7 +3994,7 @@ public partial class MainWindow : Window
         var aboutOkButton = new Button
         {
             Content = "OK",
-            Classes = { "dialog-primary" },
+            Classes = { "Primary" },
             HorizontalAlignment = HorizontalAlignment.Right,
             Margin = new Thickness(0, 16, 0, 0)
         };
@@ -4043,8 +4043,7 @@ public partial class MainWindow : Window
 
     private void OnLogClick(object? sender, RoutedEventArgs e)
     {
-        var logWindow = new LogViewerWindow();
-        logWindow.Show(this);
+        ShowToolWindow("log", () => new LogViewerWindow());
     }
 
     /// <summary>
@@ -4053,8 +4052,7 @@ public partial class MainWindow : Window
     /// </summary>
     private void OnProtocolMonitorClick(object? sender, RoutedEventArgs e)
     {
-        var monitorWindow = new ProtocolMonitorWindow();
-        monitorWindow.Show(this);
+        ShowToolWindow("protocol-monitor", () => new ProtocolMonitorWindow());
     }
 
     private void OnKeyboardReferenceClick(object? sender, RoutedEventArgs e)
@@ -4093,8 +4091,8 @@ public partial class MainWindow : Window
     {
         if (_gatewayListener == null) return;
 
-        var debugWindow = new GatewayDebugWindow(_gatewayListener);
-        debugWindow.Show(this);
+        GatewayListener listener = _gatewayListener;
+        ShowToolWindow("gateway-debug", () => new GatewayDebugWindow(listener));
     }
 
     private void OnKermitDebugClick(object? sender, RoutedEventArgs e)
@@ -4149,8 +4147,8 @@ public partial class MainWindow : Window
     {
         if (_gatewayListener == null) return;
 
-        var statsWindow = new GatewayStatisticsWindow(_gatewayListener);
-        statsWindow.Show(this);
+        GatewayListener listener = _gatewayListener;
+        ShowToolWindow("gateway-statistics", () => new GatewayStatisticsWindow(listener));
     }
 
     private async void OnGatewayDiskImagesClick(object? sender, RoutedEventArgs e)
@@ -4491,7 +4489,9 @@ public partial class MainWindow : Window
         // swaps the ContentPresenter's background for its own resource, which the hand-set brush
         // on the Button cannot reach - so the fill vanished under the pointer. The dialog-* classes
         // exist precisely to pin the fill through hover and press; this dialog just never used
-        // them. Nothing here sets a colour by hand any more.
+        // them. Nothing here sets a colour by hand any more. Since 2 December 2026 the dialog-*
+        // classes are folded into Primary, Secondary and Danger, the one button style set (UI style
+        // guide section 15), which pin their fill the same way.
         var dialog = new Window
         {
             Title = "Close RetroTerm",
@@ -4545,7 +4545,7 @@ public partial class MainWindow : Window
         {
             Name = "CloseConfirmationCancelButton",
             Content = "Cancel",
-            Classes = { "dialog-secondary" }
+            Classes = { "Secondary" }
         };
         cancelButton.Click += (_, _) => { result = false; dialog.Close(); };
 
@@ -4553,7 +4553,7 @@ public partial class MainWindow : Window
         {
             Name = "CloseConfirmationCloseAllButton",
             Content = "Close All",
-            Classes = { "dialog-danger" }
+            Classes = { "Danger" }
         };
         closeAllButton.Click += (_, _) => { result = true; dialog.Close(); };
 

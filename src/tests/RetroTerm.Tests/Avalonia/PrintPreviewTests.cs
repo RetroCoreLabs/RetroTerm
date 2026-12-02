@@ -161,7 +161,7 @@ public sealed class PrintPreviewTests : IDisposable
         {
             MenuItem? item = window.FindControl<MenuItem>("PrintScreenPreviewMenuItem");
             Assert.NotNull(item);
-            Assert.Equal("Print Screen Preview...", item.Header);
+            Assert.Equal("Print Screen Previe_w...", item.Header);
 
             var tab = window.ActiveTabForTesting;
             Assert.NotNull(tab);

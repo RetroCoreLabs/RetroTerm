@@ -105,9 +105,13 @@ public partial class MainWindow
             connectionFolders.Add(saved[i].PrinterFolder);
         }
 
-        var window = new Views.PrintedFilesWindow(Core.Terminal.Printing.PrintedFileList.FoldersToList(connectionFolders), new Printing.PrintedFiles());
-        LastPrintedFilesWindowForTesting = window;
-        window.Show(this);
+        // One Printed Files window: a second click brings the open one to the front.
+        ShowToolWindow("printed-files", () =>
+        {
+            var window = new Views.PrintedFilesWindow(Core.Terminal.Printing.PrintedFileList.FoldersToList(connectionFolders), new Printing.PrintedFiles());
+            LastPrintedFilesWindowForTesting = window;
+            return window;
+        });
     }
 
     /// <summary>
