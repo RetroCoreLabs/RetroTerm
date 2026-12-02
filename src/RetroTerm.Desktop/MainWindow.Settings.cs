@@ -12,6 +12,8 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+
+using RetroTerm.Core.Commands;
 using RetroTerm.Desktop.Helpers;
 using RetroTerm.Desktop.Views;
 
@@ -56,6 +58,7 @@ public partial class MainWindow
             _settingsView = new PreferencesView
             {
                 ThemeCommand = name => RunUiCommandAsync("ui.theme.set", "theme", name),
+                SettingsCommand = name => RunUiCommandAsync(name),
             };
             _settingsView.Finished += _ => RemoveSettingsTab();
             _settingsHeader = CreateSettingsHeader();
@@ -64,6 +67,45 @@ public partial class MainWindow
         }
 
         ShowSettingsTab();
+    }
+
+    /// <summary>
+    /// What ui.settings.open, ui.settings.save and ui.settings.cancel do. The menu item and the
+    /// tab's Save and Cancel buttons run those commands, so this is the one place they act.
+    /// </summary>
+    /// <param name="action">
+    /// "open", "save" or "cancel".
+    /// </param>
+    /// <returns>
+    /// What happened. Save and Cancel fail when the tab is not open; a Save that could not write
+    /// the file fails with the reason the red strip shows.
+    /// </returns>
+    internal CommandResult RunSettings(string action)
+    {
+        if (action == "open")
+        {
+            OpenSettingsTab();
+            return CommandResult.Ok("settings: open");
+        }
+
+        if (_settingsView == null)
+            return CommandResult.Fail("the Settings tab is not open; ui.settings.open opens it");
+
+        if (action == "save")
+        {
+            PreferencesView view = _settingsView;
+            return view.Save()
+                ? CommandResult.Ok("settings: saved and closed")
+                : CommandResult.Fail(view.SaveError ?? "the settings could not be saved");
+        }
+
+        if (action == "cancel")
+        {
+            _settingsView.Cancel();
+            return CommandResult.Ok("settings: changes thrown away and closed");
+        }
+
+        return CommandResult.Fail("unknown settings action " + action);
     }
 
     /// <summary>Puts the Settings tab in front without changing which terminal is active.</summary>

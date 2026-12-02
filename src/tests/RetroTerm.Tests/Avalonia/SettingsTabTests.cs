@@ -15,6 +15,8 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 
+using RetroTerm.Core.Commands;
+using RetroTerm.Desktop;
 using RetroTerm.Desktop.Themes;
 using RetroTerm.Desktop.Views;
 
@@ -47,6 +49,45 @@ public sealed class SettingsTabTests : IDisposable
         ThemeManager.PreferencesPathForTesting = null;
         if (File.Exists(_prefsFile)) File.Delete(_prefsFile);
         if (Directory.Exists(_prefsFile)) Directory.Delete(_prefsFile);
+    }
+
+    /// <summary>
+    /// ui.settings.open, ui.settings.save and ui.settings.cancel (UI style guide section 13: every
+    /// UI action is a command). The Save and Cancel buttons and the Edit, Preferences menu item run
+    /// these same commands.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task TheSettingsTabOpensSavesAndCancelsByCommand()
+    {
+        var window = new MainWindow();
+        window.SavePromptForTesting = _ => Task.FromResult("discard");
+        window.Show();
+        try
+        {
+            CommandResult notOpen = await window.RunUiCommandAsync("ui.settings.save");
+            Assert.False(notOpen.Success);
+
+            CommandResult opened = await window.RunUiCommandAsync("ui.settings.open");
+            Assert.True(opened.Success, opened.Error);
+            Assert.True(window.IsSettingsShownForTesting);
+
+            StartCursorCombo(window.SettingsViewForTesting!).SelectedIndex = 1;
+            CommandResult cancelled = await window.RunUiCommandAsync("ui.settings.cancel");
+            Assert.True(cancelled.Success, cancelled.Error);
+            Assert.Null(window.SettingsViewForTesting);
+            Assert.False(File.Exists(_prefsFile));
+
+            await window.RunUiCommandAsync("ui.settings.open");
+            StartCursorCombo(window.SettingsViewForTesting!).SelectedIndex = 1;
+            CommandResult saved = await window.RunUiCommandAsync("ui.settings.save");
+            Assert.True(saved.Success, saved.Error);
+            Assert.Null(window.SettingsViewForTesting);
+            Assert.True(File.Exists(_prefsFile));
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaFact]

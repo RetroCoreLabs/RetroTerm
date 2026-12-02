@@ -378,5 +378,7 @@ public partial class MainWindow
             _window.ReleaseKeyboard();
             return CommandResult.Ok("keyboard: RetroTerm");
         });
+
+        public Task<CommandResult> SettingsAsync(string action) => OnUiThread(() => _window.RunSettings(action));
     }
 }

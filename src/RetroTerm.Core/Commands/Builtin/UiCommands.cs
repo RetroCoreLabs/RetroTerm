@@ -176,6 +176,17 @@ public interface IUiHost
     /// Where the keys go now.
     /// </returns>
     Task<CommandResult> SetKeyboardCaptureAsync(bool capture);
+
+    /// <summary>
+    /// Opens the Settings tab, or presses its Save or Cancel button.
+    /// </summary>
+    /// <param name="action">
+    /// "open", "save" or "cancel".
+    /// </param>
+    /// <returns>
+    /// What happened; a Save that could not write the file fails with the reason.
+    /// </returns>
+    Task<CommandResult> SettingsAsync(string action);
 }
 
 /// <summary>
@@ -432,6 +443,18 @@ public static class UiCommands
         registry.Register(new UiCommand(host, "ui.keyboard.release",
             "Give the keyboard back to RetroTerm, as the release key does: menus and shortcuts work again",
             "ui.keyboard.release", none, (h, a) => h.SetKeyboardCaptureAsync(false)));
+
+        registry.Register(new UiCommand(host, "ui.settings.open",
+            "Open the Settings tab (Edit, Preferences), or bring it to the front",
+            "ui.settings.open", none, (h, a) => h.SettingsAsync("open")));
+
+        registry.Register(new UiCommand(host, "ui.settings.save",
+            "Press Save on the Settings tab: write every change and close the tab",
+            "ui.settings.save", none, (h, a) => h.SettingsAsync("save")));
+
+        registry.Register(new UiCommand(host, "ui.settings.cancel",
+            "Press Cancel on the Settings tab: throw the changes away and close the tab",
+            "ui.settings.cancel", none, (h, a) => h.SettingsAsync("cancel")));
     }
 
     private static int? Optional(CommandArgs args, string name)

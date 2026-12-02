@@ -49,6 +49,17 @@ public partial class PreferencesView : UserControl
     public Func<string, Task<CommandResult>>? ThemeCommand { get; set; }
 
     /// <summary>
+    /// Runs a ui.settings.* command by name; the Save and Cancel buttons go through it. Set by
+    /// MainWindow.
+    /// </summary>
+    public Func<string, Task<CommandResult>>? SettingsCommand { get; set; }
+
+    /// <summary>
+    /// What the red strip says, or null when it is hidden. ui.settings.save reports it.
+    /// </summary>
+    public string? SaveError { get; private set; }
+
+    /// <summary>
     /// Raised when the tab is done: true after a successful Save, false after Cancel. MainWindow
     /// closes the tab on it.
     /// </summary>
@@ -207,9 +218,26 @@ public partial class PreferencesView : UserControl
 
     // ── Save and Cancel ─────────────────────────────────────────────
 
-    private void OnSaveClick(object? sender, RoutedEventArgs e) => Save();
+    private void OnSaveClick(object? sender, RoutedEventArgs e) => RunSettingsCommand("ui.settings.save");
 
-    private void OnCancelClick(object? sender, RoutedEventArgs e) => Cancel();
+    private void OnCancelClick(object? sender, RoutedEventArgs e) => RunSettingsCommand("ui.settings.cancel");
+
+    /// <summary>
+    /// The Save and Cancel buttons run ui.settings.save and ui.settings.cancel, the same commands
+    /// scripts and the MCP server use, so the buttons cannot do something the commands do not.
+    /// </summary>
+    private async void RunSettingsCommand(string name)
+    {
+        if (SettingsCommand == null)
+        {
+            ShowSaveError("This tab is not connected to the " + name + " command.");
+            return;
+        }
+
+        CommandResult result = await SettingsCommand(name);
+        if (!result.Success)
+            ShowSaveError(result.Error);
+    }
 
     /// <summary>
     /// Throws the changes away and closes the tab. Nothing was written while they were made, so
@@ -314,6 +342,7 @@ public partial class PreferencesView : UserControl
         var strip = this.FindControl<Border>("SaveErrorStrip");
         var text = this.FindControl<TextBlock>("SaveErrorText");
         if (strip == null || text == null) return;
+        SaveError = message;
         text.Text = message ?? string.Empty;
         strip.IsVisible = message != null;
     }

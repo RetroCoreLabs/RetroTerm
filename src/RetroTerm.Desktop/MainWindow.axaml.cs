@@ -3956,7 +3956,7 @@ public partial class MainWindow : Window
     // ───────────────────────────────────────────────────────────────────
 
     // Preferences is the Settings tab now (UI style guide section 4), not a window of its own.
-    private void OnPreferencesClick(object? sender, RoutedEventArgs e) => OpenSettingsTab();
+    private void OnPreferencesClick(object? sender, RoutedEventArgs e) => RunUiCommand("ui.settings.open");
 
     private void OnExitClick(object? sender, RoutedEventArgs e) => Close();
 
