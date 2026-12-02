@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using RetroTerm.Core.Protocols;
+using RetroTerm.Desktop.Controls;
 using RetroTerm.Desktop.Models;
 
 namespace RetroTerm.Desktop.Views;
@@ -22,6 +23,19 @@ public partial class TerminalPopoutWindow : Window
     private TextBlock? _connectionInfo;
 
     public event Action<TerminalPopoutWindow, TabSession>? PopoutClosed;
+
+    /// <summary>
+    /// Raised when the Put back button is clicked; MainWindow runs ui.tab.putback for this window's
+    /// tab, so the button, the keyboard and MCP all take the same path.
+    /// </summary>
+    public event Action<TerminalPopoutWindow>? PutBackRequested;
+
+    /// <summary>The shared Put back button at the top of the window (UI style guide section 5).</summary>
+    internal PutBackButton? PutBackButton { get; private set; }
+
+    // True once the tab has been handed back to the main window: closing the window then leaves
+    // the tab and its session alone.
+    private bool _handedBack;
 
     public TabSession TabSession => _tab;
 
@@ -39,6 +53,14 @@ public partial class TerminalPopoutWindow : Window
         _statusText = this.FindControl<TextBlock>("PopoutStatusText");
         _recIndicator = this.FindControl<TextBlock>("PopoutRecIndicator");
         _connectionInfo = this.FindControl<TextBlock>("PopoutConnectionInfo");
+
+        // The shared Put back button, at the right end of the bar above the terminal.
+        var bar = this.FindControl<Border>("PutBackBar");
+        if (bar != null)
+        {
+            PutBackButton = new PutBackButton("this tab", () => PutBackRequested?.Invoke(this));
+            bar.Child = PutBackButton;
+        }
 
         // Reparent the terminal control into this window
         var content = this.FindControl<ContentControl>("PopoutContent");
@@ -117,6 +139,30 @@ public partial class TerminalPopoutWindow : Window
     }
 
     private bool _teardownDone;
+
+    /// <summary>
+    /// Hands the tab back to the main window: the terminal leaves this window, the window stops
+    /// following the session, and the window closes WITHOUT disconnecting or disposing anything,
+    /// because the tab lives on in the main window. Returns the tab.
+    /// </summary>
+    internal TabSession HandBack()
+    {
+        _handedBack = true;
+        _teardownDone = true;
+        _tab.Session.StatusChanged -= OnPopoutStatusChanged;
+        _tab.TitleChanged -= OnPopoutTitleChanged;
+        var content = this.FindControl<ContentControl>("PopoutContent");
+        if (content != null)
+        {
+            content.Content = null;
+        }
+
+        Close();
+        return _tab;
+    }
+
+    /// <summary>True once <see cref="HandBack"/> has run.</summary>
+    internal bool IsHandedBack => _handedBack;
 
     /// <summary>
     /// Force-close this window during app shutdown. Skips confirmation, but still

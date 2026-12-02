@@ -153,7 +153,7 @@ the cursor position stays on line 25 where RetroTerm draws it. Do not ask about 
 
 ## B37 - Tests that failed once under load and passed on a rerun; causes not found
 
-- `SubmitCommandTests.AReaderThatResetsTheConnectionIsAFailure` failed once in a full local run on 1 December 2026 (STARTTLS builder) and passed 12 of 12 alone and in two later full runs.
+- `SubmitCommandTests.AReaderThatResetsTheConnectionIsAFailure` failed once in a full local run on 1 December 2026 (STARTTLS builder) and passed 12 of 12 alone and in two later full runs. It failed again in a full local run on 2 December 2026 (8 ms; the Put back work, which does not touch it) and the class passed 12 of 12 alone straight after. Twice now: it is a real defect in the test or the code, not luck.
 - `RecordCommandOnARealWindowTests.WithFfmpegSetInPreferencesTheRealWindowsFilmGetsAnMp4` and `AFilmOfTheTerminalHoldsOneFramePerChangeWithItsRealDuration` both failed in one full local run on 2 December 2026 (other sessions' suites were running on the machine at the same time) and all ten tests of the class passed when the class was run alone straight after. Not caused by that day's change, which touched only the live TK5 tests.
 - `MvsMfConnectionWindowTests.TheFindButtonFillsTheAddressAndTicksTheBoxWhenMvsMfAnswers` failed once on GitHub (build run for commit 03e6e5b, the test ran 5 s) and passed on the next run of the same code.
 

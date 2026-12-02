@@ -17,6 +17,7 @@ using Dock.Avalonia.Controls;
 using Dock.Model.Core;
 
 using RetroTerm.Core.Commands;
+using RetroTerm.Desktop.Controls;
 using RetroTerm.Desktop.Docking;
 
 namespace RetroTerm.Desktop;
@@ -44,7 +45,7 @@ public partial class MainWindow
     private readonly Dictionary<string, ToolDockable> _dockedTools = new Dictionary<string, ToolDockable>(StringComparer.Ordinal);
 
     /// <summary>The frames put round each tool window's content, by ui.tool name, so the
-    /// Dock into main / Undock button is the same object wherever the tool is.</summary>
+    /// Put back / Pop out button is the same object wherever the tool is.</summary>
     private readonly Dictionary<string, ToolFrame> _toolFrames = new Dictionary<string, ToolFrame>(StringComparer.Ordinal);
 
     /// <summary>The dock's layout, or null before the first tool was docked. For tests.</summary>
@@ -73,7 +74,7 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Puts the Dock into main button on a tool window that does not have it yet. Called after
+    /// Puts the Put back button on a tool window that does not have it yet. Called after
     /// ui.tool.open has opened (or found) the window.
     /// </summary>
     private void AttachToolFrame(string tool, Window window)
@@ -202,38 +203,24 @@ public partial class MainWindow
 }
 
 /// <summary>
-/// The frame round a tool window's content: a thin bar with the Dock into main button (or
-/// Undock, while docked) above the content, which is left exactly as it was (UI style guide
-/// section 5: a tool is one unit; without a mouse, the buttons dock and undock it).
+/// The frame round a tool window's content: a thin bar with the shared Put back / Pop out button
+/// (<see cref="PutBackButton"/>) above the content, which is left exactly as it was (UI style
+/// guide section 5: a tool is one unit; without a mouse, the button docks and undocks it).
 /// </summary>
 internal sealed class ToolFrame : DockPanel
 {
-    private readonly Button _button;
-    private readonly Action _dock;
-    private readonly Action _undock;
-    private bool _isDocked;
+    private readonly PutBackButton _button;
 
     public ToolFrame(Control content, Action dock, Action undock)
     {
-        _dock = dock;
-        _undock = undock;
         Content = content;
-        _button = new Button
+        PutBackButton? button = null;
+        button = new PutBackButton("this tool", () =>
         {
-            Name = "DockToggleButton",
-            Classes = { "Secondary" },
-            Content = "Dock into main",
-            Padding = new Thickness(10, 2),
-            FontSize = 11,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            Margin = new Thickness(0, 2, 4, 2),
-        };
-        ToolTip.SetTip(_button, "Put this tool inside the main window, beside the terminal");
-        _button.Click += (_, _) =>
-        {
-            if (_isDocked) _undock();
-            else _dock();
-        };
+            if (button!.IsInMainWindow) undock();
+            else dock();
+        });
+        _button = button;
         SetDock(_button, global::Avalonia.Controls.Dock.Top);
         Children.Add(_button);
         Children.Add(content);
@@ -242,21 +229,14 @@ internal sealed class ToolFrame : DockPanel
     /// <summary>The tool window's own content, untouched.</summary>
     public Control Content { get; }
 
-    /// <summary>The Dock into main / Undock button. For tests.</summary>
-    internal Button ToggleButton => _button;
+    /// <summary>The Put back / Pop out button. For tests.</summary>
+    internal PutBackButton ToggleButton => _button;
 
     /// <summary>Whether the frame is in the dock now; switches the button's word.</summary>
     public bool IsDocked
     {
-        get => _isDocked;
-        set
-        {
-            _isDocked = value;
-            _button.Content = value ? "Undock" : "Dock into main";
-            ToolTip.SetTip(_button, value
-                ? "Take this tool out of the main window into its own window"
-                : "Put this tool inside the main window, beside the terminal");
-        }
+        get => _button.IsInMainWindow;
+        set => _button.IsInMainWindow = value;
     }
 
     /// <summary>

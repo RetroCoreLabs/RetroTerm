@@ -25,6 +25,8 @@ internal sealed class UnusedUiHost : IUiHost
 
     public Task<CommandResult> PopOutAsync(string? tab) => throw new InvalidOperationException("never asked");
 
+    public Task<CommandResult> PutBackAsync(string? tab) => throw new InvalidOperationException("never asked");
+
     public Task<CommandResult> SetThemeAsync(string theme) => throw new InvalidOperationException("never asked");
 
     public Task<CommandResult> PlaceWindowAsync(string window, int? x, int? y, int? width, int? height) => throw new InvalidOperationException("never asked");

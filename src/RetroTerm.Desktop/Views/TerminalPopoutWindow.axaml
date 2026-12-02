@@ -42,6 +42,14 @@
             </Grid>
         </Border>
 
+        <!-- The shared Put back button (Controls/PutBackButton.cs, UI style guide section 5),
+             placed here in code, at the right end of a thin bar above the terminal. -->
+        <Border Name="PutBackBar"
+                DockPanel.Dock="Top"
+                Background="{DynamicResource PanelBackgroundBrush}"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="0,0,0,1"/>
+
         <!-- Terminal content placed here programmatically -->
         <ContentControl Name="PopoutContent"/>
     </DockPanel>

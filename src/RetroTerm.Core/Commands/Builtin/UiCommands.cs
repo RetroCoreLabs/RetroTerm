@@ -77,6 +77,17 @@ public interface IUiHost
     Task<CommandResult> PopOutAsync(string? tab);
 
     /// <summary>
+    /// Puts a popped-out tab back into the main window, as its window's Put back button does.
+    /// </summary>
+    /// <param name="tab">
+    /// The popped-out tab's name; null or empty when exactly one tab is popped out.
+    /// </param>
+    /// <returns>
+    /// What happened.
+    /// </returns>
+    Task<CommandResult> PutBackAsync(string? tab);
+
+    /// <summary>
     /// Changes the theme; it applies at once and is saved.
     /// </summary>
     /// <param name="theme">
@@ -334,6 +345,16 @@ public static class UiCommands
                     "The tab's number or name; the active tab when left out"),
             },
             (h, a) => h.PopOutAsync(a.Contains("tab") ? (a.GetString("tab") ?? string.Empty) : null)));
+
+        registry.Register(new UiCommand(host, "ui.tab.putback",
+            "Put a popped-out tab back into the main window, as its Put back button does",
+            "ui.tab.putback",
+            new[]
+            {
+                new CommandParameter("tab", CommandParameterType.String, required: false, defaultValue: null,
+                    "The popped-out tab's name; may be left out when only one tab is popped out"),
+            },
+            (h, a) => h.PutBackAsync(a.Contains("tab") ? (a.GetString("tab") ?? string.Empty) : null)));
 
         registry.Register(new UiCommand(host, "ui.theme.set",
             "Change the theme; it applies at once and is saved",

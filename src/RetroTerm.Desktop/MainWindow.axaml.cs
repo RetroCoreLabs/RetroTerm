@@ -1579,6 +1579,7 @@ public partial class MainWindow : Window
         var popout = new TerminalPopoutWindow(tab);
         _popoutWindows.Add(popout);
         popout.PopoutClosed += OnPopoutWindowClosed;
+        popout.PutBackRequested += window => RunUiCommand("ui.tab.putback", "tab", window.TabSession.Title);
         popout.Show();
 
         // Select another tab or create welcome tab
@@ -1591,6 +1592,48 @@ public partial class MainWindow : Window
             var newTab = CreateTab("VT100", 80, 24);
             ShowWelcomeMessage(newTab);
         }
+    }
+
+    /// <summary>
+    /// What ui.tab.putback does: finds the popped-out tab by name (or the only one), takes it out
+    /// of its window and gives it back its place as a tab in the main window, connection and all.
+    /// </summary>
+    internal RetroTerm.Core.Commands.CommandResult PutBack(string? name)
+    {
+        TerminalPopoutWindow? found = null;
+        if (string.IsNullOrEmpty(name))
+        {
+            if (_popoutWindows.Count == 1) found = _popoutWindows[0];
+            else if (_popoutWindows.Count == 0) return RetroTerm.Core.Commands.CommandResult.Fail("no tab is popped out");
+            else return RetroTerm.Core.Commands.CommandResult.Fail(_popoutWindows.Count + " tabs are popped out; name one with tab=");
+        }
+        else
+        {
+            for (int i = 0; found == null && i < _popoutWindows.Count; i++)
+            {
+                if (string.Equals(_popoutWindows[i].TabSession.Title, name, StringComparison.OrdinalIgnoreCase))
+                    found = _popoutWindows[i];
+            }
+
+            if (found == null) return RetroTerm.Core.Commands.CommandResult.Fail("no popped-out tab called " + name + "; ui.state lists them");
+        }
+
+        PutBackTab(found);
+        return RetroTerm.Core.Commands.CommandResult.Ok("put back: " + found.TabSession.Title);
+    }
+
+    private void PutBackTab(TerminalPopoutWindow popout)
+    {
+        _popoutWindows.Remove(popout);
+        popout.PopoutClosed -= OnPopoutWindowClosed;
+        TabSession tab = popout.HandBack();
+
+        var header = CreateTabHeader(tab);
+        _tabs.Add(tab);
+        _tabStrip?.Children.Add(header);
+        UpdateTabScrollButtons();
+        SelectTab(tab);
+        Activate();
     }
 
     private void OnPopoutWindowClosed(TerminalPopoutWindow window, TabSession tab)
@@ -1824,6 +1867,14 @@ public partial class MainWindow : Window
     /// reconnect without waiting on real network or serial I/O to settle.
     /// </summary>
     internal string? StatusTextForTesting => _statusText?.Text;
+
+    /// <summary>
+    /// Whether the tab is a tab of the main window now (not popped out, not closed). For tests.
+    /// </summary>
+    internal bool HasTabForTesting(TabSession tab) => _tabs.Contains(tab);
+
+    /// <summary>How many tabs are popped out into windows of their own. For tests.</summary>
+    internal int PopoutCountForTesting => _popoutWindows.Count;
 
     /// <summary>
     /// Pops a tab out the real way, for a test that needs the resulting window without going

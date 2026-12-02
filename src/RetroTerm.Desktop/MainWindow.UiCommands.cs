@@ -320,6 +320,8 @@ public partial class MainWindow
             return CommandResult.Ok("popped out: " + found.Title);
         });
 
+        public Task<CommandResult> PutBackAsync(string? tab) => OnUiThread(() => _window.PutBack(tab));
+
         public Task<CommandResult> SetThemeAsync(string theme) => OnUiThread(() =>
         {
             var names = new StringBuilder();

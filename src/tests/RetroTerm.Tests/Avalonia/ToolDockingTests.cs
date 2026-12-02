@@ -18,6 +18,7 @@ using Dock.Model.Core;
 
 using RetroTerm.Core.Commands;
 using RetroTerm.Desktop;
+using RetroTerm.Desktop.Controls;
 using RetroTerm.Desktop.Docking;
 using RetroTerm.Desktop.Themes;
 using RetroTerm.Desktop.Views;
@@ -28,7 +29,7 @@ namespace RetroTerm.Tests.Avalonia;
 
 /// <summary>
 /// Tool windows dock into the main window as one unit and come out again (UI style guide
-/// section 5), through ui.tool.dock and ui.tool.undock and through the Dock into main / Undock
+/// section 5), through ui.tool.dock and ui.tool.undock and through the shared Put back / Pop out
 /// button. Until 2 December 2026 no tool could be docked.
 /// </summary>
 [Collection("Avalonia")]
@@ -45,7 +46,7 @@ public sealed class ToolDockingTests
             LogViewerWindow log = OnlyOwned<LogViewerWindow>(window);
             var frame = Assert.IsType<ToolFrame>(log.Content);
             Control inner = frame.Content;
-            Assert.Equal("Dock into main", frame.ToggleButton.Content);
+            Assert.Equal(PutBackButton.PutBackText, frame.ToggleButton.Content);
 
             CommandResult docked = await window.RunUiCommandAsync("ui.tool.dock", "tool", "log");
             Assert.True(docked.Success, docked.Error);
@@ -53,7 +54,7 @@ public sealed class ToolDockingTests
             Assert.True(window.IsToolDocked("log"));
             Assert.False(log.IsVisible);
             Assert.Null(log.Content);
-            Assert.Equal("Undock", frame.ToggleButton.Content);
+            Assert.Equal(PutBackButton.PopOutText, frame.ToggleButton.Content);
 
             // One unit: the same content, inside the main window, beside the work area.
             RetroTermDockFactory factory = window.DockFactoryForTesting!;
@@ -81,7 +82,7 @@ public sealed class ToolDockingTests
             Assert.Same(frame, log.Content);
             Assert.Same(inner, frame.Content);
             Assert.Null(FindTool(factory.Root!, "log"));
-            Assert.Equal("Dock into main", frame.ToggleButton.Content);
+            Assert.Equal(PutBackButton.PutBackText, frame.ToggleButton.Content);
         }
         finally
         {
