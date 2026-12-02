@@ -300,9 +300,11 @@ public sealed class SettingsTabTests : IDisposable
 
                 Border active = window.TabHeaderForTesting(second)!;
                 Border inactive = window.TabHeaderForTesting(first)!;
-                Assert.Same(window.FindResource("WindowBackgroundBrush"), active.Background);
+                // As RetroFrame's page tabs (2 December 2026): the tab in front filled with the panel
+                // colour, the others without a fill, on the page (window) colour of the strip.
+                Assert.Same(window.FindResource("PanelBackgroundBrush"), active.Background);
                 Assert.Same(window.FindResource("AccentBrush"), active.BorderBrush);
-                Assert.Same(window.FindResource("PanelBackgroundBrush"), inactive.Background);
+                Assert.Equal(global::Avalonia.Media.Brushes.Transparent, inactive.Background);
 
                 using RenderedScreenshot shot = RenderedScreenshot.CaptureWindow(window, pictures[i], saveZoom: 1)!;
                 Assert.NotNull(shot);

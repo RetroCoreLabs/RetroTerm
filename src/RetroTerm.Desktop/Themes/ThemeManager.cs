@@ -615,6 +615,46 @@ public sealed class ThemeManager
         Add("FluentErrorBorderBrush", t.ErrorPanelBorder);
         Add("FluentErrorTextBrush", t.ErrorPanelText);
 
+        // The dock (Dock.Avalonia, a tool docked into the main window) in the theme's colours,
+        // as RetroAdmin's panels (2 December 2026). Its own Fluent theme drew the title bar of the
+        // active tool in the accent blue and its surfaces in its own greys. These keys are the
+        // ones Dock.Avalonia.Themes.Fluent 12.1.0.9 reads; the application's resources are looked
+        // up before the dock theme's, so these win.
+        Add("DockThemeAccentBrush", t.Accent);
+        Add("DockApplicationAccentBrushLow", t.SelectedBackground);
+        Add("DockApplicationAccentBrushMed", t.SelectedBackground);
+        Add("DockApplicationAccentBrushHigh", t.HoverBackground);
+        Add("DockApplicationAccentBrushIndicator", t.Accent);
+        Add("DockApplicationAccentForegroundBrush", t.PrimaryText);
+        Add("DockThemeBackgroundBrush", t.WindowBackground);
+        Add("DockThemeControlBackgroundBrush", t.PanelBackground);
+        Add("DockThemeForegroundBrush", t.PrimaryText);
+        Add("DockThemeBorderLowBrush", t.Border);
+        Add("DockBorderSubtleBrush", t.Border);
+        Add("DockBorderStrongBrush", t.SecondaryButtonBorder);
+        Add("DockSeparatorBrush", t.Border);
+        Add("DockSurfaceHeaderBrush", t.PanelBackground);
+        Add("DockSurfaceHeaderActiveBrush", t.PanelBackground);
+        Add("DockSurfacePanelBrush", t.PanelBackground);
+        Add("DockSurfaceEditorBrush", t.WindowBackground);
+        Add("DockSurfaceSidebarBrush", t.PanelBackground);
+        Add("DockSurfaceWorkbenchBrush", t.WindowBackground);
+        Add("DockToolChromeIconBrush", t.SecondaryText);
+        Add("DockChromeButtonForegroundBrush", t.SecondaryText);
+        Add("DockChromeButtonHoverBackgroundBrush", t.HoverBackground);
+        Add("DockChromeButtonPressedBackgroundBrush", t.SelectedBackground);
+        Add("DockChromeGripBrush", t.Border);
+        Add("DockTabBackgroundBrush", t.PanelBackground);
+        Add("DockTabActiveBackgroundBrush", t.PanelBackground);
+        Add("DockTabActiveForegroundBrush", t.PrimaryText);
+        Add("DockTabActiveIndicatorBrush", t.Accent);
+        Add("DockTabForegroundBrush", t.SecondaryText);
+        Add("DockTabSelectedForegroundBrush", t.PrimaryText);
+        Add("DockTabHoverBackgroundBrush", t.HoverBackground);
+        Add("DockTabCloseHoverBackgroundBrush", t.HoverBackground);
+        Add("DockDocumentTabStripBackgroundBrush", t.WindowBackground);
+        Add("DockDocumentContentBorderBrush", t.Border);
+
         return dict;
     }
 

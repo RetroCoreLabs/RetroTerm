@@ -44,6 +44,12 @@
         </StackPanel>
         <!-- Content: one tab per settings area -->
         <TabControl x:Name="SectionTabs" Padding="12,0,0,0" TabStripPlacement="Left">
+            <!-- The section list reads left-aligned, as the lists in RetroAdmin (2 December 2026). -->
+            <TabControl.Styles>
+                <Style Selector="TabItem">
+                    <Setter Property="HorizontalContentAlignment" Value="Left"/>
+                </Style>
+            </TabControl.Styles>
 
             <!-- ═══════════════ Appearance ═══════════════ -->
             <TabItem Header="Appearance" FontSize="13">

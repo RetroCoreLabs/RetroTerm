@@ -343,8 +343,9 @@
              document, so tools sit beside it and it is never replaced. -->
         <DockPanel Name="WorkArea">
         <!-- Tab Bar -->
+        <!-- On the page colour, as RetroFrame's tab row in RetroAdmin (2 December 2026). -->
         <Border DockPanel.Dock="Top"
-                Background="{DynamicResource SectionBackgroundBrush}"
+                Background="{DynamicResource WindowBackgroundBrush}"
                 BorderBrush="{DynamicResource BorderBrush}"
                 BorderThickness="0,0,0,1">
             <DockPanel>

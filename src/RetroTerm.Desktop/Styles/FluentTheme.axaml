@@ -287,6 +287,8 @@
     <Setter Property="Foreground" Value="{DynamicResource FluentTextSecondaryBrush}"/>
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="Padding" Value="16,9"/>
+    <!-- Centred by default; a side list (the Settings sections) sets Left. -->
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
     <Setter Property="MinHeight" Value="0"/>
     <Setter Property="Margin" Value="0"/>
     <Setter Property="Template">
@@ -299,7 +301,7 @@
             <ContentPresenter Name="PART_ContentPresenter"
                               Content="{TemplateBinding Header}"
                               ContentTemplate="{TemplateBinding HeaderTemplate}"
-                              HorizontalAlignment="Center"
+                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                               VerticalAlignment="Center"/>
             <!-- Selection underline (shown via the :selected rule below) -->
             <Border Name="PART_SelectedPipe"

@@ -242,8 +242,11 @@ public partial class MainWindow : Window
     // Tab header colours, read from the active theme each time a header is styled (B41, fixed
     // 2 December 2026). They were fixed dark colours until then, so in a light theme the tab
     // strip stayed dark. A theme change restyles every header (RestyleTabHeaders).
-    private static IBrush TabActiveBackground => Themes.ThemeBrushes.Get("WindowBackgroundBrush");
-    private static IBrush TabInactiveBackground => Themes.ThemeBrushes.Get("PanelBackgroundBrush");
+    // As RetroFrame's page tabs in RetroAdmin (2 December 2026): the strip sits on the page colour
+    // (the window colour), the tab in front is filled with the panel colour and underlined in the
+    // accent, the others have no fill of their own.
+    private static IBrush TabActiveBackground => Themes.ThemeBrushes.Get("PanelBackgroundBrush");
+    private static IBrush TabInactiveBackground => Brushes.Transparent;
     private static IBrush TabHoverBackground => Themes.ThemeBrushes.Get("HoverBackgroundBrush");
     private static IBrush TabAccent => Themes.ThemeBrushes.Get("AccentBrush");
     private static IBrush TabActiveText => Themes.ThemeBrushes.Get("PrimaryTextBrush");
