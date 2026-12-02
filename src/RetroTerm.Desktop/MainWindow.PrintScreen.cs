@@ -96,7 +96,10 @@ public partial class MainWindow
     // View, Printed Files: the PDFs in the RetroTerm print folder (Preferences, Printing) and in
     // every connection's own printer folder that exists - the saved connections' and the active
     // tab's (Ronny, 1 December 2026; until then only the active tab's one folder was listed).
-    private void OnPrintedFilesClick(object? sender, RoutedEventArgs e)
+    private void OnPrintedFilesClick(object? sender, RoutedEventArgs e) => RunUiCommand("ui.tool.open", "tool", "printed-files");
+
+    // What ui.tool.open tool=printed-files does.
+    private void OpenPrintedFiles()
     {
         IReadOnlyList<Core.Configuration.HostConfiguration> saved = _configManager.Configurations;
         var connectionFolders = new List<string?>(saved.Count + 1) { _activeTab?.LastConnectionParameters?.PrinterFolder };

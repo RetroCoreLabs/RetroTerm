@@ -86,6 +86,7 @@ public sealed class CommandSurfaceEquivalenceTests : IDisposable
         public bool ProducesOutput => _inner.ProducesOutput;
         public bool CanTimeOut => _inner.CanTimeOut;
         public bool ProducesCapture => _inner.ProducesCapture;
+        public bool NeedsSession => _inner.NeedsSession;
 
         public Task<CommandResult> ExecuteAsync(TerminalSession session, CommandArgs args,
             CancellationToken cancellationToken)
@@ -210,6 +211,9 @@ public sealed class CommandSurfaceEquivalenceTests : IDisposable
             session => ScreenRecordingOutcome.Refused("stub"),
             () => new RetroTerm.Core.Recording.FfmpegChoice { Problem = "stub: never asked, the stop is refused" },
             (ffmpeg, film, width, height, token) => throw new InvalidOperationException("stub: never run, the stop is refused"));
+
+        // The ui.* commands, on a desktop that is never asked: the recording wrapper stands in.
+        UiCommands.RegisterAll(registry, new UnusedUiHost());
         return registry;
     }
 
@@ -486,7 +490,7 @@ public sealed class CommandSurfaceEquivalenceTests : IDisposable
     {
         var allowed = FindParameter(Resolve(commandName), parameterName).AllowedValues!;
         var tools = _provider.BuildToolList();
-        var toolName = "terminal_" + commandName.ToLowerInvariant();
+        var toolName = RetroTermToolProvider.ToolNameFor(Resolve(commandName));
 
         for (int i = 0; i < tools.Count; i++)
         {
@@ -590,7 +594,7 @@ public sealed class CommandSurfaceEquivalenceTests : IDisposable
     {
         var command = Resolve(commandName);
         var tools = _provider.BuildToolList();
-        var toolName = "terminal_" + commandName.ToLowerInvariant();
+        var toolName = RetroTermToolProvider.ToolNameFor(Resolve(commandName));
 
         for (int i = 0; i < tools.Count; i++)
         {
@@ -634,6 +638,16 @@ public sealed class CommandSurfaceEquivalenceTests : IDisposable
         for (int i = 0; i < tools.Count; i++)
         {
             var name = tools[i].Name;
+
+            // An application command's tool (ui_tab_switch) is the command with its dots made
+            // underscores, and has no other way in.
+            if (name.StartsWith(RetroTermToolProvider.AppToolPrefix, StringComparison.Ordinal))
+            {
+                Assert.True(_recordingRegistry.TryGet(name.Replace('_', '.'), out _), name + " maps to no registered command");
+                checkedCount++;
+                continue;
+            }
+
             if (!name.StartsWith("terminal_", StringComparison.Ordinal))
             {
                 continue;
@@ -745,7 +759,7 @@ public sealed class CommandSurfaceEquivalenceTests : IDisposable
             var text = escapeForMcp ? EscapeForNotation(e.Current.Value) : e.Current.Value;
             json[e.Current.Key] = JsonSerializer.SerializeToElement(text);
         }
-        return await _provider.CallToolAsync("terminal_" + commandName, json, CancellationToken.None);
+        return await _provider.CallToolAsync(RetroTermToolProvider.ToolNameFor(Resolve(commandName)), json, CancellationToken.None);
     }
 
     // ─────────────────────────────────────────────────────────────
@@ -883,4 +897,5 @@ public sealed class CommandSurfaceEquivalenceTests : IDisposable
         }
         return sb.ToString();
     }
+
 }

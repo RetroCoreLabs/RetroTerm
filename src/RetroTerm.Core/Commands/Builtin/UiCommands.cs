@@ -1,0 +1,401 @@
+//
+// SPDX-License-Identifier: MIT
+// Copyright (c) 1985-2026 Ronny Hansen
+// RetroCore Labs — https://github.com/RetroCoreLabs/RetroTerm
+// RetroTerm — Connecting today's machines to yesterday's systems
+//
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Threading;
+using System.Threading.Tasks;
+
+using RetroTerm.Core.Session;
+
+namespace RetroTerm.Core.Commands.Builtin;
+
+/// <summary>
+/// A command that acts on the application rather than on one session: a window, a tab, the theme,
+/// the keyboard capture. It needs no open session, so the MCP tool for it takes no sessionId
+/// (UI style guide section 13: the MCP server can do everything the user can do on screen,
+/// including before anything is connected).
+/// </summary>
+public interface IAppCommand : ISessionCommand
+{
+    /// <summary>
+    /// Runs the command.
+    /// </summary>
+    /// <param name="args">
+    /// The parsed and checked arguments.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// Cancels the wait for the UI thread.
+    /// </param>
+    /// <returns>
+    /// What happened.
+    /// </returns>
+    Task<CommandResult> ExecuteAsync(CommandArgs args, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// What the desktop does for the <c>ui.*</c> commands. Each call runs on the UI thread, so the
+/// screen changes live, exactly as if the user had done it (UI style guide section 13). Every
+/// answer is a <see cref="CommandResult"/>: what is now true, or in plain words why nothing was done.
+/// </summary>
+public interface IUiHost
+{
+    /// <summary>
+    /// Describes what the user sees: the tabs and which is active, the open windows and tools with
+    /// their sizes and positions, the theme and the keyboard capture.
+    /// </summary>
+    /// <returns>
+    /// The description, one item per line.
+    /// </returns>
+    Task<CommandResult> DescribeAsync();
+
+    /// <summary>
+    /// Makes a tab the active one.
+    /// </summary>
+    /// <param name="tab">
+    /// "next", "previous", the tab's number from 1, or its name.
+    /// </param>
+    /// <returns>
+    /// The tab now active, or why not.
+    /// </returns>
+    Task<CommandResult> SwitchTabAsync(string tab);
+
+    /// <summary>
+    /// Pops a tab out into its own window.
+    /// </summary>
+    /// <param name="tab">
+    /// The tab, as for <see cref="SwitchTabAsync"/>; null or empty for the active tab.
+    /// </param>
+    /// <returns>
+    /// What happened.
+    /// </returns>
+    Task<CommandResult> PopOutAsync(string? tab);
+
+    /// <summary>
+    /// Changes the theme; it applies at once and is saved.
+    /// </summary>
+    /// <param name="theme">
+    /// The theme's name as the theme list shows it.
+    /// </param>
+    /// <returns>
+    /// What happened.
+    /// </returns>
+    Task<CommandResult> SetThemeAsync(string theme);
+
+    /// <summary>
+    /// Moves a window, resizes it, or both.
+    /// </summary>
+    /// <param name="window">
+    /// "main", a tool name from <see cref="UiCommands.ToolNames"/>, or a popped-out tab's name.
+    /// </param>
+    /// <param name="x">
+    /// The new left edge in screen pixels, or null to keep it.
+    /// </param>
+    /// <param name="y">
+    /// The new top edge, or null to keep it.
+    /// </param>
+    /// <param name="width">
+    /// The new width, or null to keep it.
+    /// </param>
+    /// <param name="height">
+    /// The new height, or null to keep it.
+    /// </param>
+    /// <returns>
+    /// The window's position and size now.
+    /// </returns>
+    Task<CommandResult> PlaceWindowAsync(string window, int? x, int? y, int? width, int? height);
+
+    /// <summary>
+    /// Opens a tool window, or brings the open one to the front.
+    /// </summary>
+    /// <param name="tool">
+    /// A name from <see cref="UiCommands.ToolNames"/>.
+    /// </param>
+    /// <returns>
+    /// What happened.
+    /// </returns>
+    Task<CommandResult> OpenToolAsync(string tool);
+
+    /// <summary>
+    /// Closes a tool window.
+    /// </summary>
+    /// <param name="tool">
+    /// A name from <see cref="UiCommands.ToolNames"/>.
+    /// </param>
+    /// <returns>
+    /// What happened.
+    /// </returns>
+    Task<CommandResult> CloseToolAsync(string tool);
+
+    /// <summary>
+    /// Gives the keyboard to the active terminal, or back to RetroTerm.
+    /// </summary>
+    /// <param name="capture">
+    /// True to give it to the terminal.
+    /// </param>
+    /// <returns>
+    /// Where the keys go now.
+    /// </returns>
+    Task<CommandResult> SetKeyboardCaptureAsync(bool capture);
+}
+
+/// <summary>
+/// One <c>ui.*</c> command: its name, help and parameters, and what it asks the
+/// <see cref="IUiHost"/> to do. The menu items, buttons and shortcuts in the desktop run the
+/// same commands through the registry, so a behaviour cannot exist on one surface only.
+/// </summary>
+public sealed class UiCommand : IAppCommand
+{
+    private readonly IUiHost _host;
+    private readonly Func<IUiHost, CommandArgs, Task<CommandResult>> _run;
+
+    /// <summary>
+    /// Builds one command.
+    /// </summary>
+    /// <param name="host">
+    /// The desktop.
+    /// </param>
+    /// <param name="name">
+    /// The command's name, ui.thing.verb.
+    /// </param>
+    /// <param name="summary">
+    /// One line for the help.
+    /// </param>
+    /// <param name="example">
+    /// A usable example.
+    /// </param>
+    /// <param name="parameters">
+    /// Its parameters.
+    /// </param>
+    /// <param name="run">
+    /// What it does.
+    /// </param>
+    public UiCommand(IUiHost host, string name, string summary, string example,
+        IReadOnlyList<CommandParameter> parameters, Func<IUiHost, CommandArgs, Task<CommandResult>> run)
+    {
+        _host = host ?? throw new ArgumentNullException(nameof(host));
+        Name = name;
+        Summary = summary;
+        Example = example;
+        Parameters = parameters;
+        _run = run ?? throw new ArgumentNullException(nameof(run));
+    }
+
+    /// <summary>
+    /// Gets the command's name.
+    /// </summary>
+    public string Name { get; }
+
+    /// <summary>
+    /// Gets the one-line help.
+    /// </summary>
+    public string Summary { get; }
+
+    /// <summary>
+    /// Gets the example.
+    /// </summary>
+    public string Example { get; }
+
+    /// <summary>
+    /// Gets the parameters.
+    /// </summary>
+    public IReadOnlyList<CommandParameter> Parameters { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the command writes output: every ui command says what is
+    /// true afterwards.
+    /// </summary>
+    public bool ProducesOutput => true;
+
+    /// <summary>
+    /// Gets a value indicating whether the command needs an open session: no.
+    /// </summary>
+    public bool NeedsSession => false;
+
+    /// <summary>
+    /// Runs the command.
+    /// </summary>
+    /// <param name="args">
+    /// The arguments.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// Not used; a UI change is immediate.
+    /// </param>
+    /// <returns>
+    /// What happened.
+    /// </returns>
+    public Task<CommandResult> ExecuteAsync(CommandArgs args, CancellationToken cancellationToken)
+    {
+        return _run(_host, args);
+    }
+
+    /// <summary>
+    /// Runs the command from a script, where a session is at hand but not needed.
+    /// </summary>
+    /// <param name="session">
+    /// Not used.
+    /// </param>
+    /// <param name="args">
+    /// The arguments.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// Not used.
+    /// </param>
+    /// <returns>
+    /// What happened.
+    /// </returns>
+    public Task<CommandResult> ExecuteAsync(TerminalSession session, CommandArgs args, CancellationToken cancellationToken)
+    {
+        return _run(_host, args);
+    }
+}
+
+/// <summary>
+/// The <c>ui.*</c> commands (UI style guide section 13): every UI action is a named command that
+/// the menu, the buttons, the shortcuts, scripts and the MCP server all call.
+/// </summary>
+public static class UiCommands
+{
+    /// <summary>
+    /// The tool windows <c>ui.tool.open</c> and <c>ui.tool.close</c> know, by the names the
+    /// desktop keeps them under.
+    /// </summary>
+    public static readonly IReadOnlyList<string> ToolNames = new[]
+    {
+        "log", "protocol-monitor", "gateway-debug", "gateway-statistics", "printed-files",
+        "keyboard-reference", "virtual-keyboard", "kermit-debug", "opcom-debug", "mcp-log",
+        "script-editor", "script-console",
+    };
+
+    /// <summary>
+    /// Adds every ui command to a registry.
+    /// </summary>
+    /// <param name="registry">
+    /// The registry.
+    /// </param>
+    /// <param name="host">
+    /// The desktop.
+    /// </param>
+    public static void RegisterAll(CommandRegistry registry, IUiHost host)
+    {
+        if (registry == null) throw new ArgumentNullException(nameof(registry));
+        if (host == null) throw new ArgumentNullException(nameof(host));
+
+        var none = Array.Empty<CommandParameter>();
+
+        registry.Register(new UiCommand(host, "ui.state",
+            "Describe what is on screen: tabs, open windows and tools with size and position, theme, keyboard capture",
+            "ui.state", none, (h, a) => h.DescribeAsync()));
+
+        registry.Register(new UiCommand(host, "ui.tab.switch",
+            "Make a tab the active one, as clicking it or Ctrl+Tab does",
+            "ui.tab.switch tab=next",
+            new[]
+            {
+                new CommandParameter("tab", CommandParameterType.String, required: true, defaultValue: null,
+                    "next, previous, the tab's number counting from 1, or its name"),
+            },
+            (h, a) => h.SwitchTabAsync((a.GetString("tab") ?? string.Empty))));
+
+        registry.Register(new UiCommand(host, "ui.tab.popout",
+            "Pop a tab out into its own window",
+            "ui.tab.popout",
+            new[]
+            {
+                new CommandParameter("tab", CommandParameterType.String, required: false, defaultValue: null,
+                    "The tab's number or name; the active tab when left out"),
+            },
+            (h, a) => h.PopOutAsync(a.Contains("tab") ? (a.GetString("tab") ?? string.Empty) : null)));
+
+        registry.Register(new UiCommand(host, "ui.theme.set",
+            "Change the theme; it applies at once and is saved",
+            "ui.theme.set theme=Light",
+            new[]
+            {
+                new CommandParameter("theme", CommandParameterType.String, required: true, defaultValue: null,
+                    "The theme's name as Preferences lists it, for example Dark, Light or Nord"),
+            },
+            (h, a) => h.SetThemeAsync((a.GetString("theme") ?? string.Empty))));
+
+        registry.Register(new UiCommand(host, "ui.window.place",
+            "Move and/or resize a window: the main window, a tool window or a popped-out tab",
+            "ui.window.place window=main x=100 y=80 width=1200 height=800",
+            new[]
+            {
+                new CommandParameter("window", CommandParameterType.String, required: true, defaultValue: null,
+                    "main, a tool name (as ui.tool.open takes) or a popped-out tab's name"),
+                new CommandParameter("x", CommandParameterType.Int, required: false, defaultValue: null,
+                    "New left edge in screen pixels; kept when left out"),
+                new CommandParameter("y", CommandParameterType.Int, required: false, defaultValue: null,
+                    "New top edge in screen pixels; kept when left out"),
+                new CommandParameter("width", CommandParameterType.Int, required: false, defaultValue: null,
+                    "New width; kept when left out; never below the window's minimum"),
+                new CommandParameter("height", CommandParameterType.Int, required: false, defaultValue: null,
+                    "New height; kept when left out; never below the window's minimum"),
+            },
+            (h, a) => h.PlaceWindowAsync((a.GetString("window") ?? string.Empty),
+                Optional(a, "x"), Optional(a, "y"), Optional(a, "width"), Optional(a, "height"))));
+
+        registry.Register(new UiCommand(host, "ui.tool.open",
+            "Open a tool window, or bring the open one to the front",
+            "ui.tool.open tool=log",
+            new[]
+            {
+                new CommandParameter("tool", CommandParameterType.String, required: true, defaultValue: null,
+                    "Which tool window", allowedValues: ToolNames),
+            },
+            (h, a) => h.OpenToolAsync((a.GetString("tool") ?? string.Empty))));
+
+        registry.Register(new UiCommand(host, "ui.tool.close",
+            "Close a tool window",
+            "ui.tool.close tool=log",
+            new[]
+            {
+                new CommandParameter("tool", CommandParameterType.String, required: true, defaultValue: null,
+                    "Which tool window", allowedValues: ToolNames),
+            },
+            (h, a) => h.CloseToolAsync((a.GetString("tool") ?? string.Empty))));
+
+        registry.Register(new UiCommand(host, "ui.keyboard.capture",
+            "Give the keyboard to the active terminal, as clicking it does: every key then goes to the host",
+            "ui.keyboard.capture", none, (h, a) => h.SetKeyboardCaptureAsync(true)));
+
+        registry.Register(new UiCommand(host, "ui.keyboard.release",
+            "Give the keyboard back to RetroTerm, as the release key does: menus and shortcuts work again",
+            "ui.keyboard.release", none, (h, a) => h.SetKeyboardCaptureAsync(false)));
+    }
+
+    private static int? Optional(CommandArgs args, string name)
+    {
+        return args.Contains(name) ? args.GetInt(name, 0) : null;
+    }
+
+    /// <summary>
+    /// Formats a window's place for an answer: "x,y width x height".
+    /// </summary>
+    /// <param name="x">
+    /// Left edge.
+    /// </param>
+    /// <param name="y">
+    /// Top edge.
+    /// </param>
+    /// <param name="width">
+    /// Width.
+    /// </param>
+    /// <param name="height">
+    /// Height.
+    /// </param>
+    /// <returns>
+    /// The text.
+    /// </returns>
+    public static string Place(int x, int y, double width, double height)
+    {
+        return x.ToString(CultureInfo.InvariantCulture) + "," + y.ToString(CultureInfo.InvariantCulture) + " "
+            + ((int)width).ToString(CultureInfo.InvariantCulture) + "x" + ((int)height).ToString(CultureInfo.InvariantCulture);
+    }
+}

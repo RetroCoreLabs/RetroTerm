@@ -944,7 +944,7 @@ public partial class MainWindow : Window
 
         // Context menu
         var popOutItem = new MenuItem { Header = "Pop Out" };
-        popOutItem.Click += (_, _) => PopOutTab(tab);
+        popOutItem.Click += (_, _) => RunUiCommand("ui.tab.popout", "tab", (_tabs.IndexOf(tab) + 1).ToString(System.Globalization.CultureInfo.InvariantCulture));
 
         // Terminal Color submenu, rebuilt each time the menu opens so a preset saved a moment ago
         // from the picker is already in it.
@@ -1593,7 +1593,7 @@ public partial class MainWindow : Window
         // Ctrl+Shift+Tab = Previous Tab (must check BEFORE Ctrl+Tab)
         if (e.Key == Key.Tab && e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift))
         {
-            SwitchToPreviousTab();
+            RunUiCommand("ui.tab.switch", "tab", "previous");
             e.Handled = true;
             return;
         }
@@ -1601,7 +1601,7 @@ public partial class MainWindow : Window
         // Ctrl+Tab = Next Tab
         if (e.Key == Key.Tab && e.KeyModifiers == KeyModifiers.Control)
         {
-            SwitchToNextTab();
+            RunUiCommand("ui.tab.switch", "tab", "next");
             e.Handled = true;
             return;
         }
@@ -1667,20 +1667,6 @@ public partial class MainWindow : Window
             HideSearchBar();
             e.Handled = true;
         }
-    }
-
-    private void SwitchToNextTab()
-    {
-        if (_tabs.Count <= 1 || _activeTab == null) return;
-        int idx = _tabs.IndexOf(_activeTab);
-        SelectTab(_tabs[(idx + 1) % _tabs.Count]);
-    }
-
-    private void SwitchToPreviousTab()
-    {
-        if (_tabs.Count <= 1 || _activeTab == null) return;
-        int idx = _tabs.IndexOf(_activeTab);
-        SelectTab(_tabs[idx <= 0 ? _tabs.Count - 1 : idx - 1]);
     }
 
     private void OnNewTabClick(object? sender, RoutedEventArgs e)
@@ -4044,21 +4030,21 @@ public partial class MainWindow : Window
         return block;
     }
 
-    private void OnLogClick(object? sender, RoutedEventArgs e)
-    {
-        ShowToolWindow("log", () => new LogViewerWindow());
-    }
+    // Every tool window menu item runs ui.tool.open (MainWindow.UiCommands.cs), the same
+    // command the MCP server calls (UI style guide section 13).
+    private void OnLogClick(object? sender, RoutedEventArgs e) => RunUiCommand("ui.tool.open", "tool", "log");
 
     /// <summary>
     /// Opens the two-pane protocol trace. Opening the window enables capture in
     /// <see cref="ProtocolTracer"/>; closing it disables capture again.
     /// </summary>
     private void OnProtocolMonitorClick(object? sender, RoutedEventArgs e)
-    {
-        ShowToolWindow("protocol-monitor", () => new ProtocolMonitorWindow());
-    }
+        => RunUiCommand("ui.tool.open", "tool", "protocol-monitor");
 
-    private void OnKeyboardReferenceClick(object? sender, RoutedEventArgs e)
+    private void OnKeyboardReferenceClick(object? sender, RoutedEventArgs e) => RunUiCommand("ui.tool.open", "tool", "keyboard-reference");
+
+    // What ui.tool.open tool=keyboard-reference does.
+    private void OpenKeyboardReference()
     {
         var emulatorType = _activeTab?.EmulatorType ?? "TDV2200";
 
@@ -4090,7 +4076,10 @@ public partial class MainWindow : Window
         pushKeysDialog.ShowDialog(this);
     }
 
-    private void OnGatewayDebugClick(object? sender, RoutedEventArgs e)
+    private void OnGatewayDebugClick(object? sender, RoutedEventArgs e) => RunUiCommand("ui.tool.open", "tool", "gateway-debug");
+
+    // What ui.tool.open tool=gateway-debug does.
+    private void OpenGatewayDebug()
     {
         if (_gatewayListener == null) return;
 
@@ -4098,7 +4087,10 @@ public partial class MainWindow : Window
         ShowToolWindow("gateway-debug", () => new GatewayDebugWindow(listener));
     }
 
-    private void OnKermitDebugClick(object? sender, RoutedEventArgs e)
+    private void OnKermitDebugClick(object? sender, RoutedEventArgs e) => RunUiCommand("ui.tool.open", "tool", "kermit-debug");
+
+    // What ui.tool.open tool=kermit-debug does.
+    private void OpenKermitDebug()
     {
         // Reuse existing window if open
         if (_kermitDebugWindow != null && _kermitDebugWindow.IsVisible)
@@ -4119,7 +4111,10 @@ public partial class MainWindow : Window
         _kermitDebugWindow.Show(this);
     }
 
-    private void OnOpcomDebugClick(object? sender, RoutedEventArgs e)
+    private void OnOpcomDebugClick(object? sender, RoutedEventArgs e) => RunUiCommand("ui.tool.open", "tool", "opcom-debug");
+
+    // What ui.tool.open tool=opcom-debug does.
+    private void OpenOpcomDebug()
     {
         // Reuse existing window if open
         if (_opcomDebugWindow != null && _opcomDebugWindow.IsVisible)
@@ -4146,7 +4141,10 @@ public partial class MainWindow : Window
             _kermitDebugWindow.SetStatistics(kermit.Statistics);
     }
 
-    private void OnGatewayStatisticsClick(object? sender, RoutedEventArgs e)
+    private void OnGatewayStatisticsClick(object? sender, RoutedEventArgs e) => RunUiCommand("ui.tool.open", "tool", "gateway-statistics");
+
+    // What ui.tool.open tool=gateway-statistics does.
+    private void OpenGatewayStatistics()
     {
         if (_gatewayListener == null) return;
 
@@ -4178,7 +4176,12 @@ public partial class MainWindow : Window
         return _virtualKeyboardWindow!;
     }
 
+    // The menu item is a switch: it closes the keyboard window when it is showing.
     private void OnVirtualKeyboardClick(object? sender, RoutedEventArgs e)
+        => RunUiCommand(FindToolWindow("virtual-keyboard") != null ? "ui.tool.close" : "ui.tool.open", "tool", "virtual-keyboard");
+
+    // What ui.tool.open and ui.tool.close do for tool=virtual-keyboard: show it, or hide it when showing.
+    private void ToggleVirtualKeyboard()
     {
         var menuItem = this.FindControl<MenuItem>("VirtualKeyboardMenuItem");
 

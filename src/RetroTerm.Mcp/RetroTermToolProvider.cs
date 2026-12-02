@@ -59,6 +59,30 @@ public sealed class RetroTermToolProvider
     public const string SessionIdArgument = "sessionId";
 
     /// <summary>
+    /// The start of every application command's tool name (ui.tab.switch is ui_tab_switch).
+    /// </summary>
+    public const string AppToolPrefix = "ui_";
+
+    /// <summary>
+    /// The MCP tool name for a registry command: terminal_ and the name for a command on a
+    /// session, the name with its dots turned into underscores for a command on the application
+    /// (MCP clients such as Claude refuse a dot in a tool name).
+    /// </summary>
+    /// <param name="command">
+    /// The command.
+    /// </param>
+    /// <returns>
+    /// Its tool name.
+    /// </returns>
+    public static string ToolNameFor(ISessionCommand command)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        return command.NeedsSession
+            ? "terminal_" + command.Name.ToLowerInvariant()
+            : command.Name.ToLowerInvariant().Replace('.', '_');
+    }
+
+    /// <summary>
     /// One MCP tool that is NOT a registry command: its name, what it does, and the argument
     /// names it takes. This one declaration feeds both the tool's schema in tools/list and
     /// the check that refuses any other name (BUGS.md B14), so the two cannot disagree.
@@ -237,17 +261,24 @@ public sealed class RetroTermToolProvider
             var command = commands[i];
             var parameters = command.Parameters;
 
+            // A command on the application (ui.*) takes no sessionId: it works before anything
+            // is connected, as the menus do.
             var described = ToSchema(parameters);
-            var schemaParams = new (string Name, string Type, bool Required, string Description, IReadOnlyList<string>? Allowed)[described.Length + 1];
-            schemaParams[0] = (SessionIdArgument, "string", true, "The session to operate on", null);
+            int first = command.NeedsSession ? 1 : 0;
+            var schemaParams = new (string Name, string Type, bool Required, string Description, IReadOnlyList<string>? Allowed)[described.Length + first];
+            if (command.NeedsSession)
+            {
+                schemaParams[0] = (SessionIdArgument, "string", true, "The session to operate on", null);
+            }
+
             for (int p = 0; p < described.Length; p++)
             {
-                schemaParams[p + 1] = described[p];
+                schemaParams[p + first] = described[p];
             }
 
             tools.Add(new Tool
             {
-                Name = "terminal_" + command.Name.ToLowerInvariant(),
+                Name = ToolNameFor(command),
                 Description = $"{command.Summary}. Script DSL equivalent: {command.Example}",
                 InputSchema = SchemaWithChoices(schemaParams)
             });
@@ -706,25 +737,40 @@ public sealed class RetroTermToolProvider
         IDictionary<string, JsonElement>? args, CancellationToken ct)
     {
         const string prefix = "terminal_";
-        if (!toolName.StartsWith(prefix, StringComparison.Ordinal))
+        string commandName;
+        if (toolName.StartsWith(prefix, StringComparison.Ordinal))
+        {
+            commandName = toolName.Substring(prefix.Length);
+        }
+        else if (toolName.StartsWith(AppToolPrefix, StringComparison.Ordinal))
+        {
+            // ui_tab_switch is the command ui.tab.switch: MCP clients such as Claude accept
+            // only letters, digits, _ and - in a tool name, so the dots become underscores.
+            commandName = toolName.Replace('_', '.');
+        }
+        else
         {
             return Error($"unknown tool '{toolName}'");
         }
-        var commandName = toolName.Substring(prefix.Length);
 
-        if (!_registry.TryGet(commandName, out var command))
+        if (!_registry.TryGet(commandName, out var command) || ToolNameFor(command) != toolName)
         {
             return Error($"unknown tool '{toolName}'");
         }
 
-        if (!TryGetSessionId(args, out var id, out var error))
+        TerminalSession? session = null;
+        if (command.NeedsSession)
         {
-            return error!;
-        }
-        var session = _host.GetSession(id);
-        if (session == null)
-        {
-            return Error($"unknown sessionId {id} — use terminal_list");
+            if (!TryGetSessionId(args, out var id, out var error))
+            {
+                return error!;
+            }
+
+            session = _host.GetSession(id);
+            if (session == null)
+            {
+                return Error($"unknown sessionId {id} — use terminal_list");
+            }
         }
 
         // Convert JSON arguments to the registry's text args (sessionId stays MCP-level).

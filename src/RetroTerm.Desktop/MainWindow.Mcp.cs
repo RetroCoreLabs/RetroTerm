@@ -86,6 +86,9 @@ public partial class MainWindow
             // does the typing (BroadcastInput); the window only knows which tabs there are.
             Core.Commands.Builtin.SendAllCommand.RegisterAll(_commandRegistry, GetAllTabSessions);
 
+            // The ui.* commands act on this window (MainWindow.UiCommands.cs); the menus run them too.
+            Core.Commands.Builtin.UiCommands.RegisterAll(_commandRegistry, new UiHost(this));
+
             // AUTOREPLY save=true stores a tab's rules with its stored connection. Core declares the
             // option; only this window knows which stored connection a tab came from (MainWindow.AllTabs.cs).
             Core.Commands.Builtin.AutoReplyCommand.UseStore(_commandRegistry, new Core.Commands.Builtin.AutoReplyStore(
@@ -618,21 +621,25 @@ public partial class MainWindow
     /// <summary>
     /// View → Script Editor.
     /// </summary>
-    private void OnScriptEditorClick(object? sender, RoutedEventArgs e)
+    private void OnScriptEditorClick(object? sender, RoutedEventArgs e) => RunUiCommand("ui.tool.open", "tool", "script-editor");
+
+    // What ui.tool.open tool=script-editor does: one editor window (UI style guide section 4).
+    private void OpenScriptEditor()
     {
-        var editor = new Views.ScriptEditorWindow(GetOrCreateScriptLibrary(), GetOrCreateCommandRegistry(),
-            GetScriptTargetSession, GetScriptTargetSessions);
-        editor.Show(this);
+        ShowToolWindow("script-editor", () => new Views.ScriptEditorWindow(GetOrCreateScriptLibrary(), GetOrCreateCommandRegistry(),
+            GetScriptTargetSession, GetScriptTargetSessions));
     }
 
     /// <summary>
     /// View → Script Console: type DSL commands against the active tab; HELP prints here.
     /// </summary>
-    private void OnScriptConsoleClick(object? sender, RoutedEventArgs e)
+    private void OnScriptConsoleClick(object? sender, RoutedEventArgs e) => RunUiCommand("ui.tool.open", "tool", "script-console");
+
+    // What ui.tool.open tool=script-console does: one console window.
+    private void OpenScriptConsole()
     {
-        var console = new Views.ScriptConsoleWindow(GetScriptTargetSession, GetScriptTargetSessions,
-            GetOrCreateCommandRegistry(), GetOrCreateScriptLibrary());
-        console.Show(this);
+        ShowToolWindow("script-console", () => new Views.ScriptConsoleWindow(GetScriptTargetSession, GetScriptTargetSessions,
+            GetOrCreateCommandRegistry(), GetOrCreateScriptLibrary()));
     }
 
     /// <summary>
@@ -668,9 +675,7 @@ public partial class MainWindow
     /// View → MCP Log: live MCP traffic (tool calls + results).
     /// </summary>
     private void OnMcpLogClick(object? sender, RoutedEventArgs e)
-    {
-        new Views.McpLogWindow(_mcpServer?.Url).Show(this);
-    }
+        => RunUiCommand("ui.tool.open", "tool", "mcp-log");
 
     /// <summary>
     /// Starts the MCP server. Called once at startup; a failure (port in use, ...)

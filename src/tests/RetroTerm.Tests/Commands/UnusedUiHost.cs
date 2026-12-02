@@ -1,0 +1,37 @@
+//
+// SPDX-License-Identifier: MIT
+// Copyright (c) 1985-2026 Ronny Hansen
+// RetroCore Labs — https://github.com/RetroCoreLabs/RetroTerm
+// RetroTerm — Connecting today's machines to yesterday's systems
+//
+
+using System;
+using System.Threading.Tasks;
+
+using RetroTerm.Core.Commands;
+using RetroTerm.Core.Commands.Builtin;
+
+namespace RetroTerm.Tests.Commands;
+
+/// <summary>
+/// A desktop behind the ui.* commands for tests that only register them and never run one.
+/// Every call fails loudly, so a test that does run one by mistake cannot pass on a made-up answer.
+/// </summary>
+internal sealed class UnusedUiHost : IUiHost
+{
+    public Task<CommandResult> DescribeAsync() => throw new InvalidOperationException("never asked");
+
+    public Task<CommandResult> SwitchTabAsync(string tab) => throw new InvalidOperationException("never asked");
+
+    public Task<CommandResult> PopOutAsync(string? tab) => throw new InvalidOperationException("never asked");
+
+    public Task<CommandResult> SetThemeAsync(string theme) => throw new InvalidOperationException("never asked");
+
+    public Task<CommandResult> PlaceWindowAsync(string window, int? x, int? y, int? width, int? height) => throw new InvalidOperationException("never asked");
+
+    public Task<CommandResult> OpenToolAsync(string tool) => throw new InvalidOperationException("never asked");
+
+    public Task<CommandResult> CloseToolAsync(string tool) => throw new InvalidOperationException("never asked");
+
+    public Task<CommandResult> SetKeyboardCaptureAsync(bool capture) => throw new InvalidOperationException("never asked");
+}

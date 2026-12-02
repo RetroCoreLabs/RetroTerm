@@ -122,6 +122,8 @@ public class EveryRegisteredCommandReachesMcpTests : IDisposable
             LocalZoomStub,
             (TerminalSession session, string? text) => null);
 
+        RetroTerm.Core.Commands.Builtin.UiCommands.RegisterAll(registry, new RetroTerm.Tests.Commands.UnusedUiHost());
+
         return registry;
     }
 
@@ -209,7 +211,7 @@ public class EveryRegisteredCommandReachesMcpTests : IDisposable
 
         for (int i = 0; i < commands.Count; i++)
         {
-            string expected = "terminal_" + commands[i].Name.ToLowerInvariant();
+            string expected = RetroTermToolProvider.ToolNameFor(commands[i]);
             Assert.True(toolNames.Contains(expected),
                 commands[i].Name + " is a registered command with no MCP tool. Expected a tool named "
                 + expected + ". A command that works in a script and not over MCP is the two-surface "
@@ -235,14 +237,17 @@ public class EveryRegisteredCommandReachesMcpTests : IDisposable
         for (int i = 0; i < commands.Count; i++)
         {
             var command = commands[i];
-            string toolName = "terminal_" + command.Name.ToLowerInvariant();
+            string toolName = RetroTermToolProvider.ToolNameFor(command);
             Assert.True(byName.TryGetValue(toolName, out var tool), toolName + " is missing");
 
             var properties = PropertyNamesOf(tool!);
 
-            // Every tool needs sessionId - it is how the caller says WHICH terminal.
-            Assert.True(properties.Contains("sessionId"),
-                toolName + " has no sessionId parameter, so it cannot name a session");
+            // Every session tool needs sessionId - it is how the caller says WHICH terminal. An
+            // application command (ui.*) has none: it acts on the window, not on a terminal.
+            Assert.True(properties.Contains("sessionId") == command.NeedsSession,
+                toolName + (command.NeedsSession
+                    ? " has no sessionId parameter, so it cannot name a session"
+                    : " acts on the application and must not ask for a sessionId"));
 
             var parameters = command.Parameters;
             for (int p = 0; p < parameters.Count; p++)

@@ -89,6 +89,13 @@ public interface ISessionCommand
     bool TypesIntoTheTab => false;
 
     /// <summary>
+    /// Gets a value indicating whether the command acts on one open session. A command that acts
+    /// on the application instead (the ui.* commands, which implement IAppCommand) says false,
+    /// and its MCP tool needs no sessionId.
+    /// </summary>
+    bool NeedsSession => true;
+
+    /// <summary>
     /// True when the command only WAITS on the screen or the clock and can be stopped and run
     /// again from the start without harm: WAITFOR, WAITIDLE, WAITSCREEN, WAITUNLOCK and SLEEP.
     /// </summary>

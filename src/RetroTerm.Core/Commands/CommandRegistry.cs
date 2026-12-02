@@ -114,15 +114,24 @@ public sealed class CommandRegistry
     /// back as failed results (with the known-command list / the missing name spelled
     /// out), not exceptions — script and MCP callers want reportable errors.
     /// </summary>
-    public async Task<CommandResult> ExecuteAsync(string name, TerminalSession session,
+    /// <remarks>
+    /// The session may be null only for a command that acts on the application
+    /// (<see cref="Builtin.IAppCommand"/>, the ui.* commands): the desktop's menus and the MCP
+    /// server run those with no session at hand.
+    /// </remarks>
+    public async Task<CommandResult> ExecuteAsync(string name, TerminalSession? session,
         CommandArgs args, CancellationToken cancellationToken = default)
     {
-        if (session == null) throw new ArgumentNullException(nameof(session));
         args ??= CommandArgs.Empty;
 
         if (!_byName.TryGetValue(name, out var command))
         {
             return CommandResult.Fail($"Unknown command '{name}'. Known commands: {GetCommandNameList()}");
+        }
+
+        if (session == null && command.NeedsSession)
+        {
+            throw new ArgumentNullException(nameof(session), $"Command '{command.Name}' acts on a session and was given none");
         }
 
         // Validate up front so the error names the parameter instead of the command
@@ -140,7 +149,7 @@ public sealed class CommandRegistry
 
         // A file transfer owns the tab: nothing may type into it until the transfer ends
         // (ISessionCommand.TypesIntoTheTab). Checked here, where every surface meets.
-        if (command.TypesIntoTheTab && session.IsHostFileTransferRunning)
+        if (command.TypesIntoTheTab && session != null && session.IsHostFileTransferRunning)
         {
             return CommandResult.Fail(TerminalSession.HostFileTransferRunningMessage);
         }
@@ -148,7 +157,9 @@ public sealed class CommandRegistry
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
         try
         {
-            var result = await command.ExecuteAsync(session, args, cancellationToken).ConfigureAwait(false);
+            var result = command is Builtin.IAppCommand app
+                ? await app.ExecuteAsync(args, cancellationToken).ConfigureAwait(false)
+                : await command.ExecuteAsync(session!, args, cancellationToken).ConfigureAwait(false);
             if (result.Elapsed == TimeSpan.Zero)
             {
                 result.Elapsed = stopwatch.Elapsed;
