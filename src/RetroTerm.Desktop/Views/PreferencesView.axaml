@@ -732,6 +732,32 @@
                 </ScrollViewer>
             </TabItem>
 
+            <!-- About: always the LAST section of Settings, in every app (UI style guide, Ronny
+                 2 December 2026): the version, the commit and the build date, the same build stamp
+                 the Welcome page shows. Filled in by FillAbout. -->
+            <TabItem Header="About" FontSize="13" Name="AboutSection">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Spacing="8" Margin="0,8,0,0">
+                    <Border Background="{DynamicResource SectionBackgroundBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="4"
+                            Padding="12,10">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="RetroTerm"
+                                       Foreground="{DynamicResource SectionHeader1Brush}"
+                                       FontSize="13"
+                                       FontWeight="SemiBold"/>
+                            <TextBlock Name="AboutVersionText" Foreground="{DynamicResource PrimaryTextBrush}" FontSize="12" Margin="4,0" TextWrapping="Wrap"/>
+                            <TextBlock Name="AboutCommitText" Foreground="{DynamicResource PrimaryTextBrush}" FontSize="12" Margin="4,0" TextWrapping="Wrap"/>
+                            <TextBlock Name="AboutBuildText" Foreground="{DynamicResource PrimaryTextBrush}" FontSize="12" Margin="4,0" TextWrapping="Wrap"/>
+                            <TextBlock Name="AboutCopyrightText" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12" Margin="4,0" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
         </TabControl>
     </DockPanel>
 </UserControl>

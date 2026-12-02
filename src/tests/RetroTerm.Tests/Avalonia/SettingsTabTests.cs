@@ -275,6 +275,50 @@ public sealed class SettingsTabTests : IDisposable
     }
 
     /// <summary>
+    /// About is the LAST section of Settings, with the version, the commit and the build date as
+    /// the Welcome page shows them (UI style guide, Ronny 2 December 2026). Pictures:
+    /// settings-about-dark.png and settings-about-light.png.
+    /// </summary>
+    [AvaloniaFact]
+    public void AboutIsTheLastSectionAndHoldsTheBuildStamp()
+    {
+        ThemeDefinition[] themes = { BuiltInThemes.Dark, BuiltInThemes.Light };
+        string[] names = { "settings-about-dark", "settings-about-light" };
+        try
+        {
+            for (int t = 0; t < themes.Length; t++)
+            {
+                ThemeManager.Instance.ApplyTheme(themes[t], persist: false);
+                var (window, view) = SettingsTabHost.Open();
+                try
+                {
+                    TabControl sections = view.FindControl<TabControl>("SectionTabs")!;
+                    TabItem last = Assert.IsType<TabItem>(sections.Items[sections.ItemCount - 1]);
+                    Assert.Equal("About", last.Header);
+
+                    Assert.Equal("Version " + RetroTerm.Desktop.BuildInfo.Version, view.FindControl<TextBlock>("AboutVersionText")!.Text);
+                    Assert.StartsWith("Commit " + RetroTerm.Core.BuildIdentity.Commit, view.FindControl<TextBlock>("AboutCommitText")!.Text, System.StringComparison.Ordinal);
+                    Assert.Equal("Build: " + RetroTerm.Desktop.BuildInfo.BuildDateTimeString, view.FindControl<TextBlock>("AboutBuildText")!.Text);
+                    Assert.Equal(RetroTerm.Desktop.BuildInfo.Copyright, view.FindControl<TextBlock>("AboutCopyrightText")!.Text);
+
+                    sections.SelectedItem = last;
+                    Dispatcher.UIThread.RunJobs();
+                    using RenderedScreenshot shot = RenderedScreenshot.CaptureWindow(window, names[t], saveZoom: 1)!;
+                    Assert.NotNull(shot);
+                }
+                finally
+                {
+                    window.Close();
+                }
+            }
+        }
+        finally
+        {
+            ThemeManager.Instance.ApplyTheme(BuiltInThemes.Dark, persist: false);
+        }
+    }
+
+    /// <summary>
     /// B41, fixed 2 December 2026: the main window's tab headers had fixed dark colours, so in the
     /// light theme the tab strip stayed dark. They take the theme's colours now and follow a theme
     /// changed while the window is open. Pictures: tab-headers-light.png and tab-headers-dark.png.

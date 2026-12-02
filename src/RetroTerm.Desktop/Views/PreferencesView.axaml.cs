@@ -158,6 +158,22 @@ public partial class PreferencesView : UserControl
     /// <summary>The choice ticked now, as an index into <see cref="EthernetModes"/>.</summary>
     private int SelectedEthernetChoice() => _chosenEthernet;
 
+    // The About section: the build stamp, as the Welcome page shows it (MainWindow.WelcomeText).
+    private void FillAbout()
+    {
+        SetText("AboutVersionText", "Version " + BuildInfo.Version);
+        SetText("AboutCommitText", "Commit " + RetroTerm.Core.BuildIdentity.Commit
+            + (RetroTerm.Core.BuildIdentity.IsDirty ? " (uncommitted changes)" : string.Empty));
+        SetText("AboutBuildText", "Build: " + BuildInfo.BuildDateTimeString);
+        SetText("AboutCopyrightText", BuildInfo.Copyright);
+    }
+
+    private void SetText(string name, string text)
+    {
+        TextBlock? block = this.FindControl<TextBlock>(name);
+        if (block != null) block.Text = text;
+    }
+
     public PreferencesView()
     {
         InitializeComponent();
@@ -166,6 +182,7 @@ public partial class PreferencesView : UserControl
         _pendingTerminalBackground = tm0.DefaultTerminalBackground;
         _pendingTerminalMono = tm0.DefaultTerminalSinglePhosphor;
         PopulateThemes();
+        FillAbout();
         LoadCurrentSettings();
         LoadTerminalColours();
         LoadKb3270PlusPfColour();
