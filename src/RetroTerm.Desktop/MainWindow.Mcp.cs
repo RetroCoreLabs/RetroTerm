@@ -679,6 +679,11 @@ public partial class MainWindow
         => RunUiCommand("ui.tool.open", "tool", "mcp-log");
 
     /// <summary>
+    /// The address the window's MCP server listens on, or null when it does not listen. For tests.
+    /// </summary>
+    internal string? McpUrlForTesting => _mcpServer?.Url;
+
+    /// <summary>
     /// Starts the MCP server. Called once at startup; a failure (port in use, ...)
     /// is logged and shown in the status bar but never blocks the app.
     /// </summary>

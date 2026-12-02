@@ -230,7 +230,7 @@ public sealed class ToolDockingTests
         finally
         {
             ThemeManager.Instance.SetDockedTools(string.Empty, persist: false);
-            ThemeManager.PreferencesPathForTesting = null;
+            ThemeManager.PreferencesPathForTesting = RetroTerm.Tests.Avalonia.TestApp.PreferencesFile;
             if (System.IO.File.Exists(file)) System.IO.File.Delete(file);
         }
     }

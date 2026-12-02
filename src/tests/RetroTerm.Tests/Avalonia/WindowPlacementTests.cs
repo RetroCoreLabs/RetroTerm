@@ -63,7 +63,7 @@ public sealed class WindowPlacementTests
         }
         finally
         {
-            ThemeManager.PreferencesPathForTesting = null;
+            ThemeManager.PreferencesPathForTesting = RetroTerm.Tests.Avalonia.TestApp.PreferencesFile;
             File.Delete(file);
         }
     }

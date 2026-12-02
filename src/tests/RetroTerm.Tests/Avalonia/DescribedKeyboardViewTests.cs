@@ -499,7 +499,7 @@ namespace RetroTerm.Tests.Avalonia
             finally
             {
                 manager.SetKb3270PlusPfKeysBlue(false, persist: false);
-                RetroTerm.Desktop.Themes.ThemeManager.PreferencesPathForTesting = null;
+                RetroTerm.Desktop.Themes.ThemeManager.PreferencesPathForTesting = RetroTerm.Tests.Avalonia.TestApp.PreferencesFile;
                 if (File.Exists(file))
                 {
                     File.Delete(file);
@@ -662,7 +662,7 @@ namespace RetroTerm.Tests.Avalonia
             {
                 window.AllowClose = true;
                 window.Close();
-                RetroTerm.Desktop.Themes.ThemeManager.PreferencesPathForTesting = null;
+                RetroTerm.Desktop.Themes.ThemeManager.PreferencesPathForTesting = RetroTerm.Tests.Avalonia.TestApp.PreferencesFile;
                 if (File.Exists(file))
                 {
                     File.Delete(file);
@@ -699,7 +699,7 @@ namespace RetroTerm.Tests.Avalonia
             }
             finally
             {
-                RetroTerm.Desktop.Themes.ThemeManager.PreferencesPathForTesting = null;
+                RetroTerm.Desktop.Themes.ThemeManager.PreferencesPathForTesting = RetroTerm.Tests.Avalonia.TestApp.PreferencesFile;
                 if (File.Exists(file))
                 {
                     File.Delete(file);

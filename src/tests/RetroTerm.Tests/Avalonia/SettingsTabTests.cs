@@ -47,7 +47,7 @@ public sealed class SettingsTabTests : IDisposable
     {
         ThemeManager.Instance.ApplyTheme(BuiltInThemes.Dark, persist: false);
         ThemeManager.Instance.SetIbm3270StartCursor(RetroTerm.Core.Terminal.Emulators.Ibm3270StartCursor.BlinkingUnderline, persist: false);
-        ThemeManager.PreferencesPathForTesting = null;
+        ThemeManager.PreferencesPathForTesting = RetroTerm.Tests.Avalonia.TestApp.PreferencesFile;
         if (File.Exists(_prefsFile)) File.Delete(_prefsFile);
         if (Directory.Exists(_prefsFile)) Directory.Delete(_prefsFile);
     }

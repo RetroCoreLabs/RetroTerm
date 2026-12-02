@@ -56,7 +56,7 @@ public sealed class Ibm3270IspfMenuKeyTests : IDisposable
     public void Dispose()
     {
         ThemeManager.Instance.SetIbm3270IspfMenuKey(_before, persist: false);
-        ThemeManager.PreferencesPathForTesting = null;
+        ThemeManager.PreferencesPathForTesting = RetroTerm.Tests.Avalonia.TestApp.PreferencesFile;
         if (File.Exists(_prefsFile)) File.Delete(_prefsFile);
     }
 

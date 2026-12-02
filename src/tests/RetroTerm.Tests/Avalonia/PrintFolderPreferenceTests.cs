@@ -40,7 +40,7 @@ public sealed class PrintFolderPreferenceTests : IDisposable
     public void Dispose()
     {
         ThemeManager.Instance.SetPrintFolder(null, persist: false);
-        ThemeManager.PreferencesPathForTesting = null;
+        ThemeManager.PreferencesPathForTesting = RetroTerm.Tests.Avalonia.TestApp.PreferencesFile;
         if (File.Exists(_prefsFile)) File.Delete(_prefsFile);
         if (Directory.Exists(_folder)) Directory.Delete(_folder, true);
     }

@@ -72,7 +72,7 @@ public sealed class PreferencesEmulatorsTabTests : IDisposable
         tm.EthernetMapping = _mapping;
         tm.EthernetTarget = _target;
         tm.ApplyTheme(BuiltInThemes.Dark, persist: false);
-        ThemeManager.PreferencesPathForTesting = null;
+        ThemeManager.PreferencesPathForTesting = RetroTerm.Tests.Avalonia.TestApp.PreferencesFile;
         if (File.Exists(_prefsFile)) File.Delete(_prefsFile);
     }
 

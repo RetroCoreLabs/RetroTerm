@@ -70,12 +70,46 @@ public class AvaloniaTestAppBuilder
 public class TestApp : Application
 {
     /// <summary>
+    /// The run's own preferences file (MCP off), which ThemeManager reads and writes in the
+    /// tests instead of the user's real one. A test that points ThemeManager.PreferencesPathForTesting
+    /// at a file of its own puts this back afterwards.
+    /// </summary>
+    public static string PreferencesFile { get; private set; } = string.Empty;
+
+    /// <summary>
     /// Builds the same style stack the real application uses: Fluent first for the
     /// control templates, then RetroTerm's own styles on top, then a theme so every
     /// DynamicResource brush resolves.
     /// </summary>
     public override void Initialize()
     {
+        // The preferences of the run's own, loaded first. Until 2 December 2026 the test app had
+        // none: ThemeManager kept its built-in defaults (it reads a file only in Initialize, which
+        // the test app does not call), so MCP was on at 5715 and every MainWindow a test made
+        // started the MCP server on the user's real port. It failed while the user's RetroTerm had
+        // the port, and a red "address already in use" strip showed in the pictures; with RetroTerm
+        // closed, a test window would have taken the port. And a test that saved preferences
+        // without a path of its own wrote the user's real file. MCP is off here; McpEndToEndTests
+        // starts a server of its own on a port of its own. A test that points the path elsewhere
+        // puts back PreferencesFile, never null (null is the user's real file).
+        PreferencesFile = System.IO.Path.Combine(System.IO.Path.GetTempPath(),
+            "RetroTermTestPreferences-" + System.Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".txt");
+        System.IO.File.WriteAllText(PreferencesFile, "mcp-enabled=False" + System.Environment.NewLine);
+        System.AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+        {
+            try
+            {
+                System.IO.File.Delete(PreferencesFile);
+            }
+            catch (System.IO.IOException)
+            {
+                // Still open at exit: it is in %TEMP% and named by the run, and the next run with
+                // the same process id overwrites it.
+            }
+        };
+        RetroTerm.Desktop.Themes.ThemeManager.PreferencesPathForTesting = PreferencesFile;
+        RetroTerm.Desktop.Themes.ThemeManager.Instance.LoadPreferencesForTesting();
+
         Styles.Add(new global::Avalonia.Themes.Fluent.FluentTheme());
         // The dock's styles, in App.axaml's place: after Fluent, before RetroTerm's own. Loaded
         // before any control is attached, or a docked tool draws nothing and its test proves nothing.
@@ -115,6 +149,8 @@ public class TestApp : Application
     /// </summary>
     public override void OnFrameworkInitializationCompleted()
     {
+
+
         // persist:false — Initialize() and a plain ApplyTheme() both write the user's real
         // preferences file, and a test run must never touch it.
         RetroTerm.Desktop.Themes.ThemeManager.Instance.ApplyTheme(

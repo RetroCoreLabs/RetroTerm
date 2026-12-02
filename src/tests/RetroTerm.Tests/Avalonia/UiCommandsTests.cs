@@ -124,7 +124,7 @@ public sealed class UiCommandsTests
         finally
         {
             ThemeManager.Instance.ApplyTheme(before, persist: false);
-            ThemeManager.PreferencesPathForTesting = null;
+            ThemeManager.PreferencesPathForTesting = RetroTerm.Tests.Avalonia.TestApp.PreferencesFile;
             window.Close();
             if (File.Exists(file))
                 File.Delete(file);

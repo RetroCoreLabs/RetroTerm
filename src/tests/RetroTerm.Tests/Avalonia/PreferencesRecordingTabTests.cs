@@ -47,7 +47,7 @@ public sealed class PreferencesRecordingTabTests : IDisposable
     public void Dispose()
     {
         ThemeManager.Instance.FfmpegPath = _ffmpegBefore;
-        ThemeManager.PreferencesPathForTesting = null;
+        ThemeManager.PreferencesPathForTesting = RetroTerm.Tests.Avalonia.TestApp.PreferencesFile;
         if (File.Exists(_prefsFile)) File.Delete(_prefsFile);
     }
 

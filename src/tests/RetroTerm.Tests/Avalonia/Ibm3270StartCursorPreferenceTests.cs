@@ -60,7 +60,7 @@ public sealed class Ibm3270StartCursorPreferenceTests : IDisposable
     public void Dispose()
     {
         ThemeManager.Instance.SetIbm3270StartCursor(_before, persist: false);
-        ThemeManager.PreferencesPathForTesting = null;
+        ThemeManager.PreferencesPathForTesting = RetroTerm.Tests.Avalonia.TestApp.PreferencesFile;
         if (File.Exists(_prefsFile)) File.Delete(_prefsFile);
     }
 
