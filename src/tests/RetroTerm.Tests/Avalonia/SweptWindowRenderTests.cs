@@ -172,8 +172,8 @@ public class SweptWindowRenderTests
     }
 
     /// <summary>
-    /// The window holding the two green "+ Add" buttons, which are the only users of the
-    /// AddAction class. Both tabs are rendered, because each carries one of them.
+    /// The window holding the two "+ Add" buttons (green AddAction buttons until 2 December 2026,
+    /// now Secondary). Both tabs are rendered, because each carries one of them.
     /// </summary>
     [AvaloniaFact]
     public void TheGatewayDiskConfigWindowRenders()
@@ -191,7 +191,7 @@ public class SweptWindowRenderTests
             Assert.NotNull(smd);
         }
 
-        // The floppy tab carries the second AddAction button, and a tab that is never
+        // The floppy tab carries the second "+ Add" button, and a tab that is never
         // selected is never drawn.
         // The TabControl carries no Name, so it is found by walking the tree rather than
         // by adding a name to the markup purely for a test.

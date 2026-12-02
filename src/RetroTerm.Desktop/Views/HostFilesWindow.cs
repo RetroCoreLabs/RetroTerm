@@ -118,13 +118,13 @@ public sealed class HostFilesWindow : Window
         _status[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("PrimaryTextBrush");
         panel.Children.Add(_status);
 
-        _view = new Button { Content = "View", Name = "ViewButton", Classes = { "dialog-primary" } };
+        _view = new Button { Content = "View", Name = "ViewButton", Classes = { "Primary" } };
         _view.Click += async (_, _) => await OnViewClickAsync().ConfigureAwait(true);
-        _download = new Button { Content = "Download...", Name = "DownloadButton", Classes = { "dialog-secondary" } };
+        _download = new Button { Content = "Download...", Name = "DownloadButton", Classes = { "Secondary" } };
         _download.Click += async (_, _) => await OnDownloadClickAsync().ConfigureAwait(true);
-        _upload = new Button { Content = "Upload...", Name = "UploadButton", Classes = { "dialog-secondary" } };
+        _upload = new Button { Content = "Upload...", Name = "UploadButton", Classes = { "Secondary" } };
         _upload.Click += async (_, _) => await OnUploadClickAsync().ConfigureAwait(true);
-        _cancel = new Button { Content = "Cancel", Name = "CancelButton", Classes = { "dialog-secondary" }, IsEnabled = false };
+        _cancel = new Button { Content = "Cancel", Name = "CancelButton", Classes = { "Secondary" }, IsEnabled = false };
         _cancel.Click += (_, _) => _running?.Cancel();
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
         buttons.Children.Add(_cancel);

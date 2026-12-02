@@ -69,13 +69,9 @@ public class ThemeButtonsKeepTheirFillUnderTheMouseTests
     [InlineData("Primary")]
     [InlineData("Secondary")]
     [InlineData("Danger")]
-    [InlineData("AddAction")]
     // SaveAction is not here: its rules turn the green fill accent BLUE on hover on purpose
     // (DarkTheme.axaml, Button.SaveAction:pointerover). It stays a filled button, so it does not
     // have the defect; it just changes colour. Covered by ASaveActionStaysFilledUnderThePointer.
-    [InlineData("dialog-primary")]
-    [InlineData("dialog-secondary")]
-    [InlineData("dialog-danger")]
     public async Task AFilledButtonKeepsItsColourWithThePointerOverIt(string buttonClass)
     {
         var window = new Window { Width = 240, Height = 120, CanResize = false };
@@ -97,7 +93,7 @@ public class ThemeButtonsKeepTheirFillUnderTheMouseTests
         var background = rest!.PixelAt(4, 4);
         var restFill = FillOf(button, window, rest);
         // Only a sanity check that the sample landed on the button: a neutral class such as
-        // dialog-secondary sits deliberately close to the window (#252526 on #1E1E1E measured).
+        // Secondary sits deliberately close to the window.
         Assert.True(Distance(restFill, background) > 4,
             $"{buttonClass} at rest must differ from the window ({restFill} on {background})");
 

@@ -101,12 +101,12 @@
         <Style Selector="Button.ar-action:disabled">
             <Setter Property="Opacity" Value="0.4"/>
         </Style>
-        <Style Selector="Button.ar-action.dialog-secondary:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Style Selector="Button.ar-action.Secondary:disabled /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource FluentBackgroundSecondaryBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource FluentBorderLightBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource FluentTextPrimaryBrush}"/>
         </Style>
-        <Style Selector="Button.ar-action.dialog-danger:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Style Selector="Button.ar-action.Danger:disabled /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource ErrorBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource ErrorBrush}"/>
             <Setter Property="Foreground" Value="White"/>
@@ -121,25 +121,25 @@
     <DockPanel>
         <!-- ── Toolbar ── -->
         <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto" Margin="0,0,0,10">
-            <Button Grid.Column="0" Name="AddButton" Classes="dialog-secondary ar-action" Click="OnAddClick"
+            <Button Grid.Column="0" Name="AddButton" Classes="Secondary ar-action" Click="OnAddClick"
                     ToolTip.Tip="Add a rule">
                 <StackPanel Orientation="Horizontal">
                     <PathIcon Data="{StaticResource ArAddIcon}"/>
                     <TextBlock Text="Add" VerticalAlignment="Center"/>
                 </StackPanel>
             </Button>
-            <Button Grid.Column="1" Name="DeleteButton" Classes="dialog-danger ar-action" Margin="8,0,0,0"
+            <Button Grid.Column="1" Name="DeleteButton" Classes="Danger ar-action" Margin="8,0,0,0"
                     Click="OnDeleteClick" ToolTip.Tip="Delete the chosen rule">
                 <StackPanel Orientation="Horizontal">
                     <PathIcon Data="{StaticResource ArDeleteIcon}"/>
                     <TextBlock Text="Delete" VerticalAlignment="Center"/>
                 </StackPanel>
             </Button>
-            <Button Grid.Column="2" Name="UpButton" Classes="dialog-secondary ar-action" Margin="8,0,0,0"
+            <Button Grid.Column="2" Name="UpButton" Classes="Secondary ar-action" Margin="8,0,0,0"
                     Click="OnUpClick" ToolTip.Tip="Move the rule up: rules are checked from the top">
                 <PathIcon Data="{StaticResource ArUpIcon}" Margin="0"/>
             </Button>
-            <Button Grid.Column="3" Name="DownButton" Classes="dialog-secondary ar-action" Margin="8,0,0,0"
+            <Button Grid.Column="3" Name="DownButton" Classes="Secondary ar-action" Margin="8,0,0,0"
                     Click="OnDownClick" ToolTip.Tip="Move the rule down">
                 <PathIcon Data="{StaticResource ArDownIcon}" Margin="0"/>
             </Button>

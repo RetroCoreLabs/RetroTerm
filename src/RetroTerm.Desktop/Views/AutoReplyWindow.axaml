@@ -59,7 +59,7 @@
                 <TextBlock Grid.Column="0" Name="StatusText" VerticalAlignment="Center" FontSize="12"
                            TextTrimming="CharacterEllipsis"
                            Foreground="{DynamicResource SecondaryTextBrush}"/>
-                <Button Grid.Column="1" Name="SaveButton" Classes="dialog-primary ar-action" Margin="0,0,8,0"
+                <Button Grid.Column="1" Name="SaveButton" Classes="Primary ar-action" Margin="0,0,8,0"
                         Click="OnSaveClick" ToolTip.Tip="Put the rules on the tab now, and save them with the connection">
                     <StackPanel Orientation="Horizontal">
                         <PathIcon Data="{StaticResource ArSaveIcon}"/>
@@ -67,7 +67,7 @@
                     </StackPanel>
                 </Button>
                 <Button Grid.Column="2" Name="CloseButton" Content="Close"
-                        Classes="dialog-secondary" Click="OnCloseClick"/>
+                        Classes="Secondary" Click="OnCloseClick"/>
             </Grid>
         </Border>
 

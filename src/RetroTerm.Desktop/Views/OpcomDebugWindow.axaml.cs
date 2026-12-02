@@ -839,7 +839,7 @@ public partial class OpcomDebugWindow : Window
             Spacing = 8
         };
 
-        var cancel = new Button { Name = "StartConfirmCancelButton", Content = "Cancel", Classes = { "dialog-secondary" } };
+        var cancel = new Button { Name = "StartConfirmCancelButton", Content = "Cancel", Classes = { "Secondary" } };
         cancel.Click += (_, _) => { confirmed = false; dialog.Close(); };
 
         // Danger, not primary: this runs a real CPU that cannot be stopped from here.
@@ -847,7 +847,7 @@ public partial class OpcomDebugWindow : Window
         {
             Name = "StartConfirmStartButton",
             Content = forBreakpoint ? "Run" : "Start",
-            Classes = { "dialog-danger" }
+            Classes = { "Danger" }
         };
         start.Click += (_, _) => { confirmed = true; dialog.Close(); };
 

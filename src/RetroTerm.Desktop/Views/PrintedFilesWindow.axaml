@@ -115,17 +115,17 @@
         <Style Selector="Button.pf-action:disabled">
             <Setter Property="Opacity" Value="0.4"/>
         </Style>
-        <Style Selector="Button.pf-action.dialog-secondary:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Style Selector="Button.pf-action.Secondary:disabled /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource FluentBackgroundSecondaryBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource FluentBorderLightBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource FluentTextPrimaryBrush}"/>
         </Style>
-        <Style Selector="Button.pf-action.dialog-primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Style Selector="Button.pf-action.Primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource FluentAccentBlueBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource FluentAccentBlueBrush}"/>
             <Setter Property="Foreground" Value="White"/>
         </Style>
-        <Style Selector="Button.pf-action.dialog-danger:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Style Selector="Button.pf-action.Danger:disabled /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource ErrorBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource ErrorBrush}"/>
             <Setter Property="Foreground" Value="White"/>
@@ -165,40 +165,40 @@
                                    TextWrapping="Wrap"
                                    Foreground="{DynamicResource PrimaryTextBrush}"/>
                         <Button Grid.Column="1" Name="ConfirmDeleteButton" Content="Delete"
-                                Classes="dialog-danger" Margin="12,0,8,0" Click="OnDeleteConfirmed"/>
+                                Classes="Danger" Margin="12,0,8,0" Click="OnDeleteConfirmed"/>
                         <Button Grid.Column="2" Name="KeepButton" Content="Keep"
-                                Classes="dialog-secondary" Click="OnKeepClick"/>
+                                Classes="Secondary" Click="OnKeepClick"/>
                     </Grid>
                 </Border>
 
                 <Grid ColumnDefinitions="*,Auto">
                     <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
-                        <Button Name="OpenButton" Classes="dialog-primary pf-action" Click="OnOpenClick"
+                        <Button Name="OpenButton" Classes="Primary pf-action" Click="OnOpenClick"
                                 ToolTip.Tip="Open in the PDF viewer (or double-click a row)">
                             <StackPanel Orientation="Horizontal">
                                 <PathIcon Data="{StaticResource PfOpenIcon}"/>
                                 <TextBlock Text="Open" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
-                        <Button Name="PreviewButton" Classes="dialog-secondary pf-action" Click="OnPreviewClick">
+                        <Button Name="PreviewButton" Classes="Secondary pf-action" Click="OnPreviewClick">
                             <StackPanel Orientation="Horizontal">
                                 <PathIcon Data="{StaticResource PfPreviewIcon}"/>
                                 <TextBlock Text="Preview" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
-                        <Button Name="PrintButton" Classes="dialog-secondary pf-action" Click="OnPrintClick">
+                        <Button Name="PrintButton" Classes="Secondary pf-action" Click="OnPrintClick">
                             <StackPanel Orientation="Horizontal">
                                 <PathIcon Data="{StaticResource PfPrinterIcon}"/>
                                 <TextBlock Text="Print" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
-                        <Button Name="ShowInFolderButton" Classes="dialog-secondary pf-action" Click="OnShowInFolderClick">
+                        <Button Name="ShowInFolderButton" Classes="Secondary pf-action" Click="OnShowInFolderClick">
                             <StackPanel Orientation="Horizontal">
                                 <PathIcon Data="{StaticResource PfFolderIcon}"/>
                                 <TextBlock Text="Show in folder" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
-                        <Button Name="DeleteButton" Classes="dialog-danger pf-action" Click="OnDeleteClick">
+                        <Button Name="DeleteButton" Classes="Danger pf-action" Click="OnDeleteClick">
                             <StackPanel Orientation="Horizontal">
                                 <PathIcon Data="{StaticResource PfDeleteIcon}"/>
                                 <TextBlock Text="Delete..." VerticalAlignment="Center"/>
@@ -206,7 +206,7 @@
                         </Button>
                     </StackPanel>
                     <Button Grid.Column="1" Name="CloseButton" Content="Close"
-                            Classes="dialog-secondary" Click="OnCloseClick"/>
+                            Classes="Secondary" Click="OnCloseClick"/>
                 </Grid>
             </DockPanel>
         </Border>
@@ -222,7 +222,7 @@
             </Grid>
             <ComboBox Grid.Column="1" Name="HostCombo" MinWidth="170" Margin="10,0,0,0"
                       VerticalAlignment="Stretch"/>
-            <Button Grid.Column="2" Name="RefreshButton" Classes="dialog-secondary pf-action"
+            <Button Grid.Column="2" Name="RefreshButton" Classes="Secondary pf-action"
                     Margin="10,0,0,0" Click="OnRefreshClick" ToolTip.Tip="Read the folders again">
                 <StackPanel Orientation="Horizontal">
                     <PathIcon Data="{StaticResource PfRefreshIcon}"/>

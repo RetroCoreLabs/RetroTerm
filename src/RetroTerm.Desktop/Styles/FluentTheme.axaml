@@ -58,42 +58,6 @@
     <Setter Property="BorderThickness" Value="1"/>
   </Style>
 
-  <!-- Button Styles -->
-  <Style Selector="Button.fluent-button">
-    <Setter Property="Background" Value="{DynamicResource FluentBackgroundSecondaryBrush}"/>
-    <Setter Property="Foreground" Value="{DynamicResource FluentTextPrimaryBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource FluentBorderLightBrush}"/>
-    <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="CornerRadius" Value="{DynamicResource FluentCornerRadiusSmall}"/>
-    <Setter Property="Padding" Value="9,3"/>
-    <Setter Property="FontFamily" Value="{DynamicResource FluentFontFamily}"/>
-    <Setter Property="FontSize" Value="{DynamicResource FluentFontSize}"/>
-    <Setter Property="Transitions">
-      <Transitions>
-        <BrushTransition Property="Background" Duration="{DynamicResource FluentTransitionDuration}"/>
-        <BrushTransition Property="BorderBrush" Duration="{DynamicResource FluentTransitionDuration}"/>
-      </Transitions>
-    </Setter>
-  </Style>
-
-  <Style Selector="Button.fluent-button:pointerover">
-    <Setter Property="Background" Value="{DynamicResource FluentHoverHighlightBrush}"/>
-  </Style>
-
-  <Style Selector="Button.fluent-button:pressed">
-    <Setter Property="Background" Value="{DynamicResource FluentSelectionHighlightBrush}"/>
-  </Style>
-
-  <Style Selector="Button.fluent-button-primary">
-    <Setter Property="Background" Value="{DynamicResource FluentAccentBlueBrush}"/>
-    <Setter Property="Foreground" Value="White"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource FluentAccentBlueBrush}"/>
-  </Style>
-
-  <Style Selector="Button.fluent-button-primary:pointerover">
-    <Setter Property="Background" Value="#106EBE"/>
-  </Style>
-
   <!-- TextBlock Styles -->
   <Style Selector="TextBlock.fluent-text">
     <Setter Property="Foreground" Value="{DynamicResource FluentTextPrimaryBrush}"/>
@@ -299,8 +263,7 @@
        Standardized dialog chrome — reused by EVERY dialog so the
        footer + action buttons look identical everywhere:
          Border.dialog-footer   the bottom action bar
-         Button.dialog-primary  the confirm action (Mount / Create / OK)
-         Button.dialog-secondary the dismiss action (Cancel / Close)
+         Buttons: Primary, Secondary and Danger in DarkTheme.axaml, the one button style set
        ============================================================ -->
 
   <!-- Bottom action bar that hosts the primary/secondary buttons -->
@@ -311,101 +274,6 @@
     <Setter Property="Padding" Value="14,10"/>
   </Style>
 
-  <!-- Canonical primary (accent) dialog button -->
-  <Style Selector="Button.dialog-primary">
-    <Setter Property="Background" Value="{DynamicResource FluentAccentBlueBrush}"/>
-    <Setter Property="Foreground" Value="White"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource FluentAccentBlueBrush}"/>
-    <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="CornerRadius" Value="{DynamicResource FluentCornerRadiusSmall}"/>
-    <Setter Property="Padding" Value="18,7"/>
-    <Setter Property="MinWidth" Value="104"/>
-    <Setter Property="FontFamily" Value="{DynamicResource FluentFontFamily}"/>
-    <Setter Property="FontSize" Value="{DynamicResource FluentFontSize}"/>
-    <Setter Property="FontWeight" Value="SemiBold"/>
-    <Setter Property="HorizontalContentAlignment" Value="Center"/>
-    <Setter Property="Transitions">
-      <Transitions>
-        <DoubleTransition Property="Opacity" Duration="{DynamicResource FluentTransitionDuration}"/>
-      </Transitions>
-    </Setter>
-  </Style>
-  <!-- Keep the accent fill on hover/press. The Fluent Button theme swaps the ContentPresenter
-       background on these states, so we must target the ContentPresenter (not just the Button);
-       Opacity on the Button provides the themed interaction feedback. -->
-  <Style Selector="Button.dialog-primary:pointerover">
-    <Setter Property="Opacity" Value="0.90"/>
-  </Style>
-  <Style Selector="Button.dialog-primary:pressed">
-    <Setter Property="Opacity" Value="0.78"/>
-  </Style>
-  <Style Selector="Button.dialog-primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource FluentAccentBlueBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource FluentAccentBlueBrush}"/>
-  </Style>
-  <Style Selector="Button.dialog-primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource FluentAccentBlueBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource FluentAccentBlueBrush}"/>
-  </Style>
-
-  <!-- Canonical secondary (neutral) dialog button -->
-  <Style Selector="Button.dialog-secondary">
-    <Setter Property="Background" Value="{DynamicResource FluentBackgroundSecondaryBrush}"/>
-    <Setter Property="Foreground" Value="{DynamicResource FluentTextPrimaryBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource FluentBorderLightBrush}"/>
-    <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="CornerRadius" Value="{DynamicResource FluentCornerRadiusSmall}"/>
-    <Setter Property="Padding" Value="18,7"/>
-    <Setter Property="MinWidth" Value="104"/>
-    <Setter Property="FontFamily" Value="{DynamicResource FluentFontFamily}"/>
-    <Setter Property="FontSize" Value="{DynamicResource FluentFontSize}"/>
-    <Setter Property="HorizontalContentAlignment" Value="Center"/>
-  </Style>
-  <Style Selector="Button.dialog-secondary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource FluentHoverHighlightBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource FluentAccentBlueBrush}"/>
-  </Style>
-  <Style Selector="Button.dialog-secondary:pressed /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource FluentSelectionHighlightBrush}"/>
-  </Style>
-
-  <!-- Canonical destructive dialog button: "Close All", "Delete", "Discard". The theme's
-       ErrorBrush as the fill, pinned through hover and press the same way dialog-primary is.
-       Added 27 September 2026 when the Close RetroTerm dialog turned out to be a light-coloured
-       window with hand-set hex brushes whose buttons vanished under the mouse - see the note on
-       dialog-primary above for why a hand-set brush cannot survive :pointerover. -->
-  <Style Selector="Button.dialog-danger">
-    <Setter Property="Background" Value="{DynamicResource ErrorBrush}"/>
-    <Setter Property="Foreground" Value="White"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource ErrorBrush}"/>
-    <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="CornerRadius" Value="{DynamicResource FluentCornerRadiusSmall}"/>
-    <Setter Property="Padding" Value="18,7"/>
-    <Setter Property="MinWidth" Value="104"/>
-    <Setter Property="FontFamily" Value="{DynamicResource FluentFontFamily}"/>
-    <Setter Property="FontSize" Value="{DynamicResource FluentFontSize}"/>
-    <Setter Property="FontWeight" Value="SemiBold"/>
-    <Setter Property="HorizontalContentAlignment" Value="Center"/>
-    <Setter Property="Transitions">
-      <Transitions>
-        <DoubleTransition Property="Opacity" Duration="{DynamicResource FluentTransitionDuration}"/>
-      </Transitions>
-    </Setter>
-  </Style>
-  <Style Selector="Button.dialog-danger:pointerover">
-    <Setter Property="Opacity" Value="0.90"/>
-  </Style>
-  <Style Selector="Button.dialog-danger:pressed">
-    <Setter Property="Opacity" Value="0.78"/>
-  </Style>
-  <Style Selector="Button.dialog-danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource ErrorBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource ErrorBrush}"/>
-  </Style>
-  <Style Selector="Button.dialog-danger:pressed /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource ErrorBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource ErrorBrush}"/>
-  </Style>
 
   <!-- ============================================================
        Modern tabs (used by the Mount Disk Image dialog and any other

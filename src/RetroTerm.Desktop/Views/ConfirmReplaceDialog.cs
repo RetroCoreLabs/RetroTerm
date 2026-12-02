@@ -64,15 +64,15 @@ public sealed class ConfirmReplaceDialog : Window
         text[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("PrimaryTextBrush");
         panel.Children.Add(text);
 
-        var replace = new Button { Content = "Replace", Name = "ReplaceButton", Classes = { "dialog-primary" } };
+        var replace = new Button { Content = "Replace", Name = "ReplaceButton", Classes = { "Primary" } };
         replace.Click += (_, _) => Choose(ExistingPcFile.Replace);
-        var cancel = new Button { Content = "Cancel", Name = "CancelButton", Classes = { "dialog-secondary" }, IsDefault = true };
+        var cancel = new Button { Content = "Cancel", Name = "CancelButton", Classes = { "Secondary" }, IsDefault = true };
         cancel.Click += (_, _) => Choose(ExistingPcFile.Refuse);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
         buttons.Children.Add(cancel);
         if (offerAppend)
         {
-            var append = new Button { Content = "Append", Name = "AppendButton", Classes = { "dialog-secondary" } };
+            var append = new Button { Content = "Append", Name = "AppendButton", Classes = { "Secondary" } };
             append.Click += (_, _) => Choose(ExistingPcFile.Append);
             buttons.Children.Add(append);
         }

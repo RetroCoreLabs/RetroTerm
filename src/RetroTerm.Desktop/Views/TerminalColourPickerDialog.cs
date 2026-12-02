@@ -108,9 +108,9 @@ public sealed class TerminalColourPickerDialog : Window
             HorizontalAlignment = HorizontalAlignment.Right,
             Spacing = 12,
         };
-        var cancel = new Button { Content = "Cancel", Classes = { "dialog-secondary" } };
+        var cancel = new Button { Content = "Cancel", Classes = { "Secondary" } };
         cancel.Click += (_, _) => Close();
-        var ok = new Button { Content = "OK", Classes = { "dialog-primary" } };
+        var ok = new Button { Content = "OK", Classes = { "Primary" } };
         ok.Click += (_, _) => Accept();
         buttons.Children.Add(cancel);
         buttons.Children.Add(ok);

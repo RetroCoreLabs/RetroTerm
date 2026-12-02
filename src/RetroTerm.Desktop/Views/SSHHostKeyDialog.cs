@@ -165,14 +165,14 @@ public static class SSHHostKeyDialog
         var cancelBtn = new Button
         {
             Content = "Cancel",
-            Classes = { "dialog-secondary" }
+            Classes = { "Secondary" }
         };
         cancelBtn.Click += (_, _) => { result = false; dialog.Close(); };
 
         var acceptBtn = new Button
         {
             Content = "Accept & Connect",
-            Classes = { "dialog-primary" }
+            Classes = { "Primary" }
         };
         acceptBtn.Click += (_, _) => { result = true; dialog.Close(); };
 

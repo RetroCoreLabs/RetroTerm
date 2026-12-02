@@ -79,9 +79,9 @@ public sealed class PrintPreviewWindow : Window
         DockPanel.SetDock(text, Dock.Top);
         root.Children.Add(text);
 
-        var printButton = new Button { Content = "Print", Name = "PrintButton", Classes = { "dialog-primary" }, IsDefault = true };
+        var printButton = new Button { Content = "Print", Name = "PrintButton", Classes = { "Primary" }, IsDefault = true };
         printButton.Click += (_, _) => DoPrint();
-        var cancel = new Button { Content = "Cancel", Name = "CancelButton", Classes = { "dialog-secondary" }, IsCancel = true };
+        var cancel = new Button { Content = "Cancel", Name = "CancelButton", Classes = { "Secondary" }, IsCancel = true };
         cancel.Click += (_, _) => Close();
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
         buttons.Children.Add(cancel);

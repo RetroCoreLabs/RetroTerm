@@ -63,13 +63,13 @@ public sealed class PrintedPdfWindow : Window
         text[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("PrimaryTextBrush");
         panel.Children.Add(text);
 
-        var open = new Button { Content = "Open", Name = "OpenButton", Classes = { "dialog-primary" }, IsDefault = true };
+        var open = new Button { Content = "Open", Name = "OpenButton", Classes = { "Primary" }, IsDefault = true };
         open.Click += (_, _) => DoOpen();
-        var preview = new Button { Content = "Preview...", Name = "PreviewButton", Classes = { "dialog-secondary" } };
+        var preview = new Button { Content = "Preview...", Name = "PreviewButton", Classes = { "Secondary" } };
         preview.Click += (_, _) => DoPreview();
-        var print = new Button { Content = "Print", Name = "PrintButton", Classes = { "dialog-secondary" } };
+        var print = new Button { Content = "Print", Name = "PrintButton", Classes = { "Secondary" } };
         print.Click += (_, _) => DoPrint();
-        var cancel = new Button { Content = "Cancel", Name = "CancelButton", Classes = { "dialog-secondary" }, IsCancel = true };
+        var cancel = new Button { Content = "Cancel", Name = "CancelButton", Classes = { "Secondary" }, IsCancel = true };
         cancel.Click += (_, _) => Close();
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
         buttons.Children.Add(cancel);

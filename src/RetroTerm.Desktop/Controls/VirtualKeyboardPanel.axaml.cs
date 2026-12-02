@@ -1665,16 +1665,16 @@ namespace RetroTerm.Desktop.Controls
                 Spacing = 5
             };
 
-            var addButton = new Button { Content = "Add Binding", Classes = { "dialog-primary" }, MinWidth = 80, Padding = new Thickness(10, 5) };
+            var addButton = new Button { Content = "Add Binding", Classes = { "Primary" }, MinWidth = 80, Padding = new Thickness(10, 5) };
             var clearButton = new Button
             {
                 Content = "Clear All",
-                Classes = { "dialog-danger" },
+                Classes = { "Danger" },
                 MinWidth = 60,
                 Padding = new Thickness(10, 5),
                 IsEnabled = sources.Count > 0
             };
-            var closeButton = new Button { Content = "Close", Classes = { "dialog-secondary" }, MinWidth = 50, Padding = new Thickness(10, 5) };
+            var closeButton = new Button { Content = "Close", Classes = { "Secondary" }, MinWidth = 50, Padding = new Thickness(10, 5) };
 
             addButton.Click += (s, ev) =>
             {

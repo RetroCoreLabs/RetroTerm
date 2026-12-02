@@ -107,11 +107,11 @@ public sealed class AllTabsWindow : Window
         _returnBox = Themed(new CheckBox { Name = "ReturnBox", Content = "Return at the end", IsChecked = true, Margin = new Thickness(12, 0, 0, 0) }, "PrimaryTextBrush");
         Grid.SetColumn(_returnBox, 1);
         footerGrid.Children.Add(_returnBox);
-        _sendButton = new Button { Name = "SendButton", Classes = { "dialog-primary" }, Margin = new Thickness(12, 0, 8, 0) };
+        _sendButton = new Button { Name = "SendButton", Classes = { "Primary" }, Margin = new Thickness(12, 0, 8, 0) };
         _sendButton.Click += async (_, _) => await SendAsync();
         Grid.SetColumn(_sendButton, 2);
         footerGrid.Children.Add(_sendButton);
-        var close = new Button { Name = "CloseButton", Content = "Close", Classes = { "dialog-secondary" } };
+        var close = new Button { Name = "CloseButton", Content = "Close", Classes = { "Secondary" } };
         close.Click += (_, _) => Close();
         Grid.SetColumn(close, 3);
         footerGrid.Children.Add(close);

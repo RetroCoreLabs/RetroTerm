@@ -23,8 +23,8 @@ namespace RetroTerm.Desktop.Helpers;
 /// Button itself. The Fluent Button theme swaps the ContentPresenter's background on
 /// :pointerover, which a brush set on the Button cannot reach, so the fill vanished under the
 /// mouse - the defect Ronny reported on the Close RetroTerm dialog, which was built the same
-/// way. The buttons now use the shared dialog-primary, dialog-secondary and dialog-danger classes
-/// from FluentTheme.axaml, which pin their fill through hover and press, and the window and text
+/// way. The buttons now use the shared Primary, Secondary and Danger classes
+/// from DarkTheme.axaml, which pin their fill through hover and press, and the window and text
 /// take the theme's brushes so a theme change reaches them.
 /// </remarks>
 public static class ErrorDialogHelper
@@ -84,7 +84,7 @@ public static class ErrorDialogHelper
     /// The button text.
     /// </param>
     /// <param name="dialogClass">
-    /// dialog-primary, dialog-secondary or dialog-danger.
+    /// Primary, Secondary or Danger (DarkTheme.axaml, the one button style set).
     /// </param>
     /// <returns>
     /// The button, styled entirely by the theme.
@@ -121,7 +121,7 @@ public static class ErrorDialogHelper
         };
         panel.Children.Add(NewMessage(message));
 
-        var okBtn = NewButton("OK", "dialog-primary");
+        var okBtn = NewButton("OK", "Primary");
         okBtn.HorizontalAlignment = HorizontalAlignment.Right;
         okBtn.Click += (_, _) => dialog.Close();
 
@@ -177,10 +177,10 @@ public static class ErrorDialogHelper
             HorizontalAlignment = HorizontalAlignment.Center
         };
 
-        var cancelBtn = NewButton(cancelText, "dialog-secondary");
+        var cancelBtn = NewButton(cancelText, "Secondary");
         cancelBtn.Click += (_, _) => dialog.Close();
 
-        var confirmBtn = NewButton(confirmText, isDanger ? "dialog-danger" : "dialog-primary");
+        var confirmBtn = NewButton(confirmText, isDanger ? "Danger" : "Primary");
         confirmBtn.Click += (_, _) =>
         {
             result = true;
@@ -228,17 +228,17 @@ public static class ErrorDialogHelper
             HorizontalAlignment = HorizontalAlignment.Center
         };
 
-        var cancelBtn = NewButton("Cancel", "dialog-secondary");
+        var cancelBtn = NewButton("Cancel", "Secondary");
         cancelBtn.Click += (_, _) => dialog.Close();
 
-        var discardBtn = NewButton("Don't Save", "dialog-danger");
+        var discardBtn = NewButton("Don't Save", "Danger");
         discardBtn.Click += (_, _) =>
         {
             result = "discard";
             dialog.Close();
         };
 
-        var saveBtn = NewButton("Save", "dialog-primary");
+        var saveBtn = NewButton("Save", "Primary");
         saveBtn.Click += (_, _) =>
         {
             result = "save";

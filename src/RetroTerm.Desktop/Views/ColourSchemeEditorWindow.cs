@@ -128,7 +128,7 @@ public sealed class ColourSchemeEditorWindow : Window
         middle.Children.Add(left);
         middle.Children.Add(right);
 
-        var close = new Button { Content = "Close", HorizontalAlignment = HorizontalAlignment.Right, Classes = { "dialog-primary" } };
+        var close = new Button { Content = "Close", HorizontalAlignment = HorizontalAlignment.Right, Classes = { "Primary" } };
         close.Click += (_, _) => Close();
 
         var root = new StackPanel { Margin = new Thickness(16), Spacing = 10 };

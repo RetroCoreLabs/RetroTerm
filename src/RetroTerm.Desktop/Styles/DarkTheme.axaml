@@ -136,6 +136,9 @@
          dialog, present in 57 dialog buttons through these classes. FluentTheme.axaml's dialog
          classes had the presenter rule all along; these did not. -->
     <Style Selector="Button.Primary">
+        <!-- UI style guide section 6: at least 80 wide, so short words do not make tiny buttons. -->
+        <Setter Property="MinWidth" Value="80"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
         <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
         <Setter Property="Foreground" Value="White"/>
         <Setter Property="BorderThickness" Value="0"/>
@@ -156,6 +159,9 @@
     </Style>
 
     <Style Selector="Button.Secondary">
+        <!-- UI style guide section 6: at least 80 wide, so short words do not make tiny buttons. -->
+        <Setter Property="MinWidth" Value="80"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
         <Setter Property="Background" Value="{DynamicResource SecondaryButtonBrush}"/>
         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource SecondaryButtonBorderBrush}"/>
@@ -210,6 +216,9 @@
     </Style>
 
     <Style Selector="Button.Danger">
+        <!-- UI style guide section 6: at least 80 wide, so short words do not make tiny buttons. -->
+        <Setter Property="MinWidth" Value="80"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
         <Setter Property="Background" Value="{DynamicResource ErrorBrush}"/>
         <Setter Property="Foreground" Value="White"/>
         <Setter Property="BorderThickness" Value="0"/>
@@ -228,32 +237,6 @@
         <Setter Property="Foreground" Value="White"/>
     </Style>
 
-    <!-- "+ Add something" buttons, the green ones in the gateway disk window.
-
-         WHY THIS IS ITS OWN CLASS AND NOT Primary: adding a drive image is not the main action of
-         that window - Apply is - so it must not compete with it, and a green "+" reads as "this
-         makes a new row" in a way the accent blue does not. The two greens were hard-coded hex on
-         both buttons before 9 September 2026; they are the same colours, in one place. -->
-    <Style Selector="Button.AddAction">
-        <Setter Property="Background" Value="#2D5F2D"/>
-        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
-        <Setter Property="BorderBrush" Value="#3C7C3C"/>
-        <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="Padding" Value="20,8"/>
-        <Setter Property="Cursor" Value="Hand"/>
-    </Style>
-
-    <Style Selector="Button.AddAction:pointerover">
-        <Setter Property="Background" Value="#3C7C3C"/>
-    </Style>
-    <Style Selector="Button.AddAction:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="#3C7C3C"/>
-        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
-    </Style>
-    <Style Selector="Button.AddAction:pressed /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="#2D5F2D"/>
-        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
-    </Style>
 
     <!-- TextBox Styles
 

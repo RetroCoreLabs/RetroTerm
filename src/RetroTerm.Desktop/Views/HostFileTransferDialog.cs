@@ -75,7 +75,7 @@ public sealed class HostFileTransferDialog : Window
 
         panel.Children.Add(Label(upload ? "PC file to send" : "PC file to write (replaced only when the transfer is complete)"));
         _path = new TextBox { Name = "PathBox" };
-        var browse = new Button { Content = "Browse...", Name = "BrowseButton", Classes = { "dialog-secondary" } };
+        var browse = new Button { Content = "Browse...", Name = "BrowseButton", Classes = { "Secondary" } };
         browse.Click += async (_, _) => await BrowseAsync().ConfigureAwait(true);
         var pathRow = new DockPanel();
         DockPanel.SetDock(browse, Dock.Right);
@@ -117,9 +117,9 @@ public sealed class HostFileTransferDialog : Window
         _problem[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("ErrorBrush");
         panel.Children.Add(_problem);
 
-        var cancel = new Button { Content = "Cancel", Name = "CancelButton", Classes = { "dialog-secondary" } };
+        var cancel = new Button { Content = "Cancel", Name = "CancelButton", Classes = { "Secondary" } };
         cancel.Click += (_, _) => Close();
-        var start = new Button { Content = upload ? "Send" : "Receive", Name = "StartButton", Classes = { "dialog-primary" } };
+        var start = new Button { Content = upload ? "Send" : "Receive", Name = "StartButton", Classes = { "Primary" } };
         start.Click += (_, _) => Accept();
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
         buttons.Children.Add(cancel);

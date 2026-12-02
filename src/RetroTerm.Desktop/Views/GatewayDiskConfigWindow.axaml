@@ -36,7 +36,7 @@
                     Foreground="{DynamicResource PrimaryTextBrush}">
             <TabItem Header="SMD Drives" Foreground="{DynamicResource PrimaryTextBrush}">
                 <DockPanel Margin="0,8,0,0">
-                    <Button Classes="AddAction" DockPanel.Dock="Bottom"
+                    <Button Classes="Secondary" DockPanel.Dock="Bottom"
                             Name="AddSmdButton"
                             Content="+ Add SMD Image"
                             Click="OnAddSmdClick"
@@ -56,7 +56,7 @@
             </TabItem>
             <TabItem Header="Floppy Drives" Foreground="{DynamicResource PrimaryTextBrush}">
                 <DockPanel Margin="0,8,0,0">
-                    <Button Classes="AddAction" DockPanel.Dock="Bottom"
+                    <Button Classes="Secondary" DockPanel.Dock="Bottom"
                             Name="AddFloppyButton"
                             Content="+ Add Floppy Image"
                             Click="OnAddFloppyClick"
