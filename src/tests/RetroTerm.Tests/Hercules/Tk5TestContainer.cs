@@ -1,0 +1,241 @@
+//
+// SPDX-License-Identifier: MIT
+// Copyright (c) 1985-2026 Ronny Hansen
+// RetroCore Labs — https://github.com/RetroCoreLabs/RetroTerm
+// RetroTerm — Connecting today's machines to yesterday's systems
+//
+
+using System;
+using System.Diagnostics;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace RetroTerm.Tests.Hercules
+{
+    /// <summary>
+    /// The TK5 test container the live TK5 tests run against: started by the tests themselves, once
+    /// per test run, and removed when the test process ends.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Image <c>ghcr.io/mvslovers/tk5:latest</c>, container name <c>retroterm-tk5-test</c>, and only
+    /// two ports, both on 127.0.0.1: 23270 for the terminals (inside 3270) and 23505 for the socket
+    /// card reader (inside 3505, device 000C in the image's conf/tk5.cnf). Never host port 3270,
+    /// which is the developer's own TK5 (Ronny, 1 December 2026: the tests must never reach it).
+    /// 23270 is the port docs\spec\IBM3270\MVSMF.md sets aside for terminals on the test container;
+    /// RetroIO's live tests use the same one, so the two suites cannot run at the same time, and the
+    /// start fails naming the port when it is taken.
+    /// </para>
+    /// <para>
+    /// Ready is TSO's <c>IKT005I TCAS IS INITIALIZED</c> in the container's Hercules log
+    /// (/tk5/log/3033.log): measured 1 December 2026, it came about ten seconds after
+    /// <c>docker run</c>. Before that the 3270 port already accepts connections but there is no
+    /// logon screen. The log is polled with a deadline; there is no fixed wait.
+    /// </para>
+    /// <para>
+    /// After that, every VTAM terminal is woken once with Enter (<see cref="WakeTerminals"/>).
+    /// Measured 1 December 2026 on a fresh container: VTAM activates the local 3270 nodes
+    /// CUU0C0 to CUU0C6 (conf/tk5.cnf devices 00C0 to 00C6) while no client is connected, gets
+    /// <c>IEA000I 0C0,IOE,05,0200,...,NET</c> (intervention required: Hercules has no terminal
+    /// there), and from then on a client that connects sees Hercules' information panel for ever
+    /// (40 s watched); <c>V NET,INACT</c> then <c>V NET,ACT</c> with nobody connected gives the
+    /// same IOE again. One Enter from a connected client (NETSOL answers INPUT NOT RECOGNIZED)
+    /// brings the node back, and every later connect gets the logon panel on its own, which is
+    /// what the scenario steps expect (Tk5CommonSteps.AddLogon). So the test container is put in
+    /// the state of a TK5 whose terminals have been used, before any test connects. The cause is
+    /// in MVS/VTAM on the image, not in RetroTerm.
+    /// </para>
+    /// <para>
+    /// The minimal image does not start JRP (the 3287 printer driver), so Tk5PrinterTests cannot
+    /// pass against it (docs\spec\IBM3270\MVSMF.md).
+    /// </para>
+    /// </remarks>
+    internal static class Tk5TestContainer
+    {
+        /// <summary>
+        /// The host the container's ports are published on.
+        /// </summary>
+        public const string Host = "127.0.0.1";
+
+        /// <summary>
+        /// The host port for the container's terminals. Never 3270.
+        /// </summary>
+        public const int TerminalPort = 23270;
+
+        /// <summary>
+        /// The host port for the container's socket card reader.
+        /// </summary>
+        public const int CardReaderPort = 23505;
+
+        private const string Name = "retroterm-tk5-test";
+
+        private const string Image = "ghcr.io/mvslovers/tk5:latest";
+
+        private static readonly TimeSpan ReadyDeadline = TimeSpan.FromMinutes(3);
+
+        private static readonly object Gate = new object();
+
+        private static bool started;
+
+        /// <summary>
+        /// Starts the container if this test run has not yet done so, and returns when TSO accepts
+        /// logons. Throws, naming the cause, when Docker, the image or a port is missing.
+        /// </summary>
+        public static void EnsureStarted()
+        {
+            lock (Gate)
+            {
+                if (started)
+                {
+                    return;
+                }
+
+                // A container of this name left by a killed earlier run would hold the ports.
+                Docker("rm -f " + Name, allowFailure: true);
+                AssertPortFree(TerminalPort);
+                AssertPortFree(CardReaderPort);
+                Docker("run -d --name " + Name +
+                    " -p " + Host + ":" + TerminalPort + ":3270" +
+                    " -p " + Host + ":" + CardReaderPort + ":3505 " + Image);
+                started = true;
+                AppDomain.CurrentDomain.ProcessExit += (sender, args) => Docker("rm -f " + Name, allowFailure: true);
+
+                DateTime end = DateTime.UtcNow + ReadyDeadline;
+                while (true)
+                {
+                    string log = Docker("exec " + Name + " cat /tk5/log/3033.log", allowFailure: true);
+                    if (log.Contains("IKT005I TCAS IS INITIALIZED", StringComparison.Ordinal))
+                    {
+                        WakeTerminals();
+                        return;
+                    }
+
+                    if (DateTime.UtcNow >= end)
+                    {
+                        throw new Xunit.Sdk.XunitException("The TK5 test container did not report IKT005I TCAS IS INITIALIZED within " + ReadyDeadline + ".");
+                    }
+
+                    Thread.Sleep(500);
+                }
+            }
+        }
+
+        /// <summary>
+        /// The number of local VTAM 3270 terminals in the image's conf/tk5.cnf (00C0 to 00C6).
+        /// </summary>
+        private const int VtamTerminals = 7;
+
+        // Connects one s3270 per VTAM terminal, all at the same time so that Hercules gives each
+        // a different device, presses Enter on each and waits for the host's answer, then lets
+        // them all go. See the class remarks for why.
+        private static void WakeTerminals()
+        {
+            string s3270 = Tk5Settings.FindOnPath("s3270.exe");
+            if (!System.IO.File.Exists(s3270))
+            {
+                throw new Xunit.Sdk.XunitException("Starting the TK5 test container needs s3270.exe on the PATH, to wake its VTAM terminals (see Tk5TestContainer).");
+            }
+
+            var clients = new Process[VtamTerminals];
+            try
+            {
+                for (int i = 0; i < VtamTerminals; i++)
+                {
+                    var start = new ProcessStartInfo(s3270)
+                    {
+                        RedirectStandardInput = true,
+                        RedirectStandardOutput = true,
+                        RedirectStandardError = true,
+                        UseShellExecute = false,
+                    };
+                    clients[i] = Process.Start(start) ?? throw new Xunit.Sdk.XunitException("s3270 could not be started.");
+                    Run(clients[i], "Connect(N:" + Host + ":" + TerminalPort + ")");
+                    Run(clients[i], "Wait(60,Output)");
+                }
+
+                for (int i = 0; i < VtamTerminals; i++)
+                {
+                    Run(clients[i], "Enter()");
+                    Run(clients[i], "Wait(60,Output)");
+                }
+            }
+            finally
+            {
+                for (int i = 0; i < VtamTerminals; i++)
+                {
+                    if (clients[i] != null)
+                    {
+                        clients[i].StandardInput.WriteLine("Quit()");
+                        clients[i].StandardInput.Close();
+                        clients[i].WaitForExit(10000);
+                        if (!clients[i].HasExited)
+                        {
+                            clients[i].Kill();
+                        }
+
+                        clients[i].Dispose();
+                    }
+                }
+            }
+        }
+
+        // Sends one s3270 action and reads its reply up to the "ok" or "error" line.
+        private static void Run(Process client, string action)
+        {
+            client.StandardInput.WriteLine(action);
+            client.StandardInput.Flush();
+            while (true)
+            {
+                string? line = client.StandardOutput.ReadLine();
+                if (line == null)
+                {
+                    throw new Xunit.Sdk.XunitException("s3270 ended during '" + action + "' while waking the TK5 test container's terminals.");
+                }
+
+                if (line == "ok")
+                {
+                    return;
+                }
+
+                if (line == "error")
+                {
+                    throw new Xunit.Sdk.XunitException("s3270 refused '" + action + "' while waking the TK5 test container's terminals.");
+                }
+            }
+        }
+
+        private static void AssertPortFree(int port)
+        {
+            IPEndPoint[] listening = IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners();
+            for (int i = 0; i < listening.Length; i++)
+            {
+                if (listening[i].Port == port)
+                {
+                    throw new Xunit.Sdk.XunitException("Port " + port + " is already in use; the TK5 test container needs it (RetroIO's retroio-mvsmf-test uses 23270 too).");
+                }
+            }
+        }
+
+        private static string Docker(string arguments, bool allowFailure = false)
+        {
+            var start = new ProcessStartInfo("docker", arguments)
+            {
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+            };
+            using Process process = Process.Start(start) ?? throw new Xunit.Sdk.XunitException("docker could not be started; the TK5 tests need Docker.");
+            Task<string> stdout = process.StandardOutput.ReadToEndAsync();
+            Task<string> stderr = process.StandardError.ReadToEndAsync();
+            process.WaitForExit();
+            if (process.ExitCode != 0 && !allowFailure)
+            {
+                throw new Xunit.Sdk.XunitException("docker " + arguments + " failed: " + stderr.Result);
+            }
+
+            return stdout.Result;
+        }
+    }
+}

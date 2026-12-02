@@ -30,7 +30,7 @@ namespace RetroTerm.Tests.Hercules
     /// routine Hercules run cannot replace the stored ones.
     /// </para>
     /// <para>
-    /// Each file is checked for every password in tk5-tests.json, in every form it could take
+    /// Each file is checked for every TK5 default password (Tk5Settings.DefaultUsers), in every form it could take
     /// (<see cref="HostRecording.AssertHolds"/>), before the test passes.
     /// </para>
     /// </remarks>

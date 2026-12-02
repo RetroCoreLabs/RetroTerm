@@ -63,7 +63,6 @@ namespace RetroTerm.Tests.Hercules
         private const int JrpLinesPerPage = 56;
 
         // The card reader TK5 reads ASCII JCL decks on (TK5 guide 13, section 6).
-        private const int CardReaderPort = 3505;
 
         // Seconds without data that end a job: the app's default.
         private const int QuietSeconds = Ibm3287PrinterEmulator.DefaultQuietSeconds;
@@ -177,7 +176,7 @@ namespace RetroTerm.Tests.Hercules
 
             // The last line must end with a newline, and closing the connection ends the deck.
             jcl.Append("/*\n//\n");
-            using var client = new TcpClient(settings.Host, CardReaderPort);
+            using var client = new TcpClient(settings.Host, settings.CardReaderPort);
             byte[] bytes = Encoding.ASCII.GetBytes(jcl.ToString());
             client.GetStream().Write(bytes, 0, bytes.Length);
             client.GetStream().Flush();

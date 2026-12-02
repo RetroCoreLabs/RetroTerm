@@ -66,7 +66,7 @@ namespace RetroTerm.Tests.Hercules
         {
             if (!File.Exists(settings.S3270))
             {
-                throw new Xunit.Sdk.XunitException("s3270 not found at '" + settings.S3270 + "' (the s3270 entry in tk5-tests.json).");
+                throw new Xunit.Sdk.XunitException("s3270 not found at '" + settings.S3270 + "' (s3270.exe must be on the PATH).");
             }
 
             // -utf8: without it s3270 writes the screen in the Windows ANSI code page, which this

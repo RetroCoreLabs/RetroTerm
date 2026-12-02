@@ -7,35 +7,31 @@
 
 using System;
 using System.IO;
-using System.Text.Json;
 
 namespace RetroTerm.Tests.Hercules
 {
     /// <summary>
-    /// Where the live TK5 host is and who to log on as, read from a file in the user's profile so
-    /// that no password is ever in this repository.
+    /// Where the live TK5 host is and who to log on as. The host is always the TK5 test container
+    /// the tests start themselves (Tk5TestContainer: 127.0.0.1, terminal port 23270, never 3270).
     /// </summary>
     /// <remarks>
-    /// The file is <c>%USERPROFILE%\.retroterm\tk5-tests.json</c>:
-    /// <code>
-    /// { "host": "localhost", "port": 3270, "user": "HERC03", "password": "...",
-    ///   "compareUser": "HERC04", "comparePassword": "...", "s3270": "path to s3270.exe",
-    ///   "jrpUser": "HERC01", "jrpPassword": "...", "cardReaderPort": 3505 }
-    /// The JRP user is needed only by the 3287 printer test (Tk5PrinterTests), the card reader
-    /// port only by the SUBMIT test (Tk5SubmitTests): it is the port on the 3505 sockdev line of
-    /// TK5's conf/tk5.cnf.
-    /// </code>
+    /// The users are the published default users of a fresh TK5 image, written here as constants.
+    /// They are not secret (Ronny, 1 December 2026), and they are only ever used against the test
+    /// container on 127.0.0.1:23270, never against the developer's own TK5. Which of them log on
+    /// to a fresh container was measured, not assumed: see <see cref="DefaultUsers"/>.
     /// Two users so that each test has its own and a session one test leaves hanging never
-    /// refuses the other's logon. The comparison test logs on as the compare user in BOTH
+    /// refuses the other's logon. The comparison tests log on as the compare user in BOTH
     /// terminals: another user has other data sets, and LISTCAT would differ for that alone.
-    /// A missing file fails the test with this text; it never skips (a test that quietly does
-    /// nothing reads as a pass).
+    /// s3270.exe (for the s3270 comparisons) is looked up on the PATH; a test that needs it fails
+    /// naming it when it is not there, it never skips. The old
+    /// %USERPROFILE%\.retroterm	k5-tests.json is no longer read: it could point at the
+    /// developer's own TK5.
     /// </remarks>
     internal sealed class Tk5Settings
     {
-        public string Host { get; private set; } = "localhost";
+        public string Host { get; private set; } = Tk5TestContainer.Host;
 
-        public int Port { get; private set; } = 3270;
+        public int Port { get; private set; } = Tk5TestContainer.TerminalPort;
 
         public string User { get; private set; } = string.Empty;
 
@@ -112,56 +108,69 @@ namespace RetroTerm.Tests.Hercules
         /// </returns>
         public static string[] Passwords()
         {
-            string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".retroterm", "tk5-tests.json");
-            if (!File.Exists(path))
+            int count = DefaultUsers.GetLength(0);
+            string[] found = new string[count];
+            for (int i = 0; i < count; i++)
             {
-                return Array.Empty<string>();
+                found[i] = DefaultUsers[i, 1];
             }
 
-            using JsonDocument json = JsonDocument.Parse(File.ReadAllText(path));
-            JsonElement root = json.RootElement;
-            string[] keys = { "password", "comparePassword", "jrpPassword" };
-            var found = new System.Collections.Generic.List<string>(keys.Length);
-            for (int k = 0; k < keys.Length; k++)
+            return found;
+        }
+
+        /// <summary>
+        /// The published default users of a fresh TK5 image (user, password), public and not
+        /// secret; used only against the test container. HERC01 and HERC02 are group ADMIN,
+        /// HERC03 and HERC04 group USER (docs\spec\IBM3270\MVSMF.md).
+        /// </summary>
+        internal static readonly string[,] DefaultUsers =
+        {
+            { "HERC01", "CUL8TR" },
+            { "HERC02", "CUL8TR" },
+            { "HERC03", "PASS4U" },
+            { "HERC04", "PASS4U" },
+            { "IBMUSER", "IBMPASS" },
+        };
+
+        /// <summary>
+        /// Gives the settings for the test container (started once per run): user HERC03, compare
+        /// user HERC04, JRP user HERC01.
+        /// </summary>
+        /// <returns>
+        /// The settings, pointed at the container.
+        /// </returns>
+        public static Tk5Settings Load()
+        {
+            var settings = new Tk5Settings
             {
-                if (root.TryGetProperty(keys[k], out JsonElement value))
+                Host = Tk5TestContainer.Host,
+                Port = Tk5TestContainer.TerminalPort,
+                User = DefaultUsers[2, 0],
+                Password = DefaultUsers[2, 1],
+                CompareUser = DefaultUsers[3, 0],
+                ComparePassword = DefaultUsers[3, 1],
+                S3270 = FindOnPath("s3270.exe"),
+                JrpUser = DefaultUsers[0, 0],
+                JrpPassword = DefaultUsers[0, 1],
+                CardReaderPort = Tk5TestContainer.CardReaderPort,
+            };
+
+            Tk5TestContainer.EnsureStarted();
+            return settings;
+        }
+
+        internal static string FindOnPath(string file)
+        {
+            string[] folders = (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(Path.PathSeparator);
+            for (int i = 0; i < folders.Length; i++)
+            {
+                if (folders[i].Length > 0 && File.Exists(Path.Combine(folders[i], file)))
                 {
-                    string text = value.GetString() ?? string.Empty;
-                    if (text.Length > 0)
-                    {
-                        found.Add(text);
-                    }
+                    return Path.Combine(folders[i], file);
                 }
             }
 
-            return found.ToArray();
-        }
-
-        public static Tk5Settings Load()
-        {
-            string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".retroterm", "tk5-tests.json");
-            if (!File.Exists(path))
-            {
-                throw new Xunit.Sdk.XunitException("The TK5 tests need " + path +
-                    " with host, port, user, password, compareUser, comparePassword and s3270 (the path to s3270.exe). See Tk5Settings.cs.");
-            }
-
-            using JsonDocument json = JsonDocument.Parse(File.ReadAllText(path));
-            JsonElement root = json.RootElement;
-            var settings = new Tk5Settings
-            {
-                Host = root.GetProperty("host").GetString() ?? "localhost",
-                Port = root.GetProperty("port").GetInt32(),
-                User = root.GetProperty("user").GetString() ?? string.Empty,
-                Password = root.GetProperty("password").GetString() ?? string.Empty,
-                CompareUser = root.GetProperty("compareUser").GetString() ?? string.Empty,
-                ComparePassword = root.GetProperty("comparePassword").GetString() ?? string.Empty,
-                S3270 = root.TryGetProperty("s3270", out JsonElement s) ? s.GetString() ?? string.Empty : string.Empty,
-                JrpUser = root.TryGetProperty("jrpUser", out JsonElement ju) ? ju.GetString() ?? string.Empty : string.Empty,
-                JrpPassword = root.TryGetProperty("jrpPassword", out JsonElement jp) ? jp.GetString() ?? string.Empty : string.Empty,
-                CardReaderPort = root.TryGetProperty("cardReaderPort", out JsonElement cr) ? cr.GetInt32() : 0,
-            };
-            return settings;
+            return file;
         }
     }
 }

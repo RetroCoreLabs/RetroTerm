@@ -31,7 +31,7 @@ namespace RetroTerm.Tests.Hercules
     /// title line padded to 100 columns (the next SBA is C1 E4, address 100).
     /// </para>
     /// <para>
-    /// Needs TK5 running and s3270 (the s3270 entry in tk5-tests.json); category Hercules, outside
+    /// Needs TK5 running and s3270 (s3270.exe on the PATH); category Hercules, outside
     /// the routine gate. Only the top-left 24 x 80 is compared (Tk5Screen), plus the screen size
     /// each terminal is on at the ISPF menu.
     /// </para>

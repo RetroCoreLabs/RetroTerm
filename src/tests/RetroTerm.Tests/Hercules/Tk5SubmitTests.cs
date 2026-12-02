@@ -58,7 +58,7 @@ namespace RetroTerm.Tests.Hercules
             Tk5Settings settings = Tk5Settings.Load();
             if (settings.CardReaderPort == 0)
             {
-                throw new Xunit.Sdk.XunitException("The SUBMIT test needs \"cardReaderPort\" in %USERPROFILE%\\.retroterm\\tk5-tests.json: the port of the 3505 sockdev line in TK5's conf/tk5.cnf.");
+                throw new Xunit.Sdk.XunitException("The SUBMIT test needs the test container's card reader port.");
             }
 
             long tick = DateTime.UtcNow.Ticks / TimeSpan.TicksPerSecond;

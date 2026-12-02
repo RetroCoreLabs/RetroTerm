@@ -630,8 +630,93 @@ IND$FILE, not IBM's. The table RetroTerm would use must come from TK5: upload al
 in binary, read them back in ASCII (and the other way), which gives IND$FILE's own table as
 measured. That measurement is written as a ready-to-run test in the Hercules category,
 `IndFileAsciiTableTk5Tests` (`src/tests/RetroTerm.Tests/Hercules/`), and docs/PLAN.md holds the
-item to run it against the TK5 test container. When it has been run, its two tables and a decision
-on the PC's character set are what Remap needs.
+item to run it against the TK5 test container.
+
+**Measured 1 December 2026** on the TK5 test container (`ghcr.io/mvslovers/tk5:latest`, started
+by the test on 127.0.0.1:23270), user HERC03, data set `RTTAT.DATA RECFM(F) LRECL(256)
+BLKSIZE(256)`. Each table is 16 bytes a row; byte N of the input is position N.
+
+EBCDIC to ASCII (all 256 values PUT in binary, then `IND$FILE GET ... ASCII`). 257 bytes: the 256
+values in place, then X'0A', a record end the ASCII GET adds although CRLF was not given. EBCDIC
+X'15' (NL) and X'25' (LF) both come out as X'0A', so this direction is not one to one.
+
+```text
+00 01 02 03 9C 09 86 7F 97 8D 8E 0B 0C 0D 0E 0F
+10 11 12 13 9D 0A 08 87 18 19 92 8F 1C 1D 1E 1F
+80 81 82 83 84 0A 17 1B 88 89 8A 8B 8C 05 06 07
+90 91 16 93 94 95 96 04 98 99 9A 9B 14 15 9E 1A
+20 A0 A1 A2 A3 A4 A5 A6 A7 A8 5B 2E 3C 28 2B 5D
+26 A9 AA AB AC AD AE AF B0 B1 21 24 2A 29 3B 5E
+2D 2F B2 B3 B4 B5 B6 B7 B8 B9 7C 2C 25 5F 3E 3F
+BA BB BC BD BE BF C0 C1 C2 60 3A 23 40 27 3D 22
+C3 61 62 63 64 65 66 67 68 69 C4 C5 C6 C7 C8 C9
+CA 6A 6B 6C 6D 6E 6F 70 71 72 CB CC CD CE CF D0
+D1 7E 73 74 75 76 77 78 79 7A D2 D3 D4 D5 D6 D7
+D8 D9 DA DB DC DD DE DF E0 E1 E2 E3 E4 E5 E6 E7
+7B 41 42 43 44 45 46 47 48 49 E8 E9 EA EB EC ED
+7D 4A 4B 4C 4D 4E 4F 50 51 52 EE EF F0 F1 F2 F3
+5C 9F 53 54 55 56 57 58 59 5A F4 F5 F6 F7 F8 F9
+30 31 32 33 34 35 36 37 38 39 FA FB FC FD FE FF
+0A
+```
+
+ASCII to EBCDIC (all 256 values PUT with `ASCII`, then GET in binary). 768 bytes, three fixed
+records of 256: the PUT ends a record at X'0A' and at X'85' and stores neither, and pads each
+record with blanks (X'40'). X'0D' is stored (as X'0D'), so it is not a record end on its own.
+Record 1 holds input 00-09, record 2 input 0B-84, record 3 input 86-FF.
+
+```text
+00 01 02 03 37 2D 2E 2F 16 05 40 40 40 40 40 40
+40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40
+40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40
+40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40
+40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40
+40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40
+40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40
+40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40
+40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40
+40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40
+40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40
+40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40
+40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40
+40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40
+40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40
+40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40
+0B 0C 0D 0E 0F 10 11 12 13 3C 3D 32 26 18 19 3F
+27 1C 1D 1E 1F 40 5A 7F 7B 5B 6C 50 7D 4D 5D 5C
+4E 6B 60 4B 61 F0 F1 F2 F3 F4 F5 F6 F7 F8 F9 7A
+5E 4C 7E 6E 6F 7C C1 C2 C3 C4 C5 C6 C7 C8 C9 D1
+D2 D3 D4 D5 D6 D7 D8 D9 E2 E3 E4 E5 E6 E7 E8 E9
+4A E0 4F 5F 6D 79 81 82 83 84 85 86 87 88 89 91
+92 93 94 95 96 97 98 99 A2 A3 A4 A5 A6 A7 A8 A9
+C0 6A D0 A1 07 20 21 22 23 24 40 40 40 40 40 40
+40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40
+40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40
+40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40
+40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40
+40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40
+40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40
+40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40
+40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40
+06 17 28 29 2A 2B 2C 09 0A 1B 30 31 1A 33 34 35
+36 08 38 39 3A 3B 04 14 3E E1 41 42 43 44 45 46
+47 48 49 51 52 53 54 55 56 57 58 59 62 63 64 65
+66 67 68 69 70 71 72 73 74 75 76 77 78 80 8A 8B
+8C 8D 8E 8F 90 9A 9B 9C 9D 9E 9F A0 AA AB AC AD
+AE AF B0 B1 B2 B3 B4 B5 B6 B7 B8 B9 BA BB BC BD
+BE BF CA CB CC CD CE CF DA DB DC DD DE DF EA EB
+EC ED EE EF FA FB FC FD FE FF 40 40 40 40 40 40
+40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40
+40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40
+40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40
+40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40
+40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40
+40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40
+40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40
+40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40
+```
+
+What is still open is the decision on Remap (docs\PLAN.md, Phase C item 12).
 
 ### 6.2 CUT
 
@@ -837,7 +922,7 @@ and server-requester programming guides.
    RetroTerm offers remapping to the user's code page. x3270 has one (section 6.1.1), but copying
    it would break the clean-room rule, so the table must be MEASURED: the ready test
    `IndFileAsciiTableTk5Tests` (Hercules category) uploads all 256 byte values and reads them back.
-   Not run yet; it must run against the TK5 test container, never Ronny's TK5 on port 3270.
+   **MEASURED 1 December 2026** on the TK5 test container: both tables are in section 6.1.1.
 9. **ANSWERED 24 November 2026, measured on TK5:** the Read Modified resend (section 3.8) IS
    needed. TK5 sends `F6` after every full upload block and stores the second copy; without the
    resend the block is lost and both sides still report success. Still open: the block size at which

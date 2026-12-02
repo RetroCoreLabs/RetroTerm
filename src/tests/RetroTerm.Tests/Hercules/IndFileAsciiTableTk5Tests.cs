@@ -42,7 +42,7 @@ namespace RetroTerm.Tests.Hercules
     /// tables themselves are the measurement, to be read and written into the spec.
     /// </para>
     /// <para>
-    /// Run it against the TK5 TEST CONTAINER named in %USERPROFILE%\.retroterm\tk5-tests.json,
+    /// Run it against the TK5 TEST CONTAINER the tests start themselves (Tk5TestContainer, 127.0.0.1:23270),
     /// never against Ronny's own TK5 on port 3270 (docs\PLAN.md). Category Hercules: it does not
     /// run in the normal suite, and it FAILS when the host does not answer. The data set is
     /// user.RTTAT.DATA, deleted first in case an earlier run stopped half-way, and again at the end.
@@ -104,6 +104,14 @@ namespace RetroTerm.Tests.Hercules
                 var outcome = await HostFileTransfer.RunAsync(terminal.Session, upload, stream, command, 60000, TestContext.Current.CancellationToken);
                 _output.WriteLine(command + ": " + outcome.Success + " " + outcome.Message);
                 Assert.True(outcome.Success, outcome.Message + "\nRecords, oldest first:\n" + terminal.WireText());
+
+                // The transfer ends on the host's TRANS message, which comes inside the transfer;
+                // TSO writes READY after it. A command typed before that READY is thrown away:
+                // measured 1 December 2026 on the TK5 test container, the GET typed straight after
+                // the PUT's TRANS03 got only a fresh READY back and no transfer, and the test gave
+                // up after 60 s. The Host Files window waits for READY the same way
+                // (HostFileTransfer.AtReadyAsync).
+                await terminal.WaitUntilAsync(s => s.Contains("READY"), "READY after the transfer", Tk5Scenario.HostTimeoutMs);
                 return upload ? Array.Empty<byte>() : stream.ToArray();
             }
 
@@ -141,8 +149,19 @@ namespace RetroTerm.Tests.Hercules
                 string hex = HexTable(tables[i]);
                 _output.WriteLine(names[i] + " (" + tables[i].Length + " bytes):\n" + hex);
                 File.WriteAllText(Path.Combine(Path.GetTempPath(), names[i]), hex);
-                Assert.Equal(256, tables[i].Length);
             }
+
+            // Both tables are written before either length is checked, so one surprise does not
+            // hide the other measurement. The lengths are what TK5's IND$FILE gave on the test
+            // container, 1 December 2026 (docs\spec\IBM3270\IND-FILE-TRANSFER.md section 6.1.1):
+            // - EBCDIC to ASCII: the 256 bytes, then X'0A' (the ASCII GET ends each record with
+            //   a line feed even without CRLF): 257.
+            // - ASCII to EBCDIC: the ASCII PUT ends a record at X'0A' and at X'85' (both taken
+            //   as new line, neither stored), so the 256 bytes become three records of the fixed
+            //   length 256, padded with blanks (X'40'): 768.
+            Assert.Equal(257, tables[0].Length);
+            Assert.Equal(0x0A, tables[0][256]);
+            Assert.Equal(768, tables[1].Length);
         }
     }
 }
