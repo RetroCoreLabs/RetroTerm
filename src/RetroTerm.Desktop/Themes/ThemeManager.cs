@@ -183,6 +183,33 @@ public sealed class ThemeManager
     /// moment the gateway starts. The status bar then shows pause/continue and stop/start.</summary>
     public bool EthernetCaptureEnabled { get; set; }
 
+    // Where each window was left (UI style guide: every window opens with its last size, place and
+    // monitor), by window name: "main", "log", "printed-files" and so on. Saved as
+    // window-<name>=x;y;width;height;maximised. RetroFrame's WindowPlacement does the work.
+    private readonly System.Collections.Generic.Dictionary<string, RetroFrame.Avalonia.Controls.WindowPlacement> _placements =
+        new System.Collections.Generic.Dictionary<string, RetroFrame.Avalonia.Controls.WindowPlacement>(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Gets the remembered size and place of the window with this name, a new empty one when it
+    /// was never saved. The same object comes back each time, so tracking it keeps it up to date.
+    /// </summary>
+    /// <param name="name">
+    /// The window's name, without spaces, = or line breaks.
+    /// </param>
+    /// <returns>
+    /// The placement kept under that name.
+    /// </returns>
+    public RetroFrame.Avalonia.Controls.WindowPlacement PlacementFor(string name)
+    {
+        if (!_placements.TryGetValue(name, out RetroFrame.Avalonia.Controls.WindowPlacement? placement))
+        {
+            placement = new RetroFrame.Avalonia.Controls.WindowPlacement();
+            _placements[name] = placement;
+        }
+
+        return placement;
+    }
+
     /// <summary>The capture file name. Each start adds a date and time before the extension,
     /// so a restart never overwrites an earlier capture. Empty = Documents\RetroTerm\ethernet.pcapng.</summary>
     public string EthernetCaptureFile { get; set; } = string.Empty;
@@ -742,6 +769,18 @@ public sealed class ThemeManager
             writer.WriteLine($"ibm-keyboard-colours={IbmKeyboardColourStyle}");
             writer.WriteLine($"ibm3270-start-cursor={Ibm3270StartCursor}");
             writer.WriteLine($"ibm3270-ispf-menu-key={Ibm3270IspfMenuKey}");
+            System.Globalization.CultureInfo inv = System.Globalization.CultureInfo.InvariantCulture;
+            string[] names = new string[_placements.Count];
+            _placements.Keys.CopyTo(names, 0);
+            for (int i = 0; i < names.Length; i++)
+            {
+                RetroFrame.Avalonia.Controls.WindowPlacement p = _placements[names[i]];
+                if (!p.X.HasValue || !p.Y.HasValue || p.Width <= 0 || p.Height <= 0)
+                    continue;   // never placed, nothing to remember
+                writer.WriteLine(string.Format(inv, "window-{0}={1};{2};{3};{4};{5}",
+                    names[i], p.X.Value, p.Y.Value, p.Width, p.Height, p.Maximized));
+            }
+
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -755,6 +794,29 @@ public sealed class ThemeManager
     /// Reads the preferences file again, so a test can check that a value it saved comes back.
     /// </summary>
     internal void LoadPreferencesForTesting() => LoadPreferences();
+
+    // One window-<name>=x;y;width;height;maximised line. A line that does not read as five
+    // numbers and a yes/no is skipped, and the window opens centred as if never saved.
+    private void ReadPlacement(string name, string value)
+    {
+        string[] parts = value.Split(';');
+        System.Globalization.CultureInfo inv = System.Globalization.CultureInfo.InvariantCulture;
+        if (name.Length == 0 || parts.Length != 5
+            || !int.TryParse(parts[0], System.Globalization.NumberStyles.Integer, inv, out int x)
+            || !int.TryParse(parts[1], System.Globalization.NumberStyles.Integer, inv, out int y)
+            || !double.TryParse(parts[2], System.Globalization.NumberStyles.Float, inv, out double width)
+            || !double.TryParse(parts[3], System.Globalization.NumberStyles.Float, inv, out double height)
+            || !bool.TryParse(parts[4], out bool maximized)
+            || width <= 0 || height <= 0)
+            return;
+
+        RetroFrame.Avalonia.Controls.WindowPlacement placement = PlacementFor(name);
+        placement.X = x;
+        placement.Y = y;
+        placement.Width = width;
+        placement.Height = height;
+        placement.Maximized = maximized;
+    }
 
     private void LoadPreferences()
     {
@@ -774,7 +836,9 @@ public sealed class ThemeManager
                 string key = line.Substring(0, eq).Trim();
                 string value = line.Substring(eq + 1).Trim();
 
-                if (key == "theme")
+                if (key.StartsWith("window-", StringComparison.Ordinal))
+                    ReadPlacement(key.Substring(7), value);
+                else if (key == "theme")
                     _currentTheme = GetThemeById(value);
                 else if (key == "theme-choice")
                     _themeChoice = value;

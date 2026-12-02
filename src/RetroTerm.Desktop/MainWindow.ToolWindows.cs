@@ -51,6 +51,10 @@ public partial class MainWindow
         if (window == null)
             return null;
 
+        // Opens where it was left. The per-tab Auto Replies windows share one place.
+        int colon = name.IndexOf(':', StringComparison.Ordinal);
+        RememberPlacementInApp(window, colon < 0 ? name : name.Substring(0, colon));
+
         _toolWindows[name] = window;
         window.Closed += (_, _) =>
         {
@@ -60,6 +64,32 @@ public partial class MainWindow
         };
         window.Show(this);
         return window;
+    }
+
+    /// <summary>
+    /// Makes <paramref name="window"/> open with the size, place and monitor it was last left at
+    /// (UI style guide, Ronny 2 December 2026), and saves them in the preferences file when it
+    /// closes. RetroFrame's WindowPlacement does the work, including centring a window whose
+    /// monitor is gone.
+    /// </summary>
+    /// <param name="window">
+    /// The window, not shown yet.
+    /// </param>
+    /// <param name="name">
+    /// The name it is remembered under.
+    /// </param>
+    internal static void RememberPlacement(Window window, string name)
+    {
+        Themes.ThemeManager.Instance.PlacementFor(name).Track(window, _ => Themes.ThemeManager.Instance.SavePreferences());
+    }
+
+    // Only in the real app: the headless tests open and close hundreds of windows, and a close
+    // saves the preferences file, which must never be the user's real one. The tests call
+    // RememberPlacement themselves, with a preferences file of their own.
+    private static void RememberPlacementInApp(Window window, string name)
+    {
+        if (Avalonia.Application.Current is App)
+            RememberPlacement(window, name);
     }
 
     /// <summary>

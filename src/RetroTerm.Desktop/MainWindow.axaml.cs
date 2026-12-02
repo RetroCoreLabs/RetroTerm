@@ -298,6 +298,9 @@ public partial class MainWindow : Window
 
         KeyDown += OnWindowKeyDown;
 
+        // Open where it was left: size, place, monitor and maximised (UI style guide).
+        RememberPlacementInApp(this, "main");
+
         // TUNNEL routing, not the bubble-routed OnWindowKeyDown above. TerminalCanvas.OnKeyDown
         // claims a plain Enter unconditionally - it maps it through the keyboard mapper and marks
         // it Handled without ever asking whether a session is connected, because that is
