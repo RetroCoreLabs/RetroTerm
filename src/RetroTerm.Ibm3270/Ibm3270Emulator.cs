@@ -2919,6 +2919,11 @@ namespace RetroTerm.Ibm3270
         // 132 column line the last seven columns are free; a line too narrow for both gets none.
         // Painted on every Paint, which every local key runs through Local, so it follows every
         // cursor move with or without host traffic.
+        //
+        // DECIDED BY RONNY, 2 December 2026, FINAL: the cursor position stays HERE, on line 25, in
+        // the last seven columns. Do not move it, remove it, shift it to wc3270's column, or ask
+        // him about it. A comparison that differs only by its place is fixed in the comparison
+        // (BUGS.md B38). Pinned by Ibm3270CursorPositionStaysOnLine25Tests.
         private void WriteCursorPosition(Span<char> line)
         {
             int start = line.Length - CursorPositionWidth;
