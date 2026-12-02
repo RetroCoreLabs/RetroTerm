@@ -87,7 +87,9 @@ public class WindowChromeStyleTests
         Assert.NotNull(statusBar);
         TextBlock? statusText = FindDescendant<TextBlock>(statusBar!);
         Assert.NotNull(statusText);
-        Assert.Equal(10.5, statusText!.FontSize);
+        // Since 2 December 2026 the bottom row is RetroFrame's (Border.bottom-row), and the
+        // shared frame sets its text at 11 for every Retro app.
+        Assert.Equal(11.0, statusText!.FontSize);
     }
 
     /// <summary>
@@ -186,7 +188,7 @@ public class WindowChromeStyleTests
         for (int i = 0; i < children.Count; i++)
         {
             global::Avalonia.Visual child = children[i];
-            if (child is Border border && border.Classes.Contains("StatusBar"))
+            if (child is Border border && border.Classes.Contains("bottom-row"))
             {
                 return border;
             }

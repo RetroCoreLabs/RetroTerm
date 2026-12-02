@@ -79,9 +79,9 @@ public partial class MainWindow
                 said = "Screen not printed: " + ex.Message;
             }
 
-            if (_statusText != null)
+            if (_frame != null)
             {
-                _statusText.Text = said;
+                _frame.StatusText = said;
             }
         });
         LastScreenPreviewForTesting = window;
@@ -132,9 +132,9 @@ public partial class MainWindow
         if (tab == null) return;
 
         var result = await PrintScreenCommand.PrintAsync(tab.Session, output, true);
-        if (_statusText != null)
+        if (_frame != null)
         {
-            _statusText.Text = result.Success ? result.Output : "Screen not printed: " + result.Error;
+            _frame.StatusText = result.Success ? result.Output : "Screen not printed: " + result.Error;
         }
     }
 }

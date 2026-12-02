@@ -93,7 +93,10 @@ public sealed class TitleRowTests
     // Whether any text in the title row (the chip and the menu headers) contains the words.
     private static bool TitleRowSays(Window window, string words)
     {
-        DockPanel row = window.FindControl<DockPanel>("TitleRow")!;
+        // The title row is RetroFrame's (AppFrame builds it in code, named TitleRow), so it is
+        // found in the visual tree rather than by the window's own names.
+        global::Avalonia.Visual row = FindNamed(window, "TitleRow")!;
+        Assert.NotNull(row);
         using IEnumerator<global::Avalonia.Visual> all = global::Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(row).GetEnumerator();
         while (all.MoveNext())
         {
@@ -102,5 +105,18 @@ public sealed class TitleRowTests
         }
 
         return false;
+    }
+
+    // The first control under the window with the name, searching the whole visual tree.
+    internal static Control? FindNamed(global::Avalonia.Visual root, string name)
+    {
+        using IEnumerator<global::Avalonia.Visual> all = global::Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(root).GetEnumerator();
+        while (all.MoveNext())
+        {
+            if (all.Current is Control control && control.Name == name)
+                return control;
+        }
+
+        return null;
     }
 }

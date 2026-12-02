@@ -3,18 +3,23 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:controls="using:RetroTerm.Desktop.Controls"
+        xmlns:rf="using:RetroFrame.Avalonia.Controls"
         mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="600"
         x:Class="RetroTerm.Desktop.MainWindow"
         Title="RetroTerm"
         MinWidth="640" MinHeight="420" Width="800" Height="600"
         Background="{DynamicResource ControlBackgroundBrush}"
         Icon="/Assets/RetroTerm-512.png">
-    <DockPanel Name="MainDockPanel">
+    <!-- The frame every Retro app shares (RetroFrame's AppFrame, UI style guide section 2):
+         title row with the side-panel button, side panel, work area and the bottom row with
+         Settings, the theme picker, one status text and the live status on the right. RetroTerm
+         fills its slots and builds none of the frame itself. -->
+    <rf:AppFrame Name="Frame" WorkMargin="0" StatusText="Ready" SidePanelState="Hidden">
         <!-- Title row (UI style guide sections 2 and 12, Ronny 2 December 2026): what is being
              worked on - the connection in front, with its status dot - then the menu. The app
              name is NOT repeated here: the Windows title bar carries it ("RetroTerm - <tab>"). -->
-        <DockPanel Name="TitleRow" DockPanel.Dock="Top" Background="{DynamicResource PanelBackgroundBrush}">
-            <Border Name="ConnectionChip" DockPanel.Dock="Left" Margin="8,3,4,3" Padding="8,2"
+        <rf:AppFrame.TitleSubject>
+            <Border Name="ConnectionChip" Margin="0,3,0,3" Padding="8,2"
                     CornerRadius="4" Background="{DynamicResource SectionBackgroundBrush}"
                     BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                     VerticalAlignment="Center">
@@ -25,6 +30,8 @@
                                Foreground="{DynamicResource PrimaryTextBrush}" Text="No connection"/>
                 </StackPanel>
             </Border>
+        </rf:AppFrame.TitleSubject>
+        <rf:AppFrame.TitleMenu>
         <Menu>
             <MenuItem Header="_File">
                 <MenuItem Header="_New Tab" InputGesture="Ctrl+T"
@@ -211,35 +218,20 @@
                           Click="OnAboutClick"/>
             </MenuItem>
         </Menu>
-        </DockPanel>
+        </rf:AppFrame.TitleMenu>
 
-        <!-- Status Bar - Following Design System -->
-        <Border DockPanel.Dock="Bottom" Classes="StatusBar">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-
-                <TextBlock Name="StatusText"
-                           Text="Ready"
-                           Foreground="{DynamicResource PrimaryTextBrush}"
-                           Grid.Column="0"/>
-
+        <!-- The right end of the bottom row (UI style guide section 2): the live status lights,
+             then MCP and the version. The one status text sits in the frame itself
+             (AppFrame.StatusText, set through UpdateStatus and friends). -->
+        <rf:AppFrame.BottomRight>
+            <StackPanel Name="BottomStatus" Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock Name="TransferIndicator"
                            Text="XFR"
                            Foreground="{DynamicResource TransferIndicatorBrush}"
                            FontWeight="Bold"
                            IsVisible="False"
                            Margin="0,0,12,0"
-                           Grid.Column="1"/>
+                          />
 
                 <TextBlock Name="RecIndicator"
                            Text="REC"
@@ -247,12 +239,11 @@
                            FontWeight="Bold"
                            IsVisible="False"
                            Margin="0,0,12,0"
-                           Grid.Column="2"/>
+                          />
 
                 <TextBlock Name="ModeIndicator"
                            Foreground="{DynamicResource WarningBrush}"
                            FontWeight="Bold"
-                           Grid.Column="3"
                            Margin="0,0,20,0"
                            IsVisible="False"/>
 
@@ -261,12 +252,10 @@
                      (IWindowStatusTerminal). Hidden for terminals with nothing to show. -->
                 <TextBlock Name="TerminalStatusInfo"
                            Foreground="{DynamicResource SecondaryTextBrush}"
-                           Grid.Column="4"
                            Margin="0,0,16,0"
                            IsVisible="False"/>
                 <TextBlock Name="ConnectionInfo"
                            Foreground="{DynamicResource SecondaryTextBrush}"
-                           Grid.Column="5"
                            IsVisible="False"/>
 
                 <!-- Gateway: shown only while the gateway is enabled in Preferences. The LED is
@@ -274,7 +263,6 @@
                      WebSocket traffic, like a modem's lights. -->
                 <StackPanel Name="GatewayStatus"
                             Orientation="Horizontal" Spacing="4"
-                            Grid.Column="6"
                             Margin="12,0,0,0"
                             VerticalAlignment="Center"
                             IsVisible="False">
@@ -303,7 +291,6 @@
                 <!-- Where the keys go (UI style guide section 12): to the terminal, which has
                      captured the keyboard, or to RetroTerm. -->
                 <TextBlock Name="KeyboardCaptureText"
-                           Grid.Column="7"
                            Margin="12,0,0,0"
                            VerticalAlignment="Center"
                            Foreground="{DynamicResource SecondaryTextBrush}"/>
@@ -314,13 +301,28 @@
                      Ctrl+plus, Ctrl+minus and Ctrl+0 do the same thing from the keyboard, off the
                      same ladder. -->
                 <ComboBox Name="ZoomSelector"
-                          Grid.Column="8"
                           Margin="12,0,0,0"
                           MinWidth="76"
+                          MinHeight="0" Height="22" Padding="6,0" VerticalAlignment="Center"
                           ToolTip.Tip="Display size, as a percentage of the normal view. 100% follows the window; anything else keeps the current columns and rows and scales the picture. Ctrl+ / Ctrl- / Ctrl+0."/>
-            </Grid>
-        </Border>
 
+                <!-- MCP and the version, always last (UI style guide section 2). The MCP text
+                     says the port the in-app server listens on, or that it is off or failed;
+                     UpdateMcpStatusText sets it. -->
+                <TextBlock Name="McpStatusText"
+                           Margin="12,0,0,0"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource SecondaryTextBrush}"
+                           Text="MCP off"/>
+                <TextBlock Name="VersionText"
+                           Margin="12,0,0,0"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource SecondaryTextBrush}"/>
+            </StackPanel>
+        </rf:AppFrame.BottomRight>
+
+        <rf:AppFrame.Work>
+        <DockPanel Name="MainDockPanel">
         <!-- The work area: tab strip, special-keys bar and terminal. Docking a tool (UI style guide
              section 5, MainWindow.Docking.cs) moves this whole panel into the dock as its one
              document, so tools sit beside it and it is never replaced. -->
@@ -397,5 +399,7 @@
         <!-- Active Tab Content -->
         <ContentControl Name="TabContent"/>
         </DockPanel>
-    </DockPanel>
+        </DockPanel>
+        </rf:AppFrame.Work>
+    </rf:AppFrame>
 </Window>

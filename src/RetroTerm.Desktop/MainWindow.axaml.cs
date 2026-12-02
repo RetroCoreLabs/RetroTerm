@@ -69,7 +69,8 @@ public partial class MainWindow : Window
     private readonly Dictionary<Guid, Border> _tabHeaders = new();
 
     // Status bar controls
-    private TextBlock? _statusText;
+    // The shared frame (RetroFrame AppFrame); its StatusText is the bottom row's one status text.
+    private RetroFrame.Avalonia.Controls.AppFrame? _frame;
     private TextBlock? _modeIndicator;
     private TextBlock? _connectionInfo;
 
@@ -527,7 +528,7 @@ public partial class MainWindow : Window
         else
         {
             string? error = Helpers.EthernetCaptureSetting.StartNew(_gatewayListener, Themes.ThemeManager.Instance);
-            if (error != null && _statusText != null) _statusText.Text = $"Capture not started: {error}";
+            if (error != null && _frame != null) _frame.StatusText = $"Capture not started: {error}";
         }
         UpdateCaptureStatus();
     }
@@ -540,7 +541,10 @@ public partial class MainWindow : Window
     {
         _tabStrip = this.FindControl<StackPanel>("TabStrip");
         _tabContent = this.FindControl<ContentControl>("TabContent");
-        _statusText = this.FindControl<TextBlock>("StatusText");
+        _frame = this.FindControl<RetroFrame.Avalonia.Controls.AppFrame>("Frame");
+        _frame!.SettingsCommand = new SettingsGearCommand(this);
+        TextBlock? version = this.FindControl<TextBlock>("VersionText");
+        if (version != null) version.Text = "v" + BuildInfo.Version;
         _zoomSelector = this.FindControl<ComboBox>("ZoomSelector");
         BuildZoomSelector();
         _modeIndicator = this.FindControl<TextBlock>("ModeIndicator");
@@ -1422,9 +1426,9 @@ public partial class MainWindow : Window
         {
             if (mode != RetroTerm.Core.Terminal.Graphics.RegisGraphicsInputMode.Off)
             {
-                if (_savedStatusText == null && _statusText != null)
+                if (_savedStatusText == null && _frame != null)
                 {
-                    _savedStatusText = _statusText.Text;
+                    _savedStatusText = _frame.StatusText;
                 }
 
                 UpdateStatus(mode == RetroTerm.Core.Terminal.Graphics.RegisGraphicsInputMode.OneShot
@@ -1447,9 +1451,9 @@ public partial class MainWindow : Window
         {
             if (offset > 0)
             {
-                if (_savedStatusText == null && _statusText != null)
+                if (_savedStatusText == null && _frame != null)
                 {
-                    _savedStatusText = _statusText.Text;
+                    _savedStatusText = _frame.StatusText;
                 }
                 UpdateStatus(offset == 1
                     ? "Scrollback: 1 line back"
@@ -1885,7 +1889,7 @@ public partial class MainWindow : Window
     /// The status bar's current text, for a test that needs to see the result of an attempted
     /// reconnect without waiting on real network or serial I/O to settle.
     /// </summary>
-    internal string? StatusTextForTesting => _statusText?.Text;
+    internal string? StatusTextForTesting => _frame?.StatusText;
 
     /// <summary>
     /// Whether the tab is a tab of the main window now (not popped out, not closed). For tests.
@@ -3810,7 +3814,7 @@ public partial class MainWindow : Window
 
     private void UpdateStatus(string message)
     {
-        if (_statusText != null) _statusText.Text = message;
+        if (_frame != null) _frame.StatusText = message;
     }
 
     // Shows the active tab's IWindowStatusTerminal text, or hides the field when the terminal has

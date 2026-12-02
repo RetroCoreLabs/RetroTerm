@@ -175,8 +175,8 @@ public partial class MainWindow
         {
             CommandResult opened = OpenTool(names[i]);
             CommandResult docked = opened.Success ? DockTool(names[i]) : opened;
-            if (!docked.Success && _statusText != null)
-                _statusText.Text = "Could not dock " + names[i] + " again: " + docked.Error;
+            if (!docked.Success && _frame != null)
+                _frame.StatusText = "Could not dock " + names[i] + " again: " + docked.Error;
         }
     }
 

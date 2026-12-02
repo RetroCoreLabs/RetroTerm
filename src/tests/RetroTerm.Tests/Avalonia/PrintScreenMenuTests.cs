@@ -73,9 +73,10 @@ public sealed class PrintScreenMenuTests : IDisposable
 
             pdfItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             await window.LastScreenPrintForTesting;
-            TextBlock? status = window.FindControl<TextBlock>("StatusText");
+            // The bottom row's one status text, which is RetroFrame's AppFrame.StatusText.
+            string? status = window.StatusTextForTesting;
             Assert.NotNull(status);
-            Assert.StartsWith("screen printed to ", status.Text, StringComparison.Ordinal);
+            Assert.StartsWith("screen printed to ", status, StringComparison.Ordinal);
             string pdf = Assert.Single(Directory.GetFiles(_folder));
             Assert.StartsWith("vt.example-", Path.GetFileName(pdf), StringComparison.Ordinal);
             Assert.EndsWith("-screen.pdf", pdf, StringComparison.Ordinal);

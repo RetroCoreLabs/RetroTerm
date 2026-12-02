@@ -9,6 +9,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using RetroTerm.Core.Commands;
@@ -699,6 +700,7 @@ public partial class MainWindow
             {
                 ApplicationLogger.Log(LogCategory.Session, LogLevel.Info, "MainWindow",
                     "MCP server disabled in Preferences — not starting");
+                ShowMcpStatus("MCP off");
                 return;
             }
 
@@ -715,13 +717,26 @@ public partial class MainWindow
 
             ApplicationLogger.Log(LogCategory.Session, LogLevel.Info, "MainWindow",
                 $"MCP server listening at {_mcpServer.Url}");
+            ShowMcpStatus("MCP :" + port.ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
         catch (Exception ex)
         {
             ApplicationLogger.Log(LogCategory.Session, LogLevel.Error, "MainWindow",
                 $"MCP server failed to start: {ex.Message}");
             Dispatcher.UIThread.Post(() => UpdateStatus($"MCP server failed to start: {ex.Message}"));
+            ShowMcpStatus("MCP failed");
         }
+    }
+
+    // The bottom row's MCP text (UI style guide section 2): the port the in-app server listens
+    // on, or that it is off or did not start. Posted, since the server starts off the UI thread.
+    private void ShowMcpStatus(string text)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            TextBlock? mcp = this.FindControl<TextBlock>("McpStatusText");
+            if (mcp != null) mcp.Text = text;
+        });
     }
 
     private async Task ShutdownMcpServerAsync()

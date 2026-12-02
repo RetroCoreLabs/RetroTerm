@@ -45,9 +45,9 @@ public partial class MainWindow
     private async void RunUiCommand(string name, string? key = null, string? value = null)
     {
         CommandResult result = await RunUiCommandAsync(name, key, value);
-        if (!result.Success && _statusText != null)
+        if (!result.Success && _frame != null)
         {
-            _statusText.Text = result.Error;
+            _frame.StatusText = result.Error;
         }
     }
 
@@ -286,6 +286,31 @@ public partial class MainWindow
         text.Append("keyboard: ").Append(IsKeyboardCaptured ? "captured by the terminal" : "RetroTerm")
             .Append(", release key ").Append(NameOf(ThemeManager.Instance.KeyboardReleaseKey));
         return CommandResult.Ok(text.ToString());
+    }
+
+    /// <summary>
+    /// The bottom row's Settings gear (RetroFrame AppFrame.SettingsCommand): it runs
+    /// ui.settings.open, the same command as Edit, Preferences and the MCP server.
+    /// </summary>
+    private sealed class SettingsGearCommand : System.Windows.Input.ICommand
+    {
+        private readonly MainWindow _window;
+
+        public SettingsGearCommand(MainWindow window)
+        {
+            _window = window;
+        }
+
+        // Always available, so the event is never raised.
+        public event EventHandler? CanExecuteChanged
+        {
+            add { }
+            remove { }
+        }
+
+        public bool CanExecute(object? parameter) => true;
+
+        public void Execute(object? parameter) => _window.RunUiCommand("ui.settings.open");
     }
 
     /// <summary>

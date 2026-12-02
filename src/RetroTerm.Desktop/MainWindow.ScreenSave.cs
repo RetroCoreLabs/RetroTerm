@@ -65,18 +65,18 @@ public partial class MainWindow
             if (string.IsNullOrEmpty(path)) return;
 
             var result = await SnapshotCommand.SaveAsync(tab.Session, path, format);
-            if (_statusText != null)
+            if (_frame != null)
             {
-                _statusText.Text = result.Success ? result.Output : "Screen not saved: " + result.Error;
+                _frame.StatusText = result.Success ? result.Output : "Screen not saved: " + result.Error;
             }
         }
         catch (Exception ex)
         {
             // A file that cannot be written (no permission, disc full) is said on the status bar;
             // nothing else depends on it.
-            if (_statusText != null)
+            if (_frame != null)
             {
-                _statusText.Text = "Screen not saved: " + ex.Message;
+                _frame.StatusText = "Screen not saved: " + ex.Message;
             }
         }
     }
