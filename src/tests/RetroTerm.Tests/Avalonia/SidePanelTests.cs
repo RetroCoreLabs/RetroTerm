@@ -136,6 +136,97 @@ public sealed class SidePanelTests
         }
     }
 
+    // UI style guide section 3, starting a thing from the side panel (Ronny, 2 December 2026):
+    // double click or Enter opens a saved connection that is not open and brings it to the front
+    // when it is, never a second one; another session comes only from the row's right-click
+    // menu, which the keyboard opens too (Shift+F10), and from ui.connection.another.
+    [AvaloniaFact]
+    public async Task DoubleClickAndEnterNeverOpenASecondOneTheRowMenuDoes()
+    {
+        string path = await SavedConnectionsFileAsync();
+        string? before = MainWindow.ConfigPathForTesting;
+        MainWindow.ConfigPathForTesting = path;
+        var window = new MainWindow { Width = 1000, Height = 600 };
+        try
+        {
+            window.Show();
+            await window.LoadSavedConnectionsForTesting();
+            Dispatcher.UIThread.RunJobs();
+            window.ReleaseKeyboard();
+            SideNavItem sim = window.SidePanelRowsForTesting[2];
+            Assert.Equal("Sim", sim.Text);
+            int tabs = window.TabCountForTesting;
+
+            // A real double click with the mouse on Sim, which is not open: ONE session of it.
+            global::Avalonia.Point middle = global::Avalonia.VisualExtensions.TranslatePoint(sim, new global::Avalonia.Point(sim.Bounds.Width / 2, sim.Bounds.Height / 2), window)!.Value;
+            for (int click = 0; click < 2; click++)
+            {
+                window.MouseDown(middle, MouseButton.Left, RawInputModifiers.None);
+                window.MouseUp(middle, MouseButton.Left, RawInputModifiers.None);
+                await Task.Yield();
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            // Sim opens in the empty Welcome tab that was in front, as every connect does, so
+            // the count does not grow - and the second click did not open a second one.
+            Assert.Equal(tabs, window.TabCountForTesting);
+            Assert.NotEqual(ItemStatus.Off, window.SidePanelRowsForTesting[2].Status);
+            Assert.True(window.SidePanelRowsForTesting[2].IsSelected, "Sim's tab is not in front");
+
+            // Another tab in front, then Enter on the Sim row: its tab comes back, no new one.
+            TabSession other = TabFor(window, "D100", "d100:9010");
+            window.SelectTabForTesting(other);
+            Dispatcher.UIThread.RunJobs();
+            tabs = window.TabCountForTesting;
+            Assert.False(window.SidePanelRowsForTesting[2].IsSelected);
+            // Connecting gave the keyboard to the terminal; take it back for the side panel.
+            window.ReleaseKeyboard();
+            sim.Focus();
+            Assert.True(sim.IsFocused, "the row did not take the focus");
+            window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            await Task.Yield();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(tabs, window.TabCountForTesting);
+            Assert.True(window.SidePanelRowsForTesting[2].IsSelected, "Enter did not bring the open tab to the front");
+
+            // Shift+F10 opens the row's menu; Open another connection makes a second session.
+            await Task.Yield();
+            Dispatcher.UIThread.RunJobs();
+            window.ReleaseKeyboard();
+            sim.Focus();
+            Assert.True(sim.IsFocused, "the row did not take the focus");
+            window.KeyPressQwerty(PhysicalKey.F10, RawInputModifiers.Shift);
+            Dispatcher.UIThread.RunJobs();
+            ContextMenu menu = sim.ContextMenu!;
+            Assert.True(menu.IsOpen, "Shift+F10 did not open the row's menu");
+            MenuItem another = null!;
+            for (int i = 0; i < menu.Items.Count; i++)
+            {
+                if (menu.Items[i] is MenuItem item && item.Name == "SideRowOpenAnother") another = item;
+            }
+
+            Assert.Equal("Open another connection", another.Header);
+            another.RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+            menu.Close();
+            await Task.Yield();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(tabs + 1, window.TabCountForTesting);
+
+            // The same as a named command, and a name that is not saved is refused.
+            CommandResult third = await window.RunUiCommandAsync("ui.connection.another", "name", "sim");
+            Assert.True(third.Success, third.Error);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(tabs + 2, window.TabCountForTesting);
+            Assert.False((await window.RunUiCommandAsync("ui.connection.another", "name", "nowhere")).Success);
+        }
+        finally
+        {
+            window.Close();
+            MainWindow.ConfigPathForTesting = before;
+            File.Delete(path);
+        }
+    }
+
     [AvaloniaFact]
     public async Task TheCommandTheMenuAndCtrlBMoveBetweenTheThreeStates()
     {

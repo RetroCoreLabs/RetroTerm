@@ -211,6 +211,19 @@ public interface IUiHost
     /// What happened, or why not.
     /// </returns>
     Task<CommandResult> OpenSavedConnectionAsync(string name);
+
+    /// <summary>
+    /// Opens ANOTHER session of a saved connection in a new tab, also when one is already open:
+    /// the side panel row's right-click menu, "Open another connection" (UI style guide
+    /// section 3, starting a thing from the side panel).
+    /// </summary>
+    /// <param name="name">
+    /// The saved connection's name, any case (CONNLIST shows them).
+    /// </param>
+    /// <returns>
+    /// What happened, or why not.
+    /// </returns>
+    Task<CommandResult> OpenAnotherConnectionAsync(string name);
 }
 
 /// <summary>
@@ -504,6 +517,16 @@ public static class UiCommands
                     "The saved connection's name (CONNLIST shows them)"),
             },
             (h, a) => h.OpenSavedConnectionAsync(a.GetString("name") ?? string.Empty)));
+
+        registry.Register(new UiCommand(host, "ui.connection.another",
+            "Open another session of a saved connection in a new tab, also when one is already open, as the side panel row's right-click menu does",
+            "ui.connection.another name=\"ND-lab\"",
+            new[]
+            {
+                new CommandParameter("name", CommandParameterType.String, required: true, defaultValue: null,
+                    "The saved connection's name (CONNLIST shows them)"),
+            },
+            (h, a) => h.OpenAnotherConnectionAsync(a.GetString("name") ?? string.Empty)));
     }
 
     private static int? Optional(CommandArgs args, string name)

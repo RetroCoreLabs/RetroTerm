@@ -471,5 +471,16 @@ public partial class MainWindow
 
             return await Dispatcher.UIThread.InvokeAsync(() => _window.OpenSavedConnectionAsync(name));
         }
+
+        public async Task<CommandResult> OpenAnotherConnectionAsync(string name)
+        {
+            // Asynchronous for the same reason as OpenSavedConnectionAsync.
+            if (Dispatcher.UIThread.CheckAccess())
+            {
+                return await _window.OpenAnotherConnectionAsync(name);
+            }
+
+            return await Dispatcher.UIThread.InvokeAsync(() => _window.OpenAnotherConnectionAsync(name));
+        }
     }
 }

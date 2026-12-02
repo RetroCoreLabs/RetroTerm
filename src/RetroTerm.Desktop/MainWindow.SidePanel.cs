@@ -11,8 +11,9 @@ using System.Globalization;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Platform;
+using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using RetroFrame.Avalonia.Controls;
 using RetroTerm.Core.Commands;
@@ -97,8 +98,13 @@ public partial class MainWindow
             {
                 row = new SideNavItem { Key = config.Id };
                 string id = config.Id;
-                // The click runs the same command an MCP client or a script would.
+                // The click runs the same command an MCP client or a script would. The row is a
+                // button, so Enter on it and each click of a double click do the same: open it
+                // when it is not open, bring its tab to the front when it is, never a second one
+                // (UI style guide section 3, starting a thing from the side panel).
                 row.Click += (_, _) => RunUiCommand("ui.connection.open", "name", NameOfSaved(id) ?? string.Empty);
+                row.ContextMenu = RowMenu(id);
+                row.KeyDown += OnSideRowKeyDown;
                 _sideRows[config.Id] = row;
             }
 
@@ -139,6 +145,36 @@ public partial class MainWindow
         _frame.SidePanelSummary = connections == 0
             ? "No connections"
             : connected.ToString(CultureInfo.InvariantCulture) + " of " + connections.ToString(CultureInfo.InvariantCulture) + " connected";
+    }
+
+    // The row's right-click menu, which the menu key and Shift+F10 open too (Avalonia raises
+    // ContextRequested for both on the focused row). "Open another connection" is the ONLY way
+    // to a second session of the same saved connection from the side panel.
+    private ContextMenu RowMenu(string id)
+    {
+        var open = new MenuItem { Header = "Open", Name = "SideRowOpen" };
+        open.Click += (_, _) => RunUiCommand("ui.connection.open", "name", NameOfSaved(id) ?? string.Empty);
+        var another = new MenuItem { Header = "Open another connection", Name = "SideRowOpenAnother" };
+        another.Click += (_, _) => RunUiCommand("ui.connection.another", "name", NameOfSaved(id) ?? string.Empty);
+        var menu = new ContextMenu();
+        menu.Items.Add(open);
+        menu.Items.Add(another);
+        return menu;
+    }
+
+    // The menu key and Shift+F10 open the row's menu (UI style guide section 3). Done here, not
+    // left to the platform: Avalonia's own list of context-menu keys holds only the menu key in
+    // the headless tests (measured 2 December 2026), and what the Windows window adds is not
+    // something a test here can see. Opening a menu that is already open changes nothing.
+    private static void OnSideRowKeyDown(object? sender, KeyEventArgs e)
+    {
+        bool menuKey = e.Key == Key.Apps && e.KeyModifiers == KeyModifiers.None;
+        bool shiftF10 = e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.Shift;
+        if ((menuKey || shiftF10) && sender is Control row && row.ContextMenu != null)
+        {
+            row.ContextMenu.Open(row);
+            e.Handled = true;
+        }
     }
 
     // The saved connection's name by its id now (it may have been renamed since the row was made).
@@ -197,7 +233,28 @@ public partial class MainWindow
         return CommandResult.Ok(config.Name + ": connecting in a new tab");
     }
 
-    // Connects a saved connection in a new tab: the Favorites menu and ui.connection.open.
+    /// <summary>
+    /// Opens another session of a saved connection in a new tab, whether or not one is open:
+    /// ui.connection.another and the row's right-click menu.
+    /// </summary>
+    /// <param name="name">
+    /// The saved connection's name, any case.
+    /// </param>
+    /// <returns>
+    /// What happened, or why not.
+    /// </returns>
+    internal async Task<CommandResult> OpenAnotherConnectionAsync(string name)
+    {
+        HostConfiguration? config = ConnectionCommands.FindByName(_configManager, name);
+        if (config == null)
+            return CommandResult.Fail("no saved connection named '" + name + "' - CONNLIST shows them");
+
+        await ConnectSavedAsync(config);
+        return CommandResult.Ok(config.Name + ": another session, connecting in a new tab");
+    }
+
+    // Connects a saved connection in a new tab: the Favorites menu, ui.connection.open and
+    // ui.connection.another.
     // A failure goes to the red error strip, as every connection failure does.
     private async Task ConnectSavedAsync(HostConfiguration config)
     {

@@ -343,11 +343,27 @@ public partial class MainWindow : Window
     /// </remarks>
     private void OnEnterReconnectsTunnel(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None && EnterShouldReconnect(_activeTab))
+        // An Enter aimed at a control that has its own Enter (a side-panel row, a button, a text
+        // box, a list, a menu) belongs to that control. Found 2 December 2026: with a
+        // disconnected tab in front, Enter on a side panel row reconnected that tab instead of
+        // opening the row's connection (UI style guide section 3).
+        if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None && !EnterBelongsToAControl(e.Source) && EnterShouldReconnect(_activeTab))
         {
             OnReconnectClick(null, null!);
             e.Handled = true;
         }
+    }
+
+    // Whether the key's target is, or is inside, a control that does something with Enter itself.
+    private static bool EnterBelongsToAControl(object? source)
+    {
+        for (var visual = source as Visual; visual != null; visual = global::Avalonia.VisualTree.VisualExtensions.GetVisualParent(visual))
+        {
+            if (visual is Button or TextBox or ComboBox or ListBoxItem or MenuItem)
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>
