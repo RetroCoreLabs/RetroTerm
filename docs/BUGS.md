@@ -66,14 +66,38 @@ watchdog or settle timer thread had not yet added the FAILED or done report. The
 reported first. `TheOutcomeIsReportedBeforeTheCallerIsToldTheCommandFinished` fails with the old order
 and passes with the new one.
 
-## B40 - Tk5PrinterTests cannot run on the TK5 test container: JRP is not started there (stays red)
+## B40 - Tk5PrinterTests on the TK5 test container: JRP prints PRT4 jobs but nothing reaches device 00C7 (stays red)
 
-Measured 2 December 2026: `TwoJesJobsOnClassGArriveAsTwoPrintFilesWithTheJobsLines` logs on to the
-JRP console and the test container answers `APPLICATION UNKNOWN TO VTAM`. The container runs TK5's
-minimal configuration, which does not start JRP (docs\spec\IBM3270\MVSMF.md; Tk5TestContainer
-remarks). The test is not wrong and RetroTerm is not wrong; the test needs a TK5 that starts JRP.
-Kept red rather than skipped. To settle: start JRP in the container (a TK5 configuration change on
-the test container only, never Ronny's TK5), or Ronny decides the test runs only against a full TK5.
+**First cause, fixed 2 December 2026.** The JRP console answered `APPLICATION UNKNOWN TO VTAM`:
+the container runs TK5's minimal start script STARTMIN, which does not start JRP. Ronny decided
+(2 December 2026) to start JRP in the test container. `Tk5TestContainer.StartJrp` now types
+`V NET,ACT,ID=AJRP` (answer `IST093I AJRP ACTIVE`) and `S JRP` (answer `JRPI101 INITIALIZATION
+COMPLETE`, `JRP904I - JRP WAITING FOR COMMAND.`) into Hercules' stdin, the two commands TK5's full
+script STARTSTD issues (read from a STARTSTD container's hardcopy). `S JRP` alone ends `JRPE100 ACB
+NOT AVAILIBLE`, ABEND U0005. The test now logs on to the JRP console, starts PRT4 (`$SPRT4` answers
+INACTIVE, as on the full TK5 on 23 November) and submits both jobs.
+
+**Still red: the printer gets 0 bytes.** Measured 2 December 2026, every run the same:
+
+- Hercules attaches RetroTerm's printer to 00C7 (`HHC01018I 0:00C7 COMM: client ... devtype 3287:
+  connected`, ttype IBM-3287-1).
+- JRP writes `JRPI400 ... BEGINNING ON PRT4(CUU0C7)` and `JRPI403 ... ENDED ON PRT4(CUU0C7)` one
+  second apart, and the job is purged.
+- `D NET,ID=CUU0C7,E` before and after: `STATUS= ACT`, `ALLOC TO=` empty, `SIO= 00000000`. VTAM
+  never started one I/O on 0C7. No IEA000I for 0C7 at VTAM start (the terminals 0C0 to 0C6 get
+  `IOE`, see Tk5TestContainer remarks).
+- The same with the image's full script (`-e TK5_START_SCRIPT=STARTSTD`, which starts JRP itself):
+  0 bytes, SIO 0. So it is not how JRP is started.
+- `V NET,INACT,ID=CUU0C7` + `V NET,ACT,ID=CUU0C7` with RetroTerm's printer connected, before or
+  after `$SPRT4`: still 0 bytes, SIO 0. (With s3270 posing as IBM-3287-1 and the node cycled after
+  one job had already "printed", the next job did reach the device: VTAM logged
+  `IEA000I 0C7,IOE,0D,...` seven times. Not explained, not reproduced with RetroTerm.)
+- JRP's own log (JRPLOG, after `P JRP`) says nothing about PRT4.
+
+Not known: why VTAM or JRP never drives 0C7 on this image while the same test printed on the full
+TK5 on 23 November 2026. Nothing points at RetroTerm: no byte reaches it. Next to measure: a VTAM
+I/O trace on CUU0C7 (`F NET,TRACE,TYPE=IO,ID=CUU0C7`) during a job, and JRP's PRT4 definition in
+SYS2.SYSINLIB(JRPINIT) on the image against the full TK5's.
 
 ## B39 - IND$FILE upload with a 32767-byte buffer: s3270's Transfer never answers (TK5; stays red)
 

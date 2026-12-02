@@ -36,9 +36,14 @@ Anything not measured is marked so.
   measured on 23270 without logging in.
 - Users from the README: HERC01 and HERC02 (group ADMIN), HERC03 and HERC04 (group USER), IBMUSER.
   Passwords are TK5's published defaults; they are never written into this repository.
-- The minimal configuration does not start TCAM, MF1, JRP or SNASOL; JRP is the TK5 program that
-  drives the 3287 printer, so printer tests stay on the full TK5. The README says
-  `-e REP101A=default` brings the full TK5 back (not measured).
+- The minimal configuration (start script SYS1.PARMLIB(STARTMIN)) does not start TCAM, MF1, JRP
+  or SNASOL; JRP is the TK5 program that drives the 3287 printer. RetroTerm's test container
+  starts JRP itself (Tk5TestContainer.StartJrp): `V NET,ACT,ID=AJRP` then `S JRP`, the two
+  commands TK5's full script STARTSTD issues, typed into Hercules' stdin FIFO. Measured
+  2 December 2026: `S JRP` alone ends `JRPE100 ACB NOT AVAILIBLE` and ABEND U0005. The image's
+  /entrypoint.sh switches to STARTSTD with `-e TK5_START_SCRIPT=STARTSTD` or
+  `-e REP101A=default` (measured with the first: it starts JRP and SNASOL). Printing on PRT4
+  still sends nothing to device 00C7 on this image, with either script (BUGS.md B40).
 
 ## Measured: login
 

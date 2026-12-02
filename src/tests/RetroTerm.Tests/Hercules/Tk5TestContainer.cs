@@ -48,8 +48,17 @@ namespace RetroTerm.Tests.Hercules
     /// in MVS/VTAM on the image, not in RetroTerm.
     /// </para>
     /// <para>
-    /// The minimal image does not start JRP (the 3287 printer driver), so Tk5PrinterTests cannot
-    /// pass against it (docs\spec\IBM3270\MVSMF.md).
+    /// Then JRP, TK5's printer program, is started (<see cref="StartJrp"/>; Ronny's decision,
+    /// 2 December 2026). The image runs TK5's minimal start script, SYS1.PARMLIB(STARTMIN)
+    /// (TK5_START_SCRIPT in the image's environment), which does not start JRP: <c>S JRP</c> alone
+    /// ends with <c>JRPE100 ACB NOT AVAILIBLE</c> and ABEND U0005, because the VTAM major node
+    /// AJRP is not active. TK5's full script STARTSTD activates AJRP with NET and then issues
+    /// <c>S JRP</c>. Both measured on the image's hardcopy, 2 December 2026, and on a STARTMIN
+    /// container <c>V NET,ACT,ID=AJRP</c> answers <c>IST093I AJRP ACTIVE</c> and <c>S JRP</c> then
+    /// answers <c>JRPI101 INITIALIZATION COMPLETE</c> and <c>JRP904I - JRP WAITING FOR COMMAND.</c>
+    /// Only those two commands are taken over, not the whole full script, so every other test sees
+    /// the same minimal TK5 as before. The printer (device 00C7) connects on the terminal port,
+    /// so no other port is published.
     /// </para>
     /// </remarks>
     internal static class Tk5TestContainer
@@ -112,6 +121,7 @@ namespace RetroTerm.Tests.Hercules
                     if (log.Contains("IKT005I TCAS IS INITIALIZED", StringComparison.Ordinal))
                     {
                         WakeTerminals();
+                        StartJrp();
                         return;
                     }
 
@@ -181,6 +191,41 @@ namespace RetroTerm.Tests.Hercules
                         clients[i].Dispose();
                     }
                 }
+            }
+        }
+
+        // Starts JRP, TK5's printer program, the way TK5's full start script does. See the class
+        // remarks for where each command and answer comes from.
+        private static void StartJrp()
+        {
+            ConsoleCommand("V NET,ACT,ID=AJRP", "IST093I  AJRP     ACTIVE");
+            ConsoleCommand("S JRP", "JRP904I - JRP WAITING FOR COMMAND.");
+        }
+
+        // Types one MVS console command (the '/' prefix hands it from Hercules to MVS) into
+        // Hercules' stdin, the FIFO /tmp/hercules.stdin the image's /entrypoint.sh keeps open,
+        // then waits, with a deadline, for the expected answer in the console hardcopy
+        // (/tk5/log/hardcopy.log, device 030E), looking only at what was written after the
+        // command was sent.
+        private static void ConsoleCommand(string command, string answer)
+        {
+            int before = Docker("exec " + Name + " cat /tk5/log/hardcopy.log", allowFailure: true).Length;
+            Docker("exec " + Name + " sh -c \"echo '/" + command + "' > /tmp/hercules.stdin\"");
+            DateTime end = DateTime.UtcNow + ReadyDeadline;
+            while (true)
+            {
+                string hardcopy = Docker("exec " + Name + " cat /tk5/log/hardcopy.log", allowFailure: true);
+                if (hardcopy.Length > before && hardcopy.IndexOf(answer, before, StringComparison.Ordinal) >= 0)
+                {
+                    return;
+                }
+
+                if (DateTime.UtcNow >= end)
+                {
+                    throw new Xunit.Sdk.XunitException("The TK5 test container did not answer '" + command + "' with '" + answer + "' within " + ReadyDeadline + ". Its console hardcopy:\n" + hardcopy);
+                }
+
+                Thread.Sleep(500);
             }
         }
 
