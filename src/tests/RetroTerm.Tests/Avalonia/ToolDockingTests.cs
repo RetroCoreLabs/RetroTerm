@@ -323,6 +323,13 @@ public sealed class ToolDockingTests
                     }
 
                     Assert.Equal(0, strips);
+
+                    // Docked at its narrow width every toolbar button is still whole: the button
+                    // row wraps (Refresh was cut off at the right edge, seen in this test's picture).
+                    Button refresh = dockable.Window.FindControl<Button>("RefreshButton")!;
+                    global::Avalonia.Point? corner = global::Avalonia.VisualExtensions.TranslatePoint(refresh, new global::Avalonia.Point(refresh.Bounds.Width, 0), dockable.Frame);
+                    Assert.NotNull(corner);
+                    Assert.True(corner.Value.X <= dockable.Frame.Bounds.Width, "Refresh ends at " + corner.Value.X + ", the docked Log is " + dockable.Frame.Bounds.Width + " wide");
                     using RenderedScreenshot shot = RenderedScreenshot.CaptureWindow(window, names[t], saveZoom: 1)!;
                     Assert.NotNull(shot);
                 }

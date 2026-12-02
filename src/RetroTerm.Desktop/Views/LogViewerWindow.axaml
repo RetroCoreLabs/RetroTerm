@@ -13,7 +13,8 @@
                 BorderBrush="{DynamicResource BorderBrush}"
                 BorderThickness="0,0,0,1"
                 Padding="8,4">
-            <StackPanel Orientation="Horizontal" Spacing="6">
+            <!-- Wraps so a narrow window or a docked Log (2 December 2026) shows every button. -->
+            <WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="4">
                 <Button Classes="Primary" Name="CopyAllButton"
                         Content="Copy All"
                         Click="OnCopyAllClick"
@@ -33,7 +34,7 @@
                         Click="OnRefreshClick"
                         Padding="10,4"/>
 
-                <Border Width="1" Background="{DynamicResource BorderBrush}" Margin="4,2"/>
+                <Border Width="1" Height="20" Background="{DynamicResource BorderBrush}" Margin="4,2"/>
 
                 <Button Classes="Secondary" Name="FileLogButton"
                         Content="Start File Log"
@@ -54,7 +55,7 @@
                           Foreground="{DynamicResource PrimaryTextBrush}"
                           VerticalAlignment="Center"
                           ToolTip.Tip="Append the hex dump attached to each entry"/>
-            </StackPanel>
+            </WrapPanel>
         </Border>
 
         <!-- Toolbar: filters -->
