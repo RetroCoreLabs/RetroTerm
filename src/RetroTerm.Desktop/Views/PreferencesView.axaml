@@ -1,37 +1,53 @@
-<Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        x:Class="RetroTerm.Desktop.Views.PreferencesWindow"
-        Title="Preferences"
-        MinWidth="480" Width="540"
-        Background="{DynamicResource ControlBackgroundBrush}"
-        WindowStartupLocation="CenterOwner"
-        SizeToContent="Height">
-    <DockPanel Margin="16">
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="RetroTerm.Desktop.Views.PreferencesView"
+             Background="{DynamicResource ControlBackgroundBrush}">
+    <!-- The Settings tab of the main window (UI style guide section 4, settings tab rules).
+         Nothing here applies until Save, and Cancel throws the changes away. The theme is the
+         exception the guide names: it applies at once and saves itself, through ui.theme.set. -->
+    <DockPanel Margin="16" MaxWidth="900" HorizontalAlignment="Left">
         <!-- Title -->
         <TextBlock DockPanel.Dock="Top"
-                   Text="Preferences"
+                   Text="Settings"
                    Foreground="{DynamicResource PrimaryTextBrush}"
                    FontSize="18"
                    FontWeight="SemiBold"
-                   Margin="0,0,0,16"/>
+                   Margin="0,0,0,12"/>
 
-        <!-- Bottom buttons -->
+        <!-- The red strip a failed Save writes its reason into (UI style guide section 7).
+             Hidden until something fails; the tab stays open with the changes kept. -->
+        <Border x:Name="SaveErrorStrip"
+                DockPanel.Dock="Top"
+                IsVisible="False"
+                Background="{DynamicResource ErrorBrush}"
+                CornerRadius="4"
+                Padding="12,8"
+                Margin="0,0,0,12">
+            <TextBlock x:Name="SaveErrorText"
+                       Foreground="{DynamicResource OnErrorBrush}"
+                       TextWrapping="Wrap"/>
+        </Border>
+
+        <!-- Bottom buttons: main action first, Cancel last (UI style guide section 6). -->
         <StackPanel DockPanel.Dock="Bottom"
                     Orientation="Horizontal"
                     HorizontalAlignment="Right"
                     Spacing="8"
                     Margin="0,12,0,0">
-            <!-- Nothing here waits for a Save, so Enter and Esc both close (UI style guide section 6). -->
-            <Button Classes="Primary" Content="Close" IsDefault="True" IsCancel="True"
-                    Click="OnCloseClick"
+            <Button x:Name="SaveButton" Classes="Primary" Content="Save" IsDefault="True"
+                    Click="OnSaveClick"
+                    Padding="16,6"/>
+            <Button x:Name="CancelButton" Classes="Secondary" Content="Cancel" IsCancel="True"
+                    Click="OnCancelClick"
                     Padding="16,6"/>
         </StackPanel>
-
         <!-- Content: one tab per settings area -->
-        <TabControl Padding="0,8,0,0">
+        <TabControl x:Name="SectionTabs" Padding="12,0,0,0" TabStripPlacement="Left">
 
             <!-- ═══════════════ Appearance ═══════════════ -->
             <TabItem Header="Appearance" FontSize="13">
+                <!-- Scrolls, so a small main window cuts nothing off (UI style guide section 6). -->
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled" Padding="0,0,12,0">
                 <StackPanel Spacing="8" Margin="0,8,0,0">
                     <Border Background="{DynamicResource SectionBackgroundBrush}"
                             BorderBrush="{DynamicResource BorderBrush}"
@@ -218,10 +234,13 @@
                         </StackPanel>
                     </Border>
                 </StackPanel>
+                </ScrollViewer>
             </TabItem>
 
             <!-- ═══════════════ Kermit (incl. file transfer) ═══════════════ -->
             <TabItem Header="Kermit" FontSize="13">
+                <!-- Scrolls, so a small main window cuts nothing off (UI style guide section 6). -->
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled" Padding="0,0,12,0">
                 <StackPanel Spacing="8" Margin="0,8,0,0">
                     <!-- File Transfer (part of the Kermit configuration) -->
                     <Border Background="{DynamicResource SectionBackgroundBrush}"
@@ -376,10 +395,13 @@
                         </StackPanel>
                     </Border>
                 </StackPanel>
+                </ScrollViewer>
             </TabItem>
 
             <!-- ═══════════════ MCP ═══════════════ -->
             <TabItem Header="MCP" FontSize="13">
+                <!-- Scrolls, so a small main window cuts nothing off (UI style guide section 6). -->
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled" Padding="0,0,12,0">
                 <StackPanel Spacing="8" Margin="0,8,0,0">
                     <Border Background="{DynamicResource SectionBackgroundBrush}"
                             BorderBrush="{DynamicResource BorderBrush}"
@@ -419,12 +441,15 @@
                         </StackPanel>
                     </Border>
                 </StackPanel>
+                </ScrollViewer>
             </TabItem>
 
             <!-- ═══════════════ Recording ═══════════════ -->
             <!-- RECORDSTOP makes an MP4 beside the animated PNG with this ffmpeg, or with the one on
                  the PATH when the box is empty (RetroTerm.Core.Recording.FfmpegLocator). -->
             <TabItem Header="Recording" FontSize="13">
+                <!-- Scrolls, so a small main window cuts nothing off (UI style guide section 6). -->
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled" Padding="0,0,12,0">
                 <StackPanel Spacing="8" Margin="0,8,0,0">
                     <Border Background="{DynamicResource SectionBackgroundBrush}"
                             BorderBrush="{DynamicResource BorderBrush}"
@@ -459,6 +484,7 @@
                         </StackPanel>
                     </Border>
                 </StackPanel>
+                </ScrollViewer>
             </TabItem>
 
             <!-- ═══════════════ Printing ═══════════════ -->
@@ -466,6 +492,8 @@
                  names no folder of its own goes here. Empty is Documents\RetroTerm\Printer.
                  ThemeManager.PrintFolder hands it to Core, PrintJobFiles.DefaultFolder. -->
             <TabItem Header="Printing" FontSize="13">
+                <!-- Scrolls, so a small main window cuts nothing off (UI style guide section 6). -->
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled" Padding="0,0,12,0">
                 <StackPanel Spacing="8" Margin="0,8,0,0">
                     <Border Background="{DynamicResource SectionBackgroundBrush}"
                             BorderBrush="{DynamicResource BorderBrush}"
@@ -500,6 +528,7 @@
                         </StackPanel>
                     </Border>
                 </StackPanel>
+                </ScrollViewer>
             </TabItem>
 
             <!-- Emulators tab (was "Gateway", redone 1 December 2026 so a normal user can read it).
@@ -737,4 +766,4 @@
 
         </TabControl>
     </DockPanel>
-</Window>
+</UserControl>

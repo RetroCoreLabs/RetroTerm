@@ -140,24 +140,25 @@ public sealed class PreferencesEmulatorsTabTests : IDisposable
 
             Pick(window, "NetJoinRadio");
             Type(box, "10.0.0.5:3094");
-            AssertSaved(true, EthernetMappingMode.JoinSegment, "10.0.0.5:3094", "tcp:10.0.0.5:3094");
+            AssertSaved(window, true, EthernetMappingMode.JoinSegment, "10.0.0.5:3094", "tcp:10.0.0.5:3094");
 
             Pick(window, "NetStartRadio");
             Type(box, "4000");
-            AssertSaved(true, EthernetMappingMode.HostSegment, "4000", "listen:4000");
+            AssertSaved(window, true, EthernetMappingMode.HostSegment, "4000", "listen:4000");
 
             Pick(window, "NetSharedRadio");
             Type(box, "239.1.2.3:5000");
-            AssertSaved(true, EthernetMappingMode.Multicast, "239.1.2.3:5000", "udp:239.1.2.3:5000");
+            AssertSaved(window, true, EthernetMappingMode.Multicast, "239.1.2.3:5000", "udp:239.1.2.3:5000");
 
             // No network: switched off, the last choice and its value kept, as the old unticked
             // "Carry the machine's Ethernet frames" box did.
             Pick(window, "NetNoneRadio");
-            AssertSaved(false, EthernetMappingMode.Multicast, "239.1.2.3:5000", "none");
+            AssertSaved(window, false, EthernetMappingMode.Multicast, "239.1.2.3:5000", "none");
 
             // Your real network: the pcap mapping, with the adapter's system name (none here
             // when the test machine has no capture driver).
             Pick(window, "NetLanRadio");
+            window.Save();
             Assert.True(tm.EthernetEnabled);
             Assert.Equal(EthernetMappingMode.HostAdapter, tm.EthernetMapping);
             Assert.Equal(EthernetMappingSpec.Build(true, EthernetMappingMode.HostAdapter, tm.EthernetTarget), tm.BuildEthernetSpec());
@@ -207,6 +208,8 @@ public sealed class PreferencesEmulatorsTabTests : IDisposable
                     // The kept choice comes back with its value when it is picked again.
                     Pick(window, "NetStartRadio");
                     Assert.Equal("4000", window.FindControl<TextBox>("EthernetTargetBox")!.Text);
+                    Assert.Equal("none", ThemeManager.Instance.BuildEthernetSpec());
+                    window.Save();
                     Assert.Equal("listen:4000", ThemeManager.Instance.BuildEthernetSpec());
                 }
             }
@@ -250,7 +253,7 @@ public sealed class PreferencesEmulatorsTabTests : IDisposable
             hub.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
             Assert.Equal("127.0.0.1:5010", box.Text);
-            AssertSaved(true, EthernetMappingMode.JoinSegment, "127.0.0.1:5010", "tcp:127.0.0.1:5010");
+            AssertSaved(window, true, EthernetMappingMode.JoinSegment, "127.0.0.1:5010", "tcp:127.0.0.1:5010");
 
             // Round trip through the temporary preferences file.
             ThemeManager.Instance.EthernetTarget = string.Empty;
@@ -332,7 +335,7 @@ public sealed class PreferencesEmulatorsTabTests : IDisposable
                 Assert.Equal(window.FindResource("SectionBackgroundBrush"), box.Background);
                 Assert.Equal(window.FindResource("AccentBrush"), box.BorderBrush);
 
-                using RenderedScreenshot shot = RenderedScreenshot.CaptureWindow(window, names[t], saveZoom: 1)!;
+                using RenderedScreenshot shot = RenderedScreenshot.CaptureWindow(window.Host, names[t], saveZoom: 1)!;
                 Assert.NotNull(shot);
             }
             finally
@@ -342,8 +345,10 @@ public sealed class PreferencesEmulatorsTabTests : IDisposable
         }
     }
 
-    private void AssertSaved(bool enabled, EthernetMappingMode mode, string target, string spec)
+    private void AssertSaved(Opened window, bool enabled, EthernetMappingMode mode, string target, string spec)
     {
+        // Nothing applies until Save (UI style guide section 4).
+        window.Save();
         var tm = ThemeManager.Instance;
         Assert.Equal(enabled, tm.EthernetEnabled);
         Assert.Equal(mode, tm.EthernetMapping);
@@ -357,32 +362,61 @@ public sealed class PreferencesEmulatorsTabTests : IDisposable
         Assert.Contains("eth-target=" + target, saved, StringComparison.Ordinal);
     }
 
-    private static void Pick(Window window, string radio)
+    private static void Pick(Opened window, string radio)
     {
         window.FindControl<RadioButton>(radio)!.IsChecked = true;
         Dispatcher.UIThread.RunJobs();
     }
 
-    /// <summary>Type into the value box and leave it, which is when the window saves it.</summary>
+    /// <summary>Type into the value box and leave it, which is when the tab notes the change.</summary>
     private static void Type(TextBox box, string text)
     {
         box.Text = text;
-        box.RaiseEvent(new RoutedEventArgs(global::Avalonia.Input.InputElement.LostFocusEvent));
+        // The real event type: the main window around the tab listens for lost focus too.
+        box.RaiseEvent(new global::Avalonia.Input.FocusChangedEventArgs(global::Avalonia.Input.InputElement.LostFocusEvent));
         Dispatcher.UIThread.RunJobs();
     }
 
-    private static PreferencesWindow Open()
+    /// <summary>The Settings tab open in a main window, on its Emulators section.</summary>
+    private static Opened Open()
     {
-        var window = new PreferencesWindow();
-        window.Show();
-        Dispatcher.UIThread.RunJobs();
-        TabItem tab = FindTab(window, "Emulators")!;
+        var (window, view) = SettingsTabHost.Open();
+        var opened = new Opened(window, view);
+        TabItem tab = FindTab(opened, "Emulators")!;
         tab.IsSelected = true;
         Dispatcher.UIThread.RunJobs();
-        return window;
+        return opened;
     }
 
-    private static TabItem? FindTab(Window window, string header)
+    /// <summary>
+    /// The main window and its Settings tab. Until 2 December 2026 these tests opened a
+    /// Preferences window; the controls are now found in the tab's content.
+    /// </summary>
+    private sealed class Opened
+    {
+        public Opened(Window host, PreferencesView view)
+        {
+            Host = host;
+            View = view;
+        }
+
+        public Window Host { get; }
+
+        public PreferencesView View { get; }
+
+        public T? FindControl<T>(string name) where T : Control => View.FindControl<T>(name);
+
+        public object? FindResource(object key) => View.FindResource(key);
+
+        /// <summary>Writes the tab's choices, as the Save button does, and checks it worked.</summary>
+        public void Save() => Assert.True(View.Save());
+
+        public void Close() => Host.Close();
+    }
+
+    private static TabItem? FindTab(Opened window, string header) => FindTab(window.View, header);
+
+    private static TabItem? FindTab(Control window, string header)
     {
         var pending = new List<Visual> { window };
         for (int i = 0; i < pending.Count; i++)

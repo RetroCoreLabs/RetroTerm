@@ -1,0 +1,224 @@
+//
+// SPDX-License-Identifier: MIT
+// Copyright (c) 1985-2026 Ronny Hansen
+// RetroCore Labs — https://github.com/RetroCoreLabs/RetroTerm
+// RetroTerm — Connecting today's machines to yesterday's systems
+//
+
+using System;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using RetroTerm.Desktop.Helpers;
+using RetroTerm.Desktop.Views;
+
+namespace RetroTerm.Desktop;
+
+/// <summary>
+/// The Settings tab (UI style guide section 4): Preferences opens as a tab at the end of the tab
+/// strip instead of a window of its own, with Save and Cancel. It is not a terminal tab, so it is
+/// kept apart from the session tabs: <see cref="_activeTab"/> stays the terminal that was in front,
+/// and everything that reads the active terminal (zoom, status, MCP) keeps working while the
+/// Settings tab is showing. Choosing a terminal tab hides it; its header stays until it is closed.
+/// </summary>
+public partial class MainWindow
+{
+    private PreferencesView? _settingsView;
+    private Border? _settingsHeader;
+    private TextBlock? _settingsTitle;
+    private Button? _settingsCloseButton;
+
+    /// <summary>True while the Settings tab is the one in front.</summary>
+    private bool _settingsShown;
+
+    /// <summary>The open Settings tab's content, or null when it is not open. For tests.</summary>
+    internal PreferencesView? SettingsViewForTesting => _settingsView;
+
+    /// <summary>True while the Settings tab is the one in front. For tests.</summary>
+    internal bool IsSettingsShownForTesting => _settingsShown;
+
+    /// <summary>
+    /// Answers the "Save changes?" question in place of the dialog, for tests: given the message,
+    /// returns "save", "discard" or "cancel", as <see cref="ErrorDialogHelper.ShowSavePromptAsync"/> does.
+    /// </summary>
+    internal Func<string, Task<string>>? SavePromptForTesting { get; set; }
+
+    /// <summary>
+    /// Opens the Settings tab, or brings it to the front when it is already open (one copy only).
+    /// </summary>
+    internal void OpenSettingsTab()
+    {
+        if (_settingsView == null)
+        {
+            _settingsView = new PreferencesView
+            {
+                ThemeCommand = name => RunUiCommandAsync("ui.theme.set", "theme", name),
+            };
+            _settingsView.Finished += _ => RemoveSettingsTab();
+            _settingsHeader = CreateSettingsHeader();
+            _tabStrip?.Children.Add(_settingsHeader);
+            UpdateTabScrollButtons();
+        }
+
+        ShowSettingsTab();
+    }
+
+    /// <summary>Puts the Settings tab in front without changing which terminal is active.</summary>
+    private void ShowSettingsTab()
+    {
+        if (_settingsView == null) return;
+        if (_activeTab != null) ApplyTabHeaderStyle(_activeTab, false);
+        if (_tabContent != null)
+        {
+            _tabContent.Content = null;
+            _tabContent.Content = _settingsView;
+        }
+
+        _settingsShown = true;
+        ApplySettingsHeaderStyle(true);
+    }
+
+    /// <summary>
+    /// Called by SelectTab when a terminal tab comes to the front: the Settings tab steps back but
+    /// stays open with whatever was typed into it.
+    /// </summary>
+    private void HideSettingsTab()
+    {
+        if (!_settingsShown) return;
+        _settingsShown = false;
+        ApplySettingsHeaderStyle(false);
+    }
+
+    /// <summary>
+    /// Closes the Settings tab as its close button or Ctrl+W would: with unsaved changes it asks
+    /// "Save changes?" first (UI style guide section 4).
+    /// </summary>
+    /// <returns>True when the tab is gone; false when the user chose Cancel or a Save failed.</returns>
+    internal async Task<bool> RequestCloseSettingsTabAsync()
+    {
+        if (_settingsView == null) return true;
+        if (!_settingsView.HasUnsavedChanges)
+        {
+            RemoveSettingsTab();
+            return true;
+        }
+
+        // Show the tab, so the user sees what the question is about.
+        ShowSettingsTab();
+        const string message = "The Settings tab has changes that are not saved. Save them?";
+        string answer = SavePromptForTesting != null
+            ? await SavePromptForTesting(message)
+            : await ErrorDialogHelper.ShowSavePromptAsync(this, message);
+
+        switch (answer)
+        {
+            case "save":
+                // A failed Save keeps the tab open with the red strip saying why.
+                return _settingsView.Save();
+            case "discard":
+                _settingsView.Cancel();
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>Takes the Settings tab out of the strip and shows the active terminal again.</summary>
+    private void RemoveSettingsTab()
+    {
+        if (_settingsView == null) return;
+        if (_settingsHeader != null) _tabStrip?.Children.Remove(_settingsHeader);
+        bool wasShown = _settingsShown;
+        _settingsView = null;
+        _settingsHeader = null;
+        _settingsTitle = null;
+        _settingsCloseButton = null;
+        _settingsShown = false;
+        UpdateTabScrollButtons();
+
+        if (wasShown && _activeTab != null)
+        {
+            if (_tabContent != null)
+            {
+                _tabContent.Content = null;
+                _tabContent.Content = _activeTab.Control;
+            }
+
+            ApplyTabHeaderStyle(_activeTab, true);
+            _activeTab.Control.Focus();
+        }
+    }
+
+    /// <summary>The Settings tab's header: a gear, the word Settings and a close button, drawn
+    /// like a terminal tab's header so the strip reads as one row.</summary>
+    private Border CreateSettingsHeader()
+    {
+        var gear = new TextBlock
+        {
+            Text = "⚙",
+            FontSize = 12,
+            Margin = new Thickness(0, 0, 6, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        gear.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("AccentBrush"));
+
+        _settingsTitle = new TextBlock
+        {
+            Text = "Settings",
+            FontSize = 12,
+            Foreground = s_tabInactiveText,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+
+        _settingsCloseButton = new Button
+        {
+            Content = "×",
+            Classes = { "TabClose" },
+            Margin = new Thickness(6, 0, 0, 0),
+        };
+        _settingsCloseButton.Click += async (_, _) => await RequestCloseSettingsTabAsync();
+
+        var inner = new DockPanel { LastChildFill = true };
+        DockPanel.SetDock(_settingsCloseButton, global::Avalonia.Controls.Dock.Right);
+        inner.Children.Add(_settingsCloseButton);
+        var left = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        left.Children.Add(gear);
+        left.Children.Add(_settingsTitle);
+        inner.Children.Add(left);
+
+        var header = new Border
+        {
+            Child = inner,
+            Background = s_tabInactiveBg,
+            BorderThickness = new Thickness(0, 2, 0, 0),
+            BorderBrush = s_transparent,
+            Padding = new Thickness(12, 7, 8, 7),
+            Margin = new Thickness(0, 0, 1, 0),
+            Cursor = new Cursor(StandardCursorType.Hand),
+            Tag = "settings",
+        };
+        header.PointerPressed += (_, e) =>
+        {
+            if (e.GetCurrentPoint(header).Properties.IsLeftButtonPressed) ShowSettingsTab();
+        };
+        return header;
+    }
+
+    private void ApplySettingsHeaderStyle(bool active)
+    {
+        if (_settingsHeader == null) return;
+        _settingsHeader.Background = active ? s_tabActiveBg : s_tabInactiveBg;
+        _settingsHeader.BorderBrush = active ? s_tabAccent : s_transparent;
+        if (_settingsTitle != null)
+        {
+            _settingsTitle.Foreground = active ? s_tabActiveText : s_tabInactiveText;
+            _settingsTitle.FontWeight = active ? FontWeight.SemiBold : FontWeight.Normal;
+        }
+
+        // The close button shows on the Settings tab always: it is how the tab goes away.
+        if (_settingsCloseButton != null) _settingsCloseButton.Foreground = s_tabInactiveText;
+    }
+}

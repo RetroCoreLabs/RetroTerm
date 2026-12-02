@@ -205,12 +205,10 @@ public sealed class Ibm3270StartCursorPreferenceTests : IDisposable
     {
         var manager = ThemeManager.Instance;
         manager.SetIbm3270StartCursor(Ibm3270StartCursor.SteadyUnderline, persist: false);
-        var window = new PreferencesWindow();
+        var (window, view) = SettingsTabHost.Open();
         try
         {
-            window.Show();
-            Dispatcher.UIThread.RunJobs();
-            var combo = window.FindControl<ComboBox>("Ibm3270StartCursorCombo")!;
+            var combo = view.FindControl<ComboBox>("Ibm3270StartCursorCombo")!;
             Assert.True(combo.IsEffectivelyVisible);
             Assert.Equal(3, combo.ItemCount);
             Assert.Equal("Blinking underline", ((ComboBoxItem)combo.Items[0]!).Content);
@@ -219,11 +217,14 @@ public sealed class Ibm3270StartCursorPreferenceTests : IDisposable
             Assert.Equal(2, combo.SelectedIndex);
 
             combo.SelectedIndex = 1;
-            Assert.Equal(Ibm3270StartCursor.BlinkingBlock, manager.Ibm3270StartCursor);
-
             var shot = RenderedScreenshot.CaptureWindow(window, "preferences-3270-start-cursor");
             Assert.NotNull(shot);
             shot!.Dispose();
+
+            // Nothing applies until Save (UI style guide section 4).
+            Assert.Equal(Ibm3270StartCursor.SteadyUnderline, manager.Ibm3270StartCursor);
+            Assert.True(view.Save());
+            Assert.Equal(Ibm3270StartCursor.BlinkingBlock, manager.Ibm3270StartCursor);
         }
         finally
         {

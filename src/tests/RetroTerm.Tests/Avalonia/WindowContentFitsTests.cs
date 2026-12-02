@@ -192,7 +192,7 @@ public class WindowContentFitsTests
         results.Add(Measure(new KermitDebugWindow(), "Kermit Debug"));
         results.Add(Measure(new LogViewerWindow(), "Log Viewer"));
         results.Add(Measure(new ManageConnectionsWindow(), "Manage Connections"));
-        results.Add(Measure(new PreferencesWindow(), "Preferences"));
+        results.Add(Measure(SettingsTabHost.MainWindowWithSettings(), "Main window with the Settings tab"));
         results.Add(Measure(new ProtocolMonitorWindow(), "Protocol Monitor"));
         results.Add(Measure(new QuickConnectWindow(), "Quick Connect"));
         results.Add(Measure(new OpcomDebugWindow(), "OPCOM Debug"));

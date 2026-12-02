@@ -221,17 +221,20 @@ public static class ErrorDialogHelper
         };
         panel.Children.Add(NewMessage(message));
 
+        // UI style guide sections 4 and 6: right-aligned, main action first,
+        // [Save] [Don't save] [Cancel], Enter saves and Esc cancels.
         var buttonPanel = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             Spacing = 10,
-            HorizontalAlignment = HorizontalAlignment.Center
+            HorizontalAlignment = HorizontalAlignment.Right
         };
 
         var cancelBtn = NewButton("Cancel", "Secondary");
+        cancelBtn.IsCancel = true;
         cancelBtn.Click += (_, _) => dialog.Close();
 
-        var discardBtn = NewButton("Don't Save", "Danger");
+        var discardBtn = NewButton("Don't save", "Danger");
         discardBtn.Click += (_, _) =>
         {
             result = "discard";
@@ -239,15 +242,16 @@ public static class ErrorDialogHelper
         };
 
         var saveBtn = NewButton("Save", "Primary");
+        saveBtn.IsDefault = true;
         saveBtn.Click += (_, _) =>
         {
             result = "save";
             dialog.Close();
         };
 
-        buttonPanel.Children.Add(cancelBtn);
-        buttonPanel.Children.Add(discardBtn);
         buttonPanel.Children.Add(saveBtn);
+        buttonPanel.Children.Add(discardBtn);
+        buttonPanel.Children.Add(cancelBtn);
         panel.Children.Add(buttonPanel);
         dialog.Content = panel;
 

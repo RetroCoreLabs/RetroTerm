@@ -7,9 +7,12 @@
 
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using RetroTerm.Core.Commands;
 using RetroTerm.Core.Configuration;
 using RetroTerm.Core.Protocols.WebSocket.Gateway;
 using RetroTerm.Core.Protocols.WebSocket.Gateway.Ethernet;
@@ -17,10 +20,52 @@ using RetroTerm.Desktop.Themes;
 
 namespace RetroTerm.Desktop.Views;
 
-public partial class PreferencesWindow : Window
+/// <summary>
+/// The Settings tab of the main window (UI style guide section 4). It used to be a Preferences
+/// window that wrote each change the moment it was made; since 2 December 2026 nothing on it
+/// applies until Save, and Cancel throws the changes away. The theme is the one exception the
+/// guide names: it applies at once and saves itself, through the ui.theme.set command, so the
+/// list here, the MCP server and a script all change it the same way.
+/// </summary>
+public partial class PreferencesView : UserControl
 {
     private bool _initializing = true;
     private readonly List<ThemeDefinition> _themes = new();
+
+    /// <summary>True once something on the tab has changed since it opened or was last saved.</summary>
+    private bool _dirty;
+
+    // The terminal colour default as chosen on this tab and not yet saved. Null colours mean
+    // "follow the window theme", as in ThemeManager.
+    private string? _pendingTerminalForeground;
+    private string? _pendingTerminalBackground;
+    private bool _pendingTerminalMono;
+
+    /// <summary>
+    /// Runs ui.theme.set with a theme's display name, set by MainWindow. The theme list goes
+    /// through the command so that the list, scripts and the MCP server share one way of changing
+    /// the theme (UI style guide section 13). Left null, choosing a theme says so in the red strip.
+    /// </summary>
+    public Func<string, Task<CommandResult>>? ThemeCommand { get; set; }
+
+    /// <summary>
+    /// Raised when the tab is done: true after a successful Save, false after Cancel. MainWindow
+    /// closes the tab on it.
+    /// </summary>
+    public event Action<bool>? Finished;
+
+    /// <summary>True when the tab holds changes that Save has not written yet.</summary>
+    public bool HasUnsavedChanges => _dirty;
+
+    /// <summary>The window this tab is in, for the file pickers and the dialogs it opens.</summary>
+    private Window? OwnerWindow => TopLevel.GetTopLevel(this) as Window;
+
+    /// <summary>Notes that something changed, unless the tab is still filling itself in.</summary>
+    private void MarkDirty()
+    {
+        if (_initializing) return;
+        _dirty = true;
+    }
 
     /// <summary>
     /// How this window reaches the running gateway, set once by MainWindow. A provider rather
@@ -102,9 +147,13 @@ public partial class PreferencesWindow : Window
     /// <summary>The choice ticked now, as an index into <see cref="EthernetModes"/>.</summary>
     private int SelectedEthernetChoice() => _chosenEthernet;
 
-    public PreferencesWindow()
+    public PreferencesView()
     {
         InitializeComponent();
+        var tm0 = ThemeManager.Instance;
+        _pendingTerminalForeground = tm0.DefaultTerminalForeground;
+        _pendingTerminalBackground = tm0.DefaultTerminalBackground;
+        _pendingTerminalMono = tm0.DefaultTerminalSinglePhosphor;
         PopulateThemes();
         LoadCurrentSettings();
         LoadTerminalColours();
@@ -115,6 +164,158 @@ public partial class PreferencesWindow : Window
         LoadPrintSettings();
         SetCosmosHubTip();
         _initializing = false;
+    }
+
+    /// <inheritdoc/>
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        // The theme can change from the bottom row, a script or the MCP server while this tab is
+        // open; the list follows so it never shows a theme that is not the one in use.
+        ThemeManager.Instance.ThemeChanged += OnThemeChangedElsewhere;
+    }
+
+    /// <inheritdoc/>
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        ThemeManager.Instance.ThemeChanged -= OnThemeChangedElsewhere;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnThemeChangedElsewhere()
+    {
+        var combo = this.FindControl<ComboBox>("ThemeCombo");
+        if (combo == null) return;
+        string currentId = ThemeManager.Instance.CurrentTheme.Id;
+        bool wasInitializing = _initializing;
+        _initializing = true;
+        try
+        {
+            for (int i = 0; i < _themes.Count; i++)
+            {
+                if (_themes[i].Id == currentId) combo.SelectedIndex = i;
+            }
+        }
+        finally
+        {
+            _initializing = wasInitializing;
+        }
+
+        UpdatePreview(ThemeManager.Instance.CurrentTheme);
+        RefreshTerminalSwatch();
+    }
+
+    // ── Save and Cancel ─────────────────────────────────────────────
+
+    private void OnSaveClick(object? sender, RoutedEventArgs e) => Save();
+
+    private void OnCancelClick(object? sender, RoutedEventArgs e) => Cancel();
+
+    /// <summary>
+    /// Throws the changes away and closes the tab. Nothing was written while they were made, so
+    /// there is nothing to undo.
+    /// </summary>
+    public void Cancel()
+    {
+        _dirty = false;
+        Finished?.Invoke(false);
+    }
+
+    /// <summary>
+    /// Writes every setting on the tab and puts the ones that act on running things into effect
+    /// (the gateway, the Ethernet mapping and its capture). On a failure the tab stays open with
+    /// the changes kept and the red strip says what failed (UI style guide section 4).
+    /// </summary>
+    /// <returns>True when everything was written.</returns>
+    public bool Save()
+    {
+        var tm = ThemeManager.Instance;
+        ShowSaveError(null);
+
+        // 1. Every value into ThemeManager, without writing the file yet.
+        tm.AutoCloseTransferWindow = this.FindControl<CheckBox>("AutoCloseCheck")?.IsChecked == true;
+        CollectKermitSettings(tm);
+        CollectMcpSettings(tm);
+        var releaseCombo = this.FindControl<ComboBox>("ReleaseKeyCombo");
+        if (releaseCombo != null && releaseCombo.SelectedIndex >= 0)
+            tm.KeyboardReleaseKey = ReleaseKeys[releaseCombo.SelectedIndex];
+        tm.FfmpegPath = this.FindControl<TextBox>("FfmpegPathBox")?.Text?.Trim() ?? string.Empty;
+        tm.SetPrintFolder(this.FindControl<TextBox>("PrintFolderBox")?.Text, persist: false);
+        tm.SetTerminalDefaults(_pendingTerminalForeground, _pendingTerminalBackground, _pendingTerminalMono, persist: false);
+        var ibmColours = this.FindControl<ComboBox>("IbmKeyboardColoursCombo");
+        if (ibmColours != null && ibmColours.SelectedIndex >= 0)
+            tm.SetIbmKeyboardColourStyle((RetroTerm.Core.Terminal.Input.Keyboards.IbmKeyboardColourStyle)ibmColours.SelectedIndex, persist: false);
+        var pfColour = this.FindControl<ComboBox>("Kb3270PlusPfColourCombo");
+        if (pfColour != null && pfColour.SelectedIndex >= 0)
+            tm.SetKb3270PlusPfKeysBlue(pfColour.SelectedIndex == 1, persist: false);
+        var startCursor = this.FindControl<ComboBox>("Ibm3270StartCursorCombo");
+        if (startCursor != null && startCursor.SelectedIndex >= 0)
+            tm.SetIbm3270StartCursor((RetroTerm.Core.Terminal.Emulators.Ibm3270StartCursor)startCursor.SelectedIndex, persist: false);
+        var ispf = this.FindControl<ComboBox>("Ibm3270IspfMenuKeyCombo");
+        if (ispf != null && ispf.SelectedIndex >= 0)
+            tm.SetIbm3270IspfMenuKey((RetroTerm.Core.Terminal.Emulators.Ibm3270IspfMenuKey)ispf.SelectedIndex, persist: false);
+        // Only when a network control was touched: an adapter that is configured but unplugged
+        // shows no selection, and collecting it untouched would wipe the saved adapter.
+        if (_ethernetTouched) CollectEthernetSettings(tm);
+        tm.EthernetCaptureEnabled = this.FindControl<CheckBox>("EthernetCaptureCheck")?.IsChecked == true;
+        tm.EthernetCaptureFile = this.FindControl<TextBox>("EthernetCaptureFileBox")?.Text?.Trim() ?? string.Empty;
+
+        // 2. The gateway's own settings file, then the preferences file. Two files, so a failure
+        // of the second can leave the first written; the strip says which one failed.
+        var settings = GatewaySettingsProvider?.Invoke();
+        bool gatewayEnabled = this.FindControl<CheckBox>("GatewayEnabledCheck")?.IsChecked == true;
+        int gatewayPort = (int)(this.FindControl<NumericUpDown>("GatewayPortUpDown")?.Value ?? 8765);
+        bool gatewayChanged = false;
+        // Only when the gateway's own controls were touched, so a Save of something else never
+        // rewrites the gateway's file.
+        if (settings != null && _gatewayTouched)
+        {
+            gatewayChanged = gatewayEnabled != settings.Enabled || gatewayPort != settings.Port;
+            settings.Enabled = gatewayEnabled;
+            settings.Port = gatewayPort;
+            try
+            {
+                settings.Save();
+            }
+            catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                ShowSaveError("The gateway settings could not be written: " + ex.Message);
+                return false;
+            }
+        }
+
+        if (!tm.TrySavePreferences(out string? error))
+        {
+            ShowSaveError(error);
+            return false;
+        }
+
+        // 3. Put into effect what acts on running things. Applied at once rather than at the next
+        // start: changing where the guest's wire goes should not need the gateway restarted.
+        var listener = GatewayListenerProvider?.Invoke();
+        listener?.ConfigureEthernet(tm.BuildEthernetSpec(), tm.EthernetSegment);
+        Helpers.EthernetCaptureSetting.Apply(listener, tm);
+        if (listener != null && gatewayChanged)
+        {
+            _ = RestartGatewayAsync(listener, gatewayEnabled, gatewayPort);
+        }
+
+        UpdateMcpInfoText();
+        _dirty = false;
+        _ethernetTouched = false;
+        _gatewayTouched = false;
+        Finished?.Invoke(true);
+        return true;
+    }
+
+    /// <summary>Shows a failure in the red strip at the top of the tab, or hides the strip.</summary>
+    private void ShowSaveError(string? message)
+    {
+        var strip = this.FindControl<Border>("SaveErrorStrip");
+        var text = this.FindControl<TextBlock>("SaveErrorText");
+        if (strip == null || text == null) return;
+        text.Text = message ?? string.Empty;
+        strip.IsVisible = message != null;
     }
 
     private const string FollowThemeItem = "Follow the window theme";
@@ -145,14 +346,15 @@ public partial class PreferencesWindow : Window
         {
             combo.ItemsSource = BuildColourItems();
             string selected;
-            if (tm.DefaultTerminalForeground == null || tm.DefaultTerminalBackground == null)
+            // The colours chosen on this tab, which are the saved ones until something changes.
+            if (_pendingTerminalForeground == null || _pendingTerminalBackground == null)
                 selected = FollowThemeItem;
             else
-                selected = TerminalColourPresets.FindByColours(tm.DefaultTerminalForeground, tm.DefaultTerminalBackground)?.Name
+                selected = TerminalColourPresets.FindByColours(_pendingTerminalForeground, _pendingTerminalBackground)?.Name
                            ?? CustomItem;
             combo.SelectedItem = selected;
             _lastColourItem = selected;
-            if (mono != null) mono.IsChecked = tm.DefaultTerminalSinglePhosphor;
+            if (mono != null) mono.IsChecked = _pendingTerminalMono;
         }
         finally
         {
@@ -168,19 +370,20 @@ public partial class PreferencesWindow : Window
         var combo = this.FindControl<ComboBox>("TerminalColourCombo");
         if (combo?.SelectedItem is not string item) return;
 
-        var tm = ThemeManager.Instance;
-        bool mono = this.FindControl<CheckBox>("TerminalMonoCheck")?.IsChecked == true;
-
+        // Held on the tab until Save (UI style guide section 4); the sample shows it at once.
         if (item == FollowThemeItem)
         {
-            tm.SetTerminalDefaults(null, null, mono);
+            _pendingTerminalForeground = null;
+            _pendingTerminalBackground = null;
             _lastColourItem = item;
+            MarkDirty();
         }
         else if (item == CustomItem)
         {
             var previous = _lastColourItem;
-            var now = tm.ResolveTerminalColours();
-            var result = await TerminalColourPickerDialog.ShowAsync(this, now.Foreground, now.Background);
+            var now = ResolvePendingTerminalColours();
+            var owner = OwnerWindow;
+            var result = owner == null ? null : await TerminalColourPickerDialog.ShowAsync(owner, now.Foreground, now.Background);
             if (result == null)
             {
                 _initializing = true;
@@ -189,18 +392,23 @@ public partial class PreferencesWindow : Window
             }
             else
             {
-                tm.SetTerminalDefaults(result.Foreground, result.Background, mono);
+                _pendingTerminalForeground = result.Foreground;
+                _pendingTerminalBackground = result.Background;
+                MarkDirty();
                 LoadTerminalColours();   // a preset saved in the picker is in the list now
                 return;
             }
         }
         else
         {
-            foreach (var preset in TerminalColourPresets.All)
+            var presets = TerminalColourPresets.All;
+            for (int i = 0; i < presets.Count; i++)
             {
-                if (preset.Name != item) continue;
-                tm.SetTerminalDefaults(preset.Foreground, preset.Background, mono);
+                if (presets[i].Name != item) continue;
+                _pendingTerminalForeground = presets[i].Foreground;
+                _pendingTerminalBackground = presets[i].Background;
                 _lastColourItem = item;
+                MarkDirty();
                 break;
             }
         }
@@ -214,7 +422,9 @@ public partial class PreferencesWindow : Window
     /// </summary>
     private async void OnColourSchemesClick(object? sender, RoutedEventArgs e)
     {
-        await ColourSchemeEditorWindow.ShowAsync(this);
+        var owner = OwnerWindow;
+        if (owner == null) return;
+        await ColourSchemeEditorWindow.ShowAsync(owner);
         LoadTerminalColours();
     }
 
@@ -223,7 +433,9 @@ public partial class PreferencesWindow : Window
     /// </summary>
     private async void OnKeyMapsClick(object? sender, RoutedEventArgs e)
     {
-        await Ibm3270KeyMapEditorWindow.ShowAsync(this);
+        var owner = OwnerWindow;
+        if (owner == null) return;
+        await Ibm3270KeyMapEditorWindow.ShowAsync(owner);
     }
 
     /// <summary>
@@ -247,7 +459,7 @@ public partial class PreferencesWindow : Window
         if (_loadingIbmKeyboardColours) return;
         var combo = this.FindControl<ComboBox>("IbmKeyboardColoursCombo");
         if (combo == null || combo.SelectedIndex < 0) return;
-        ThemeManager.Instance.SetIbmKeyboardColourStyle((RetroTerm.Core.Terminal.Input.Keyboards.IbmKeyboardColourStyle)combo.SelectedIndex);
+        MarkDirty();   // written on Save
     }
 
     /// <summary>
@@ -268,7 +480,7 @@ public partial class PreferencesWindow : Window
         if (_initializing) return;
         var combo = this.FindControl<ComboBox>("Kb3270PlusPfColourCombo");
         if (combo == null || combo.SelectedIndex < 0) return;
-        ThemeManager.Instance.SetKb3270PlusPfKeysBlue(combo.SelectedIndex == 1);
+        MarkDirty();   // written on Save
     }
 
     /// <summary>
@@ -285,14 +497,14 @@ public partial class PreferencesWindow : Window
         _initializing = wasInitializing;
     }
 
-    // Saves the choice. It reaches the next 3270 tab made (MainWindow.CreateTab); open tabs keep
+    // Saved on Save. It reaches the next 3270 tab made (MainWindow.CreateTab); open tabs keep
     // their cursor, as the label under the box says.
     private void OnIbm3270StartCursorChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (_initializing) return;
         var combo = this.FindControl<ComboBox>("Ibm3270StartCursorCombo");
         if (combo == null || combo.SelectedIndex < 0) return;
-        ThemeManager.Instance.SetIbm3270StartCursor((RetroTerm.Core.Terminal.Emulators.Ibm3270StartCursor)combo.SelectedIndex);
+        MarkDirty();
     }
 
     /// <summary>
@@ -309,21 +521,20 @@ public partial class PreferencesWindow : Window
         _initializing = wasInitializing;
     }
 
-    // Saves the choice. It reaches the next 3270 tab made (MainWindow.CreateTab).
+    // Saved on Save. It reaches the next 3270 tab made (MainWindow.CreateTab).
     private void OnIbm3270IspfMenuKeyChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (_initializing) return;
         var combo = this.FindControl<ComboBox>("Ibm3270IspfMenuKeyCombo");
         if (combo == null || combo.SelectedIndex < 0) return;
-        ThemeManager.Instance.SetIbm3270IspfMenuKey((RetroTerm.Core.Terminal.Emulators.Ibm3270IspfMenuKey)combo.SelectedIndex);
+        MarkDirty();
     }
 
     private void OnTerminalMonoChanged(object? sender, RoutedEventArgs e)
     {
         if (_initializing) return;
-        var tm = ThemeManager.Instance;
-        bool mono = this.FindControl<CheckBox>("TerminalMonoCheck")?.IsChecked == true;
-        tm.SetTerminalDefaults(tm.DefaultTerminalForeground, tm.DefaultTerminalBackground, mono);
+        _pendingTerminalMono = this.FindControl<CheckBox>("TerminalMonoCheck")?.IsChecked == true;
+        MarkDirty();
         RefreshTerminalSwatch();
     }
 
@@ -336,7 +547,7 @@ public partial class PreferencesWindow : Window
         var sample = this.FindControl<TextBlock>("TerminalColourSample");
         var warning = this.FindControl<TextBlock>("TerminalColourWarning");
 
-        var resolved = ThemeManager.Instance.ResolveTerminalColours();
+        var resolved = ResolvePendingTerminalColours();
         if (swatch != null && sample != null &&
             TerminalColourMath.TryParseHex(resolved.Foreground, out var f) &&
             TerminalColourMath.TryParseHex(resolved.Background, out var b))
@@ -436,32 +647,46 @@ public partial class PreferencesWindow : Window
         UpdatePreview(ThemeManager.Instance.CurrentTheme);
     }
 
-    private void OnThemeSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    /// <summary>
+    /// The theme applies at once and saves itself, outside Save and Cancel (UI style guide
+    /// section 4), and it goes through ui.theme.set like every other way of changing it.
+    /// </summary>
+    private async void OnThemeSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (_initializing) return;
 
         var combo = this.FindControl<ComboBox>("ThemeCombo");
-        if (combo?.SelectedItem is ThemeDefinition theme)
+        if (combo?.SelectedItem is not ThemeDefinition theme) return;
+
+        if (ThemeCommand == null)
         {
-            ThemeManager.Instance.ApplyTheme(theme);
-            UpdatePreview(theme);
-            // When the default follows the window theme, the sample follows it too.
-            RefreshTerminalSwatch();
+            ShowSaveError("The theme cannot be changed here: this tab is not connected to the ui.theme.set command.");
+            return;
         }
+
+        CommandResult result = await ThemeCommand(theme.DisplayName);
+        if (!result.Success)
+        {
+            ShowSaveError(result.Error);
+            return;
+        }
+
+        UpdatePreview(ThemeManager.Instance.CurrentTheme);
+        // When the default follows the window theme, the sample follows it too.
+        RefreshTerminalSwatch();
     }
 
-    private void OnAutoCloseChanged(object? sender, RoutedEventArgs e)
-    {
-        if (_initializing) return;
+    /// <summary>
+    /// What the terminal default chosen on this tab looks like now: the unsaved choice, or the
+    /// window theme's pair when it follows the theme.
+    /// </summary>
+    private ResolvedTerminalColours ResolvePendingTerminalColours()
+        => TerminalColourResolver.Resolve(
+            null, null, false,
+            _pendingTerminalForeground, _pendingTerminalBackground, _pendingTerminalMono,
+            ThemeManager.Instance.CurrentTheme);
 
-        var autoClose = this.FindControl<CheckBox>("AutoCloseCheck");
-        if (autoClose != null)
-        {
-            ThemeManager.Instance.AutoCloseTransferWindow = autoClose.IsChecked == true;
-            // Save immediately by re-applying current theme (triggers save)
-            ThemeManager.Instance.ApplyTheme(ThemeManager.Instance.CurrentTheme);
-        }
-    }
+    private void OnAutoCloseChanged(object? sender, RoutedEventArgs e) => MarkDirty();
 
     private void UpdatePreview(ThemeDefinition theme)
     {
@@ -476,28 +701,15 @@ public partial class PreferencesWindow : Window
         if (error != null) error.Background = new SolidColorBrush(theme.Error);
     }
 
-    private void OnKermitSettingChanged(object? sender, SelectionChangedEventArgs e)
-    {
-        if (_initializing) return;
-        SaveKermitSettings();
-    }
+    private void OnKermitSettingChanged(object? sender, SelectionChangedEventArgs e) => MarkDirty();
 
-    private void OnKermitCheckChanged(object? sender, RoutedEventArgs e)
-    {
-        if (_initializing) return;
-        SaveKermitSettings();
-    }
+    private void OnKermitCheckChanged(object? sender, RoutedEventArgs e) => MarkDirty();
 
-    private void OnKermitNumericChanged(object? sender, NumericUpDownValueChangedEventArgs e)
-    {
-        if (_initializing) return;
-        SaveKermitSettings();
-    }
+    private void OnKermitNumericChanged(object? sender, NumericUpDownValueChangedEventArgs e) => MarkDirty();
 
-    private void SaveKermitSettings()
+    /// <summary>Copies the Kermit boxes into ThemeManager; Save writes the file.</summary>
+    private void CollectKermitSettings(ThemeManager tm)
     {
-        var tm = ThemeManager.Instance;
-
         var parityCombo = this.FindControl<ComboBox>("KermitParityCombo");
         if (parityCombo != null) tm.KermitParity = parityCombo.SelectedIndex;
 
@@ -524,8 +736,6 @@ public partial class PreferencesWindow : Window
 
         var autoDetect = this.FindControl<CheckBox>("KermitAutoDetectCheck");
         if (autoDetect != null) tm.KermitAutoDetectReceive = autoDetect.IsChecked == true;
-
-        tm.SavePreferences();
     }
 
     // ── MCP ─────────────────────────────────────────────────────────
@@ -552,39 +762,24 @@ public partial class PreferencesWindow : Window
         combo.SelectedIndex = selected;
     }
 
-    private void OnReleaseKeyChanged(object? sender, SelectionChangedEventArgs e)
-    {
-        if (_initializing) return;
-        var combo = this.FindControl<ComboBox>("ReleaseKeyCombo");
-        if (combo == null || combo.SelectedIndex < 0) return;
-        ThemeManager.Instance.KeyboardReleaseKey = ReleaseKeys[combo.SelectedIndex];
-        ThemeManager.Instance.SavePreferences();
-    }
+    private void OnReleaseKeyChanged(object? sender, SelectionChangedEventArgs e) => MarkDirty();
 
-    private void OnMcpSettingChanged(object? sender, RoutedEventArgs e)
-    {
-        if (_initializing) return;
-        SaveMcpSettings();
-    }
+    private void OnMcpSettingChanged(object? sender, RoutedEventArgs e) => MarkDirty();
 
     private void OnMcpPortChanged(object? sender, NumericUpDownValueChangedEventArgs e)
     {
-        if (_initializing) return;
-        SaveMcpSettings();
+        MarkDirty();
         UpdateMcpInfoText();
     }
 
-    private void SaveMcpSettings()
+    /// <summary>Copies the MCP boxes into ThemeManager; Save writes the file.</summary>
+    private void CollectMcpSettings(ThemeManager tm)
     {
-        var tm = ThemeManager.Instance;
-
         var mcpEnabled = this.FindControl<CheckBox>("McpEnabledCheck");
         if (mcpEnabled != null) tm.McpEnabled = mcpEnabled.IsChecked == true;
 
         var mcpPort = this.FindControl<NumericUpDown>("McpPortUpDown");
         if (mcpPort != null) tm.McpPort = (int)(mcpPort.Value ?? 5715);
-
-        tm.SavePreferences();
     }
 
     /// <summary>
@@ -595,7 +790,8 @@ public partial class PreferencesWindow : Window
         var info = this.FindControl<TextBlock>("McpInfoText");
         if (info == null) return;
 
-        int port = ThemeManager.Instance.McpPort;
+        // The port in the box, saved or not, so the hint matches what Save will write.
+        int port = (int)(this.FindControl<NumericUpDown>("McpPortUpDown")?.Value ?? ThemeManager.Instance.McpPort);
         info.Text =
             "The MCP server listens on localhost only. Changes take effect the next time " +
             "RetroTerm starts. " +
@@ -619,26 +815,16 @@ public partial class PreferencesWindow : Window
         box.Text = ThemeManager.Instance.FfmpegPath;
         box.PropertyChanged += (s, e) =>
         {
-            if (e.Property == TextBox.TextProperty && !_initializing)
-            {
-                SaveRecordingSettings();
-            }
+            // Saved on Save, trimmed; an empty box means the PATH's ffmpeg.
+            if (e.Property == TextBox.TextProperty) MarkDirty();
         };
-    }
-
-    /// <summary>
-    /// Saves the ffmpeg path as typed, trimmed; an empty box means the PATH's ffmpeg.
-    /// </summary>
-    private void SaveRecordingSettings()
-    {
-        var tm = ThemeManager.Instance;
-        tm.FfmpegPath = this.FindControl<TextBox>("FfmpegPathBox")?.Text?.Trim() ?? string.Empty;
-        tm.SavePreferences();
     }
 
     private async void OnFfmpegBrowseClick(object? sender, RoutedEventArgs e)
     {
-        var files = await StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+        var storage = TopLevel.GetTopLevel(this)?.StorageProvider;
+        if (storage == null) return;
+        var files = await storage.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
         {
             Title = "ffmpeg program",
             AllowMultiple = false
@@ -669,16 +855,16 @@ public partial class PreferencesWindow : Window
         box.Text = ThemeManager.Instance.PrintFolder;
         box.PropertyChanged += (s, e) =>
         {
-            if (e.Property == TextBox.TextProperty && !_initializing)
-            {
-                ThemeManager.Instance.SetPrintFolder(box.Text);
-            }
+            // Saved on Save.
+            if (e.Property == TextBox.TextProperty) MarkDirty();
         };
     }
 
     private async void OnPrintFolderBrowseClick(object? sender, RoutedEventArgs e)
     {
-        var folders = await StorageProvider.OpenFolderPickerAsync(new Avalonia.Platform.Storage.FolderPickerOpenOptions
+        var storage = TopLevel.GetTopLevel(this)?.StorageProvider;
+        if (storage == null) return;
+        var folders = await storage.OpenFolderPickerAsync(new Avalonia.Platform.Storage.FolderPickerOpenOptions
         {
             Title = "Print folder",
             AllowMultiple = false
@@ -689,11 +875,6 @@ public partial class PreferencesWindow : Window
 
         var box = this.FindControl<TextBox>("PrintFolderBox");
         if (box != null) box.Text = path;
-    }
-
-    private void OnCloseClick(object? sender, RoutedEventArgs e)
-    {
-        Close();
     }
 
     // ── Gateway ─────────────────────────────────────────────────────
@@ -864,8 +1045,7 @@ public partial class PreferencesWindow : Window
         if (targetBox == null) return;
         targetBox.Text = EthernetBackendFactory.CosmosHubOnThisPc;
         _targetByMode[EthernetMappingMode.JoinSegment] = EthernetBackendFactory.CosmosHubOnThisPc;
-        if (_initializing) return;
-        ApplyEthernetSettings();
+        MarkEthernetTouched();
     }
 
     private void UpdateEthernetHint(int index)
@@ -910,38 +1090,40 @@ public partial class PreferencesWindow : Window
         button.Content = panel.IsVisible ? "Hide advanced (troubleshooting)" : "Show advanced (troubleshooting)";
     }
 
-    private void OnGatewaySettingChanged(object? sender, RoutedEventArgs e)
+    // The gateway and Ethernet choices are written and put into effect on Save.
+    /// <summary>True once the network choice, its value or the hub button was used.</summary>
+    private bool _ethernetTouched;
+
+    private void MarkEthernetTouched()
     {
         if (_initializing) return;
-        ApplyGatewaySettings();
+        _ethernetTouched = true;
+        _dirty = true;
     }
 
-    private void OnGatewayPortChanged(object? sender, NumericUpDownValueChangedEventArgs e)
+    /// <summary>True once the gateway's on/off box or port was changed.</summary>
+    private bool _gatewayTouched;
+
+    private void MarkGatewayTouched()
     {
         if (_initializing) return;
-        ApplyGatewaySettings();
+        _gatewayTouched = true;
+        _dirty = true;
     }
 
-    private void OnEthernetSettingChanged(object? sender, RoutedEventArgs e)
-    {
-        if (_initializing) return;
-        ApplyEthernetSettings();
-    }
+    private void OnGatewaySettingChanged(object? sender, RoutedEventArgs e) => MarkGatewayTouched();
 
-    private void OnEthernetCaptureChanged(object? sender, RoutedEventArgs e)
-    {
-        if (_initializing) return;
+    private void OnGatewayPortChanged(object? sender, NumericUpDownValueChangedEventArgs e) => MarkGatewayTouched();
 
-        var tm = ThemeManager.Instance;
-        tm.EthernetCaptureEnabled = this.FindControl<CheckBox>("EthernetCaptureCheck")?.IsChecked == true;
-        tm.EthernetCaptureFile = this.FindControl<TextBox>("EthernetCaptureFileBox")?.Text?.Trim() ?? string.Empty;
-        tm.SavePreferences();
-        Helpers.EthernetCaptureSetting.Apply(GatewayListenerProvider?.Invoke(), tm);
-    }
+    private void OnEthernetSettingChanged(object? sender, RoutedEventArgs e) => MarkEthernetTouched();
+
+    private void OnEthernetCaptureChanged(object? sender, RoutedEventArgs e) => MarkDirty();
 
     private async void OnEthernetCaptureBrowseClick(object? sender, RoutedEventArgs e)
     {
-        var file = await StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
+        var storage = TopLevel.GetTopLevel(this)?.StorageProvider;
+        if (storage == null) return;
+        var file = await storage.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
         {
             Title = "Ethernet capture file",
             ShowOverwritePrompt = true,
@@ -975,33 +1157,14 @@ public partial class PreferencesWindow : Window
 
         _chosenEthernet = index;
         UpdateEthernetControls(index);
-
-        if (_initializing) return;
-        ApplyEthernetSettings();
+        MarkEthernetTouched();
     }
 
-    /// <summary>Persist the gateway's own settings and start or stop it to match. Restarting is
-    /// the only way a port change can take effect, and doing it here means the user does not
-    /// have to know that.</summary>
-    private async void ApplyGatewaySettings()
+    /// <summary>Start or stop the gateway to match what Save wrote. Restarting is the only way a
+    /// port change can take effect, and doing it here means the user does not have to know
+    /// that.</summary>
+    private static async Task RestartGatewayAsync(GatewayListener listener, bool enabled, int port)
     {
-        var settings = GatewaySettingsProvider?.Invoke();
-        var listener = GatewayListenerProvider?.Invoke();
-        if (settings == null) return;
-
-        var enabledCheck = this.FindControl<CheckBox>("GatewayEnabledCheck");
-        var portUpDown = this.FindControl<NumericUpDown>("GatewayPortUpDown");
-
-        bool enabled = enabledCheck?.IsChecked == true;
-        int port = (int)(portUpDown?.Value ?? 8765);
-        bool changed = enabled != settings.Enabled || port != settings.Port;
-
-        settings.Enabled = enabled;
-        settings.Port = port;
-        settings.Save();
-
-        if (listener == null || !changed) return;
-
         try
         {
             if (listener.IsListening) await listener.StopAsync();
@@ -1013,10 +1176,10 @@ public partial class PreferencesWindow : Window
         }
     }
 
-    private void ApplyEthernetSettings()
+    /// <summary>Copies the network choice into ThemeManager; Save writes the file and hands the
+    /// new spec to the running gateway.</summary>
+    private void CollectEthernetSettings(ThemeManager tm)
     {
-        var tm = ThemeManager.Instance;
-
         var target = this.FindControl<TextBox>("EthernetTargetBox");
 
         // There is no separate on/off box any more. "No network" saves eth-enabled=False and
@@ -1027,8 +1190,6 @@ public partial class PreferencesWindow : Window
         if (chosen == EthernetMappingMode.None)
         {
             tm.EthernetEnabled = false;
-            tm.SavePreferences();
-            GatewayListenerProvider?.Invoke()?.ConfigureEthernet(tm.BuildEthernetSpec(), tm.EthernetSegment);
             return;
         }
 
@@ -1049,10 +1210,5 @@ public partial class PreferencesWindow : Window
         {
             tm.EthernetTarget = target?.Text?.Trim() ?? string.Empty;
         }
-        tm.SavePreferences();
-
-        // Applied immediately rather than at the next start: changing where the guest's wire
-        // goes should not need the gateway stopped and started.
-        GatewayListenerProvider?.Invoke()?.ConfigureEthernet(tm.BuildEthernetSpec(), tm.EthernetSegment);
     }
 }

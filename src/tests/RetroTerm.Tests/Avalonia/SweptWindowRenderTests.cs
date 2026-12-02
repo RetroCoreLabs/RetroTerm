@@ -102,7 +102,7 @@ public class SweptWindowRenderTests
 
     [AvaloniaFact]
     public void ThePreferencesWindowRenders()
-        => RenderAndSave(new PreferencesWindow(), "swept-preferences");
+        => RenderAndSave(SettingsTabHost.MainWindowWithSettings(), "swept-preferences");
 
     [AvaloniaFact]
     public void TheProtocolMonitorWindowRenders()

@@ -244,12 +244,18 @@ public class TerminalColourUiTests
     public void PreferencesShowsTheTerminalColoursSection()
     {
         ResetDefaults();
-        var window = new PreferencesWindow();
-        window.Show();
-        var shot = RenderedScreenshot.CaptureWindow(window, "preferences-terminal-colours");
-        _output.WriteLine($"preferences: {shot?.SavedPath}");
+        var (window, _) = SettingsTabHost.Open();
+        try
+        {
+            var shot = RenderedScreenshot.CaptureWindow(window, "preferences-terminal-colours");
+            _output.WriteLine($"preferences: {shot?.SavedPath}");
 
-        Assert.NotNull(shot);
+            Assert.NotNull(shot);
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 }
 

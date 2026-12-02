@@ -229,12 +229,10 @@ public sealed class Ibm3270IspfMenuKeyTests : IDisposable
     {
         var manager = ThemeManager.Instance;
         manager.SetIbm3270IspfMenuKey(Ibm3270IspfMenuKey.Off, persist: false);
-        var window = new PreferencesWindow();
+        var (window, view) = SettingsTabHost.Open();
         try
         {
-            window.Show();
-            Dispatcher.UIThread.RunJobs();
-            var combo = window.FindControl<ComboBox>("Ibm3270IspfMenuKeyCombo")!;
+            var combo = view.FindControl<ComboBox>("Ibm3270IspfMenuKeyCombo")!;
             Assert.True(combo.IsEffectivelyVisible);
             Assert.Equal(3, combo.ItemCount);
             Assert.Equal("Alt+Shift+letter (Windows, Linux)", ((ComboBoxItem)combo.Items[0]!).Content);
@@ -243,11 +241,14 @@ public sealed class Ibm3270IspfMenuKeyTests : IDisposable
             Assert.Equal(2, combo.SelectedIndex);
 
             combo.SelectedIndex = 0;
-            Assert.Equal(Ibm3270IspfMenuKey.AltShift, manager.Ibm3270IspfMenuKey);
-
             var shot = RenderedScreenshot.CaptureWindow(window, "preferences-3270-ispf-menu-key");
             Assert.NotNull(shot);
             shot!.Dispose();
+
+            // Nothing applies until Save (UI style guide section 4).
+            Assert.Equal(Ibm3270IspfMenuKey.Off, manager.Ibm3270IspfMenuKey);
+            Assert.True(view.Save());
+            Assert.Equal(Ibm3270IspfMenuKey.AltShift, manager.Ibm3270IspfMenuKey);
         }
         finally
         {

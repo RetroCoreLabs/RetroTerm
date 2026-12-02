@@ -387,8 +387,8 @@ public partial class MainWindow : Window
         // Let the Preferences window reach the gateway. A provider rather than a constructor
         // argument, because Preferences is opened from several places and none of them should
         // have to know the gateway exists.
-        Views.PreferencesWindow.GatewayListenerProvider = () => _gatewayListener;
-        Views.PreferencesWindow.GatewaySettingsProvider = () => _gatewaySettings;
+        Views.PreferencesView.GatewayListenerProvider = () => _gatewayListener;
+        Views.PreferencesView.GatewaySettingsProvider = () => _gatewaySettings;
 
         // The Ethernet mapping is an APPLICATION setting, so it is applied at start rather than
         // waiting for someone to open Preferences. "none" is the default and costs nothing.
@@ -1104,7 +1104,24 @@ public partial class MainWindow : Window
 
     private void SelectTab(TabSession tab)
     {
+        // The Settings tab may be in front while _activeTab is still this terminal (it is not a
+        // session tab, see MainWindow.Settings.cs); choosing the terminal brings it back.
+        if (tab == _activeTab && _settingsShown)
+        {
+            HideSettingsTab();
+            if (_tabContent != null)
+            {
+                _tabContent.Content = null;
+                _tabContent.Content = tab.Control;
+            }
+
+            ApplyTabHeaderStyle(tab, true);
+            tab.Control.Focus();
+            return;
+        }
+
         if (tab == _activeTab) return;
+        HideSettingsTab();
 
         // Deactivate old tab header
         if (_activeTab != null)
@@ -3887,11 +3904,8 @@ public partial class MainWindow : Window
     // Menu Handlers
     // ───────────────────────────────────────────────────────────────────
 
-    private void OnPreferencesClick(object? sender, RoutedEventArgs e)
-    {
-        var prefsWindow = new PreferencesWindow();
-        prefsWindow.ShowDialog(this);
-    }
+    // Preferences is the Settings tab now (UI style guide section 4), not a window of its own.
+    private void OnPreferencesClick(object? sender, RoutedEventArgs e) => OpenSettingsTab();
 
     private void OnExitClick(object? sender, RoutedEventArgs e) => Close();
 
@@ -4389,6 +4403,10 @@ public partial class MainWindow : Window
     private async Task HandleCloseRequestAsync(WindowClosingEventArgs e)
     {
         e.Cancel = true;
+
+        // Unsaved settings first (UI style guide section 4): Save, Don't save or Cancel. Cancel,
+        // or a Save that failed, keeps the window open with the Settings tab showing.
+        if (!await RequestCloseSettingsTabAsync()) return;
 
         // ASK FIRST, tear down afterwards (9 October 2026). This used to stop the MCP server and the
         // gateway listener BEFORE the question, so answering Cancel left a window that was still

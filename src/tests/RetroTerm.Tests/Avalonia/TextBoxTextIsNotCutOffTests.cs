@@ -58,7 +58,7 @@ public sealed class TextBoxTextIsNotCutOffTests : IDisposable
         if (System.IO.File.Exists(_prefsFile)) System.IO.File.Delete(_prefsFile);
     }
 
-    private static TabControl Tabs(Window window)
+    private static TabControl Tabs(Control window)
     {
         var descendants = window.GetLogicalDescendants();
         var e = descendants.GetEnumerator();
@@ -85,7 +85,7 @@ public sealed class TextBoxTextIsNotCutOffTests : IDisposable
     /// <summary>
     /// Every shown one-line TextBox in the window, including those inside a NumericUpDown.
     /// </summary>
-    private static List<TextBox> ShownSingleLineBoxes(Window window)
+    private static List<TextBox> ShownSingleLineBoxes(Control window)
     {
         var boxes = new List<TextBox>();
         var e = window.GetVisualDescendants().GetEnumerator();
@@ -110,13 +110,13 @@ public sealed class TextBoxTextIsNotCutOffTests : IDisposable
     [AvaloniaFact]
     public void EveryPreferencesTextBoxHasRoomForAWholeLine()
     {
-        var window = new PreferencesWindow();
+        // The Settings tab in a main window (it was a Preferences window until 2 December 2026).
+        var (window, view) = SettingsTabHost.Open();
         var cut = new StringBuilder();
         int measured = 0;
         try
         {
-            window.Show();
-            var tabs = Tabs(window);
+            var tabs = Tabs(view);
             for (int t = 0; t < tabs.ItemCount; t++)
             {
                 tabs.SelectedIndex = t;
@@ -126,7 +126,7 @@ public sealed class TextBoxTextIsNotCutOffTests : IDisposable
                 var shot = RenderedScreenshot.CaptureWindow(window, "preferences-tab-" + header.ToLowerInvariant().Replace(' ', '-'));
                 shot?.Dispose();
 
-                var boxes = ShownSingleLineBoxes(window);
+                var boxes = ShownSingleLineBoxes(view);
                 for (int i = 0; i < boxes.Count; i++)
                 {
                     var box = boxes[i];

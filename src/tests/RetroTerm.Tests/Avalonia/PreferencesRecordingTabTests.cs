@@ -51,7 +51,7 @@ public sealed class PreferencesRecordingTabTests : IDisposable
         if (File.Exists(_prefsFile)) File.Delete(_prefsFile);
     }
 
-    private static TabControl Tabs(Window window)
+    private static TabControl Tabs(Control window)
     {
         var descendants = window.GetLogicalDescendants();
         var e = descendants.GetEnumerator();
@@ -75,20 +75,23 @@ public sealed class PreferencesRecordingTabTests : IDisposable
     public void TheBoxShowsTheSavedPathAndATypedOneIsSavedAndReadBack()
     {
         ThemeManager.Instance.FfmpegPath = SavedPath;
-        var window = new PreferencesWindow();
+        var (window, view) = SettingsTabHost.Open();
         try
         {
-            window.Show();
-            var tabs = Tabs(window);
+            var tabs = Tabs(view);
             tabs.SelectedIndex = RecordingTabIndex(tabs);
             Dispatcher.UIThread.RunJobs();
 
-            var box = window.FindControl<TextBox>("FfmpegPathBox")!;
+            var box = view.FindControl<TextBox>("FfmpegPathBox")!;
             Assert.Equal(SavedPath, box.Text);
 
-            // A programmatic set, as Browse does - TextChanged would not see it.
+            // A programmatic set, as Browse does - TextChanged would not see it. It counts as a
+            // change, and nothing is written until Save (UI style guide section 4).
             box.Text = "  " + TypedPath + " ";
             Dispatcher.UIThread.RunJobs();
+            Assert.True(view.HasUnsavedChanges);
+            Assert.Equal(SavedPath, ThemeManager.Instance.FfmpegPath);
+            Assert.True(view.Save());
 
             Assert.Equal(TypedPath, ThemeManager.Instance.FfmpegPath);
             Assert.Contains("ffmpeg-path=" + TypedPath, File.ReadAllText(_prefsFile), StringComparison.Ordinal);
@@ -97,9 +100,14 @@ public sealed class PreferencesRecordingTabTests : IDisposable
             ThemeManager.Instance.LoadPreferencesForTesting();
             Assert.Equal(TypedPath, ThemeManager.Instance.FfmpegPath);
 
-            // Emptied: the PATH's ffmpeg, saved as empty.
+            // Emptied: the PATH's ffmpeg, saved as empty. Save closed the tab; open it again.
+            window.OpenSettingsTab();
+            Dispatcher.UIThread.RunJobs();
+            var again = window.SettingsViewForTesting!;
+            box = again.FindControl<TextBox>("FfmpegPathBox")!;
             box.Text = "";
             Dispatcher.UIThread.RunJobs();
+            Assert.True(again.Save());
             Assert.Equal(string.Empty, ThemeManager.Instance.FfmpegPath);
         }
         finally
@@ -112,21 +120,20 @@ public sealed class PreferencesRecordingTabTests : IDisposable
     public void TheRecordingTabRendersWithItsBoxAndHint()
     {
         ThemeManager.Instance.FfmpegPath = TypedPath;
-        var window = new PreferencesWindow();
+        var (window, view) = SettingsTabHost.Open();
         try
         {
-            window.Show();
-            var tabs = Tabs(window);
+            var tabs = Tabs(view);
             tabs.SelectedIndex = RecordingTabIndex(tabs);
             Dispatcher.UIThread.RunJobs();
 
-            var box = window.FindControl<TextBox>("FfmpegPathBox")!;
+            var box = view.FindControl<TextBox>("FfmpegPathBox")!;
             Assert.True(box.IsEffectivelyVisible);
             Assert.True(box.Bounds.Width > 150, $"the ffmpeg box is only {box.Bounds.Width} wide");
             // The cut-off bottom of y and g that a fixed Height of 30 caused is pinned for every
             // Preferences box by TextBoxTextIsNotCutOffTests: it compares the height the text area
             // was given with the height one line of text asks for. Look at the picture as well.
-            var hint = window.FindControl<TextBlock>("FfmpegInfoText")!;
+            var hint = view.FindControl<TextBlock>("FfmpegInfoText")!;
             Assert.True(hint.IsEffectivelyVisible);
             Assert.Contains("PATH", hint.Text, StringComparison.Ordinal);
 

@@ -533,6 +533,20 @@ public sealed class ThemeManager
     /// </summary>
     public void SavePreferences()
     {
+        // Non-critical for the callers that save one value as it changes: a failed write is
+        // ignored there. The Settings tab's Save uses TrySavePreferences instead, because it must
+        // tell the user a Save failed (UI style guide section 4).
+        TrySavePreferences(out _);
+    }
+
+    /// <summary>
+    /// Writes the preferences file and says whether it worked.
+    /// </summary>
+    /// <param name="error">Why the write failed, in words for the user; null when it worked.</param>
+    /// <returns>True when the file was written.</returns>
+    public bool TrySavePreferences(out string? error)
+    {
+        error = null;
         try
         {
             string dir = Path.GetDirectoryName(PreferencesPath)!;
@@ -573,10 +587,12 @@ public sealed class ThemeManager
             writer.WriteLine($"ibm-keyboard-colours={IbmKeyboardColourStyle}");
             writer.WriteLine($"ibm3270-start-cursor={Ibm3270StartCursor}");
             writer.WriteLine($"ibm3270-ispf-menu-key={Ibm3270IspfMenuKey}");
+            return true;
         }
-        catch
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Non-critical — ignore write failures
+            error = "The settings could not be written to " + PreferencesPath + ": " + ex.Message;
+            return false;
         }
     }
 

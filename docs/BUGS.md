@@ -569,3 +569,14 @@ code; VolumeUp sends `ESC [34~`, F20), and Help sends what Page Up with Ctrl+Alt
 Key Reference page shows them, because it lists what the keys really send. Not fixed: the same
 conversion feeds the TDV key-binding popup and the virtual keyboard, so returning "no key" for an
 unnamed key needs those checked too.
+
+
+## B41 - The main window's tab headers keep dark colours in a light theme
+
+`src\RetroTerm.Desktop\MainWindow.axaml.cs`: `s_tabActiveBg` (#1E1E1E), `s_tabInactiveBg` (#252526),
+`s_tabAccent` (#007ACC) and the other `s_tab*` brushes are `static readonly` fixed colours, so the tab
+strip stays dark in the Light theme (seen 2 December 2026 in
+`src\tests\RetroTerm.Tests\Avalonia\images\rendered\settings-tab-light.png`). The UI style guide
+section 9 says every colour comes from the theme, and a `static readonly` brush never follows a
+theme change. The Settings tab's header (`MainWindow.Settings.cs`) uses the same brushes so the strip
+reads as one row; both move to theme brushes together. Not fixed yet.

@@ -71,25 +71,22 @@ public sealed class PrintFolderPreferenceTests : IDisposable
     public void ThePreferencesWindowShowsAndSavesTheFolder()
     {
         ThemeManager.Instance.SetPrintFolder(_folder, persist: false);
-        var window = new PreferencesWindow();
+        var (window, view) = SettingsTabHost.Open();
         try
         {
-            window.Show();
-            Dispatcher.UIThread.RunJobs();
-            TextBox box = window.FindControl<TextBox>("PrintFolderBox")!;
+            TextBox box = view.FindControl<TextBox>("PrintFolderBox")!;
             Assert.Equal(_folder, box.Text);
             Assert.Equal("empty: " + PrintJobFiles.StandardFolder, box.PlaceholderText);
-            Assert.NotNull(window.FindControl<Button>("PrintFolderBrowseButton"));
+            Assert.NotNull(view.FindControl<Button>("PrintFolderBrowseButton"));
 
-            // Typed (or set by Browse, which sets Text the same way): saved and handed to Core.
+            // Typed (or set by Browse, which sets Text the same way): nothing applies until Save
+            // (UI style guide section 4).
             string other = Path.Combine(_folder, "other");
             box.Text = other;
-            Assert.Equal(other, ThemeManager.Instance.PrintFolder);
-            Assert.Equal(other, PrintJobFiles.DefaultFolder);
-            Assert.Contains("print-folder=" + other, File.ReadAllText(_prefsFile), StringComparison.Ordinal);
+            Assert.Equal(_folder, ThemeManager.Instance.PrintFolder);
 
             // Show the Printing tab and look at it.
-            TabControl tabs = FindTabs(window);
+            TabControl tabs = FindTabs(view);
             for (int i = 0; i < tabs.ItemCount; i++)
             {
                 if (tabs.Items[i] is TabItem tab && (string?)tab.Header == "Printing") tabs.SelectedIndex = i;
@@ -98,6 +95,12 @@ public sealed class PrintFolderPreferenceTests : IDisposable
             Dispatcher.UIThread.RunJobs();
             Assert.True(box.IsEffectivelyVisible);
             using RenderedScreenshot shot = RenderedScreenshot.CaptureWindow(window, "preferences-print-folder")!;
+
+            // Save: written and handed to Core.
+            Assert.True(view.Save());
+            Assert.Equal(other, ThemeManager.Instance.PrintFolder);
+            Assert.Equal(other, PrintJobFiles.DefaultFolder);
+            Assert.Contains("print-folder=" + other, File.ReadAllText(_prefsFile), StringComparison.Ordinal);
         }
         finally
         {
@@ -105,7 +108,7 @@ public sealed class PrintFolderPreferenceTests : IDisposable
         }
     }
 
-    private static TabControl FindTabs(Window window)
+    private static TabControl FindTabs(Control window)
     {
         var pending = new System.Collections.Generic.List<global::Avalonia.Visual> { window };
         for (int i = 0; i < pending.Count; i++)

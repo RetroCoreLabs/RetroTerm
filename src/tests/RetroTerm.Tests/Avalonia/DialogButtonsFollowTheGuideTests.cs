@@ -70,13 +70,25 @@ public sealed class DialogButtonsFollowTheGuideTests
     }
 
     /// <summary>
-    /// Preferences has only Close, so Enter and Esc both close it.
+    /// The Settings tab: Save then Cancel, side by side in that order; Enter is Save, Esc is
+    /// Cancel. Until 2 December 2026 Preferences was a window with only Close.
     /// </summary>
     [AvaloniaFact]
-    public void PreferencesClosesOnEnterAndEsc()
+    public void TheSettingsTabHasSaveThenCancel()
     {
-        var window = new PreferencesWindow();
-        AssertDefaultAndCancel(window, "Close", "Close");
+        var view = new PreferencesView();
+        Button save = view.FindControl<Button>("SaveButton")!;
+        Button cancel = view.FindControl<Button>("CancelButton")!;
+        Assert.Equal("Save", save.Content as string);
+        Assert.Equal("Cancel", cancel.Content as string);
+        Assert.True(save.IsDefault);
+        Assert.False(save.IsCancel);
+        Assert.True(cancel.IsCancel);
+        Assert.False(cancel.IsDefault);
+        var row = Assert.IsType<StackPanel>(save.Parent);
+        Assert.Equal(0, row.Children.IndexOf(save));
+        Assert.Equal(1, row.Children.IndexOf(cancel));
+        Assert.Equal(global::Avalonia.Layout.HorizontalAlignment.Right, row.HorizontalAlignment);
     }
 
     /// <summary>

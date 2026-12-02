@@ -480,12 +480,14 @@ namespace RetroTerm.Tests.Avalonia
             try
             {
                 manager.SetKb3270PlusPfKeysBlue(false, persist: false);
-                var window = new RetroTerm.Desktop.Views.PreferencesWindow();
-                window.Show();
-                var combo = global::Avalonia.Controls.ControlExtensions.FindControl<global::Avalonia.Controls.ComboBox>(window, "Kb3270PlusPfColourCombo")!;
+                var (window, view) = SettingsTabHost.Open();
+                var combo = global::Avalonia.Controls.ControlExtensions.FindControl<global::Avalonia.Controls.ComboBox>(view, "Kb3270PlusPfColourCombo")!;
                 Assert.Equal(0, combo.SelectedIndex);
 
+                // Nothing applies until Save (UI style guide section 4).
                 combo.SelectedIndex = 1;
+                Assert.False(manager.Kb3270PlusPfKeysBlue);
+                Assert.True(view.Save());
                 Assert.True(manager.Kb3270PlusPfKeysBlue);
                 window.Close();
 
@@ -681,12 +683,13 @@ namespace RetroTerm.Tests.Avalonia
             try
             {
                 manager.SetIbmKeyboardColourStyle(IbmKeyboardColourStyle.ColourGuide, persist: false);
-                var window = new RetroTerm.Desktop.Views.PreferencesWindow();
-                window.Show();
-                var combo = global::Avalonia.Controls.ControlExtensions.FindControl<global::Avalonia.Controls.ComboBox>(window, "IbmKeyboardColoursCombo")!;
+                var (window, view) = SettingsTabHost.Open();
+                var combo = global::Avalonia.Controls.ControlExtensions.FindControl<global::Avalonia.Controls.ComboBox>(view, "IbmKeyboardColoursCombo")!;
                 Assert.Equal(0, combo.SelectedIndex);
 
                 combo.SelectedIndex = 1;
+                Assert.Equal(IbmKeyboardColourStyle.ColourGuide, manager.IbmKeyboardColourStyle);
+                Assert.True(view.Save());
                 Assert.Equal(IbmKeyboardColourStyle.IbmOriginal, manager.IbmKeyboardColourStyle);
                 window.Close();
 

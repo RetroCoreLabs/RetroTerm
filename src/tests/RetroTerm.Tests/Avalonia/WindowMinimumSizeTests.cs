@@ -70,7 +70,7 @@ public sealed class WindowMinimumSizeTests
             Check(new KermitDebugWindow(), "Kermit Debug", faults);
             Check(new LogViewerWindow(), "Log", faults);
             Check(new ManageConnectionsWindow(new ConfigurationManager(Path.Combine(temp, "c.json"))), "Manage Connections", faults);
-            Check(new PreferencesWindow(), "Preferences", faults);
+            Check(SettingsTabHost.MainWindowWithSettings(), "Main window with the Settings tab", faults);
             Check(new ProtocolMonitorWindow(), "Protocol Monitor", faults);
             Check(new QuickConnectWindow(new ConfigurationManager(Path.Combine(temp, "q.json"))), "Quick Connect", faults);
             Check(new OpcomDebugWindow(), "OPCOM Debug", faults);
