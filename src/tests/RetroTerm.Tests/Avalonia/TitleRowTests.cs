@@ -1,0 +1,106 @@
+//
+// SPDX-License-Identifier: MIT
+// Copyright (c) 1985-2026 Ronny Hansen
+// RetroCore Labs — https://github.com/RetroCoreLabs/RetroTerm
+// RetroTerm — Connecting today's machines to yesterday's systems
+//
+
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
+
+using RetroTerm.Desktop;
+using RetroTerm.Desktop.Models;
+using RetroTerm.Desktop.Themes;
+using RetroTerm.Tests.TDV;
+
+using Xunit;
+
+namespace RetroTerm.Tests.Avalonia;
+
+/// <summary>
+/// The app name is shown once (UI style guide section 12, Ronny 2 December 2026): the Windows
+/// title bar says "RetroTerm - tab", and RetroTerm's own title row shows the connection in front,
+/// with a status dot, then the menu - never "RetroTerm" again.
+/// </summary>
+[Collection("Avalonia")]
+public sealed class TitleRowTests
+{
+    [AvaloniaFact]
+    public async Task TheTitleRowShowsTheConnectionNotTheAppName()
+    {
+        var window = new MainWindow();
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("No connection", window.ConnectionChipTextForTesting);
+            Assert.Equal("RetroTerm", window.Title);
+
+            TabSession tab = window.AddTabForTesting("d100:9010", "TDV2200");
+            var connection = new InMemoryConnection();
+            await tab.Session.ConnectAsync(connection);
+            window.SelectTabForTesting(tab);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(tab.Title, window.ConnectionChipTextForTesting);
+            Assert.Equal("RetroTerm - " + tab.Title, window.Title);
+            Assert.False(TitleRowSays(window, "RetroTerm"), "the title row repeats the app name");
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task TheTitleRowIsDrawnInTheDarkAndTheLightTheme()
+    {
+        ThemeDefinition[] themes = { BuiltInThemes.Dark, BuiltInThemes.Light };
+        string[] names = { "title-row-dark", "title-row-light" };
+        try
+        {
+            for (int t = 0; t < themes.Length; t++)
+            {
+                ThemeManager.Instance.ApplyTheme(themes[t], persist: false);
+                var window = new MainWindow { Width = 900, Height = 300 };
+                window.Show();
+                try
+                {
+                    TabSession tab = window.AddTabForTesting("d100:9010", "TDV2200");
+                    await tab.Session.ConnectAsync(new InMemoryConnection());
+                    window.SelectTabForTesting(tab);
+                    Dispatcher.UIThread.RunJobs();
+                    using RenderedScreenshot shot = RenderedScreenshot.CaptureWindow(window, names[t], saveZoom: 1)!;
+                    Assert.NotNull(shot);
+                }
+                finally
+                {
+                    window.Close();
+                }
+            }
+        }
+        finally
+        {
+            ThemeManager.Instance.ApplyTheme(BuiltInThemes.Dark, persist: false);
+        }
+    }
+
+    // Whether any text in the title row (the chip and the menu headers) contains the words.
+    private static bool TitleRowSays(Window window, string words)
+    {
+        DockPanel row = window.FindControl<DockPanel>("TitleRow")!;
+        using IEnumerator<global::Avalonia.Visual> all = global::Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(row).GetEnumerator();
+        while (all.MoveNext())
+        {
+            if (all.Current is TextBlock text && text.Text != null && text.Text.Contains(words, StringComparison.Ordinal))
+                return true;
+        }
+
+        return false;
+    }
+}

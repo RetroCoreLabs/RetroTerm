@@ -10,8 +10,22 @@
         Background="{DynamicResource ControlBackgroundBrush}"
         Icon="/Assets/RetroTerm-512.png">
     <DockPanel Name="MainDockPanel">
-        <!-- Menu Bar - Following Design System Dark Theme -->
-        <Menu DockPanel.Dock="Top">
+        <!-- Title row (UI style guide sections 2 and 12, Ronny 2 December 2026): what is being
+             worked on - the connection in front, with its status dot - then the menu. The app
+             name is NOT repeated here: the Windows title bar carries it ("RetroTerm - <tab>"). -->
+        <DockPanel Name="TitleRow" DockPanel.Dock="Top" Background="{DynamicResource PanelBackgroundBrush}">
+            <Border Name="ConnectionChip" DockPanel.Dock="Left" Margin="8,3,4,3" Padding="8,2"
+                    CornerRadius="4" Background="{DynamicResource SectionBackgroundBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                    VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Ellipse Name="ConnectionDot" Width="8" Height="8" VerticalAlignment="Center"
+                             Fill="{DynamicResource DisabledTextBrush}"/>
+                    <TextBlock Name="ConnectionName" VerticalAlignment="Center" FontWeight="SemiBold"
+                               Foreground="{DynamicResource PrimaryTextBrush}" Text="No connection"/>
+                </StackPanel>
+            </Border>
+        <Menu>
             <MenuItem Header="_File">
                 <MenuItem Header="_New Tab" InputGesture="Ctrl+T"
                           Click="OnNewTabClick"/>
@@ -197,6 +211,7 @@
                           Click="OnAboutClick"/>
             </MenuItem>
         </Menu>
+        </DockPanel>
 
         <!-- Status Bar - Following Design System -->
         <Border DockPanel.Dock="Bottom" Classes="StatusBar">

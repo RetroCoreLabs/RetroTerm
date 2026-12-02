@@ -3837,8 +3837,40 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// The title row's connection chip and the window title follow the tab in front (UI style
+    /// guide section 12, Ronny 2 December 2026): the app name is shown once, in the Windows title
+    /// bar as "RetroTerm - tab"; the title row shows the connection with its status dot instead.
+    /// The welcome tab and an empty window show "No connection" and plain "RetroTerm".
+    /// </summary>
+    private void UpdateTitleRow()
+    {
+        TabSession? tab = _activeTab;
+        bool hasConnection = tab != null && !string.IsNullOrEmpty(tab.Host);
+        Title = hasConnection ? "RetroTerm - " + tab!.Title : "RetroTerm";
+
+        TextBlock? name = this.FindControl<TextBlock>("ConnectionName");
+        Avalonia.Controls.Shapes.Ellipse? dot = this.FindControl<Avalonia.Controls.Shapes.Ellipse>("ConnectionDot");
+        Border? chip = this.FindControl<Border>("ConnectionChip");
+        if (name == null || dot == null || chip == null) return;
+
+        name.Text = hasConnection ? tab!.Title : "No connection";
+        bool connected = hasConnection && tab!.IsConnected;
+
+        // Theme colours, bound so they follow a theme change: green-ish "on" from the theme's
+        // success colour when connected, the disabled text colour when not.
+        Themes.ThemeBrushes.Bind(dot, Avalonia.Controls.Shapes.Shape.FillProperty, connected ? "SuccessBrush" : "DisabledTextBrush");
+        ToolTip.SetTip(chip, !hasConnection
+            ? "No connection in the tab in front"
+            : (connected ? "Connected: " : "Not connected: ") + tab!.Title);
+    }
+
+    /// <summary>What the title row's connection chip says. For tests.</summary>
+    internal string? ConnectionChipTextForTesting => this.FindControl<TextBlock>("ConnectionName")?.Text;
+
     private void UpdateStatusDisplay()
     {
+        UpdateTitleRow();
         UpdateTerminalStatusInfo();
 
         // The tab in front, or its terminal, may have changed: the special-keys bar follows.
