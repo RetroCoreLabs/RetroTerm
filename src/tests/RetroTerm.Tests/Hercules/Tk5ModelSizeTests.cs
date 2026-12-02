@@ -35,7 +35,7 @@ namespace RetroTerm.Tests.Hercules
             _output = output;
         }
 
-        [Theory]
+        [Theory(Timeout = Tk5Scenario.LongTestTimeoutMs)]
         [InlineData(2)]
         [InlineData(3)]
         [InlineData(4)]

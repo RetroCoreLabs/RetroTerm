@@ -45,7 +45,11 @@ namespace RetroTerm.Tests.Hercules
 
         // Row 8 (counted from 0): "CHAR. MATRIX: 9 WIDE 16 DEEP", the cell size from the query
         // reply (ours 16, s3270's 12). Row 22: the CHARACTER ATTRIBUTES line with code page 310.
-        private static readonly int[] FieldTestRows = { 8, 22 };
+        // Row 1: "SYMSET# ... FROM 0 TO n", n from the number of symbol sets in the query reply
+        // (ours 7, s3270's 1). Row 9: "BUF-ADDR: 12-BIT/14-BIT[/16-BIT]", from the Usable Area
+        // reply (ours offers 16-bit addressing, RetroIO 3270-DATA-STREAM.md 13.3; s3270's does
+        // not). Both measured 2 December 2026 on the TK5 test container.
+        private static readonly int[] FieldTestRows = { 1, 8, 9, 22 };
 
         private readonly ITestOutputHelper _output;
 
@@ -54,7 +58,7 @@ namespace RetroTerm.Tests.Hercules
             _output = output;
         }
 
-        [Fact]
+        [Fact(Timeout = Tk5Scenario.TestTimeoutMs)]
         public async Task TheTermtestWalkDrawsCodePage310InRetroTerm()
         {
             Tk5Settings settings = Tk5Settings.Load();
@@ -73,7 +77,7 @@ namespace RetroTerm.Tests.Hercules
             Assert.Equal(new string('┼', 23), afterPf2.Lines[23].Substring(57, 23));
         }
 
-        [Fact]
+        [Fact(Timeout = Tk5Scenario.TestTimeoutMs)]
         public async Task EveryScreenOfTheTermtestWalkMatchesAColourS3270()
         {
             Tk5Settings settings = Tk5Settings.Load().AsCompareUser();
@@ -125,7 +129,7 @@ namespace RetroTerm.Tests.Hercules
                 await t.TypeAsync("M.7");
                 await t.PressAsync("ENTER");
             }, s => s.Contains("TSO 3270 VDU TEST") && s.Contains("QUERY-REPLY-FIELD-DETAILS"), "the TERMTEST screen",
-                new[] { 8, 12, 15, 16, 17, 18, 19, 20, 21, 22, 23 }, QueryRows));
+                new[] { 1, 8, 9, 12, 15, 16, 17, 18, 19, 20, 21, 22, 23 }, QueryRows));
 
             // A modified field and a colour key, then a highlight key in the next field, then the
             // GE key: the field-test keys (its title line, "FIELD TEST PFKS: 10-12, 1-7, 8(GE)").
@@ -149,9 +153,11 @@ namespace RetroTerm.Tests.Hercules
             steps.Add(new Tk5Step("ENTER from SYMSET0", t => t.PressAsync("ENTER"), s => s.Contains("AID=7D('"), "TERMTEST again",
                 FieldTestRows, QueryRows + "; " + Cp310Rows));
 
-            // Rows 10, 11, 13, 14, 15: table rows 9, A, C, D, E, holding X'95', X'9C', X'A4',
-            // X'C1'-X'C3', X'E2'-X'E7' (EBCDIC.md, "Every disagreement between the sources").
-            steps.Add(Command("SYMSET1", "TERMINAL STORAGE ID=01", new[] { 10, 11, 13, 14, 15 },
+            // Rows 9, 10, 11, 13, 14, 15: table rows 8, 9, A, C, D, E, holding X'81'-X'82' (the
+            // double bars, ║ and ═ in copied text since 30 November 2026, nothing in x3270),
+            // X'95', X'9C', X'A4', X'C1'-X'C3', X'E2'-X'E7' (EBCDIC.md, "Every disagreement
+            // between the sources").
+            steps.Add(Command("SYMSET1", "TERMINAL STORAGE ID=01", new[] { 9, 10, 11, 13, 14, 15 },
                 "code page 310 bytes where EBCDIC.md chooses another Unicode character than x3270"));
             steps.Add(new Tk5Step("ENTER from SYMSET1", t => t.PressAsync("ENTER"), s => s.Contains("AID=7D('"), "TERMTEST again",
                 FieldTestRows, QueryRows + "; " + Cp310Rows));

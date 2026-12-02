@@ -69,6 +69,25 @@ namespace RetroTerm.Tests.Hercules
         }
 
         /// <summary>
+        /// The same settings logged on as one of the <see cref="DefaultUsers"/>, for a test that
+        /// can leave its TSO session behind on the host (BUGS.md B39: a stuck IND$FILE keeps the
+        /// user logged on after the client has gone), so that no other test's logon is refused.
+        /// </summary>
+        /// <param name="index">
+        /// The row in <see cref="DefaultUsers"/>.
+        /// </param>
+        /// <returns>
+        /// The settings.
+        /// </returns>
+        public Tk5Settings AsDefaultUser(int index)
+        {
+            Tk5Settings copy = Through(Host, Port);
+            copy.User = DefaultUsers[index, 0];
+            copy.Password = DefaultUsers[index, 1];
+            return copy;
+        }
+
+        /// <summary>
         /// The same settings pointed at another host and port: a relay that records the bytes
         /// (Tk5WireTap) in front of the real host.
         /// </summary>

@@ -716,7 +716,9 @@ EC ED EE EF FA FB FC FD FE FF 40 40 40 40 40 40
 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40 40
 ```
 
-What is still open is the decision on Remap (docs\PLAN.md, Phase C item 12).
+**Decided by Ronny, 1 December 2026: RetroTerm offers NO Remap.** A text transfer uses IND$FILE's
+own fixed table, as measured above, and nothing on the PC side undoes it or applies the user's host
+code page. Nothing is left open here.
 
 ### 6.2 CUT
 
@@ -923,6 +925,8 @@ and server-requester programming guides.
    it would break the clean-room rule, so the table must be MEASURED: the ready test
    `IndFileAsciiTableTk5Tests` (Hercules category) uploads all 256 byte values and reads them back.
    **MEASURED 1 December 2026** on the TK5 test container: both tables are in section 6.1.1.
+   **CLOSED 1 December 2026:** Ronny decided RetroTerm offers no Remap, so the table is not needed
+   for anything RetroTerm builds.
 9. **ANSWERED 24 November 2026, measured on TK5:** the Read Modified resend (section 3.8) IS
    needed. TK5 sends `F6` after every full upload block and stores the second copy; without the
    resend the block is lost and both sides still report success. Still open: the block size at which

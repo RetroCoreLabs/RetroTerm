@@ -34,7 +34,7 @@ namespace RetroTerm.Tests.Hercules
             _output = output;
         }
 
-        [Fact]
+        [Fact(Timeout = Tk5Scenario.TestTimeoutMs)]
         public async Task TheSecurityScenarioRunsInRetroTerm()
         {
             Tk5Settings settings = Tk5Settings.Load();
@@ -46,7 +46,7 @@ namespace RetroTerm.Tests.Hercules
             Assert.Equal(steps.Count, screens.Count);
         }
 
-        [Fact]
+        [Fact(Timeout = Tk5Scenario.TestTimeoutMs)]
         public async Task EveryScreenOfTheSecurityScenarioMatchesS3270()
         {
             Tk5Settings settings = Tk5Settings.Load().AsCompareUser();

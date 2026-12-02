@@ -13,13 +13,11 @@ using System.Net.Sockets;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-
 using RetroTerm.Core.Protocols;
 using RetroTerm.Core.Session;
-using RetroTerm.Ibm3270;
-
-using Xunit;
 using RetroTerm.Core.Terminal.Printing;
+using RetroTerm.Ibm3270;
+using Xunit;
 
 namespace RetroTerm.Tests.Hercules
 {
@@ -52,7 +50,7 @@ namespace RetroTerm.Tests.Hercules
         private static readonly TimeSpan BootDeadline = TimeSpan.FromMinutes(4);
         private static readonly TimeSpan PrintDeadline = TimeSpan.FromMinutes(2);
 
-        [Fact]
+        [Fact(Timeout = Tk5Scenario.TestTimeoutMs)]
         public async Task AJobPrintedOnTk5ArrivesAsOneJobOfSevenSheets()
         {
             CancellationToken token = TestContext.Current.CancellationToken;

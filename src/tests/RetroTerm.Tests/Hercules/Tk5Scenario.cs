@@ -76,6 +76,20 @@ namespace RetroTerm.Tests.Hercules
     {
         public const int HostTimeoutMs = 30000;
 
+        /// <summary>
+        /// The most one live TK5 test may take, in milliseconds (xUnit's Fact and Theory Timeout).
+        /// A run of the Hercules tests once hung for about 13 hours with nothing saying which test
+        /// was waiting (December 2026); with this a hang fails the test that hangs, by name, and
+        /// the run goes on. Ten minutes is several times the longest scenario seen.
+        /// </summary>
+        public const int TestTimeoutMs = 10 * 60 * 1000;
+
+        /// <summary>
+        /// The same for the tests that move many files or wait on printed jobs (all 256 byte
+        /// values both ways, every buffer size, JES jobs to the printer, every terminal model).
+        /// </summary>
+        public const int LongTestTimeoutMs = 30 * 60 * 1000;
+
         public static async Task<List<Tk5Screen>> RunAsync(ITk5Terminal terminal, List<Tk5Step> steps, ITestOutputHelper output)
         {
             var screens = new List<Tk5Screen>(steps.Count);

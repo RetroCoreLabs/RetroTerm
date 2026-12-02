@@ -55,7 +55,7 @@ namespace RetroTerm.Tests.Hercules
             return true;
         }
 
-        [Fact]
+        [Fact(Timeout = Tk5Scenario.TestTimeoutMs)]
         public async Task UploadThenViewGivesTheSameText()
         {
             Tk5Settings settings = Tk5Settings.Load();

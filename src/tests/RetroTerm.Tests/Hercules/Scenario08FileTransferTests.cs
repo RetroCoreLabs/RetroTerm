@@ -46,7 +46,7 @@ namespace RetroTerm.Tests.Hercules
             _output = output;
         }
 
-        [Fact]
+        [Fact(Timeout = Tk5Scenario.TestTimeoutMs)]
         public async Task ATextFileGoesUpAndComesBackUnchanged()
         {
             Tk5Settings settings = Tk5Settings.Load();

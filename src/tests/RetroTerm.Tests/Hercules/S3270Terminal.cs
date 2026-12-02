@@ -10,6 +10,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 
 using RetroTerm.Tests.Oracle;
@@ -270,7 +271,7 @@ namespace RetroTerm.Tests.Hercules
         /// </returns>
         public async Task<string> TransferAsync(string arguments)
         {
-            Reply reply = await RunAsync("Transfer(" + arguments + ")");
+            Reply reply = await RunAsync("Transfer(" + arguments + ")", "Transfer(" + arguments + ")", TransferDeadlineMs);
             return string.Join(" | ", reply.Data);
         }
 
@@ -278,6 +279,12 @@ namespace RetroTerm.Tests.Hercules
         {
             try
             {
+                // Already stopped when an action passed its deadline (RunAsync).
+                if (_process.HasExited)
+                {
+                    return;
+                }
+
                 await _process.StandardInput.WriteLineAsync("Quit()");
                 _process.StandardInput.Close();
                 if (!_process.WaitForExit(5000))
@@ -292,19 +299,43 @@ namespace RetroTerm.Tests.Hercules
             }
         }
 
-        private Task<Reply> RunAsync(string command) => RunAsync(command, command);
+        // How long s3270 may take to answer one action before the test fails, naming the action.
+        // An action is answered in milliseconds except a Transfer. Measured 2 December 2026: with
+        // BufferSize=32767 s3270's Transfer never answered at all (Tk5TransferBufferSizeTests,
+        // BUGS.md B39), and with no deadline here that is what held a Hercules run for about 13
+        // hours. On the deadline the s3270 process (ours) is killed, so the read ends too.
+        private const int ActionDeadlineMs = 2 * 60 * 1000;
+
+        // A 100,000-byte transfer took seconds on 24 November 2026; five minutes is far beyond it.
+        private const int TransferDeadlineMs = 5 * 60 * 1000;
+
+        private Task<Reply> RunAsync(string command) => RunAsync(command, command, ActionDeadlineMs);
+
+        private Task<Reply> RunAsync(string command, string shown) => RunAsync(command, shown, ActionDeadlineMs);
 
         // shown: what a failure message calls the command. Every message also goes through
         // PasswordMask, which replaces the known passwords in every form.
-        private async Task<Reply> RunAsync(string command, string shown)
+        private async Task<Reply> RunAsync(string command, string shown, int deadlineMs)
         {
+            using var deadline = new CancellationTokenSource(deadlineMs);
             await _process.StandardInput.WriteLineAsync(command);
             await _process.StandardInput.FlushAsync();
             var reply = new Reply();
             string? previous = null;
             while (true)
             {
-                string? line = await _process.StandardOutput.ReadLineAsync();
+                string? line;
+                try
+                {
+                    line = await _process.StandardOutput.ReadLineAsync(deadline.Token);
+                }
+                catch (OperationCanceledException)
+                {
+                    // Ours: started by OpenAsync, killed by its own handle, never by name.
+                    _process.Kill();
+                    throw new Xunit.Sdk.XunitException(PasswordMask.Text("s3270 gave no answer to " + shown + " within " + deadlineMs + " ms; s3270 was stopped"));
+                }
+
                 if (line == null)
                 {
                     throw new Xunit.Sdk.XunitException(PasswordMask.Text("s3270 ended during " + shown));

@@ -47,7 +47,7 @@ namespace RetroTerm.Tests.Hercules
             _output = output;
         }
 
-        [Fact]
+        [Fact(Timeout = Tk5Scenario.TestTimeoutMs)]
         public async Task ADynamicScreenOf100By50RunsIspfOn100By50AsS3270Does()
         {
             Tk5Settings settings = Tk5Settings.Load();

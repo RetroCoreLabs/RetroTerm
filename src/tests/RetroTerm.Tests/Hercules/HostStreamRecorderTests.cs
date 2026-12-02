@@ -45,7 +45,7 @@ namespace RetroTerm.Tests.Hercules
             _output = output;
         }
 
-        [Theory]
+        [Theory(Timeout = Tk5Scenario.LongTestTimeoutMs)]
         [InlineData("logon-panel")]
         [InlineData("tso-ready")]
         [InlineData("ispf-boxes")]

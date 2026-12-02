@@ -48,19 +48,26 @@ namespace RetroTerm.Tests.Hercules
             _output = output;
         }
 
-        [Theory]
+        [Theory(Timeout = Tk5Scenario.LongTestTimeoutMs)]
         [InlineData(16384)]
         [InlineData(32639)]
         [InlineData(32767)]
         public async Task ATextFileGoesUpAndComesBackWithThisBufferSize(int bufferSize)
         {
             Tk5Settings settings = Tk5Settings.Load();
+
+            // 32767 leaves the host's IND$FILE looping and the user logged on after the test has
+            // gone (BUGS.md B39), so it logs on as HERC02, which no other test uses; otherwise
+            // every later test as HERC03 is refused with USERID IN USE (measured 2 December 2026).
+            if (bufferSize == 32767)
+            {
+                settings = settings.AsDefaultUser(1);
+            }
             byte[] file = TransferTestFiles.Text(100000);
             string up = Path.Combine(Path.GetTempPath(), "rtt-bs-up-" + Guid.NewGuid().ToString("N") + ".txt");
             string down = Path.Combine(Path.GetTempPath(), "rtt-bs-down-" + Guid.NewGuid().ToString("N") + ".txt");
             File.WriteAllBytes(up, file);
             var answers = new List<string>();
-            List<Tk5WireChunk> chunks;
             try
             {
                 await using (Tk5WireTap tap = Tk5WireTap.Start(settings.Host, settings.Port))
@@ -76,16 +83,21 @@ namespace RetroTerm.Tests.Hercules
                         steps.Add(Transfer(false, down, bufferSize, answers));
                         steps.Add(Tk5CommonSteps.Tso("delete the data set", "DELETE " + DataSet, "READY", false));
                         steps.Add(Tk5CommonSteps.Logoff());
-                        await Tk5Scenario.RunAsync(s3270, steps, _output);
+                        try
+                        {
+                            await Tk5Scenario.RunAsync(s3270, steps, _output);
+                        }
+                        finally
+                        {
+                            // Written on a failure too: when a transfer never ends (BUGS.md B39)
+                            // the records so far are what says where it stopped.
+                            List<string> wire = TransferWire.Summary(tap.Chunks());
+                            for (int i = 0; i < wire.Count; i++)
+                            {
+                                _output.WriteLine(wire[i]);
+                            }
+                        }
                     }
-
-                    chunks = tap.Chunks();
-                }
-
-                List<string> wire = TransferWire.Summary(chunks);
-                for (int i = 0; i < wire.Count; i++)
-                {
-                    _output.WriteLine(wire[i]);
                 }
 
                 Assert.Equal(2, answers.Count);

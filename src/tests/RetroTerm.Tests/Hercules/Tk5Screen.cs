@@ -22,9 +22,11 @@ namespace RetroTerm.Tests.Hercules
         public const int Columns = 80;
 
         // Text that changes from run to run and from terminal to terminal, masked before two
-        // screens are compared: times, dates, the terminal address (CUU0C1) and the logon time line.
+        // screens are compared: times, dates, the terminal address (CUU0C1), the logon time line, and
+        // RFE's free storage ("6868K FREE"), which is the TSO address space's, not the terminal's,
+        // and differed by 4K between the two logons of one run on 2 December 2026.
         private static readonly Regex s_changing = new Regex(
-            @"\d\d:\d\d(:\d\d)?|\d\d\.\d\d\.\d\d|CUU0C\w|ON [A-Z]+ \d\d?, \d{4}|TERMINAL : \w+",
+            @"\d\d:\d\d(:\d\d)?|\d\d\.\d\d\.\d\d|CUU0C\w|ON [A-Z]+ \d\d?, \d{4}|TERMINAL : \w+|\d+K FREE",
             RegexOptions.Compiled);
 
         public Tk5Screen(string[] lines, int cursorRow, int cursorColumn, List<int> fieldAddresses, List<byte> fieldAttributes, string status = "", string line25 = "", byte[]? highlights = null, byte[]? colours = null)
@@ -149,6 +151,43 @@ namespace RetroTerm.Tests.Hercules
         public List<string> DifferencesFrom(Tk5Screen other, string theirName) => DifferencesFrom(other, theirName, null);
 
         /// <summary>
+        /// Whether two drawn line 25s are the same except that the seven-character cursor position
+        /// ("023/012") ends in the last column in RetroTerm and one column before it in wc3270.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// IBM's line 25 has no cursor position at all: the 3278/3279 operator information area
+        /// ends with the printer status at position 64 (SY27-2512-6 p. 2-3, figures 2-4 and 2-5).
+        /// So IBM cannot say which column is right. RetroTerm draws it in the last seven columns
+        /// because Ronny put it back there on 30 November 2026 (Ibm3270Emulator.WriteCursorPosition);
+        /// wc3270 draws it from column 73 (rmargin 79 less 7, wc3270\screen.c draw_oia), which
+        /// leaves one blank after it. Accepted here, and only this exact shift: any other
+        /// difference on line 25, including a different position, still fails. BUGS.md B38.
+        /// </para>
+        /// </remarks>
+        /// <param name="retroTerm">
+        /// RetroTerm's line 25.
+        /// </param>
+        /// <param name="wc3270">
+        /// wc3270's line 25.
+        /// </param>
+        /// <returns>
+        /// True when that shift is the only difference.
+        /// </returns>
+        internal static bool OnlyTheCursorPositionColumnDiffers(string retroTerm, string wc3270)
+        {
+            const int Width = 7;
+            int n = retroTerm.Length;
+            if (n != wc3270.Length || n < Width + 2 || wc3270[n - 1] != ' ')
+            {
+                return false;
+            }
+
+            string theirsMoved = wc3270.Substring(0, n - Width - 1) + " " + wc3270.Substring(n - Width - 1, Width);
+            return theirsMoved == retroTerm;
+        }
+
+        /// <summary>
         /// As <see cref="DifferencesFrom(Tk5Screen, string)"/>, with the text of the rows given
         /// left out (everything else, fields, colours, highlights and cursor, is still compared).
         /// </summary>
@@ -187,7 +226,7 @@ namespace RetroTerm.Tests.Hercules
                 found.Add("line 25: RetroTerm [" + Status + "], " + theirName + " [" + other.Status + "]");
             }
 
-            if (Line25.Length > 0 && other.Line25.Length > 0 && Line25 != other.Line25)
+            if (Line25.Length > 0 && other.Line25.Length > 0 && Line25 != other.Line25 && !OnlyTheCursorPositionColumnDiffers(Line25, other.Line25))
             {
                 found.Add("line 25 as drawn:\n  RetroTerm: |" + Line25 + "|\n  " + theirName + ": |" + other.Line25 + "|");
             }

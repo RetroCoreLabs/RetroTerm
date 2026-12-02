@@ -35,7 +35,7 @@ namespace RetroTerm.Tests.Hercules
             _output = output;
         }
 
-        [Fact]
+        [Fact(Timeout = Tk5Scenario.TestTimeoutMs)]
         public async Task TheIspfMenuWalkRunsInRetroTerm()
         {
             Tk5Settings settings = Tk5Settings.Load();
@@ -47,7 +47,7 @@ namespace RetroTerm.Tests.Hercules
             Assert.Equal(steps.Count, screens.Count);
         }
 
-        [Fact]
+        [Fact(Timeout = Tk5Scenario.TestTimeoutMs)]
         public async Task EveryScreenOfTheIspfMenuWalkMatchesS3270()
         {
             Tk5Settings settings = Tk5Settings.Load().AsCompareUser();
@@ -69,7 +69,7 @@ namespace RetroTerm.Tests.Hercules
             Tk5Scenario.AssertSameScreens(steps, ours, reference, "s3270");
         }
 
-        [Fact]
+        [Fact(Timeout = Tk5Scenario.TestTimeoutMs)]
         public async Task EveryScreenOfTheIspfMenuWalkMatchesAColourS3270()
         {
             // s3270 as a 3279 keeps the colours the host sends (a 3278 drops them), so this run

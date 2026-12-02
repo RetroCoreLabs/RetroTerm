@@ -19,9 +19,8 @@ costs to find out, and by who or what each one needs.
 - [ ] 9b. Try the new Automatic Replies window, the Automatic Replies tab in Manage Connections and the All Tabs window
 
 ### Phase C - TK5 test container (one sitting, needs the machine; never Ronny's TK5 on 3270)
-- [ ] 12. Run the Hercules tests, including the IND$FILE 256-byte character table; then decide Remap
-- [ ] 13. RetroTerm against s3270 screen for screen (the 31 film sequences)
-- [ ] 14. MCP stopped listening (29 November) and B29, the 120 s terminal_send
+- [ ] 13. RetroTerm against s3270 screen for screen: the 31 film sequences (the film.psd1 files are on Ronny's PC, not here). The TK5 comparison tests are settled (2 December 2026: 41 of 44 green; the three red are BUGS.md B9, B39, B40)
+- [ ] 14. B29: on the 30 November build neither the 120 s hang nor the MCP server stopping was seen (2 December 2026); left open until it is seen again
 - [ ] 15. TK5 checks: LISTCAT/LISTDS paging, a second logon, TRANS error messages, the DFT abort reply, RECFM=U, HTTPD/FTPD, other terminal models, Attn
 - [ ] 16. Then the Host Files work those answers unblock: data set tree, SPACE, cancel during a transfer, live error tests, job status, cancel and purge, the hidden management session
 - [ ] 17. mvsMF writes, cancel and purge, token lifetime; JRP console screen (B11); line printer against Ronny's TK5
@@ -77,7 +76,6 @@ costs to find out, and by who or what each one needs.
     - [ ] The command: `IND$FILE PUT fn ft fm (ASCII CRLF`, `IND$FILE GET fn ft fm (ASCII CRLF`, binary with no `(` at all, and `RECFM F LRECL 80`; does VM/370's IND$FILE take each, and is a missing file mode taken as A1?
     - [ ] After the transfer: does CMS write `R;` again after the TRANS message (RetroTerm waits for it and presses no Clear), and is the next transfer accepted without any key?
     - [ ] DFT or CUT: does VM/370's IND$FILE use DFT, as TK5 does (`IND-FILE-TRANSFER.md` section 1.3)? RetroTerm has no CUT
-- [ ] Run the IND$FILE character table measurement `IndFileAsciiTableTk5Tests` (Hercules category: uploads all 256 byte values as text and binary, reads them back, writes both tables to %TEMP%) against the TK5 test container, never Ronny's TK5 on 3270 (needs Ronny or a machine). Then decide from the measured tables whether RetroTerm offers Remap (`docs\spec\IBM3270\IND-FILE-TRANSFER.md` section 6.1.1 and Open question 8)
 - [ ] Host printing on VT and TDV, what is still open after the 1 December 2026 wiring (MCP-AND-SCRIPTING.md, "A VT or TDV host printing"). Each is described from the manual, not guessed:
   - [ ] A sixel picture (or any printer language) sent in VT printer controller mode prints as nothing: the shared path is text. `PdfPrintSink` can draw sixel but is not on the shared path.
   - [ ] TDV hard copy rules not followed yet (TDV 2215 Functional Specifications 7.4.1): only X'20'-X'7E' go to the printer and semigraphic and invisible characters print as SPACE. Today the screen prints as drawn (national letters and box characters included). The same section says an FF is sent before a hard copy while the PFF switch (4.2.15, default NONE) says no FF; which wins is not clear from the manual.
@@ -194,7 +192,7 @@ jobs, a service layer and recognising host screens are not.
 - [ ] Opt-in hidden management session with a second user ID that never touches the visible one
 
 **Research (no machine needed unless said):**
-- [ ] TK5 (machine): how LISTCAT/LISTDS page their output; what TK5 says to a second logon of the same user; the TRANS messages for permission refused and data set not found
+- [ ] TK5 (machine): how LISTCAT/LISTDS page their output; the TRANS messages for permission refused and data set not found. (Second logon measured 2 December 2026 on the test container: `IKJ56425I LOGON REJECTED, USERID HERC03 IN USE`, and a client that disconnects without LOGOFF leaves the user logged on for at least ten minutes, so the next logon is refused the same way)
 - [ ] Which DFT reply aborts a transfer the host has opened (IND-FILE-TRANSFER.md 3.11, 3.13, against a TK5 trace)
 - [ ] TK5 (machine): does HTTPD start at boot; what its JES2 spool CGI (`jesdd.html`) returns; whether the bundled FTPD is installed and what it can do
 - [ ] Variable-length binary and load modules (RECFM=U) over IND$FILE on TK5

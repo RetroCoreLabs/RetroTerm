@@ -90,7 +90,7 @@ namespace RetroTerm.Tests.Hercules
             return text.ToString();
         }
 
-        [Fact]
+        [Fact(Timeout = Tk5Scenario.LongTestTimeoutMs)]
         public async Task MeasureIndFilesAsciiTableBothWays()
         {
             Tk5Settings settings = Tk5Settings.Load();

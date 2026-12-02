@@ -73,6 +73,9 @@ namespace RetroTerm.Tests.Hercules
 
         private const string Image = "ghcr.io/mvslovers/tk5:latest";
 
+        // Long enough for docker run to pull the image the first time.
+        private const int DockerDeadlineMs = 10 * 60 * 1000;
+
         private static readonly TimeSpan ReadyDeadline = TimeSpan.FromMinutes(3);
 
         private static readonly object Gate = new object();
@@ -229,7 +232,17 @@ namespace RetroTerm.Tests.Hercules
             using Process process = Process.Start(start) ?? throw new Xunit.Sdk.XunitException("docker could not be started; the TK5 tests need Docker.");
             Task<string> stdout = process.StandardOutput.ReadToEndAsync();
             Task<string> stderr = process.StandardError.ReadToEndAsync();
-            process.WaitForExit();
+
+            // Bounded: a docker command that never returns (Docker Desktop stopped half-way, an
+            // image pull that stalls) must fail the run by name, never hold it for ever. The
+            // container start runs from the test body, under each test's own Timeout too.
+            if (!process.WaitForExit(DockerDeadlineMs))
+            {
+                // Ours: started just above, killed by its own handle, never by name.
+                process.Kill(entireProcessTree: true);
+                throw new Xunit.Sdk.XunitException("docker " + arguments + " did not finish within " + DockerDeadlineMs + " ms.");
+            }
+
             if (process.ExitCode != 0 && !allowFailure)
             {
                 throw new Xunit.Sdk.XunitException("docker " + arguments + " failed: " + stderr.Result);

@@ -12,14 +12,12 @@ using System.IO;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading.Tasks;
-
 using RetroTerm.Core.Protocols;
 using RetroTerm.Core.Session;
+using RetroTerm.Core.Terminal.Printing;
 using RetroTerm.Desktop.Printing;
 using RetroTerm.Ibm3270;
-
 using Xunit;
-using RetroTerm.Core.Terminal.Printing;
 
 namespace RetroTerm.Tests.Hercules
 {
@@ -97,7 +95,7 @@ namespace RetroTerm.Tests.Hercules
             _output = output;
         }
 
-        [Fact]
+        [Fact(Timeout = Tk5Scenario.LongTestTimeoutMs)]
         public async Task TwoJesJobsOnClassGArriveAsTwoPrintFilesWithTheJobsLines()
         {
             Tk5Settings settings = Tk5Settings.Load();

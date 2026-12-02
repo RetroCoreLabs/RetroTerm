@@ -66,9 +66,71 @@ watchdog or settle timer thread had not yet added the FAILED or done report. The
 reported first. `TheOutcomeIsReportedBeforeTheCallerIsToldTheCommandFinished` fails with the old order
 and passes with the new one.
 
-## B37 - Two tests failed once under load and passed on a rerun; causes not found
+## B40 - Tk5PrinterTests cannot run on the TK5 test container: JRP is not started there (stays red)
+
+Measured 2 December 2026: `TwoJesJobsOnClassGArriveAsTwoPrintFilesWithTheJobsLines` logs on to the
+JRP console and the test container answers `APPLICATION UNKNOWN TO VTAM`. The container runs TK5's
+minimal configuration, which does not start JRP (docs\spec\IBM3270\MVSMF.md; Tk5TestContainer
+remarks). The test is not wrong and RetroTerm is not wrong; the test needs a TK5 that starts JRP.
+Kept red rather than skipped. To settle: start JRP in the container (a TK5 configuration change on
+the test container only, never Ronny's TK5), or Ronny decides the test runs only against a full TK5.
+
+## B39 - IND$FILE upload with a 32767-byte buffer: s3270's Transfer never answers (TK5; stays red)
+
+`Tk5TransferBufferSizeTests` with `bufferSize: 32767`. On 24 November 2026 this upload lost block 2
+with no error on either side (IND-FILE-TRANSFER.md Open question 2). On 2 December 2026, on the TK5
+test container, the same upload did not end at all: the s3270 `Transfer(...)` action gave no answer,
+and the test waited until xUnit's 30-minute timeout. **This is the test that held the earlier
+Hercules run for about 13 hours**: then there was no test timeout and no deadline on an s3270
+action.
+
+Fixed so a hang cannot hold a run again: every live TK5 test has an xUnit Timeout
+(`Tk5Scenario.TestTimeoutMs` / `LongTestTimeoutMs`), every s3270 action has a deadline (2 minutes,
+5 for a Transfer) after which our s3270 process is stopped and the test fails naming the action
+(`S3270Terminal.RunAsync`), and every docker command is bounded (`Tk5TestContainer.Docker`).
+
+The stuck host session outlives the client: after s3270 was stopped, TSO kept HERC03 logged on and
+every later test as HERC03 was refused with `IKJ56425I LOGON REJECTED, USERID HERC03 IN USE`. So
+the 32767 case now logs on as HERC02, which no other test uses (`Tk5Settings.AsDefaultUser`).
+
+The records, read in order from the stuck run of 2 December 2026 (the test's wire summary): the
+DDM Query Reply offers `7FFF` both ways; block 1 (a 32757-byte record) goes up, the host answers
+`F6` and s3270 sends block 1 again; then the host sends TWO Set Cursor + Get in a row, as on
+24 November. From there the two sides are out of step: s3270 sends block 2, the host `F6`, s3270
+sends block 3 twice, the host `F6`, block 3 a third time, then three Gets in a row are answered by
+block 4 (1821 bytes) and two Get-past-end-of-file errors (`D046 08 69 04 22 00`). After that the host
+never sends the Close: for five minutes it repeated Set Cursor + Get, each answered with the same
+end-of-file error, with short `F1` writes between, over 100,000 records. So the host's IND$FILE
+loops, s3270's Transfer waits for a Close that never comes, and neither side gives up.
+
+Still open, and why the test stays red: why the host asks twice at 32767 (24 November found the
+first doubled Get too). IBM gives the DFT buffer as 2K
+to 32K (SS-HCS12-1372-00 p. 24) and RetroTerm keeps 16384 and refuses above 32639
+(`HostFileTransferSettings.CheckBufferSize`), so RetroTerm itself is not exposed. The wire trace of
+the stuck transfer (the test's `Tk5WireTap` output) is the next thing to read: which record the host
+sent last and what s3270 answered.
+
+## B38 - 3270 line 25: the cursor position is one column further right than wc3270 draws it (accepted, not a defect)
+
+Found 2 December 2026 running the TK5 comparisons against the TK5 test container: every
+`EveryScreenOf...MatchesS3270` test failed only on line 25, where RetroTerm draws `023/012` in
+columns 74-80 and the test's copy of wc3270's line 25 (`S3270Terminal.Wc3270Line25`, written from
+wc3270\screen.c draw_oia) has it in columns 73-79 with a blank after it.
+
+IBM cannot settle it: the 3278/3279 operator information area has no cursor position at all; it ends
+with the printer status at position 64 (SY27-2512-6 p. 2-3, figures 2-4 and 2-5). RetroTerm draws it
+because Ronny put it back on 30 November 2026 (`Ibm3270Emulator.WriteCursorPosition`, the last seven
+columns). So RetroTerm is not wrong by IBM and neither is wc3270; it is a place each program chose.
+
+The comparison now accepts exactly that one-column shift and nothing else
+(`Tk5Screen.OnlyTheCursorPositionColumnDiffers`, pinned by `Line25CursorPositionComparisonTests`): a
+different position, or any other difference on line 25, still fails. If Ronny wants the position in
+wc3270's columns instead, `WriteCursorPosition` moves one left and this acceptance is deleted.
+
+## B37 - Tests that failed once under load and passed on a rerun; causes not found
 
 - `SubmitCommandTests.AReaderThatResetsTheConnectionIsAFailure` failed once in a full local run on 1 December 2026 (STARTTLS builder) and passed 12 of 12 alone and in two later full runs.
+- `RecordCommandOnARealWindowTests.WithFfmpegSetInPreferencesTheRealWindowsFilmGetsAnMp4` and `AFilmOfTheTerminalHoldsOneFramePerChangeWithItsRealDuration` both failed in one full local run on 2 December 2026 (other sessions' suites were running on the machine at the same time) and all ten tests of the class passed when the class was run alone straight after. Not caused by that day's change, which touched only the live TK5 tests.
 - `MvsMfConnectionWindowTests.TheFindButtonFillsTheAddressAndTicksTheBoxWhenMvsMfAnswers` failed once on GitHub (build run for commit 03e6e5b, the test ran 5 s) and passed on the next run of the same code.
 
 Both look like a wait on something that is slower under load, but that is not checked. Neither may be fixed by a longer wait or a rerun (CLAUDE.md, "Never wait on the clock and then assert"); find what each one waits for.
@@ -255,9 +317,18 @@ SENDKEY IBM.RESET. It never waits for the host, so a silent host cannot hold SEN
 MCP connection seen on 29 November: the old code returned within milliseconds headless too. That
 part stays open until the steps are run on the published app against the TK5 test container.
 
-Not yet checked: the desktop app's own path (the Avalonia window, the MCP HTTP server and its
-transport), which the headless tests do not run. Needs the same steps on the published RetroTerm
-against the TK5 test container (never Ronny's TK5), with the MCP traffic log open.
+Run on the published app, 2 December 2026 (src\publish\RetroTerm.exe, build 1.10.26.11 from
+20eafb2 of 30 November, the copy Ronny has), against the TK5 test container as HERC04, through
+the retroterm MCP tools: log on, ISPF menu, `terminal_sendkey IBM.CLEAR` (41 ms), then
+`terminal_send "LISTC LVL(HERC04)
+"`, which failed at once (1 ms) with the locked-keyboard message.
+The host stayed silent after CLEAR, as measured on 29 November: `terminal_waitunlock` with a
+150-second timeout ran its full 150 s and returned the timeout in words, and the MCP server went on
+answering afterwards (`terminal_status`, then port 5715 still listening). So on this build neither
+the 120 s hang nor the closed MCP connection happens: an MCP call longer than 120 s completes, and
+the server keeps listening. What held the call on 29 November (an older build with the SEND that
+typed into a locked keyboard) and why the server stopped listening from about 15:50 that day are
+still not known; nothing seen in this run reproduces either. Left open until it is seen again.
 ## B3 - Rectangle functions: what the manual leaves open
 
 `src\RetroTerm.Core\Terminal\Emulators\TDV\TDVEmulatorBase.cs`, `TryReadRectangle` and
