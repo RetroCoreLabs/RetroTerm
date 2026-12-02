@@ -100,18 +100,37 @@ public partial class MainWindow : Window
     private GatewaySettings? _gatewaySettings;
     private GatewayDiskSettings? _gatewayDiskSettings;
     private StackPanel? _gatewayStatus;
-    private Avalonia.Controls.Shapes.Ellipse? _gatewayLed;
-    private Avalonia.Controls.Shapes.Ellipse? _gatewayRxLed;
-    private Avalonia.Controls.Shapes.Ellipse? _gatewayTxLed;
+    // The gateway's status lights (UI style guide section 2). Their colours come from RetroFrame's
+    // status-light classes, so from the theme; until 2 December 2026 they were Ellipses with fixed
+    // green, red, yellow and grey fills that ignored the theme.
+    private TextBlock? _gatewayLight;
+    private TextBlock? _gatewayRxLight;
+    private TextBlock? _gatewayTxLight;
     private DispatcherTimer? _gatewayActivityTimer;
     private long _gatewayLastRx;
     private long _gatewayLastTx;
 
-    private static readonly SolidColorBrush s_ledGreen = new(Color.Parse("#3FD46A"));
-    private static readonly SolidColorBrush s_ledRed = new(Color.Parse("#E05050"));
-    private static readonly SolidColorBrush s_ledRxOn = new(Color.Parse("#F2C94C"));
-    private static readonly SolidColorBrush s_ledTxOn = new(Color.Parse("#4EC9B0"));
-    private static readonly SolidColorBrush s_ledOff = new(Color.Parse("#404040"));
+    /// <summary>
+    /// Sets a status light's state: one of the classes on, warning or fault, or off when
+    /// <paramref name="state"/> is null; the tooltip says the state in words.
+    /// </summary>
+    /// <param name="light">
+    /// A TextBlock with the class status-light.
+    /// </param>
+    /// <param name="state">
+    /// on, warning, fault, or null for off.
+    /// </param>
+    /// <param name="words">
+    /// The tooltip: what the light means in its current state.
+    /// </param>
+    internal static void SetStatusLight(TextBlock? light, string? state, string words)
+    {
+        if (light == null) return;
+        light.Classes.Set("on", state == "on");
+        light.Classes.Set("warning", state == "warning");
+        light.Classes.Set("fault", state == "fault");
+        ToolTip.SetTip(light, words);
+    }
 
     // File transfer
     private FileTransferProgressWindow? _transferProgressWindow;
@@ -368,9 +387,9 @@ public partial class MainWindow : Window
     private async void InitializeGateway()
     {
         _gatewayStatus = this.FindControl<StackPanel>("GatewayStatus");
-        _gatewayLed = this.FindControl<Avalonia.Controls.Shapes.Ellipse>("GatewayLed");
-        _gatewayRxLed = this.FindControl<Avalonia.Controls.Shapes.Ellipse>("GatewayRxLed");
-        _gatewayTxLed = this.FindControl<Avalonia.Controls.Shapes.Ellipse>("GatewayTxLed");
+        _gatewayLight = this.FindControl<TextBlock>("GatewayLight");
+        _gatewayRxLight = this.FindControl<TextBlock>("GatewayRxLight");
+        _gatewayTxLight = this.FindControl<TextBlock>("GatewayTxLight");
 
         // RX/TX lights: lit for one 100 ms tick after any WebSocket message moved. The counters
         // are Interlocked in GatewayStatistics, so reading them here races with nothing.
@@ -439,11 +458,14 @@ public partial class MainWindow : Window
         if (!enabled) return;
 
         bool connected = _gatewayListener.IsEmulatorConnected;
-        if (_gatewayLed != null) _gatewayLed.Fill = connected ? s_ledGreen : s_ledRed;
-
+        bool listening = _gatewayListener.IsListening;
         var stats = _gatewayListener.Statistics;
         string state = connected ? "emulator connected"
-            : _gatewayListener.IsListening ? "listening, no emulator" : "not listening (port in use?)";
+            : listening ? "listening, no emulator" : "not listening (port in use?)";
+
+        // On with an emulator, off while waiting for one (nothing is wrong), a fault when the
+        // gateway cannot listen at all.
+        SetStatusLight(_gatewayLight, connected ? "on" : listening ? null : "fault", "Gateway " + state);
         ToolTip.SetTip(_gatewayStatus,
             $"Gateway {state} (port {_gatewayListener.Port})\n" +
             $"Received: {stats.WsReceivedMessages:N0} packets, {stats.WsReceivedBytes:N0} bytes\n" +
@@ -464,19 +486,18 @@ public partial class MainWindow : Window
         var stats = _gatewayListener.Statistics;
         long rx = stats.WsReceivedMessages;
         long tx = stats.WsSentMessages;
-        if (_gatewayRxLed != null) _gatewayRxLed.Fill = rx != _gatewayLastRx ? s_ledRxOn : s_ledOff;
-        if (_gatewayTxLed != null) _gatewayTxLed.Fill = tx != _gatewayLastTx ? s_ledTxOn : s_ledOff;
+        SetStatusLight(_gatewayRxLight, rx != _gatewayLastRx ? "on" : null,
+            rx != _gatewayLastRx ? "Receiving from the emulator" : "Nothing received just now");
+        SetStatusLight(_gatewayTxLight, tx != _gatewayLastTx ? "on" : null,
+            tx != _gatewayLastTx ? "Sending to the emulator" : "Nothing sent just now");
         _gatewayLastRx = rx;
         _gatewayLastTx = tx;
     }
 
     private int _gatewayStatusTicks;
 
-    private static readonly SolidColorBrush s_ledRecording = new(Color.Parse("#E05050"));
-    private static readonly SolidColorBrush s_ledPaused = new(Color.Parse("#F2C94C"));
-
     /// <summary>The capture part of the status bar: hidden unless capture is enabled in
-    /// Preferences; red = writing, yellow = paused, grey = stopped.</summary>
+    /// Preferences; the PCAP light is on while writing, a warning while paused, off when stopped.</summary>
     private void UpdateCaptureStatus()
     {
         var panel = this.FindControl<StackPanel>("CaptureStatus");
@@ -486,7 +507,7 @@ public partial class MainWindow : Window
         panel.IsVisible = enabled;
         if (!enabled) return;
 
-        var led = this.FindControl<Avalonia.Controls.Shapes.Ellipse>("CaptureLed");
+        var light = this.FindControl<TextBlock>("CaptureLight");
         var text = this.FindControl<TextBlock>("CaptureText");
         var pause = this.FindControl<Button>("CapturePauseButton");
         var stop = this.FindControl<Button>("CaptureStopButton");
@@ -495,7 +516,8 @@ public partial class MainWindow : Window
         bool running = path != null;
         bool paused = running && _gatewayListener.EthernetCapturePaused;
 
-        if (led != null) led.Fill = !running ? s_ledOff : paused ? s_ledPaused : s_ledRecording;
+        SetStatusLight(light, !running ? null : paused ? "warning" : "on",
+            !running ? "Ethernet capture stopped" : paused ? "Ethernet capture paused" : "Ethernet capture writing");
         if (text != null)
         {
             text.Text = !running ? "pcap stopped"

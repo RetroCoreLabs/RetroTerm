@@ -273,25 +273,25 @@
                            Foreground="{DynamicResource SecondaryTextBrush}"
                            IsVisible="False"/>
 
-                <!-- Gateway: shown only while the gateway is enabled in Preferences. The LED is
-                     green with an emulator connected and red without one; RX and TX flash on
-                     WebSocket traffic, like a modem's lights. -->
+                <!-- Gateway: shown only while the gateway is enabled in Preferences. Status lights
+                     as the UI style guide says (section 2, RetroFrame's TextBlock.status-light):
+                     short upper-case labels, dim when off, accent when on, red for a fault, and a
+                     tooltip that says the state in words. GW is on with an emulator connected,
+                     off while it listens with none, and a fault when it cannot listen; RX and TX
+                     light on WebSocket traffic, like a modem's lights. -->
                 <StackPanel Name="GatewayStatus"
-                            Orientation="Horizontal" Spacing="4"
+                            Orientation="Horizontal" Spacing="6"
                             Margin="12,0,0,0"
                             VerticalAlignment="Center"
                             IsVisible="False">
-                    <TextBlock Text="GW" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center"/>
-                    <Ellipse Name="GatewayLed" Width="9" Height="9" VerticalAlignment="Center" Fill="#E05050"/>
-                    <TextBlock Text="RX" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="10" Margin="6,0,0,0" VerticalAlignment="Center"/>
-                    <Ellipse Name="GatewayRxLed" Width="7" Height="7" VerticalAlignment="Center" Fill="#404040"/>
-                    <TextBlock Text="TX" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="10" Margin="4,0,0,0" VerticalAlignment="Center"/>
-                    <Ellipse Name="GatewayTxLed" Width="7" Height="7" VerticalAlignment="Center" Fill="#404040"/>
-                    <!-- Ethernet capture: shown only while capture is enabled in Preferences. -->
+                    <TextBlock Name="GatewayLight" Classes="status-light" Text="GW" VerticalAlignment="Center"/>
+                    <TextBlock Name="GatewayRxLight" Classes="status-light" Text="RX" VerticalAlignment="Center"/>
+                    <TextBlock Name="GatewayTxLight" Classes="status-light" Text="TX" VerticalAlignment="Center"/>
+                    <!-- Ethernet capture: shown only while capture is enabled in Preferences. The
+                         PCAP light is on while writing, a warning while paused, off when stopped. -->
                     <StackPanel Name="CaptureStatus" Orientation="Horizontal" Spacing="4"
                                 Margin="10,0,0,0" VerticalAlignment="Center" IsVisible="False">
-                        <TextBlock Text="|" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center"/>
-                        <Ellipse Name="CaptureLed" Width="8" Height="8" VerticalAlignment="Center" Fill="#404040"/>
+                        <TextBlock Name="CaptureLight" Classes="status-light" Text="PCAP" VerticalAlignment="Center"/>
                         <TextBlock Name="CaptureText" Foreground="{DynamicResource SecondaryTextBrush}"
                                    FontSize="11" VerticalAlignment="Center"/>
                         <Button Name="CapturePauseButton" Classes="Secondary" Content="Pause" FontSize="10" Padding="6,0"
