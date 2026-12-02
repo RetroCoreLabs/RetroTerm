@@ -136,6 +136,36 @@ public sealed class SidePanelTests
         }
     }
 
+    // UI style guide section 14: the side panel is RetroFrame's SideMenu part, not an own copy,
+    // and the rows are inside it.
+    [AvaloniaFact]
+    public async Task TheSidePanelIsRetroFramesSideMenu()
+    {
+        string path = await SavedConnectionsFileAsync();
+        string? before = MainWindow.ConfigPathForTesting;
+        MainWindow.ConfigPathForTesting = path;
+        var window = new MainWindow { Width = 1000, Height = 600 };
+        try
+        {
+            window.Show();
+            await window.LoadSavedConnectionsForTesting();
+            Dispatcher.UIThread.RunJobs();
+            SideMenu? menu = window.FrameForTesting!.SidePanel as SideMenu;
+            Assert.NotNull(menu);
+            Assert.False(menu!.ShowFilter);
+            var rows = menu.Rows as Panel;
+            Assert.NotNull(rows);
+            Assert.Equal(3, rows!.Children.Count);
+            Assert.Same(window.SidePanelRowsForTesting[0], rows.Children[0]);
+        }
+        finally
+        {
+            window.Close();
+            MainWindow.ConfigPathForTesting = before;
+            File.Delete(path);
+        }
+    }
+
     // UI style guide section 3, starting a thing from the side panel (Ronny, 2 December 2026):
     // double click or Enter opens a saved connection that is not open and brings it to the front
     // when it is, never a second one; another session comes only from the row's right-click

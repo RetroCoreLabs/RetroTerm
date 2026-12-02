@@ -47,7 +47,11 @@ public partial class MainWindow
     private void InitializeSidePanel()
     {
         if (_frame == null) return;
-        _frame.SidePanel = _sideList;
+
+        // RetroFrame's side panel part (UI style guide section 14: the shared parts, not an own
+        // copy). It holds the rows and scrolls them; no filter box and no grouping choice, as
+        // before - a part an app does not use takes no space.
+        _frame.SidePanel = new SideMenu { Name = "ConnectionMenu", Rows = _sideList };
         _frame.PropertyChanged += (_, e) =>
         {
             if (e.Property == AppFrame.SidePanelStateProperty)
