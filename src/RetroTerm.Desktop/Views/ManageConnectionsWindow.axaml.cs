@@ -223,10 +223,20 @@ public partial class ManageConnectionsWindow : Window
     {
     }
 
+    private void OnThemeChanged()
+    {
+        ThemeBrushes.Recolour(this, ThemeManager.Instance.PreviousColours, ThemeManager.Instance.CurrentColours);
+    }
+
     private ManageConnectionsWindow(ConfigurationManager configManager, GatewayListener? gatewayListener, ColourSchemeStore? schemeStore)
     {
         _schemeStore = schemeStore ?? ColourSchemeStore.Default;
         InitializeComponent();
+
+        // The controls are built in code with the theme colours of the moment; a theme change
+        // while the window is open gives each one the new theme's colour of the same name.
+        ThemeManager.Instance.ThemeChanged += OnThemeChanged;
+        Closed += (_, _) => ThemeManager.Instance.ThemeChanged -= OnThemeChanged;
 
         _viewModel = new ConnectionsManagerViewModel(configManager);
         _gatewayListener = gatewayListener;

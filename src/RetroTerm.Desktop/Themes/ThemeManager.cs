@@ -26,6 +26,18 @@ public sealed class ThemeManager
     public static ThemeManager Instance => s_instance ??= new ThemeManager();
 
     private ResourceDictionary? _currentDictionary;
+
+    /// <summary>
+    /// The colours of the theme before the last change, or null before the first change. A window
+    /// whose controls hold brushes read with <see cref="ThemeBrushes.Get"/> hands it to
+    /// <see cref="ThemeBrushes.Recolour"/> in its <see cref="ThemeChanged"/> handler.
+    /// </summary>
+    public ResourceDictionary? PreviousColours { get; private set; }
+
+    /// <summary>
+    /// The colours of the theme in use.
+    /// </summary>
+    public ResourceDictionary? CurrentColours => _currentDictionary;
     private ThemeDefinition _currentTheme;
 
     /// <summary>
@@ -356,6 +368,7 @@ public sealed class ThemeManager
         }
 
         // Build new dictionary from theme definition
+        PreviousColours = _currentDictionary;
         _currentDictionary = BuildDictionary(theme);
         app.Resources.MergedDictionaries.Add(_currentDictionary);
 

@@ -115,6 +115,53 @@ public sealed class WindowsFollowTheThemeTests : System.IDisposable
         }
     }
 
+    /// <summary>
+    /// The connections window open while the theme changes from Dark to Light ends with the same
+    /// colours as one opened in Light, including the controls it builds in code.
+    /// </summary>
+    [AvaloniaFact]
+    public void TheConnectionsWindowRecoloursWhileOpen()
+    {
+        string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "RetroTermThemeFollow-" + System.Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            ThemeManager.Instance.ApplyTheme(BuiltInThemes.Dark, persist: false);
+            var open = new ManageConnectionsWindow(new RetroTerm.Core.Configuration.ConfigurationManager(path));
+            open.Show();
+            ThemeManager.Instance.ApplyTheme(BuiltInThemes.Light, persist: false);
+            Dispatcher.UIThread.RunJobs();
+            var fresh = new ManageConnectionsWindow(new RetroTerm.Core.Configuration.ConfigurationManager(path));
+            fresh.Show();
+            Dispatcher.UIThread.RunJobs();
+            try
+            {
+                var a = new List<TextBlock>();
+                var b = new List<TextBlock>();
+                CollectTextBlocks(open, a);
+                CollectTextBlocks(fresh, b);
+                Assert.Equal(b.Count, a.Count);
+                for (int i = 0; i < a.Count; i++)
+                {
+                    Color was = Assert.IsAssignableFrom<ISolidColorBrush>(a[i].Foreground).Color;
+                    Color should = Assert.IsAssignableFrom<ISolidColorBrush>(b[i].Foreground).Color;
+                    Assert.True(was == should, "text \"" + a[i].Text + "\" kept " + was + " after the change; a fresh window has " + should);
+                }
+            }
+            finally
+            {
+                open.Close();
+                fresh.Close();
+            }
+        }
+        finally
+        {
+            if (System.IO.File.Exists(path))
+            {
+                System.IO.File.Delete(path);
+            }
+        }
+    }
+
     private static void CheckWindow(System.Func<Window> make, string name)
     {
         ThemeDefinition[] themes = { BuiltInThemes.Dark, BuiltInThemes.Light };
