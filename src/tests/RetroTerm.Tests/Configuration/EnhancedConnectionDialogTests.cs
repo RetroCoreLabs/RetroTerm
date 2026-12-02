@@ -67,41 +67,38 @@ public class EnhancedConnectionDialogTests
 
     #endregion
 
-    #region Protocol Badge Color Tests
+    #region Protocol Kind Tests
 
+    // The badge and the tile take RetroFrame's kind colour (Ronny, 2 December 2026): one colour
+    // per connection type everywhere. Until then the badges had fixed hex colours of their own.
     [Fact]
-    public void GetProtocolBadgeColorHex_Telnet_ReturnsTealHex()
+    public void GetProtocolKind_GivesEachConnectionTypeItsKind()
     {
-        var hex = ConnectionDisplayHelper.GetProtocolBadgeColorHex("Telnet");
-        Assert.Equal("#4EC9B0", hex);
+        Assert.Equal(RetroFrame.Avalonia.Themes.ItemKind.Telnet, ConnectionDisplayHelper.GetProtocolKind("Telnet"));
+        Assert.Equal(RetroFrame.Avalonia.Themes.ItemKind.Ssh, ConnectionDisplayHelper.GetProtocolKind("SSH"));
+        Assert.Equal(RetroFrame.Avalonia.Themes.ItemKind.Ibm3270, ConnectionDisplayHelper.GetProtocolKind("TN3270"));
+        Assert.Equal(RetroFrame.Avalonia.Themes.ItemKind.Serial, ConnectionDisplayHelper.GetProtocolKind("Serial"));
+        Assert.Equal(RetroFrame.Avalonia.Themes.ItemKind.Gateway, ConnectionDisplayHelper.GetProtocolKind("Gateway"));
     }
 
     [Fact]
-    public void GetProtocolBadgeColorHex_SSH_ReturnsBlueHex()
+    public void GetProtocolKind_CaseInsensitive()
     {
-        var hex = ConnectionDisplayHelper.GetProtocolBadgeColorHex("SSH");
-        Assert.Equal("#569CD6", hex);
+        Assert.Equal(RetroFrame.Avalonia.Themes.ItemKind.Ssh, ConnectionDisplayHelper.GetProtocolKind("ssh"));
+        Assert.Equal(RetroFrame.Avalonia.Themes.ItemKind.Serial, ConnectionDisplayHelper.GetProtocolKind("serial"));
     }
 
     [Fact]
-    public void GetProtocolBadgeColorHex_Serial_ReturnsOrangeHex()
+    public void GetProtocolKind_Unknown_DefaultsToTelnet()
     {
-        var hex = ConnectionDisplayHelper.GetProtocolBadgeColorHex("Serial");
-        Assert.Equal("#FF8C00", hex);
+        Assert.Equal(RetroFrame.Avalonia.Themes.ItemKind.Telnet, ConnectionDisplayHelper.GetProtocolKind("WebSocket"));
     }
 
     [Fact]
-    public void GetProtocolBadgeColorHex_CaseInsensitive()
+    public void GetProtocolKind_TheSerialBadgeIsNoLongerOrange()
     {
-        Assert.Equal("#569CD6", ConnectionDisplayHelper.GetProtocolBadgeColorHex("ssh"));
-        Assert.Equal("#FF8C00", ConnectionDisplayHelper.GetProtocolBadgeColorHex("serial"));
-    }
-
-    [Fact]
-    public void GetProtocolBadgeColorHex_Unknown_DefaultsToTelnet()
-    {
-        var hex = ConnectionDisplayHelper.GetProtocolBadgeColorHex("WebSocket");
-        Assert.Equal("#4EC9B0", hex);
+        Assert.Equal(RetroFrame.Avalonia.Themes.ItemColour.Slate,
+            RetroFrame.Avalonia.Themes.ItemKinds.Colour(ConnectionDisplayHelper.GetProtocolKind("Serial")));
     }
 
     #endregion

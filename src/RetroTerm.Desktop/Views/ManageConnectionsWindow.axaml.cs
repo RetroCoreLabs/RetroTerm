@@ -1628,26 +1628,56 @@ public partial class ManageConnectionsWindow : Window
                 DockPanel.SetDock(starBtn, global::Avalonia.Controls.Dock.Left);
                 outerPanel.Children.Add(starBtn);
 
-                // Protocol badge
-                var badgeColorHex = ConnectionDisplayHelper.GetProtocolBadgeColorHex(config.Protocol);
-                var badgeColor = new SolidColorBrush(Color.Parse(badgeColorHex));
+                // The connection type's tinted tile (UI style guide, item colours), then its
+                // protocol badge beside it, both in the type's one kind colour from RetroFrame
+                // (Ronny, 2 December 2026: the same colour as the side panel's tiles, so Serial is
+                // no longer orange). The colour is the theme's own shade of the kind's colour; a
+                // type with no kind (OPCOM simulator, line printer) is in the text colour.
+                RetroFrame.Avalonia.Themes.ItemKind kind = ConnectionDisplayHelper.GetProtocolKind(config.Protocol);
+                if (kind != RetroFrame.Avalonia.Themes.ItemKind.None)
+                {
+                    var tile = new RetroFrame.Avalonia.Controls.ItemTile
+                    {
+                        Kind = kind,
+                        Margin = new Thickness(4, 0, 0, 0),
+                        VerticalAlignment = VerticalAlignment.Center,
+                    };
+                    DockPanel.SetDock(tile, global::Avalonia.Controls.Dock.Left);
+                    outerPanel.Children.Add(tile);
+                }
+                else
+                {
+                    // An empty space the size of a tile, so the badges and names line up.
+                    var space = new Border
+                    {
+                        Width = RetroFrame.Avalonia.Controls.ItemTile.TileSize,
+                        Height = RetroFrame.Avalonia.Controls.ItemTile.TileSize,
+                        Margin = new Thickness(4, 0, 0, 0),
+                    };
+                    DockPanel.SetDock(space, global::Avalonia.Controls.Dock.Left);
+                    outerPanel.Children.Add(space);
+                }
+
+                string badgeKey = RetroFrame.Avalonia.Themes.ThemeKeys.Item(RetroFrame.Avalonia.Themes.ItemKinds.Colour(kind));
+                var badgeText = new TextBlock
+                {
+                    Text = ConnectionDisplayHelper.GetProtocolBadge(config.Protocol),
+                    FontSize = 10,
+                    FontWeight = FontWeight.Bold,
+                };
+                badgeText[!TextBlock.ForegroundProperty] = new global::Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension(badgeKey);
                 var badge = new Border
                 {
+                    Name = "ProtocolBadge",
                     Background = Brushes.Transparent,
-                    BorderBrush = badgeColor,
                     BorderThickness = new Thickness(1),
                     CornerRadius = new CornerRadius(3),
                     Padding = new Thickness(4, 1),
-                    Margin = new Thickness(4, 0, 8, 0),
+                    Margin = new Thickness(6, 0, 8, 0),
                     VerticalAlignment = VerticalAlignment.Center,
-                    Child = new TextBlock
-                    {
-                        Text = ConnectionDisplayHelper.GetProtocolBadge(config.Protocol),
-                        FontSize = 10,
-                        FontWeight = FontWeight.Bold,
-                        Foreground = badgeColor
-                    }
+                    Child = badgeText
                 };
+                badge[!Border.BorderBrushProperty] = new global::Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension(badgeKey);
                 DockPanel.SetDock(badge, global::Avalonia.Controls.Dock.Left);
                 outerPanel.Children.Add(badge);
 

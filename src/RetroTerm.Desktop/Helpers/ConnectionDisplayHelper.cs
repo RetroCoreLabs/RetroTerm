@@ -34,17 +34,44 @@ public static class ConnectionDisplayHelper
     }
 
     /// <summary>
-    /// Returns the hex color string for a protocol badge.
+    /// Returns RetroFrame's item kind for a protocol: the kind whose colour its badge and its
+    /// tile use (UI style guide, item colours).
     /// </summary>
-    public static string GetProtocolBadgeColorHex(string protocol)
+    /// <remarks>
+    /// Ronny, 2 December 2026: the protocol badges take the same kind colour as the side panel's
+    /// tiles, one colour per connection type everywhere, so Serial is no longer orange. Until then
+    /// the badges had fixed colours of their own (teal, blue, orange, violet, pale green). The
+    /// OPCOM simulator and the line printer have no kind in RetroFrame and are drawn in the text
+    /// colour.
+    /// </remarks>
+    /// <param name="protocol">
+    /// The protocol name as saved in a connection.
+    /// </param>
+    /// <returns>
+    /// The kind, or ItemKind.None for a protocol with no kind.
+    /// </returns>
+    public static RetroFrame.Avalonia.Themes.ItemKind GetProtocolKind(string protocol)
+        => KindOf(ConnectionFactory.ParseProtocolType(protocol));
+
+    /// <summary>
+    /// Returns RetroFrame's item kind for a protocol type, as <see cref="GetProtocolKind"/>.
+    /// </summary>
+    /// <param name="protocol">
+    /// The protocol type.
+    /// </param>
+    /// <returns>
+    /// The kind, or ItemKind.None for a protocol with no kind.
+    /// </returns>
+    public static RetroFrame.Avalonia.Themes.ItemKind KindOf(ConnectionFactory.ProtocolType protocol)
     {
-        return ConnectionFactory.ParseProtocolType(protocol) switch
+        return protocol switch
         {
-            ConnectionFactory.ProtocolType.SSH => "#569CD6",
-            ConnectionFactory.ProtocolType.Serial => "#FF8C00",
-            ConnectionFactory.ProtocolType.Gateway => "#C586C0",
-            ConnectionFactory.ProtocolType.OpcomSimulator => "#B5CEA8",
-            _ => "#4EC9B0"
+            ConnectionFactory.ProtocolType.Telnet => RetroFrame.Avalonia.Themes.ItemKind.Telnet,
+            ConnectionFactory.ProtocolType.SSH => RetroFrame.Avalonia.Themes.ItemKind.Ssh,
+            ConnectionFactory.ProtocolType.TN3270 => RetroFrame.Avalonia.Themes.ItemKind.Ibm3270,
+            ConnectionFactory.ProtocolType.Serial => RetroFrame.Avalonia.Themes.ItemKind.Serial,
+            ConnectionFactory.ProtocolType.Gateway => RetroFrame.Avalonia.Themes.ItemKind.Gateway,
+            _ => RetroFrame.Avalonia.Themes.ItemKind.None,
         };
     }
 

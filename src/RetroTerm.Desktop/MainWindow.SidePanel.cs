@@ -93,7 +93,10 @@ public partial class MainWindow
             if (tab.IsConnected) connected++;
 
             row.Text = tab.Title;
-            row.Icon = IconFor(tab);
+            // A connection type with a kind in RetroFrame gets its tinted tile and icon (UI style
+            // guide, item colours); the others keep a plain icon in the text colour.
+            row.Kind = KindFor(tab);
+            row.Icon = row.Kind == RetroFrame.Avalonia.Themes.ItemKind.None ? IconFor(tab) : string.Empty;
             row.Status = !isConnection && !tab.IsConnected ? ItemStatus.None : (tab.IsConnected ? ItemStatus.On : ItemStatus.Off);
             row.StatusText = !isConnection && !tab.IsConnected ? string.Empty : (tab.IsConnected ? "Connected" : "Not connected");
             ToolTip.SetTip(row, row.StatusText.Length == 0 ? tab.Title : tab.Title + " - " + row.StatusText);
@@ -118,9 +121,18 @@ public partial class MainWindow
         return null;
     }
 
-    // The line icon for a tab, by how it connects. RetroFrame has no kinds for terminal
-    // connections yet (asked for, 2 December 2026), so the rows show these icons in the text
-    // colour without a kind's tint.
+    // RetroFrame's kind for a tab, by how it connects (Telnet, SSH, 3270, serial, gateway; added
+    // to RetroFrame 2 December 2026). None for the welcome tab, the OPCOM simulator and the line
+    // printer, which have no kind.
+    private static RetroFrame.Avalonia.Themes.ItemKind KindFor(TabSession tab)
+    {
+        if (string.IsNullOrEmpty(tab.Host) && !tab.IsConnected)
+            return RetroFrame.Avalonia.Themes.ItemKind.None;
+        ConnectionFactory.ProtocolType? protocol = tab.LastConnectionParameters?.Protocol;
+        return protocol.HasValue ? Helpers.ConnectionDisplayHelper.KindOf(protocol.Value) : RetroFrame.Avalonia.Themes.ItemKind.None;
+    }
+
+    // The plain line icon for a tab with no kind, drawn in the text colour.
     private static string IconFor(TabSession tab)
     {
         if (string.IsNullOrEmpty(tab.Host) && !tab.IsConnected)
