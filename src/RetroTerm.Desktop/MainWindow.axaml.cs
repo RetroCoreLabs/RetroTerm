@@ -531,7 +531,7 @@ public partial class MainWindow : Window
         else
         {
             string? error = Helpers.EthernetCaptureSetting.StartNew(_gatewayListener, Themes.ThemeManager.Instance);
-            if (error != null && _frame != null) _frame.StatusText = $"Capture not started: {error}";
+            if (error != null) ShowError($"Capture not started: {error}");
         }
         UpdateCaptureStatus();
     }
@@ -549,6 +549,9 @@ public partial class MainWindow : Window
         TextBlock? version = this.FindControl<TextBlock>("VersionText");
         if (version != null) version.Text = "v" + BuildInfo.Version;
         InitializeSidePanel();
+
+        // The red error strip's Dismiss button (RetroFrame raises ErrorDismissed; the app clears it).
+        _frame.ErrorDismissed += (_, _) => _frame.ErrorMessage = null;
         _zoomSelector = this.FindControl<ComboBox>("ZoomSelector");
         BuildZoomSelector();
         _modeIndicator = this.FindControl<TextBlock>("ModeIndicator");
@@ -2119,7 +2122,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            UpdateStatus($"Could not change the colour scheme: {ex.Message}");
+            ShowError($"Could not change the colour scheme: {ex.Message}");
         }
     }
 
@@ -2150,7 +2153,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            UpdateStatus($"Could not change the font: {ex.Message}");
+            ShowError($"Could not change the font: {ex.Message}");
         }
     }
 
@@ -2217,7 +2220,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            UpdateStatus($"Could not change terminal: {ex.Message}");
+            ShowError($"Could not change terminal: {ex.Message}");
         }
     }
 
@@ -2475,7 +2478,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            UpdateStatus($"Connection Error: {ex.Message}");
+            ShowError($"Connection Error: {ex.Message}");
             System.Diagnostics.Debug.WriteLine($"Quick connect error: {ex}");
         }
     }
@@ -2499,7 +2502,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            UpdateStatus($"Connection Error: {ex.Message}");
+            ShowError($"Connection Error: {ex.Message}");
             System.Diagnostics.Debug.WriteLine($"Manage connections error: {ex}");
         }
     }
@@ -2518,7 +2521,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            UpdateStatus($"Reconnect Error: {ex.Message}");
+            ShowError($"Reconnect Error: {ex.Message}");
             System.Diagnostics.Debug.WriteLine($"Reconnect error: {ex}");
         }
     }
@@ -2675,7 +2678,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            UpdateStatus($"Connection Error: {ex.Message}");
+            ShowError($"Connection Error: {ex.Message}");
             System.Diagnostics.Debug.WriteLine($"Favorite connect error: {ex}");
         }
     }
@@ -2757,7 +2760,7 @@ public partial class MainWindow : Window
             var errorMessage = ex.InnerException != null
                 ? $"{ex.Message} — {ex.InnerException.Message}"
                 : ex.Message;
-            UpdateStatus($"Connection failed: {errorMessage}");
+            ShowError($"Connection failed: {errorMessage}");
         }
     }
 
@@ -2980,7 +2983,7 @@ public partial class MainWindow : Window
             var errorMessage = ex.InnerException != null
                 ? $"{ex.Message} — {ex.InnerException.Message}"
                 : ex.Message;
-            UpdateStatus($"Gateway connection failed: {errorMessage}");
+            ShowError($"Gateway connection failed: {errorMessage}");
         }
     }
 
@@ -3073,7 +3076,7 @@ public partial class MainWindow : Window
                     catch (Exception ex)
                     {
                         tab.Session.WriteToTerminal($"\r\n  Connection failed: {ex.Message}\r\n");
-                        UpdateStatus($"Gateway connection failed: {ex.Message}");
+                        ShowError($"Gateway connection failed: {ex.Message}");
                     }
                     return;
                 }
@@ -3116,7 +3119,7 @@ public partial class MainWindow : Window
                 catch (Exception ex)
                 {
                     tab.Session.WriteToTerminal($"\r\n  Connection failed: {ex.Message}\r\n");
-                    UpdateStatus($"Gateway connection failed: {ex.Message}");
+                    ShowError($"Gateway connection failed: {ex.Message}");
                 }
                 return;
             }
@@ -3219,7 +3222,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            UpdateStatus($"SSH connection failed: {ex.Message}");
+            ShowError($"SSH connection failed: {ex.Message}");
         }
     }
 
@@ -3286,13 +3289,13 @@ public partial class MainWindow : Window
                             loginState.Username = null;
                             tab.Session.WriteToTerminal("  Username: ");
                             _sshLoginTabs[tab.Id] = loginState;
-                            UpdateStatus("SSH: authentication failed, try again");
+                            ShowError("SSH: authentication failed, try again");
                         }
                         else
                         {
                             tab.SuppressDisconnectDialog = false;
                             tab.Session.WriteToTerminal($"  Connection failed: {msg}\r\n");
-                            UpdateStatus($"SSH connection failed: {msg}");
+                            ShowError($"SSH connection failed: {msg}");
                         }
                     }
                 }
@@ -3424,7 +3427,7 @@ public partial class MainWindow : Window
             }
             catch (Exception ex)
             {
-                UpdateStatus($"Disconnect error: {ex.Message}");
+                ShowError($"Disconnect error: {ex.Message}");
             }
         }
     }
@@ -3555,7 +3558,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             finished = true;
-            UpdateStatus("Transfer failed: " + ex.Message);
+            ShowError("Transfer failed: " + ex.Message);
         }
         finally
         {
@@ -3606,7 +3609,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            UpdateStatus($"Send failed: {ex.Message}");
+            ShowError($"Send failed: {ex.Message}");
         }
     }
 
@@ -3646,7 +3649,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            UpdateStatus($"Receive failed: {ex.Message}");
+            ShowError($"Receive failed: {ex.Message}");
         }
     }
 
@@ -3697,7 +3700,7 @@ public partial class MainWindow : Window
             }
             catch (Exception ex)
             {
-                UpdateStatus($"Auto-detect receive failed: {ex.Message}");
+                ShowError($"Auto-detect receive failed: {ex.Message}");
             }
         });
     }
@@ -3827,6 +3830,22 @@ public partial class MainWindow : Window
     {
         if (_frame != null) _frame.StatusText = message;
     }
+
+    /// <summary>
+    /// Shows a failure in the red error strip at the top of the work area (UI style guide
+    /// section 7: errors never go in the bottom row; the strip stays until dismissed). The bottom
+    /// row keeps its normal status text.
+    /// </summary>
+    /// <param name="message">
+    /// What failed, and what to do about it when that is known.
+    /// </param>
+    internal void ShowError(string message)
+    {
+        if (_frame != null) _frame.ErrorMessage = message;
+    }
+
+    /// <summary>The red error strip's text, or null while it is hidden. For tests.</summary>
+    internal string? ErrorTextForTesting => _frame?.ErrorMessage;
 
     // Shows the active tab's IWindowStatusTerminal text, or hides the field when the terminal has
     // none (every terminal but the 3270).
@@ -4067,7 +4086,7 @@ public partial class MainWindow : Window
         }
         catch (System.Exception ex)
         {
-            UpdateStatus("Could not open " + Ibm3270IntroductionUrl + ": " + ex.Message);
+            ShowError("Could not open " + Ibm3270IntroductionUrl + ": " + ex.Message);
         }
     }
 

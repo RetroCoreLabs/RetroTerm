@@ -167,12 +167,12 @@ public partial class MainWindow
                 .ConfigureAwait(true);
             if (!result.Success)
             {
-                UpdateStatus("Not sent: " + result.Error);
+                ShowError("Not sent: " + result.Error);
             }
         }
         catch (Exception ex)
         {
-            UpdateStatus("Not sent: " + keyName + ": " + ex.Message);
+            ShowError("Not sent: " + keyName + ": " + ex.Message);
         }
 
         // The buttons cannot take focus, but a click can still land focus on the window; typing

@@ -67,7 +67,9 @@ public partial class MainWindow
             var result = await SnapshotCommand.SaveAsync(tab.Session, path, format);
             if (_frame != null)
             {
-                _frame.StatusText = result.Success ? result.Output : "Screen not saved: " + result.Error;
+                // A failure goes to the red error strip (UI style guide section 7), a success to the status text.
+                if (result.Success) _frame.StatusText = result.Output;
+                else ShowError("Screen not saved: " + result.Error);
             }
         }
         catch (Exception ex)
@@ -76,7 +78,7 @@ public partial class MainWindow
             // nothing else depends on it.
             if (_frame != null)
             {
-                _frame.StatusText = "Screen not saved: " + ex.Message;
+                ShowError("Screen not saved: " + ex.Message);
             }
         }
     }

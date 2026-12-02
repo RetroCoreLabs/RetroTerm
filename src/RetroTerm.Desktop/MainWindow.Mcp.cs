@@ -723,7 +723,7 @@ public partial class MainWindow
         {
             ApplicationLogger.Log(LogCategory.Session, LogLevel.Error, "MainWindow",
                 $"MCP server failed to start: {ex.Message}");
-            Dispatcher.UIThread.Post(() => UpdateStatus($"MCP server failed to start: {ex.Message}"));
+            Dispatcher.UIThread.Post(() => ShowError($"MCP server failed to start: {ex.Message}"));
             ShowMcpStatus("MCP failed");
         }
     }

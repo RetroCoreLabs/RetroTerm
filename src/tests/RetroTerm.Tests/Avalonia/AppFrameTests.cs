@@ -57,6 +57,41 @@ public sealed class AppFrameTests
     }
 
     [AvaloniaFact]
+    public async Task AFailureGoesToTheRedStripNotTheBottomRow()
+    {
+        var window = new MainWindow { Width = 1000, Height = 500 };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            // Start from an empty strip: when another RetroTerm holds the MCP port, that failure is already shown.
+            window.ShowError(null!);
+            string? before = window.StatusTextForTesting;
+            Assert.Null(window.ErrorTextForTesting);
+
+            // Save on a Settings tab that is not open: refused, as a click would be.
+            RetroTerm.Core.Commands.CommandResult result = await window.RunUiCommandShowingErrorAsync("ui.settings.save");
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(result.Success);
+            Assert.Equal(result.Error, window.ErrorTextForTesting);
+            Assert.Equal(before, window.StatusTextForTesting);
+
+            // The strip is shown in the frame, and Dismiss takes it away.
+            Button dismiss = Assert.IsType<Button>(TitleRowTests.FindNamed(window, "DismissError"));
+            Assert.True(TitleRowTests.FindNamed(window, "ErrorStrip")!.IsVisible);
+            using (RenderedScreenshot shot = RenderedScreenshot.CaptureWindow(window, "error-strip", saveZoom: 1)!)
+                Assert.NotNull(shot);
+            dismiss.RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(TitleRowTests.FindNamed(window, "ErrorStrip")!.IsVisible);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task TheFrameIsDrawnInTheDarkAndTheLightTheme()
     {
         ThemeDefinition[] themes = { BuiltInThemes.Dark, BuiltInThemes.Light };

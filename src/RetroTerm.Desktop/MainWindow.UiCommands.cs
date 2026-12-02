@@ -44,11 +44,34 @@ public partial class MainWindow
     /// </param>
     private async void RunUiCommand(string name, string? key = null, string? value = null)
     {
+        await RunUiCommandShowingErrorAsync(name, key, value);
+    }
+
+    /// <summary>
+    /// Runs a ui command as a click does: a refusal goes to the red error strip (UI style guide
+    /// section 7), so a click that did nothing says why.
+    /// </summary>
+    /// <param name="name">
+    /// The command.
+    /// </param>
+    /// <param name="key">
+    /// Its one argument's name, or null for none.
+    /// </param>
+    /// <param name="value">
+    /// That argument's value.
+    /// </param>
+    /// <returns>
+    /// The command's answer.
+    /// </returns>
+    internal async Task<CommandResult> RunUiCommandShowingErrorAsync(string name, string? key = null, string? value = null)
+    {
         CommandResult result = await RunUiCommandAsync(name, key, value);
-        if (!result.Success && _frame != null)
+        if (!result.Success)
         {
-            _frame.StatusText = result.Error;
+            ShowError(result.Error ?? "the command failed");
         }
+
+        return result;
     }
 
     /// <summary>

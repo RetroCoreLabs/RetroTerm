@@ -76,7 +76,9 @@ public partial class MainWindow
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is System.IO.IOException || ex is UnauthorizedAccessException)
             {
-                said = "Screen not printed: " + ex.Message;
+                // A failure goes to the red error strip (UI style guide section 7).
+                ShowError("Screen not printed: " + ex.Message);
+                return;
             }
 
             if (_frame != null)
@@ -134,7 +136,9 @@ public partial class MainWindow
         var result = await PrintScreenCommand.PrintAsync(tab.Session, output, true);
         if (_frame != null)
         {
-            _frame.StatusText = result.Success ? result.Output : "Screen not printed: " + result.Error;
+            // A failure goes to the red error strip (UI style guide section 7), a success to the status text.
+            if (result.Success) _frame.StatusText = result.Output;
+            else ShowError("Screen not printed: " + result.Error);
         }
     }
 }
