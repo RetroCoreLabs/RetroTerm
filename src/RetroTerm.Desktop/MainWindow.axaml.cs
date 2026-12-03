@@ -32,6 +32,7 @@ using RetroTerm.Core.Session;
 using RetroTerm.Core.Terminal.Emulators;
 using RetroTerm.Core.Terminal.Emulators.TDV;
 using RetroTerm.Core.Transfer;
+using RetroFrame.Avalonia.Controls;
 using RetroTerm.Desktop.Controls;
 using RetroTerm.Desktop.Helpers;
 using RetroTerm.Desktop.Models;
@@ -4109,18 +4110,6 @@ public partial class MainWindow : Window
 
     private void OnExitClick(object? sender, RoutedEventArgs e) => Close();
 
-    private static string GetAssemblyMetadata(System.Reflection.Assembly assembly, string key)
-    {
-        var attributes = assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false);
-        for (int i = 0; i < attributes.Length; i++)
-        {
-            var attr = (System.Reflection.AssemblyMetadataAttribute)attributes[i];
-            if (string.Equals(attr.Key, key, StringComparison.Ordinal))
-                return attr.Value ?? string.Empty;
-        }
-        return string.Empty;
-    }
-
     /// <summary>
     /// The 3270 introduction on the docs site (docs\IBM3270-INTRODUCTION.md, published by DocFX
     /// at docs/IBM3270-INTRODUCTION.html). Ronny, 23 November 2026: the Help menu opens the web
@@ -4153,96 +4142,10 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void OnAboutClick(object? sender, RoutedEventArgs e)
-    {
-        var assembly = System.Reflection.Assembly.GetExecutingAssembly();
-        var version = assembly.GetName().Version;
-        string appVersion = version != null ? version.ToString() : "unknown";
-
-        string buildDate = GetAssemblyMetadata(assembly, "BuildDate");
-        string buildTime = GetAssemblyMetadata(assembly, "BuildTime");
-        string buildInfo = string.Empty;
-        if (buildDate.Length > 0 || buildTime.Length > 0)
-            buildInfo = $" ({buildDate} {buildTime})".TrimEnd();
-
-        var aboutDialog = new Window
-        {
-            Title = "About RetroTerm",
-            Width = 450,
-            Height = 300,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            CanResize = false
-        };
-        // Theme brushes throughout, and the OK button on the shared dialog class - until
-        // 27 September 2026 this dialog was hex-coded and its OK button lost its fill under the
-        // mouse (see the note above the Button styles in DarkTheme.axaml).
-        aboutDialog[!Window.BackgroundProperty] = new DynamicResourceExtension("WindowBackgroundBrush");
-
-        var border = new Border
-        {
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(24)
-        };
-        border[!Border.BackgroundProperty] = new DynamicResourceExtension("PanelBackgroundBrush");
-        border[!Border.BorderBrushProperty] = new DynamicResourceExtension("BorderBrush");
-
-        var panel = new StackPanel { Spacing = 12 };
-        panel.Children.Add(ThemedText("RetroTerm", "PrimaryTextBrush", 24, FontWeight.SemiBold, 0));
-        panel.Children.Add(ThemedText($"Version {appVersion}{buildInfo}", "SecondaryTextBrush", 13, FontWeight.Normal, 0));
-        panel.Children.Add(ThemedText("A modern terminal emulator with vintage soul", "PrimaryTextBrush", 13, FontWeight.Normal, 8));
-        panel.Children.Add(ThemedText("Supports: VT100, VT220, TDV1200, TDV2215, TDV2200, ANSI\nProtocols: Telnet, SSH, ND-100 Gateway", "SecondaryTextBrush", 13, FontWeight.Normal, 4));
-        panel.Children.Add(ThemedText("Copyright Ronny Hansen 2024-2026", "DisabledTextBrush", 12, FontWeight.Normal, 4));
-
-        var aboutOkButton = new Button
-        {
-            Content = "OK",
-            Classes = { "Primary" },
-            HorizontalAlignment = HorizontalAlignment.Right,
-            Margin = new Thickness(0, 16, 0, 0)
-        };
-        aboutOkButton.Click += (_, _) => aboutDialog.Close();
-        panel.Children.Add(aboutOkButton);
-
-        border.Child = panel;
-        aboutDialog.Content = border;
-        await aboutDialog.ShowDialog(this);
-    }
-
-    /// <summary>
-    /// A text block for the About dialog, coloured by a theme brush rather than a hex value.
-    /// </summary>
-    /// <param name="text">
-    /// The text to show.
-    /// </param>
-    /// <param name="brushKey">
-    /// The theme brush resource for the text colour, for example PrimaryTextBrush.
-    /// </param>
-    /// <param name="fontSize">
-    /// Font size in points.
-    /// </param>
-    /// <param name="weight">
-    /// Font weight.
-    /// </param>
-    /// <param name="topMargin">
-    /// Space above the block.
-    /// </param>
-    /// <returns>
-    /// A wrapping text block bound to the brush.
-    /// </returns>
-    private static TextBlock ThemedText(string text, string brushKey, double fontSize, FontWeight weight, double topMargin)
-    {
-        var block = new TextBlock
-        {
-            Text = text,
-            TextWrapping = TextWrapping.Wrap,
-            FontSize = fontSize,
-            FontWeight = weight,
-            Margin = new Thickness(0, topMargin, 0, 0)
-        };
-        block[!TextBlock.ForegroundProperty] = new DynamicResourceExtension(brushKey);
-        return block;
-    }
+    // Help, About opens the Settings tab at its About section (UI style guide section 4,
+    // Ronny 2 December 2026: there is no separate About window). The window that was here
+    // said the same things; they are in the About section now.
+    private void OnAboutClick(object? sender, RoutedEventArgs e) => RunUiCommand("ui.settings.open", "section", "About");
 
     // Every tool window menu item runs ui.tool.open (MainWindow.UiCommands.cs), the same
     // command the MCP server calls (UI style guide section 13).
@@ -4712,93 +4615,40 @@ public partial class MainWindow : Window
         _tabCloseButtons.Clear();
     }
 
-    private async Task<bool> ShowCloseConfirmationDialog(int activeCount)
+    /// <summary>
+    /// The question asked on closing with live connections. For tests.
+    /// </summary>
+    /// <param name="activeCount">
+    /// How many connections are live.
+    /// </param>
+    /// <returns>
+    /// True when Close All was chosen.
+    /// </returns>
+    internal Task<bool> ShowCloseConfirmationDialogForTesting(int activeCount) => ShowCloseConfirmationDialog(activeCount);
+
+    private Task<bool> ShowCloseConfirmationDialog(int activeCount)
     {
-        // Themed like every other dialog, through the shared dialog button classes.
+        // RetroFrame's pop-up (UI style guide section 7, approved 2 December 2026): the warning
+        // sign, the question and one sentence, [Close All] [Cancel] at the bottom right with the
+        // main action first, danger style, Enter presses Close All and Esc is Cancel; the MCP
+        // server can press either by its words.
         //
-        // Until 27 September 2026 this window was a hand-built LIGHT dialog inside a dark app:
-        // white background, hex-coded grey and red buttons with their brushes set on the Button
-        // itself. Ronny's report: "colours very odd (gray and red) but worse, when I hover over
-        // them with the mouse the button disappears." The hover was the Fluent Button theme doing
-        // what FluentTheme.axaml says it does at the dialog-primary style: on :pointerover it
-        // swaps the ContentPresenter's background for its own resource, which the hand-set brush
-        // on the Button cannot reach - so the fill vanished under the pointer. The dialog-* classes
-        // exist precisely to pin the fill through hover and press; this dialog just never used
-        // them. Nothing here sets a colour by hand any more. Since 2 December 2026 the dialog-*
-        // classes are folded into Primary, Secondary and Danger, the one button style set (UI style
-        // guide section 15), which pin their fill the same way.
-        var dialog = new Window
-        {
-            Title = "Close RetroTerm",
-            Width = 420,
-            Height = 180,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            CanResize = false
-        };
-        dialog[!Window.BackgroundProperty] = new DynamicResourceExtension("WindowBackgroundBrush");
-
-        bool result = false;
-
-        var border = new Border
-        {
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(24),
-            Margin = new Thickness(16)
-        };
-        border[!Border.BackgroundProperty] = new DynamicResourceExtension("FluentSurfaceAltBrush");
-        border[!Border.BorderBrushProperty] = new DynamicResourceExtension("FluentBorderLightBrush");
-
-        var panel = new StackPanel { Spacing = 16 };
+        // Until 3 December 2026 this window was built here. Until 27 September 2026 it was a
+        // hand-built LIGHT dialog inside a dark app: white background, hex-coded grey and red
+        // buttons with their brushes set on the Button itself. Ronny's report: "colours very odd
+        // (gray and red) but worse, when I hover over them with the mouse the button disappears."
+        // The Fluent Button theme swaps the ContentPresenter's background on :pointerover, which a
+        // brush set on the Button cannot reach, so the fill vanished under the pointer.
         var connectionWord = activeCount == 1 ? "connection" : "connections";
-        var heading = new TextBlock
+        return Dialogs.ConfirmAsync(this, new DialogRequest
         {
-            Text = $"Close all {activeCount} active {connectionWord}?",
-            FontSize = 14,
-            FontWeight = FontWeight.SemiBold,
-            TextWrapping = TextWrapping.Wrap
-        };
-        heading[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("FluentTextPrimaryBrush");
-        panel.Children.Add(heading);
-        var detail = new TextBlock
-        {
+            AppName = Helpers.ErrorDialogHelper.AppName,
+            Kind = DialogKind.Question,
+            Heading = $"Close all {activeCount} active {connectionWord}?",
             Text = "All active sessions will be disconnected.",
-            FontSize = 12,
-            TextWrapping = TextWrapping.Wrap
-        };
-        detail[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("FluentTextSecondaryBrush");
-        panel.Children.Add(detail);
-
-        var buttonPanel = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            Spacing = 8
-        };
-
-        var cancelButton = new Button
-        {
-            Name = "CloseConfirmationCancelButton",
-            Content = "Cancel",
-            Classes = { "Secondary" }
-        };
-        cancelButton.Click += (_, _) => { result = false; dialog.Close(); };
-
-        var closeAllButton = new Button
-        {
-            Name = "CloseConfirmationCloseAllButton",
-            Content = "Close All",
-            Classes = { "Danger" }
-        };
-        closeAllButton.Click += (_, _) => { result = true; dialog.Close(); };
-
-        buttonPanel.Children.Add(cancelButton);
-        buttonPanel.Children.Add(closeAllButton);
-        panel.Children.Add(buttonPanel);
-
-        border.Child = panel;
-        dialog.Content = border;
-        await dialog.ShowDialog(this);
-        return result;
+            Buttons = new[] { "Close All" },
+            Cancel = "Cancel",
+            Danger = true,
+        });
     }
 }

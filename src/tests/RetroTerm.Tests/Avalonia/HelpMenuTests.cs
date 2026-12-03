@@ -12,6 +12,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 
 using RetroTerm.Desktop;
 
@@ -45,6 +46,41 @@ public class HelpMenuTests
         window.Close();
     }
 
+    [AvaloniaFact]
+    public async Task AboutOpensSettingsAtTheAboutSection()
+    {
+        // Help, About is the About section of Settings, never a window of its own (UI style guide
+        // section 4, Ronny 2 December 2026); it says what the About window said.
+        var (window, _) = SettingsTabHost.Open();
+        try
+        {
+            await window.RunUiCommandAsync("ui.settings.cancel");
+            Dispatcher.UIThread.RunJobs();
+            Assert.Null(window.SettingsViewForTesting);
+
+            window.FindControl<MenuItem>("AboutMenuItem")!.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            await Task.Yield();
+            Dispatcher.UIThread.RunJobs();
+            var view = window.SettingsViewForTesting;
+            Assert.NotNull(view);
+            Assert.Equal("About", view.SettingsPage.SelectedSection);
+            Assert.Contains("A modern terminal emulator with vintage soul", view.SettingsPage.About, StringComparison.Ordinal);
+            Assert.Contains("Protocols: Telnet, SSH, ND-100 Gateway", view.SettingsPage.About, StringComparison.Ordinal);
+            // No About window opened beside the tab.
+            Assert.Empty(window.OwnedWindows);
+
+            // The command takes a section in any case, and names the sections for one it lacks.
+            Assert.True((await window.RunUiCommandAsync("ui.settings.open", "section", "kermit")).Success);
+            Assert.Equal("Kermit", view.SettingsPage.SelectedSection);
+            var none = await window.RunUiCommandAsync("ui.settings.open", "section", "Nowhere");
+            Assert.False(none.Success);
+            Assert.Contains("Appearance, Kermit", none.Error, StringComparison.Ordinal);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
     [AvaloniaFact]
     public void TheAddressIsTheIntroductionDocumentAsDocfxPublishesIt()
     {

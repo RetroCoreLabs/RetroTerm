@@ -229,7 +229,7 @@
                           Header="IBM 3270 _Introduction (web page)"
                           Click="OnIbm3270IntroductionClick"/>
                 <Separator/>
-                <MenuItem Header="_About"
+                <MenuItem Header="_About" Name="AboutMenuItem"
                           Click="OnAboutClick"/>
             </MenuItem>
         </Menu>

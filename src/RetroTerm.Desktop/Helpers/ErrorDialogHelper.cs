@@ -6,100 +6,38 @@
 //
 
 using System.Threading.Tasks;
-using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Layout;
-using Avalonia.Markup.Xaml.MarkupExtensions;
-using Avalonia.Media;
+using RetroFrame.Avalonia.Controls;
 
 namespace RetroTerm.Desktop.Helpers;
 
 /// <summary>
-/// Themed dialog helpers for error messages, confirmations, and save prompts.
+/// RetroTerm's error, confirmation and save-before-closing questions, shown by RetroFrame's
+/// <see cref="Dialogs"/> (UI style guide sections 7 and 14: one helper for every app, no
+/// hand-built message windows).
 /// </summary>
 /// <remarks>
-/// <para><b>Nothing here sets a colour by hand</b></para>
-/// Until 27 September 2026 every button in these dialogs carried its own hex brushes on the
-/// Button itself. The Fluent Button theme swaps the ContentPresenter's background on
-/// :pointerover, which a brush set on the Button cannot reach, so the fill vanished under the
-/// mouse - the defect Ronny reported on the Close RetroTerm dialog, which was built the same
-/// way. The buttons now use the shared Primary, Secondary and Danger classes
-/// from DarkTheme.axaml, which pin their fill through hover and press, and the window and text
-/// take the theme's brushes so a theme change reaches them.
+/// <para><b>The look is RetroFrame's</b></para>
+/// Until 3 December 2026 this class built its own windows. Those had the theme's brushes and the
+/// shared Primary, Secondary and Danger button classes (until 27 September 2026 they carried hex
+/// brushes on the buttons themselves, and the Fluent Button theme took the fill away under the
+/// mouse - the defect Ronny reported on the Close RetroTerm dialog). RetroFrame's
+/// <see cref="DialogWindow"/> is the approved pop-up: 460 wide, a 32 icon in the warning or fault
+/// colour, the question and one sentence, the buttons at the bottom right with the main action
+/// first, Enter presses the main button and Esc is the way out. Its title is the app name. The
+/// MCP server can press its buttons by their words (<see cref="Dialogs.Open"/>).
+/// The messages and the button words are the callers', unchanged; an error's button says "Close"
+/// (RetroFrame's word) where it said "OK".
 /// </remarks>
 public static class ErrorDialogHelper
 {
     /// <summary>
-    /// Builds the dialog window every helper here shows, sized and themed the same way.
+    /// The title of every pop-up: the app's name (UI style guide section 7).
     /// </summary>
-    /// <param name="title">
-    /// The window title.
-    /// </param>
-    /// <param name="width">
-    /// Window width in device-independent pixels.
-    /// </param>
-    /// <returns>
-    /// An owner-centred, fixed-size window with the theme's background.
-    /// </returns>
-    private static Window NewDialog(string title, double width)
-    {
-        var dialog = new Window
-        {
-            Title = title,
-            Width = width,
-            Height = 170,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            CanResize = false
-        };
-        dialog[!Window.BackgroundProperty] = new DynamicResourceExtension("WindowBackgroundBrush");
-        return dialog;
-    }
+    public const string AppName = "RetroTerm";
 
     /// <summary>
-    /// Builds the message line, in the theme's primary text colour.
-    /// </summary>
-    /// <param name="message">
-    /// The text to show.
-    /// </param>
-    /// <returns>
-    /// A wrapping, centred text block.
-    /// </returns>
-    private static TextBlock NewMessage(string message)
-    {
-        var text = new TextBlock
-        {
-            Text = message,
-            TextWrapping = TextWrapping.Wrap,
-            FontSize = 13,
-            HorizontalAlignment = HorizontalAlignment.Center
-        };
-        text[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("FluentTextPrimaryBrush");
-        return text;
-    }
-
-    /// <summary>
-    /// Builds a dialog button carrying one of the shared dialog button classes.
-    /// </summary>
-    /// <param name="content">
-    /// The button text.
-    /// </param>
-    /// <param name="dialogClass">
-    /// Primary, Secondary or Danger (DarkTheme.axaml, the one button style set).
-    /// </param>
-    /// <returns>
-    /// The button, styled entirely by the theme.
-    /// </returns>
-    private static Button NewButton(string content, string dialogClass)
-    {
-        return new Button
-        {
-            Content = content,
-            Classes = { dialogClass }
-        };
-    }
-
-    /// <summary>
-    /// Shows a themed error dialog with an OK button.
+    /// Shows an error: what failed, and a Close button.
     /// </summary>
     /// <param name="parent">
     /// The window the dialog is centred on and blocks.
@@ -110,35 +48,21 @@ public static class ErrorDialogHelper
     /// <returns>
     /// A task that completes when the dialog closes.
     /// </returns>
-    public static async Task ShowErrorDialogAsync(Window parent, string message)
+    public static Task ShowErrorDialogAsync(Window parent, string message)
     {
-        var dialog = NewDialog("Error", 450);
-
-        var panel = new StackPanel
-        {
-            Margin = new Thickness(24),
-            Spacing = 16
-        };
-        panel.Children.Add(NewMessage(message));
-
-        var okBtn = NewButton("OK", "Primary");
-        okBtn.HorizontalAlignment = HorizontalAlignment.Right;
-        okBtn.Click += (_, _) => dialog.Close();
-
-        panel.Children.Add(okBtn);
-        dialog.Content = panel;
-
-        await dialog.ShowDialog(parent);
+        return Dialogs.ShowErrorAsync(parent, AppName, message, null);
     }
 
     /// <summary>
-    /// Shows a themed confirmation dialog.
+    /// Asks before something is done: the confirming button first, the dismissing one last.
     /// </summary>
     /// <param name="parent">
     /// The window the dialog is centred on and blocks.
     /// </param>
     /// <param name="title">
-    /// The window title.
+    /// What the question is about ("Confirm Delete"). The window's title is the app's name now,
+    /// so this is said only when the question alone would not say it; every caller's question
+    /// does, so it is not shown.
     /// </param>
     /// <param name="message">
     /// The question to put to the user.
@@ -150,54 +74,29 @@ public static class ErrorDialogHelper
     /// Text on the dismissing button.
     /// </param>
     /// <param name="isDanger">
-    /// True when confirming destroys something, which colours the confirming button with the
-    /// theme's error colour instead of its accent.
+    /// True when confirming destroys something: the bin in the fault colour and a danger button.
     /// </param>
     /// <returns>
     /// True when the user confirmed, false when they cancelled or closed the window.
     /// </returns>
-    public static async Task<bool> ShowConfirmDialogAsync(Window parent, string title, string message,
+    public static Task<bool> ShowConfirmDialogAsync(Window parent, string title, string message,
         string confirmText = "OK", string cancelText = "Cancel", bool isDanger = false)
     {
-        bool result = false;
-
-        var dialog = NewDialog(title, 400);
-
-        var panel = new StackPanel
+        _ = title;
+        return Dialogs.ConfirmAsync(parent, new DialogRequest
         {
-            Margin = new Thickness(24),
-            Spacing = 16
-        };
-        panel.Children.Add(NewMessage(message));
-
-        var buttonPanel = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 12,
-            HorizontalAlignment = HorizontalAlignment.Center
-        };
-
-        var cancelBtn = NewButton(cancelText, "Secondary");
-        cancelBtn.Click += (_, _) => dialog.Close();
-
-        var confirmBtn = NewButton(confirmText, isDanger ? "Danger" : "Primary");
-        confirmBtn.Click += (_, _) =>
-        {
-            result = true;
-            dialog.Close();
-        };
-
-        buttonPanel.Children.Add(cancelBtn);
-        buttonPanel.Children.Add(confirmBtn);
-        panel.Children.Add(buttonPanel);
-        dialog.Content = panel;
-
-        await dialog.ShowDialog(parent);
-        return result;
+            AppName = AppName,
+            Kind = isDanger ? DialogKind.Delete : DialogKind.Question,
+            Heading = message,
+            Buttons = new[] { confirmText },
+            Cancel = cancelText,
+            Danger = isDanger,
+        });
     }
 
     /// <summary>
-    /// Shows a save-before-action prompt with three options.
+    /// Asks whether to save before going on: <c>[Save] [Don't save] [Cancel]</c> (UI style guide
+    /// sections 4 and 6), Enter saves and Esc cancels.
     /// </summary>
     /// <param name="parent">
     /// The window the dialog is centred on and blocks.
@@ -210,52 +109,15 @@ public static class ErrorDialogHelper
     /// </returns>
     public static async Task<string> ShowSavePromptAsync(Window parent, string message)
     {
-        string result = "cancel";
-
-        var dialog = NewDialog("Unsaved Changes", 450);
-
-        var panel = new StackPanel
+        string? answer = await Dialogs.AskAsync(parent, new DialogRequest
         {
-            Margin = new Thickness(24),
-            Spacing = 16
-        };
-        panel.Children.Add(NewMessage(message));
-
-        // UI style guide sections 4 and 6: right-aligned, main action first,
-        // [Save] [Don't save] [Cancel], Enter saves and Esc cancels.
-        var buttonPanel = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 10,
-            HorizontalAlignment = HorizontalAlignment.Right
-        };
-
-        var cancelBtn = NewButton("Cancel", "Secondary");
-        cancelBtn.IsCancel = true;
-        cancelBtn.Click += (_, _) => dialog.Close();
-
-        var discardBtn = NewButton("Don't save", "Danger");
-        discardBtn.Click += (_, _) =>
-        {
-            result = "discard";
-            dialog.Close();
-        };
-
-        var saveBtn = NewButton("Save", "Primary");
-        saveBtn.IsDefault = true;
-        saveBtn.Click += (_, _) =>
-        {
-            result = "save";
-            dialog.Close();
-        };
-
-        buttonPanel.Children.Add(saveBtn);
-        buttonPanel.Children.Add(discardBtn);
-        buttonPanel.Children.Add(cancelBtn);
-        panel.Children.Add(buttonPanel);
-        dialog.Content = panel;
-
-        await dialog.ShowDialog(parent);
-        return result;
+            AppName = AppName,
+            Kind = DialogKind.Question,
+            Heading = message,
+            Buttons = new[] { "Save", "Don't save" },
+            Cancel = "Cancel",
+        });
+        if (answer == "Save") return "save";
+        return answer == "Don't save" ? "discard" : "cancel";
     }
 }

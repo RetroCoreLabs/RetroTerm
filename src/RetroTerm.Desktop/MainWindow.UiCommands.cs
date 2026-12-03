@@ -484,6 +484,47 @@ public partial class MainWindow
 
         public Task<CommandResult> SettingsAsync(string action) => OnUiThread(() => _window.RunSettings(action));
 
+        public Task<CommandResult> OpenSettingsSectionAsync(string section) => OnUiThread(() => _window.OpenSettingsSection(section));
+
+        // RetroFrame keeps the pop-ups it shows (Dialogs.Open); every question, confirmation and
+        // error in RetroTerm is one of them (UI style guide sections 7 and 13).
+        public Task<CommandResult> ListDialogsAsync() => OnUiThread(() =>
+        {
+            IReadOnlyList<RetroFrame.Avalonia.Controls.DialogWindow> open = RetroFrame.Avalonia.Controls.Dialogs.Open;
+            if (open.Count == 0) return CommandResult.Ok("no pop-up is open");
+            var text = new System.Text.StringBuilder();
+            for (int i = 0; i < open.Count; i++)
+            {
+                if (i > 0) text.Append('\n');
+                text.Append(open[i].Heading).Append(':');
+                IReadOnlyList<string> words = open[i].ButtonWords;
+                for (int w = 0; w < words.Count; w++) text.Append(" [").Append(words[w]).Append(']');
+            }
+
+            return CommandResult.Ok(text.ToString());
+        });
+
+        public Task<CommandResult> PressDialogButtonAsync(string words) => OnUiThread(() =>
+        {
+            IReadOnlyList<RetroFrame.Avalonia.Controls.DialogWindow> open = RetroFrame.Avalonia.Controls.Dialogs.Open;
+            if (open.Count == 0) return CommandResult.Fail("no pop-up is open");
+            RetroFrame.Avalonia.Controls.DialogWindow newest = open[open.Count - 1];
+            IReadOnlyList<string> there = newest.ButtonWords;
+            for (int w = 0; w < there.Count; w++)
+            {
+                if (string.Equals(there[w], words, StringComparison.OrdinalIgnoreCase))
+                {
+                    return newest.Press(there[w])
+                        ? CommandResult.Ok("pressed " + there[w])
+                        : CommandResult.Fail(there[w] + " cannot be pressed yet");
+                }
+            }
+
+            var list = new System.Text.StringBuilder();
+            for (int w = 0; w < there.Count; w++) list.Append(w == 0 ? string.Empty : ", ").Append(there[w]);
+            return CommandResult.Fail("the pop-up \"" + newest.Heading + "\" has no button " + words + "; it has " + list);
+        });
+
         public Task<CommandResult> SidePanelAsync(string state) => OnUiThread(() => _window.SetSidePanel(state));
 
         public async Task<CommandResult> OpenSavedConnectionAsync(string name)

@@ -110,6 +110,27 @@ public partial class MainWindow
         return CommandResult.Fail("unknown settings action " + action);
     }
 
+    /// <summary>
+    /// What ui.settings.open section= does: opens the Settings tab (or brings it to the front) at
+    /// that section.
+    /// </summary>
+    /// <param name="section">
+    /// The section's title, in any case.
+    /// </param>
+    /// <returns>
+    /// What happened, or the sections there are.
+    /// </returns>
+    internal CommandResult OpenSettingsSection(string section)
+    {
+        OpenSettingsTab();
+        PreferencesView view = _settingsView!;
+        string? title = view.FindSectionTitle(section);
+        if (title == null)
+            return CommandResult.Fail("no settings section " + section + "; there are " + view.SectionTitles());
+        view.SettingsPage.SelectedSection = title;
+        return CommandResult.Ok("settings: open at " + title);
+    }
+
     /// <summary>Puts the Settings tab in front without changing which terminal is active.</summary>
     private void ShowSettingsTab()
     {

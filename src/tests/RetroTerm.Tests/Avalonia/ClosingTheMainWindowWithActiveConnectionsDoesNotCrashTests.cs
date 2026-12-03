@@ -125,7 +125,7 @@ public class ClosingTheMainWindowWithActiveConnectionsDoesNotCrashTests
         Assert.NotNull(dialog);
         Assert.True(window.IsVisible, "the owner must still be open while its confirmation dialog is up");
 
-        var cancelButton = FindButtonByName(dialog!, "CloseConfirmationCancelButton");
+        var cancelButton = FindButtonByName(dialog!, "Dialog_Cancel");
         Assert.NotNull(cancelButton);
         cancelButton!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
@@ -154,7 +154,7 @@ public class ClosingTheMainWindowWithActiveConnectionsDoesNotCrashTests
         var dialog = await WaitForOwnedWindowAsync(window);
         Assert.NotNull(dialog);
 
-        var closeAllButton = FindButtonByName(dialog!, "CloseConfirmationCloseAllButton");
+        var closeAllButton = FindButtonByName(dialog!, "Dialog_Close All");
         Assert.NotNull(closeAllButton);
         closeAllButton!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
@@ -189,7 +189,7 @@ public class ClosingTheMainWindowWithActiveConnectionsDoesNotCrashTests
         var dialog = await WaitForOwnedWindowAsync(window);
         Assert.NotNull(dialog);
 
-        var closeAllButton = FindButtonByName(dialog!, "CloseConfirmationCloseAllButton");
+        var closeAllButton = FindButtonByName(dialog!, "Dialog_Close All");
         Assert.NotNull(closeAllButton);
         closeAllButton!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
@@ -244,8 +244,8 @@ public class ClosingTheMainWindowWithActiveConnectionsDoesNotCrashTests
             await Task.Delay(20);
         }
 
-        var closeAll = FindButtonByName(dialog!, "CloseConfirmationCloseAllButton");
-        var cancel = FindButtonByName(dialog!, "CloseConfirmationCancelButton");
+        var closeAll = FindButtonByName(dialog!, "Dialog_Close All");
+        var cancel = FindButtonByName(dialog!, "Dialog_Cancel");
         Assert.NotNull(closeAll);
         Assert.NotNull(cancel);
 

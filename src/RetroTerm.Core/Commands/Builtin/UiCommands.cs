@@ -189,6 +189,38 @@ public interface IUiHost
     Task<CommandResult> SettingsAsync(string action);
 
     /// <summary>
+    /// Opens the Settings tab at one section, or brings it to the front at that section. Help,
+    /// About runs it for the About section (UI style guide section 4: there is no About window).
+    /// </summary>
+    /// <param name="section">
+    /// The section's title as the list shows it, in any case: Appearance, Kermit, ..., About.
+    /// </param>
+    /// <returns>
+    /// What happened, or the sections there are when there is no such section.
+    /// </returns>
+    Task<CommandResult> OpenSettingsSectionAsync(string section);
+
+    /// <summary>
+    /// Lists the pop-ups open now (questions, confirmations, errors), newest last: each one's
+    /// question and its buttons' words.
+    /// </summary>
+    /// <returns>
+    /// The list, or that none is open.
+    /// </returns>
+    Task<CommandResult> ListDialogsAsync();
+
+    /// <summary>
+    /// Presses a button of the newest pop-up by its words, as a person would.
+    /// </summary>
+    /// <param name="words">
+    /// The words on the button, in any case: "Save", "Don't save", "Cancel".
+    /// </param>
+    /// <returns>
+    /// What was pressed, or why not, with the words there are.
+    /// </returns>
+    Task<CommandResult> PressDialogButtonAsync(string words);
+
+    /// <summary>
     /// Sets the side panel of connections: open, a narrow strip of icons, or hidden.
     /// </summary>
     /// <param name="state">
@@ -463,6 +495,20 @@ public static class UiCommands
             },
             (h, a) => h.SetColouredIconsAsync(a.GetBool("on", true))));
 
+        registry.Register(new UiCommand(host, "ui.dialog.list",
+            "List the pop-ups open now (questions, confirmations, errors), newest last, with their buttons' words",
+            "ui.dialog.list", none, (h, a) => h.ListDialogsAsync()));
+
+        registry.Register(new UiCommand(host, "ui.dialog.press",
+            "Press a button of the newest pop-up by its words, as a person would",
+            "ui.dialog.press words=\"Don't save\"",
+            new[]
+            {
+                new CommandParameter("words", CommandParameterType.String, required: true, defaultValue: null,
+                    "the words on the button, in any case: Save, Don't save, Cancel, Close All, ..."),
+            },
+            (h, a) => h.PressDialogButtonAsync(a.GetString("words") ?? string.Empty)));
+
         registry.Register(new UiCommand(host, "ui.window.place",
             "Move and/or resize a window: the main window, a tool window or a popped-out tab",
             "ui.window.place window=main x=100 y=80 width=1200 height=800",
@@ -532,7 +578,17 @@ public static class UiCommands
 
         registry.Register(new UiCommand(host, "ui.settings.open",
             "Open the Settings tab (Edit, Preferences), or bring it to the front",
-            "ui.settings.open", none, (h, a) => h.SettingsAsync("open")));
+            "ui.settings.open section=About",
+            new[]
+            {
+                new CommandParameter("section", CommandParameterType.String, required: false, defaultValue: null,
+                    "the section to show: Appearance, Kermit, MCP, Recording, Printing, Emulators or About; left out, the one shown last"),
+            },
+            (h, a) =>
+            {
+                string? section = a.GetString("section");
+                return string.IsNullOrEmpty(section) ? h.SettingsAsync("open") : h.OpenSettingsSectionAsync(section);
+            }));
 
         registry.Register(new UiCommand(host, "ui.settings.save",
             "Press Save on the Settings tab: write every change and close the tab",

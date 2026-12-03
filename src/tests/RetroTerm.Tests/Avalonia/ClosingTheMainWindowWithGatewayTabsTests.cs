@@ -137,7 +137,7 @@ public class ClosingTheMainWindowWithGatewayTabsTests
         window.Close();
         var dialog = await WaitForOwnedWindowAsync(window);
         Assert.NotNull(dialog);
-        FindButtonByName(dialog!, "CloseConfirmationCancelButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        FindButtonByName(dialog!, "Dialog_Cancel")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await PumpAsync(400);
 
         Assert.True(window.IsVisible, "Cancel must leave the window open");
@@ -150,7 +150,7 @@ public class ClosingTheMainWindowWithGatewayTabsTests
         window.Close();
         dialog = await WaitForOwnedWindowAsync(window);
         Assert.NotNull(dialog);
-        FindButtonByName(dialog!, "CloseConfirmationCloseAllButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        FindButtonByName(dialog!, "Dialog_Close All")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
         var deadline = DateTime.UtcNow.AddSeconds(8);
         while (!closed && DateTime.UtcNow < deadline)

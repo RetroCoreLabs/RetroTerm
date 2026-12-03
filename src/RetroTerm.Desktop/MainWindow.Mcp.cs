@@ -787,6 +787,9 @@ public partial class MainWindow
             var window = owned[i];
             if (window == null) continue;
 
+            // RetroFrame's pop-ups all carry the app's name as their title; their question says
+            // which one is in the way.
+            if (window is RetroFrame.Avalonia.Controls.DialogWindow pop) return pop.Heading;
             return string.IsNullOrEmpty(window.Title) ? window.GetType().Name : window.Title;
         }
 

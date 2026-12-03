@@ -172,10 +172,15 @@ public partial class PreferencesView : UserControl
     private int SelectedEthernetChoice() => _chosenEthernet;
 
     // The About section: the build stamp, as the Welcome page shows it (MainWindow.WelcomeText).
-    // SettingsTab shows it as the last section, one fact a line.
+    // SettingsTab shows it as the last section, one fact a line. It holds what the About window
+    // said until 3 December 2026, when Help, About became this section (UI style guide section 4).
     private void FillAbout()
     {
         SettingsPage.About = "RetroTerm" + Environment.NewLine
+            + "A modern terminal emulator with vintage soul" + Environment.NewLine
+            + "Supports: VT100, VT220, TDV1200, TDV2215, TDV2200, ANSI" + Environment.NewLine
+            + "Protocols: Telnet, SSH, ND-100 Gateway" + Environment.NewLine
+            + Environment.NewLine
             + "Version " + BuildInfo.Version + Environment.NewLine
             + "Commit " + RetroTerm.Core.BuildIdentity.Commit
             + (RetroTerm.Core.BuildIdentity.IsDirty ? " (uncommitted changes)" : string.Empty) + Environment.NewLine
@@ -689,6 +694,42 @@ public partial class PreferencesView : UserControl
     // (UI style guide section 13): a theme through ui.theme.set, a mode through ui.theme.mode.
     // The theme and the mode apply at once and save themselves, outside Save and Cancel
     // (section 4). The Coloured icons box runs ui.icons.coloured the same way.
+    /// <summary>
+    /// The title of a section as the Settings list shows it, found in any case.
+    /// </summary>
+    /// <param name="section">
+    /// A section title, in any case.
+    /// </param>
+    /// <returns>
+    /// The title, or null when there is no such section.
+    /// </returns>
+    internal string? FindSectionTitle(string section)
+    {
+        if (string.Equals(section, SettingsTab.AppearanceTitle, StringComparison.OrdinalIgnoreCase)) return SettingsTab.AppearanceTitle;
+        if (string.Equals(section, SettingsTab.AboutTitle, StringComparison.OrdinalIgnoreCase)) return SettingsTab.AboutTitle;
+        var own = SettingsPage.Sections;
+        for (int i = 0; i < own.Count; i++)
+        {
+            if (string.Equals(section, own[i].Title, StringComparison.OrdinalIgnoreCase)) return own[i].Title;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Every section title in list order, joined with commas, for a message.
+    /// </summary>
+    /// <returns>
+    /// "Appearance, Kermit, ..., About".
+    /// </returns>
+    internal string SectionTitles()
+    {
+        var text = new System.Text.StringBuilder(SettingsTab.AppearanceTitle);
+        var own = SettingsPage.Sections;
+        for (int i = 0; i < own.Count; i++) text.Append(", ").Append(own[i].Title);
+        return text.Append(", ").Append(SettingsTab.AboutTitle).ToString();
+    }
+
     private void WireThemePicker()
     {
         SettingsPage.ThemeChoices.PickTheme = OnThemePicked;

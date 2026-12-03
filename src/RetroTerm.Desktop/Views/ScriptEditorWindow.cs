@@ -1266,54 +1266,21 @@ public sealed class ScriptEditorWindow : Window
     // Name prompt
     // ─────────────────────────────────────────────────────────
 
-    private async System.Threading.Tasks.Task<string?> PromptForNameAsync(string title, string? initial)
+    // RetroFrame's question for a text (UI style guide section 7): the name under the question,
+    // selected, OK waits until something is typed, Enter presses OK and Esc cancels. Until
+    // 3 December 2026 this window was built here, with the same OK and Cancel. Null when cancelled.
+    private System.Threading.Tasks.Task<string?> PromptForNameAsync(string title, string? initial)
     {
-        string? result = null;
-
-        var dialog = new Window
+        return RetroFrame.Avalonia.Controls.Dialogs.AskTextAsync(this, new RetroFrame.Avalonia.Controls.DialogRequest
         {
-            Title = title,
-            Width = 380,
-            Height = 150,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            CanResize = false
-        };
-        BindTheme(dialog, BackgroundProperty, "WindowBackgroundBrush");
-
-        var input = new TextBox
-        {
-            PlaceholderText = "script-name (plain file name, no path)",
-            Text = initial ?? string.Empty
-        };
-        BindTheme(input, BackgroundProperty, "SectionBackgroundBrush");
-        BindTheme(input, ForegroundProperty, "PrimaryTextBrush");
-
-        var okButton = ToolButton("OK", primary: true);
-        okButton.Click += (_, _) => { result = input.Text; dialog.Close(); };
-        var cancelButton = ToolButton("Cancel", primary: false);
-        cancelButton.Click += (_, _) => dialog.Close();
-
-        var buttons = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 8,
-            HorizontalAlignment = HorizontalAlignment.Right
-        };
-        buttons.Children.Add(cancelButton);
-        buttons.Children.Add(okButton);
-
-        var panel = new StackPanel { Margin = new Thickness(16), Spacing = 12 };
-        panel.Children.Add(input);
-        panel.Children.Add(buttons);
-        dialog.Content = panel;
-
-        input.KeyDown += (_, e) =>
-        {
-            if (e.Key == Key.Enter) { result = input.Text; dialog.Close(); }
-        };
-
-        await dialog.ShowDialog(this);
-        return result;
+            AppName = Helpers.ErrorDialogHelper.AppName,
+            Kind = RetroFrame.Avalonia.Controls.DialogKind.Information,
+            Heading = title,
+            Text = "A plain file name, no path.",
+            Input = initial ?? string.Empty,
+            Buttons = new[] { "OK" },
+            Cancel = "Cancel",
+        });
     }
 
     /// <summary>
