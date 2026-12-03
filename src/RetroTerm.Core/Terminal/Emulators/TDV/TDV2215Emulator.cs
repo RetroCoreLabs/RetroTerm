@@ -603,6 +603,12 @@ public class TDV2215Emulator : TDVEmulatorBase
     }
 
     /// <summary>
+    /// TDV 2215 Functional Specifications 3.1: in 2115 compatible mode the ESC of every sequence
+    /// except ESC Q is ignored and the rest is displayed.
+    /// </summary>
+    public override bool ShowsSequencesAsTextIn2115Mode => true;
+
+    /// <summary>
     /// Handles 2115 compatibility mode for TDV2215
     /// </summary>
     protected override void Handle2115CompatibilityMode(bool enable)

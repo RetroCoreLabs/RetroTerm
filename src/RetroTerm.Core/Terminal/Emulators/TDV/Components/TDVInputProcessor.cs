@@ -20,6 +20,12 @@ public class TDVInputProcessor
     private readonly TDVCharacterSetManager _characterSetManager;
     private readonly TDV2115CompatibilityHandler _compatibilityHandler;
 
+    /// <summary>
+    /// An ESC received in 2115 compatible mode, waiting for the next byte to show whether it is
+    /// ESC Q (see ProcessInput).
+    /// </summary>
+    private bool _escHeldIn2115;
+
     public TDVInputProcessor(
         TDVEmulatorBase emulator,
         TDVISO646VariantHandler iso646Handler,
@@ -114,6 +120,31 @@ public class TDVInputProcessor
             // Asking the parser for its state is the smallest honest fix. The architecture review
             // (section C.1) names this exact shape as the reason ground modes belong IN the parser
             // rather than in a filter ahead of it.
+            // TDV 2215 in 2115 compatible mode (Extended Control OFF): "If control sequences are
+            // received, the ESC code will be ignored, while the rest of the sequence will be
+            // displayed ... The only exception from this rule is ESC Q" (TDV 2215 Functional
+            // Specifications 3.1, again 7.9.2). The ESC is held until the next byte shows
+            // whether it is ESC Q; held across chunks, since a read can end between the two.
+            if (_escHeldIn2115)
+            {
+                _escHeldIn2115 = false;
+                if (c == 'Q')
+                {
+                    _emulator.GetParser().ProcessBytes(stackalloc byte[] { 0x1B, (byte)'Q' });
+                    continue;
+                }
+
+                // Any other byte: the ESC is dropped and this byte is handled as ordinary input.
+            }
+            else if (c == (char)0x1B
+                && _emulator.ShowsSequencesAsTextIn2115Mode
+                && _compatibilityHandler.Is2115CompatibilityMode
+                && _emulator.GetParser().State == Parsing.ParserState.Ground)
+            {
+                _escHeldIn2115 = true;
+                continue;
+            }
+
             if (_emulator.GetParser().State == Parsing.ParserState.Ground
                 && _compatibilityHandler.ProcessTDV2115ControlCharacter(c))
             {
@@ -132,6 +163,7 @@ public class TDVInputProcessor
     /// </summary>
     public void Reset()
     {
+        _escHeldIn2115 = false;
         _iso646Handler.Reset();
         _characterSetManager.Reset();
         _compatibilityHandler.Reset();

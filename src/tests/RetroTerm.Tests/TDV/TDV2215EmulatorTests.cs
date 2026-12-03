@@ -513,16 +513,17 @@ public class TDV2215EmulatorTests
     }
 
     [Fact]
-    public void TDV2115Mode_ShouldDisableViaEscapeSequence()
+    public void TDV2115Mode_IsNotLeftByCsi66hBecauseOnlyEscQLeavesIt()
     {
         // Arrange
         _emulator.ProcessInput(TestTDVEmulatorBase.StringToBytes("\x1b[66l")); // Enable
 
-        // Act
-        _emulator.ProcessInput(TestTDVEmulatorBase.StringToBytes("\x1b[66h")); // Disable
+        // Act: in 2115 mode the ESC is ignored and "[66h" is shown as text; only ESC Q turns
+        // Extended Control on (TDV 2215 Functional Specifications 3.1 and 7.9.2).
+        _emulator.ProcessInput(TestTDVEmulatorBase.StringToBytes("\x1b[66h"));
 
         // Assert
-        Assert.False(_emulator.Is2115CompatibilityMode);
+        Assert.True(_emulator.Is2115CompatibilityMode);
     }
 
     [Fact]

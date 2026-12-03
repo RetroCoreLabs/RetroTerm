@@ -667,3 +667,42 @@ What SINTRAN sends is known and works: PED's start text, captured from a live se
 20 August 2026 (`PedStartupCaptureTests`), is four separate strings, ESC P L10 ESC \ through
 ESC P L40 ESC \, each ended by ST. So the two missing rules only matter for a host that sends a
 malformed DCS L.
+
+## B44 - TDV modes 30 and 78: no manual held here says what they do (stays open)
+
+SINTRAN sends `ESC [ 30 ... l` at program start for TDV 2200 types 53, 80, 83, 90, 93, 100 and
+103, and `ESC [ 78 l` (one table file also `CSI 78 h`) for types 100 and 103. Neither the TDV 2200/9
+User's Guide, the TDV 2215 Functional Specifications nor ND-12054-1 lists mode 30 or 78. Nothing is
+invented: both are counted as unhandled (`mode 30 reset`, `mode 78 set/reset`) and do nothing.
+Needs a manual or the firmware bytes.
+
+## B45 - TDV: a control character inside a control sequence (open, asked)
+
+SINTRAN types 100 and 103 (one table file) send `ESC [ > BS h` (`1B 5B 3E 08 68`). The shared
+parser carries out the BS (the cursor moves one column left) and then ends the sequence as
+`CSI > h`, an empty ND private mode list, which is counted as `CSI > mode (none) set`. No TDV manual
+or firmware note held here says what a TDV does with a C0 control inside a sequence, so this is not
+changed. Asked.
+
+## B46 - TDV: CSI parameter errors are counted, not latched (open)
+
+ND-12054-1 sections 5.52 and 5.64 say an undefined parameter is ignored and "a parameter error
+occurs"; report 5 bit 7 is the CSI parameter error (5.48). The emulator counts the sequence as
+unhandled but latches no error, so `ErrorConditionBits` stays 0.
+
+## B47 - TDV 1200: a '>' mode list mixing defined and undefined modes (open, asked)
+
+`ESC [ > 4 ; 8 h`: mode 4 is defined (key click), 8 is not. ND-12054-1 5.64 says "For undefined
+parameters the sequences are ignored and a parameter error occurs." Whether that ignores the whole
+sequence or only the undefined number is not plain. Today mode 4 is obeyed and 8 is counted
+(`TDVEmulatorBase.HandleNdPrivateModeList`). Asked.
+
+## B48 - TDV 1200 and TDV 2200: are sequences shown as text in 2115 mode? (open, asked)
+
+The TDV 2215 Functional Specifications (3.1, 7.9.2) say that with Extended Control OFF the ESC of
+every sequence except ESC Q is ignored and the rest displayed; that is done for the TDV 2215 since
+4 December 2026. ND-12054-1 5.64 says only "To exit from 2115 mode, the sequence 1B 51 must be
+sent", and the TDV 2200/9 User's Guide says "Attr. Off" makes the terminal TDV 2115 compatible.
+Neither states the text rule, so the TDV 1200 and TDV 2200 still carry out sequences in 2115 mode.
+Also open: 2215 section 7.9.1 says "ESC 0 will turn the Extended Control switch on", while 3.1 and
+7.9.2 say ESC Q. ESC Q is done; ESC 0 is not.

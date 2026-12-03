@@ -352,6 +352,16 @@ public abstract class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.Core.Ter
     /// </remarks>
     protected bool HandleModeList(char final, ReadOnlySpan<int> parameters, byte privateMarker)
     {
+        // A '>' list is ND-1200's private table and nothing else (ND-12054-1 section 5.64, pages
+        // 105 and 106: modes 1 to 7). It never falls through to the plain modes, which until
+        // 4 December 2026 made CSI > 20 h switch on LNM and counted the TDV 1200 start text's
+        // CSI > 8;9 l as plain modes 8 and 9.
+        if (privateMarker == (byte)'>')
+        {
+            HandleNdPrivateModeList(final, parameters);
+            return true;
+        }
+
         if (parameters.Length == 0)
         {
             return false;
@@ -397,6 +407,52 @@ public abstract class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.Core.Ter
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Acts on an ND private mode list, CSI &gt; n1 ; ... nn h or l.
+    /// </summary>
+    /// <param name="final">
+    /// The final byte - 'h' to set, 'l' to reset.
+    /// </param>
+    /// <param name="parameters">
+    /// The mode numbers, in the order the host sent them; possibly none.
+    /// </param>
+    /// <remarks>
+    /// <para>
+    /// ND-12054-1 section 5.64 gives RM and SM no default and says: "For undefined parameters the
+    /// sequences are ignored and a parameter error occurs." So a number outside 1 to 7, and a list
+    /// with no number at all, is not acted on and is counted, with its '&gt;', as
+    /// "CSI &gt; mode n set" or "CSI &gt; mode (none) set". The parameter error itself is not
+    /// latched: no error condition is latched anywhere yet (ErrorConditionBits, BUGS.md).
+    /// </para>
+    /// <para>
+    /// A list that mixes a defined mode with an undefined one: the defined modes are obeyed, as
+    /// before. Whether "the sequences are ignored" means the whole sequence is not stated plainly
+    /// enough to act on (BUGS.md B47).
+    /// </para>
+    /// </remarks>
+    private void HandleNdPrivateModeList(char final, ReadOnlySpan<int> parameters)
+    {
+        string action = final == 'h' ? " set" : " reset";
+        if (parameters.Length == 0)
+        {
+            CountUnrecognisedSequence("CSI > mode (none)" + action);
+            return;
+        }
+
+        for (int i = 0; i < parameters.Length; i++)
+        {
+            if (IsNDPrivateMode(parameters[i], (byte)'>'))
+            {
+                // A one-element slice, so the handler's read of parameters[0] sees THIS mode.
+                HandleNDPrivateSequence(final, parameters.Slice(i, 1), (byte)'>');
+            }
+            else
+            {
+                CountUnrecognisedSequence("CSI > mode " + parameters[i].ToString(System.Globalization.CultureInfo.InvariantCulture) + action);
+            }
+        }
     }
 
     /// <summary>
@@ -986,6 +1042,16 @@ public abstract class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.Core.Ter
         AutoWrapMode = wrap;
         Cursor.AutoWrap = wrap;
     }
+
+    /// <summary>
+    /// Whether this model, in 2115 compatible mode, drops the ESC of every sequence except ESC Q
+    /// and shows the rest as text.
+    /// </summary>
+    /// <remarks>
+    /// Stated for the TDV 2215 only (Functional Specifications 3.1 and 7.9.2), so only that model
+    /// says yes. The TDV 1200 and TDV 2200 manuals do not state it (BUGS.md B48).
+    /// </remarks>
+    public virtual bool ShowsSequencesAsTextIn2115Mode => false;
 
     /// <summary>
     /// Handles 2115 compatibility mode

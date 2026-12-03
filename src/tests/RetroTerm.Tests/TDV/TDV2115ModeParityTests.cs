@@ -97,6 +97,9 @@ public class TDV2115ModeParityTests
         {
             var emulator = models[i];
             var name = emulator.GetType().Name;
+            // TDV 2215 Functional Specifications 3.1 and 7.9.2: in 2115 mode the 2215 shows every
+            // sequence but ESC Q as text, so it carries none of them out. Tdv2215CompatibleModeEscapeTests.
+            if (emulator.ShowsSequencesAsTextIn2115Mode) { continue; }
 
             Assert.False(Is2115(emulator), $"{name} should start in native mode");
 
@@ -138,6 +141,9 @@ public class TDV2115ModeParityTests
         {
             var emulator = models[i];
             var name = emulator.GetType().Name;
+            // TDV 2215 Functional Specifications 3.1 and 7.9.2: in 2115 mode the 2215 shows every
+            // sequence but ESC Q as text, so it carries none of them out. Tdv2215CompatibleModeEscapeTests.
+            if (emulator.ShowsSequencesAsTextIn2115Mode) { continue; }
 
             Send(emulator, "\x1b[66l");   // enter 2115 mode
             Send(emulator, "\x1b[7;13H");  // CUP to row 7, column 13 (1-based)
@@ -159,6 +165,9 @@ public class TDV2115ModeParityTests
         {
             var emulator = models[i];
             var name = emulator.GetType().Name;
+            // TDV 2215 Functional Specifications 3.1 and 7.9.2: in 2115 mode the 2215 shows every
+            // sequence but ESC Q as text, so it carries none of them out. Tdv2215CompatibleModeEscapeTests.
+            if (emulator.ShowsSequencesAsTextIn2115Mode) { continue; }
 
             Send(emulator, "\x1b[66l");
             Send(emulator, "\x1b[1;1H"); // home
@@ -179,6 +188,9 @@ public class TDV2115ModeParityTests
         {
             var emulator = models[i];
             var name = emulator.GetType().Name;
+            // TDV 2215 Functional Specifications 3.1 and 7.9.2: in 2115 mode the 2215 shows every
+            // sequence but ESC Q as text, so it carries none of them out. Tdv2215CompatibleModeEscapeTests.
+            if (emulator.ShowsSequencesAsTextIn2115Mode) { continue; }
 
             Send(emulator, "\x1b[1;1H");
             Send(emulator, "HELLO");
@@ -201,6 +213,9 @@ public class TDV2115ModeParityTests
         {
             var emulator = models[i];
             var name = emulator.GetType().Name;
+            // TDV 2215 Functional Specifications 3.1 and 7.9.2: in 2115 mode the 2215 shows every
+            // sequence but ESC Q as text, so it carries none of them out. Tdv2215CompatibleModeEscapeTests.
+            if (emulator.ShowsSequencesAsTextIn2115Mode) { continue; }
 
             Send(emulator, "\x1b[1;1H");
             Send(emulator, "HELLO");

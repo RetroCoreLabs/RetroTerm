@@ -173,7 +173,9 @@ public class TdvSharedBehaviourTests
             Feed(models[i], "\x1b[66l");
             Assert.True(models[i].Is2115CompatibilityMode, $"{models[i].GetTerminalType()} did not enter 2115 mode");
 
-            Feed(models[i], "\x1b[66h");
+            // ESC Q leaves it on every model (TDV 2215 3.1; ND-12054-1 5.64 note: "To exit from 2115
+            // mode, the sequence 1B 51 must be sent"). CSI 66 h is shown as text on the 2215 (3.1).
+            Feed(models[i], "\x1bQ");
             Assert.False(models[i].Is2115CompatibilityMode, $"{models[i].GetTerminalType()} did not leave 2115 mode");
         }
     }
