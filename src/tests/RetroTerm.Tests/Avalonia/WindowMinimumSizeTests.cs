@@ -79,7 +79,7 @@ public sealed class WindowMinimumSizeTests
             Check(new TerminalPopoutWindow(), "Terminal pop-out", faults);
             Check(new VirtualKeyboardWindow(), "Virtual Keyboard", faults);
             Check(new AutoReplyWindow(), "Auto Replies", faults);
-            Check(new ConfirmReplaceDialog("Replace it?", true), "Confirm Replace", faults);
+            // The replace question is RetroFrame's pop-up since 3 December 2026, not a window of ours.
             Check(new HostFileTransferDialog(true), "Host File Transfer", faults);
             Check(new HostFileViewWindow("A.B.C", "text"), "Host File View", faults);
             Check(new McpLogWindow(null), "MCP Log", faults);

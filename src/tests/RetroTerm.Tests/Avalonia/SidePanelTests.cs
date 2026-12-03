@@ -242,9 +242,12 @@ public sealed class SidePanelTests
             Assert.True(window.SidePanelRowsForTesting[2].IsSelected, "Enter did not bring the open tab to the front");
 
             // Shift+F10 opens the row's menu: "Connect" and "Edit settings...", nothing else
-            // (RetroFrame's Start another is not there, Ronny 3 December 2026). Connect on Sim,
-            // which is open, makes a second session through ui.connection.another.
-            Assert.Null(sim.StartAnotherCommand);
+            // (Ronny 3 December 2026), both RetroFrame's entries: its start entry named "Connect"
+            // and its "Edit settings...". Connect on Sim, which is open, makes a second session
+            // through ui.connection.another.
+            Assert.Equal("Connect", sim.StartAnotherText);
+            Assert.NotNull(sim.StartAnotherCommand);
+            Assert.NotNull(sim.EditSettingsCommand);
             await Task.Yield();
             Dispatcher.UIThread.RunJobs();
             window.ReleaseKeyboard();

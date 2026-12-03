@@ -16,6 +16,7 @@ using Avalonia.Input.Platform; // ClipboardExtensions.SetTextAsync (an extension
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using RetroFrame.Avalonia.Controls;
 using RetroTerm.Core.Opcom;
 using RetroTerm.Core.Session;
 using RetroTerm.Desktop.Themes;
@@ -779,88 +780,52 @@ public partial class OpcomDebugWindow : Window
     /// </summary>
     private async Task<bool> ConfirmRunAsync(int address, bool forBreakpoint)
     {
-        var dialog = BuildStartConfirmationDialog(address, out Func<bool> wasConfirmed, forBreakpoint);
-        await dialog.ShowDialog(this);
-        return wasConfirmed();
+        DialogRequest request = BuildStartConfirmationRequest(address, forBreakpoint);
+        string? answer = await Dialogs.AskAsync(this, request);
+        return answer == request.Buttons[0];
     }
 
     /// <summary>
-    /// Builds the start-confirmation dialog and hands back a way to read the answer once
-    /// it has closed. Separate from showing it so a headless test can check the wording -
-    /// above all that the address really appears in the question, since a confirmation
-    /// that does not say what it is about is worse than none.
+    /// The start question as RetroFrame's pop-up asks it (UI style guide section 7, since
+    /// 3 December 2026; until then a window of its own). Separate from showing it so a headless
+    /// test can check the wording - above all that the address really appears in the question,
+    /// since a confirmation that does not say what it is about is worse than none.
     /// </summary>
-    internal static Window BuildStartConfirmationDialog(int address, out Func<bool> wasConfirmed,
-        bool forBreakpoint = false)
+    /// <remarks>
+    /// Cancel is the safe answer, so Enter presses it (DialogRequest.EnterButton) and Esc too:
+    /// nobody should start a machine by pressing Enter on a question they have not read. Start
+    /// (Run for a breakpoint) is a danger button: it runs a real CPU that cannot be stopped from
+    /// here.
+    /// </remarks>
+    /// <param name="address">
+    /// The address the machine would start from, shown in octal as OPCOM shows it.
+    /// </param>
+    /// <param name="forBreakpoint">
+    /// True for Breakpoint, which runs the CPU until it reaches the address.
+    /// </param>
+    /// <returns>
+    /// The request; its first button is the go-ahead.
+    /// </returns>
+    internal static DialogRequest BuildStartConfirmationRequest(int address, bool forBreakpoint = false)
     {
-        bool confirmed = false;
-        wasConfirmed = () => confirmed;
         string octal = OctalHelper.ToOctal6((ushort)address);
-
-        var dialog = new Window
+        return new DialogRequest
         {
-            Title = forBreakpoint ? "Run to a breakpoint?" : "Start the machine?",
-            Width = 460,
-            SizeToContent = SizeToContent.Height,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            CanResize = false
-        };
-        // The theme's window background and the shared dialog button classes. Until
-        // 27 September 2026 this window took Fluent's stock background and its two buttons were
-        // bare, so it was the one dialog in the app that did not look like the others.
-        dialog[!Window.BackgroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("WindowBackgroundBrush");
-
-        var panel = new StackPanel { Spacing = 14, Margin = new Thickness(24) };
-        panel.Children.Add(new TextBlock
-        {
-            Name = "StartConfirmQuestion",
-            Text = forBreakpoint
+            AppName = Helpers.ErrorDialogHelper.AppName,
+            Kind = DialogKind.Question,
+            Heading = forBreakpoint
                 ? "Are you sure you want to run the machine until it reaches address " + octal + "?"
                 : "Are you sure you want to start the machine from address " + octal + "?",
-            FontSize = 14,
-            FontWeight = Avalonia.Media.FontWeight.SemiBold,
-            TextWrapping = Avalonia.Media.TextWrapping.Wrap
-        });
-        panel.Children.Add(new TextBlock
-        {
             Text = forBreakpoint
                 ? "Setting a breakpoint RUNS the CPU. It executes until it reaches that address,"
                   + " and if the address is never reached it keeps going until a key is pressed."
                 : "The CPU begins executing immediately. On real hardware there is no way to stop"
                   + " it again from here - it has to be reset by hand at the machine.",
-            FontSize = 12,
-            TextWrapping = Avalonia.Media.TextWrapping.Wrap
-        });
-
-        var buttons = new StackPanel
-        {
-            Orientation = Avalonia.Layout.Orientation.Horizontal,
-            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
-            Spacing = 8
+            Buttons = new[] { forBreakpoint ? "Run" : "Start" },
+            Cancel = "Cancel",
+            EnterButton = "Cancel",
+            Danger = true,
         };
-
-        var cancel = new Button { Name = "StartConfirmCancelButton", Content = "Cancel", Classes = { "Secondary" } };
-        cancel.Click += (_, _) => { confirmed = false; dialog.Close(); };
-
-        // Danger, not primary: this runs a real CPU that cannot be stopped from here.
-        var start = new Button
-        {
-            Name = "StartConfirmStartButton",
-            Content = forBreakpoint ? "Run" : "Start",
-            Classes = { "Danger" }
-        };
-        start.Click += (_, _) => { confirmed = true; dialog.Close(); };
-
-        // Cancel is the safe answer, so it is the one that has focus when the dialog opens
-        // and the one the Escape key picks.
-        cancel.IsDefault = true;
-        cancel.IsCancel = true;
-
-        buttons.Children.Add(cancel);
-        buttons.Children.Add(start);
-        panel.Children.Add(buttons);
-        dialog.Content = panel;
-        return dialog;
     }
 
     /// <summary>

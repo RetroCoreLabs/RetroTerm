@@ -12,7 +12,9 @@ using System.Threading.Tasks;
 
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
+using RetroFrame.Avalonia.Controls;
 
 using RetroTerm.Core.Commands.Builtin;
 using RetroTerm.Desktop.Views;
@@ -314,30 +316,34 @@ namespace RetroTerm.Tests.Avalonia
             }
         }
 
+        // The replace question is RetroFrame's pop-up (3 December 2026): Replace first, Cancel
+        // last, and Enter presses Cancel, so a file is never replaced by accident.
         [AvaloniaFact]
         public async Task TheReplaceQuestionDrawsAndReplaceAnswersYes()
         {
             var owner = new Window { Width = 600, Height = 400 };
             owner.Show();
-            var dialog = new ConfirmReplaceDialog("The PC file C:\\temp\\back.txt is already there and would be replaced.");
-            _ = dialog.ShowDialog(owner);
             try
             {
-                Assert.Equal("The PC file C:\\temp\\back.txt is already there and would be replaced.", dialog.Question);
-                var shot = RenderedScreenshot.CaptureWindow(dialog, "confirm-replace-dialog");
+                Task<bool> answer = ConfirmReplaceDialog.AskAsync(owner, "The PC file C:\\temp\\back.txt is already there and would be replaced.");
+                Dispatcher.UIThread.RunJobs();
+                DialogWindow pop = Dialogs.Open[Dialogs.Open.Count - 1];
+                Assert.Equal("The PC file C:\\temp\\back.txt is already there and would be replaced.", pop.Heading);
+                Assert.Equal(new[] { "Replace", "Cancel" }, pop.ButtonWords);
+                Assert.True(Find<Button>(pop, "Dialog_Cancel")!.IsDefault, "Enter does not press Cancel");
+                Assert.False(Find<Button>(pop, "Dialog_Replace")!.IsDefault, "Enter would replace the file");
+                var shot = RenderedScreenshot.CaptureWindow(pop, "confirm-replace-dialog");
                 Assert.NotNull(shot);
                 using (shot)
                 {
                     _output.WriteLine("saved to " + shot!.SavedPath);
-                    Assert.True(shot.HasAnyPixelDifferentFrom(shot.PixelAt(0, 0)), "the dialog is one flat colour");
                 }
 
-                Find<Button>(dialog, "ReplaceButton")!.RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-                Assert.True(await dialog.Answer());
+                Assert.True(pop.Press("Replace"));
+                Assert.True(await answer);
             }
             finally
             {
-                dialog.Close();
                 owner.Close();
             }
         }
@@ -349,24 +355,25 @@ namespace RetroTerm.Tests.Avalonia
             // Append or Cancel.
             var owner = new Window { Width = 600, Height = 400 };
             owner.Show();
-            var dialog = new ConfirmReplaceDialog(@"The PC file C:\temp\back.txt is already there. Replace it, or append the data set to its end?", offerAppend: true);
-            _ = dialog.ShowDialog(owner);
             try
             {
-                var shot = RenderedScreenshot.CaptureWindow(dialog, "confirm-replace-dialog-append");
+                Task<ExistingPcFile> answer = ConfirmReplaceDialog.AskExistingAsync(owner, @"The PC file C:\temp\back.txt is already there. Replace it, or append the data set to its end?");
+                Dispatcher.UIThread.RunJobs();
+                DialogWindow pop = Dialogs.Open[Dialogs.Open.Count - 1];
+                Assert.Equal(new[] { "Replace", "Append", "Cancel" }, pop.ButtonWords);
+                Assert.True(Find<Button>(pop, "Dialog_Cancel")!.IsDefault, "Enter does not press Cancel");
+                var shot = RenderedScreenshot.CaptureWindow(pop, "confirm-replace-dialog-append");
                 Assert.NotNull(shot);
                 using (shot)
                 {
                     _output.WriteLine("saved to " + shot!.SavedPath);
-                    Assert.True(shot.HasAnyPixelDifferentFrom(shot.PixelAt(0, 0)), "the dialog is one flat colour");
                 }
 
-                Find<Button>(dialog, "AppendButton")!.RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-                Assert.Equal(ExistingPcFile.Append, await dialog.Choice());
+                Assert.True(pop.Press("Append"));
+                Assert.Equal(ExistingPcFile.Append, await answer);
             }
             finally
             {
-                dialog.Close();
                 owner.Close();
             }
         }
@@ -376,11 +383,12 @@ namespace RetroTerm.Tests.Avalonia
         {
             var owner = new Window { Width = 600, Height = 400 };
             owner.Show();
-            var dialog = new ConfirmReplaceDialog("x");
-            _ = dialog.ShowDialog(owner);
-            Assert.Null(Find<Button>(dialog, "AppendButton"));
-            dialog.Close();
-            Assert.Equal(ExistingPcFile.Refuse, await dialog.Choice());
+            Task<bool> answer = ConfirmReplaceDialog.AskAsync(owner, "x");
+            Dispatcher.UIThread.RunJobs();
+            DialogWindow pop = Dialogs.Open[Dialogs.Open.Count - 1];
+            Assert.Equal(new[] { "Replace", "Cancel" }, pop.ButtonWords);
+            Assert.True(pop.Press("Cancel"));
+            Assert.False(await answer);
             owner.Close();
         }
 
@@ -389,10 +397,11 @@ namespace RetroTerm.Tests.Avalonia
         {
             var owner = new Window { Width = 600, Height = 400 };
             owner.Show();
-            var dialog = new ConfirmReplaceDialog("x");
-            _ = dialog.ShowDialog(owner);
-            dialog.Close();
-            Assert.False(await dialog.Answer());
+            Task<ExistingPcFile> answer = ConfirmReplaceDialog.AskExistingAsync(owner, "x");
+            Dispatcher.UIThread.RunJobs();
+            Dialogs.Open[Dialogs.Open.Count - 1].Close();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(ExistingPcFile.Refuse, await answer);
             owner.Close();
         }
 

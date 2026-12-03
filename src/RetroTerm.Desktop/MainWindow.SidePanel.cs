@@ -128,9 +128,15 @@ public partial class MainWindow
                         RunUiCommand("ui.connection.open", "name", name);
                 };
                 row.StartCommand = new Helpers.ActionCommand(() => RunUiCommand("ui.connection.open", "name", NameOfSaved(id) ?? string.Empty));
-                // No RetroFrame "Start another" entry (StartAnotherCommand stays null): the row's
-                // own "Connect" does that job (Ronny, 3 December 2026).
-                row.ContextMenu = RowMenu(id);
+                // The row's right-click menu is RetroFrame's, also opened by the menu key and
+                // Shift+F10 (Ronny, 3 December 2026): "Connect" runs ui.connection.another, which
+                // connects it in a new tab when none is open and starts ANOTHER session when one is
+                // (RetroTerm is the app where more than one of a thing is allowed, UI style guide
+                // section 3); "Edit settings..." runs ui.connection.edit, Manage Connections with
+                // that connection chosen.
+                row.StartAnotherText = "Connect";
+                row.StartAnotherCommand = new Helpers.ActionCommand(() => RunUiCommand("ui.connection.another", "name", NameOfSaved(id) ?? string.Empty));
+                row.EditSettingsCommand = new Helpers.ActionCommand(() => RunUiCommand("ui.connection.edit", "name", NameOfSaved(id) ?? string.Empty));
                 _sideRows[config.Id] = row;
             }
 
@@ -221,25 +227,6 @@ public partial class MainWindow
     /// The bottom-left theme picker. For tests.
     /// </summary>
     internal ThemePickerButton? ThemePickerForTesting => _frame == null ? null : FindThemePicker(_frame);
-
-    // The row's right-click menu, which the menu key and Shift+F10 open too (RetroFrame's
-    // SideNavItem does that). Two entries (Ronny, 3 December 2026):
-    // "Connect" runs ui.connection.another: with no tab open for the connection that connects it
-    // in a new tab, with one open it starts ANOTHER session - RetroTerm is the app where more
-    // than one of a thing is allowed (UI style guide section 3).
-    // "Edit settings..." runs ui.connection.edit: Manage Connections with that connection chosen.
-    // The entries go in Items, never ItemsSource (RetroFrame's row menu needs that).
-    private ContextMenu RowMenu(string id)
-    {
-        var connect = new MenuItem { Header = "Connect", Name = "SideRowConnect" };
-        connect.Click += (_, _) => RunUiCommand("ui.connection.another", "name", NameOfSaved(id) ?? string.Empty);
-        var edit = new MenuItem { Header = "Edit settings...", Name = "SideRowEdit" };
-        edit.Click += (_, _) => RunUiCommand("ui.connection.edit", "name", NameOfSaved(id) ?? string.Empty);
-        var menu = new ContextMenu();
-        menu.Items.Add(connect);
-        menu.Items.Add(edit);
-        return menu;
-    }
 
     // The saved connection's name by its id now (it may have been renamed since the row was made).
     private string? NameOfSaved(string id)

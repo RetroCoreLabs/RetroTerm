@@ -6,43 +6,51 @@
 //
 
 using System.Threading.Tasks;
-using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Layout;
-using Avalonia.Markup.Xaml.MarkupExtensions;
-using Avalonia.Media;
+using RetroFrame.Avalonia.Controls;
 using RetroTerm.Core.Commands.Builtin;
+using RetroTerm.Desktop.Helpers;
 
 namespace RetroTerm.Desktop.Views;
 
 /// <summary>
 /// The question asked before a host file transfer replaces something: a PC file that is already
-/// there, or a data set that may already be on the host. Replace or Cancel; closing the window
-/// is Cancel. For a download over a PC file it also offers Append (Ronny, 30 November 2026), the
-/// window's side of HOSTRECEIVE's exists=replace/append/refuse.
+/// there, or a data set that may already be on the host. Replace or Cancel; closing the pop-up is
+/// Cancel. For a download over a PC file it also offers Append (Ronny, 30 November 2026), the
+/// pop-up's side of HOSTRECEIVE's exists=replace/append/refuse.
 /// </summary>
 /// <remarks>
+/// <para>
 /// The sentence it shows comes from HostFileTransfer.WhatWouldBeReplaced in RetroTerm.Core, the
-/// rule a script or MCP meets as overwrite=yes, so the window and the commands ask about the
-/// same things in the same words. Built 28 November 2026.
+/// rule a script or MCP meets as overwrite=yes, so the pop-up and the commands ask about the same
+/// things in the same words. Built 28 November 2026 as a window of its own.
+/// </para>
+/// <para>
+/// Since 3 December 2026 it is RetroFrame's pop-up (UI style guide section 7), so it looks like
+/// every other question and an MCP client can press its buttons by their words. Enter presses
+/// Cancel, not Replace (DialogRequest.EnterButton): replacing a file must not happen by
+/// accident, which is how the own window had it too. Replace is a danger button: it overwrites.
+/// </para>
 /// </remarks>
-public sealed class ConfirmReplaceDialog : Window
+public static class ConfirmReplaceDialog
 {
-    private readonly TaskCompletionSource<ExistingPcFile> _answer = new TaskCompletionSource<ExistingPcFile>();
-
     /// <summary>
-    /// Builds the dialog with Replace and Cancel.
+    /// The words of the replacing button.
     /// </summary>
-    /// <param name="question">
-    /// What would be replaced, in a sentence.
-    /// </param>
-    public ConfirmReplaceDialog(string question)
-        : this(question, offerAppend: false)
-    {
-    }
+    public const string ReplaceWords = "Replace";
 
     /// <summary>
-    /// Builds the dialog.
+    /// The words of the appending button (a download over a PC file only).
+    /// </summary>
+    public const string AppendWords = "Append";
+
+    /// <summary>
+    /// The words of the way out, which Enter and Esc both press.
+    /// </summary>
+    public const string CancelWords = "Cancel";
+
+    /// <summary>
+    /// The question as RetroFrame's pop-up asks it.
     /// </summary>
     /// <param name="question">
     /// What would be replaced, in a sentence.
@@ -50,58 +58,22 @@ public sealed class ConfirmReplaceDialog : Window
     /// <param name="offerAppend">
     /// True to offer Append as well: a download over a PC file that is already there.
     /// </param>
-    public ConfirmReplaceDialog(string question, bool offerAppend)
-    {
-        Title = "Replace?";
-        Width = 460;
-        SizeToContent = SizeToContent.Height;
-        CanResize = false;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        this[!BackgroundProperty] = new DynamicResourceExtension("WindowBackgroundBrush");
-
-        var panel = new StackPanel { Spacing = 12, Margin = new Thickness(20) };
-        var text = new TextBlock { Name = "QuestionText", Text = question, TextWrapping = TextWrapping.Wrap };
-        text[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("PrimaryTextBrush");
-        panel.Children.Add(text);
-
-        var replace = new Button { Content = "Replace", Name = "ReplaceButton", Classes = { "Primary" } };
-        replace.Click += (_, _) => Choose(ExistingPcFile.Replace);
-        var cancel = new Button { Content = "Cancel", Name = "CancelButton", Classes = { "Secondary" }, IsDefault = true };
-        cancel.Click += (_, _) => Choose(ExistingPcFile.Refuse);
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
-        buttons.Children.Add(cancel);
-        if (offerAppend)
-        {
-            var append = new Button { Content = "Append", Name = "AppendButton", Classes = { "Secondary" } };
-            append.Click += (_, _) => Choose(ExistingPcFile.Append);
-            buttons.Children.Add(append);
-        }
-
-        buttons.Children.Add(replace);
-        panel.Children.Add(buttons);
-        Content = panel;
-
-        // Closed without a button: the answer is no.
-        Closed += (_, _) => _answer.TrySetResult(ExistingPcFile.Refuse);
-    }
-
-    /// <summary>
-    /// Gets the question shown.
-    /// </summary>
-    public string Question => ((TextBlock)((StackPanel)Content!).Children[0]).Text ?? string.Empty;
-
-    /// <summary>
-    /// Gets the answer: true for Replace, false for Cancel or a closed window.
-    /// </summary>
-    public async Task<bool> Answer() => await _answer.Task.ConfigureAwait(true) == ExistingPcFile.Replace;
-
-    /// <summary>
-    /// Gets the answer as a choice: Replace, Append, or Refuse for Cancel or a closed window.
-    /// </summary>
     /// <returns>
-    /// The choice.
+    /// The request: Replace (and Append), Cancel last, Enter on Cancel.
     /// </returns>
-    public Task<ExistingPcFile> Choice() => _answer.Task;
+    internal static DialogRequest Request(string question, bool offerAppend)
+    {
+        return new DialogRequest
+        {
+            AppName = ErrorDialogHelper.AppName,
+            Kind = DialogKind.Question,
+            Heading = question,
+            Buttons = offerAppend ? new[] { ReplaceWords, AppendWords } : new[] { ReplaceWords },
+            Cancel = CancelWords,
+            EnterButton = CancelWords,
+            Danger = true,
+        };
+    }
 
     /// <summary>
     /// Shows the question over a window and waits for the answer.
@@ -117,9 +89,8 @@ public sealed class ConfirmReplaceDialog : Window
     /// </returns>
     public static async Task<bool> AskAsync(Window owner, string question)
     {
-        var dialog = new ConfirmReplaceDialog(question);
-        _ = dialog.ShowDialog(owner);
-        return await dialog.Answer().ConfigureAwait(true);
+        string? answer = await Dialogs.AskAsync(owner, Request(question, offerAppend: false)).ConfigureAwait(true);
+        return answer == ReplaceWords;
     }
 
     /// <summary>
@@ -133,18 +104,12 @@ public sealed class ConfirmReplaceDialog : Window
     /// What is already there, in a sentence.
     /// </param>
     /// <returns>
-    /// The choice; Refuse for Cancel or a closed window.
+    /// The choice; Refuse for Cancel or a closed pop-up.
     /// </returns>
     public static async Task<ExistingPcFile> AskExistingAsync(Window owner, string question)
     {
-        var dialog = new ConfirmReplaceDialog(question, offerAppend: true);
-        _ = dialog.ShowDialog(owner);
-        return await dialog.Choice().ConfigureAwait(true);
-    }
-
-    private void Choose(ExistingPcFile choice)
-    {
-        _answer.TrySetResult(choice);
-        Close();
+        string? answer = await Dialogs.AskAsync(owner, Request(question, offerAppend: true)).ConfigureAwait(true);
+        if (answer == ReplaceWords) return ExistingPcFile.Replace;
+        return answer == AppendWords ? ExistingPcFile.Append : ExistingPcFile.Refuse;
     }
 }

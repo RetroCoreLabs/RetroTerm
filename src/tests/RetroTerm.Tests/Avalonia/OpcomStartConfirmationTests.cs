@@ -5,10 +5,12 @@
 // RetroTerm — Connecting today's machines to yesterday's systems
 //
 
-using System;
+using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
+using Avalonia.Threading;
+using RetroFrame.Avalonia.Controls;
 using RetroTerm.Desktop.Views;
 using Xunit;
 
@@ -29,69 +31,53 @@ namespace RetroTerm.Tests.Avalonia;
 [Collection("Avalonia")]
 public class OpcomStartConfirmationTests
 {
-    private static TextBlock FindQuestion(Window dialog)
-    {
-        var found = dialog.GetLogicalDescendants();
-        foreach (var child in found)
-        {
-            if (child is TextBlock tb && tb.Name == "StartConfirmQuestion") return tb;
-        }
-        throw new InvalidOperationException("the dialog has no question text block");
-    }
-
     [AvaloniaFact]
     public void TheQuestionNamesTheOctalAddressTheMachineWouldStartFrom()
     {
-        var dialog = OpcomDebugWindow.BuildStartConfirmationDialog(0x0204, out _);
-        var question = FindQuestion(dialog);
+        DialogRequest request = OpcomDebugWindow.BuildStartConfirmationRequest(0x0204);
 
         // 0x0204 is 001004 octal. The address must appear as OPCOM would show it.
-        Assert.Contains("001004", question.Text);
-        Assert.Contains("start the machine", question.Text);
+        Assert.Contains("001004", request.Heading);
+        Assert.Contains("start the machine", request.Heading);
     }
 
     [AvaloniaFact]
     public void AddressZeroIsStillShownInFullRatherThanLeftOut()
     {
-        var dialog = OpcomDebugWindow.BuildStartConfirmationDialog(0, out _);
-        var question = FindQuestion(dialog);
-        Assert.Contains("000000", question.Text);
+        Assert.Contains("000000", OpcomDebugWindow.BuildStartConfirmationRequest(0).Heading);
     }
 
+    // Cancel is the safe answer, so it must be the one Enter and Escape both pick; Start must
+    // not be the default: nobody should start a machine by pressing Enter on a question they
+    // have not read. Since 3 December 2026 the question is RetroFrame's pop-up.
     [AvaloniaFact]
-    public void NothingIsConfirmedUntilTheStartButtonIsPressed()
+    public async Task EnterAndEscapePressCancelAndOnlyStartConfirms()
     {
-        var dialog = OpcomDebugWindow.BuildStartConfirmationDialog(0, out Func<bool> wasConfirmed);
-        Assert.False(wasConfirmed(), "the dialog reported a confirmation before anything was clicked");
-    }
+        DialogRequest request = OpcomDebugWindow.BuildStartConfirmationRequest(0);
+        Assert.Equal(new[] { "Start" }, request.Buttons);
+        Assert.Equal("Cancel", request.Cancel);
+        Assert.Equal("Cancel", request.EnterButton);
+        Assert.True(request.Danger, "Start is not a danger button");
 
-    [AvaloniaFact]
-    public void PressingCancelLeavesTheMachineAlone()
-    {
-        var dialog = OpcomDebugWindow.BuildStartConfirmationDialog(0, out Func<bool> wasConfirmed);
-        Button cancel = FindButton(dialog, "StartConfirmCancelButton");
-
-        // Cancel is the safe answer, so it must be the one Enter and Escape both pick.
-        Assert.True(cancel.IsDefault, "Enter does not choose Cancel");
-        Assert.True(cancel.IsCancel, "Escape does not choose Cancel");
-
-        Assert.False(wasConfirmed());
-    }
-
-    [AvaloniaFact]
-    public void PressingStartIsWhatConfirms()
-    {
-        var dialog = OpcomDebugWindow.BuildStartConfirmationDialog(0, out Func<bool> wasConfirmed);
-        Button start = FindButton(dialog, "StartConfirmStartButton");
-
-        // The start button must not be the default: nobody should start a machine by
-        // pressing Enter on a dialog they have not read.
-        Assert.False(start.IsDefault, "Enter would start the machine");
-
-        start.Command?.Execute(null);
-        var args = new global::Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent);
-        start.RaiseEvent(args);
-        Assert.True(wasConfirmed(), "pressing Start did not confirm");
+        var owner = new Window { Width = 600, Height = 400 };
+        owner.Show();
+        try
+        {
+            Task<string?> answer = Dialogs.AskAsync(owner, request);
+            Dispatcher.UIThread.RunJobs();
+            DialogWindow pop = Dialogs.Open[Dialogs.Open.Count - 1];
+            Button cancel = FindButton(pop, "Dialog_Cancel");
+            Button start = FindButton(pop, "Dialog_Start");
+            Assert.True(cancel.IsDefault, "Enter does not choose Cancel");
+            Assert.True(cancel.IsCancel, "Escape does not choose Cancel");
+            Assert.False(start.IsDefault, "Enter would start the machine");
+            Assert.True(pop.Press("Start"));
+            Assert.Equal("Start", await answer);
+        }
+        finally
+        {
+            owner.Close();
+        }
     }
 
     /// <summary>
@@ -103,23 +89,24 @@ public class OpcomStartConfirmationTests
     [AvaloniaFact]
     public void TheBreakpointWarningSaysTheMachineWillRun()
     {
-        var dialog = OpcomDebugWindow.BuildStartConfirmationDialog(0x0204, out _, forBreakpoint: true);
-        var question = FindQuestion(dialog);
+        DialogRequest request = OpcomDebugWindow.BuildStartConfirmationRequest(0x0204, forBreakpoint: true);
 
-        Assert.Contains("001004", question.Text);
-        Assert.Contains("run the machine", question.Text);
+        Assert.Contains("001004", request.Heading);
+        Assert.Contains("run the machine", request.Heading);
+        Assert.Equal(new[] { "Run" }, request.Buttons);
+        Assert.Equal("Cancel", request.EnterButton);
     }
 
     [AvaloniaFact]
     public void TheBreakpointWarningIsWordedDifferentlyFromTheStartOne()
     {
-        var breakpoint = FindQuestion(OpcomDebugWindow.BuildStartConfirmationDialog(0, out _, forBreakpoint: true));
-        var start = FindQuestion(OpcomDebugWindow.BuildStartConfirmationDialog(0, out _));
+        string breakpoint = OpcomDebugWindow.BuildStartConfirmationRequest(0, forBreakpoint: true).Heading;
+        string start = OpcomDebugWindow.BuildStartConfirmationRequest(0).Heading;
 
-        Assert.NotEqual(start.Text, breakpoint.Text);
+        Assert.NotEqual(start, breakpoint);
         // The start wording must not claim the machine merely runs to somewhere, and the
         // breakpoint wording must not promise it stops only where you asked.
-        Assert.Contains("start the machine", start.Text);
+        Assert.Contains("start the machine", start);
     }
 
     private static Button FindButton(Window dialog, string name)
@@ -128,6 +115,7 @@ public class OpcomStartConfirmationTests
         {
             if (child is Button b && b.Name == name) return b;
         }
-        throw new InvalidOperationException("the dialog has no button called " + name);
+
+        throw new System.InvalidOperationException("the dialog has no button called " + name);
     }
 }
