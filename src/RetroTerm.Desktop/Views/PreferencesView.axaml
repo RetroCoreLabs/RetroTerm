@@ -12,7 +12,7 @@
     <rf:SettingsTab x:Name="SettingsPage" Margin="16">
         <rf:SettingsTab.AppearanceExtra>
             <!-- Every row here is one column (label above its list, text under its button): beside
-                 the section list the card is about 250 wide at an 800 window, and anything laid out
+                 the section list the card is about 250 wide at an 800 window, and the lists fill the card up to 360 instead of a fixed width (the card is 156 wide at the smallest window, 640), and anything laid out
                  side by side made the page wider than the card and cut off the theme list. -->
             <StackPanel Spacing="8">
                     <!-- Keyboard capture (UI style guide section 12): while a terminal has the focus
@@ -34,7 +34,7 @@
                                 <TextBlock Text="Release key:"
                                            Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12" TextWrapping="Wrap"/>
                                 <ComboBox Name="ReleaseKeyCombo"
-                                          FontSize="12" Padding="6,4" MinWidth="180" HorizontalAlignment="Left"
+                                          FontSize="12" Padding="6,4" MaxWidth="360" HorizontalAlignment="Stretch"
                                           ToolTip.Tip="Right Ctrl unless the host needs it. Right Alt is not offered: on many keyboards it is AltGr."
                                           SelectionChanged="OnReleaseKeyChanged"/>
                             </StackPanel>
@@ -58,13 +58,13 @@
                                 <TextBlock Text="Default colours:"
                                            Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12" TextWrapping="Wrap"/>
                                 <ComboBox Name="TerminalColourCombo"
-                                          FontSize="12" Padding="6,4" MinWidth="220" HorizontalAlignment="Left"
+                                          FontSize="12" Padding="6,4" MaxWidth="360" HorizontalAlignment="Stretch"
                                           SelectionChanged="OnTerminalColourChanged"/>
                             </StackPanel>
-                            <Border Name="TerminalColourSwatch" MinWidth="220" MaxWidth="260" Padding="10,6" CornerRadius="3"
-                                    BorderThickness="1" HorizontalAlignment="Left" Margin="4,0"
+                            <Border Name="TerminalColourSwatch" MaxWidth="260" Padding="10,6" CornerRadius="3"
+                                    BorderThickness="1" HorizontalAlignment="Stretch" Margin="4,0"
                                     BorderBrush="{DynamicResource BorderBrush}">
-                                <TextBlock Name="TerminalColourSample" Text="Sample text  0123456789" FontSize="13"/>
+                                <TextBlock Name="TerminalColourSample" Text="Sample text  0123456789" FontSize="13" TextWrapping="Wrap"/>
                             </Border>
                             <TextBlock Name="TerminalColourWarning" FontSize="12" TextWrapping="Wrap" Margin="4,0"
                                        Foreground="{DynamicResource WarningBrush}" IsVisible="False"/>
@@ -81,7 +81,7 @@
                                 <TextBlock Text="IBM keyboard colours:" FontSize="12"
                                            Foreground="{DynamicResource PrimaryTextBrush}" TextWrapping="Wrap"/>
                                 <ComboBox Name="IbmKeyboardColoursCombo"
-                                          FontSize="12" Padding="6,4" MinWidth="220" HorizontalAlignment="Left"
+                                          FontSize="12" Padding="6,4" MaxWidth="360" HorizontalAlignment="Stretch"
                                           ToolTip.Tip="Colour guide colours each key of the 3278 and KB 3270 Plus by what it does; IBM original shows the real keyboard's colours"
                                           SelectionChanged="OnIbmKeyboardColoursChanged">
                                     <ComboBoxItem Content="Colour guide (keys coloured by what they do)"/>
@@ -92,7 +92,7 @@
                                 <TextBlock Text="KB 3270 Plus keys PF1 to PF12:" FontSize="12"
                                            Foreground="{DynamicResource PrimaryTextBrush}" TextWrapping="Wrap"/>
                                 <ComboBox Name="Kb3270PlusPfColourCombo"
-                                          FontSize="12" Padding="6,4" MinWidth="220" HorizontalAlignment="Left"
+                                          FontSize="12" Padding="6,4" MaxWidth="360" HorizontalAlignment="Stretch"
                                           SelectionChanged="OnKb3270PlusPfColourChanged">
                                     <ComboBoxItem Content="Grey, as on the real keyboard"/>
                                     <ComboBoxItem Content="Blue"/>
@@ -104,7 +104,7 @@
                                 <TextBlock Text="3270 cursor at start:" FontSize="12"
                                            Foreground="{DynamicResource PrimaryTextBrush}" TextWrapping="Wrap"/>
                                 <ComboBox Name="Ibm3270StartCursorCombo"
-                                          FontSize="12" Padding="6,4" MinWidth="220" HorizontalAlignment="Left"
+                                          FontSize="12" Padding="6,4" MaxWidth="360" HorizontalAlignment="Stretch"
                                           SelectionChanged="OnIbm3270StartCursorChanged">
                                     <ComboBoxItem Content="Blinking underline"/>
                                     <ComboBoxItem Content="Blinking block"/>
@@ -121,7 +121,7 @@
                                 <TextBlock Text="3270 ISPF menu key:" FontSize="12"
                                            Foreground="{DynamicResource PrimaryTextBrush}" TextWrapping="Wrap"/>
                                 <ComboBox Name="Ibm3270IspfMenuKeyCombo"
-                                          FontSize="12" Padding="6,4" MinWidth="220" HorizontalAlignment="Left"
+                                          FontSize="12" Padding="6,4" MaxWidth="360" HorizontalAlignment="Stretch"
                                           SelectionChanged="OnIbm3270IspfMenuKeyChanged">
                                     <ComboBoxItem Content="Alt+Shift+letter (Windows, Linux)"/>
                                     <ComboBoxItem Content="Ctrl+Alt+letter (Ctrl+Option on a Mac)"/>

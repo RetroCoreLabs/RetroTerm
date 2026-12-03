@@ -607,20 +607,16 @@ What SINTRAN sends is known and works: PED's start text, captured from a live se
 ESC P L40 ESC \, each ended by ST. So the two missing rules only matter for a host that sends a
 malformed DCS L.
 
-## B44 - Settings, Appearance: the dark theme column is cut off in a narrow main window
+## B45 - Settings, Appearance: the Follow Windows button is cut off at the smallest window
 
-Seen in `settings-tab-dark.png`, `settings-tab-light.png` and `preferences-tab-appearance.png`
-(the tests' 800 by 600 window, side panel open). The Settings tab is RetroFrame's `SettingsTab`
-since 3 December 2026. It sets its theme picker to a fixed width of 396
-(`_choices = new ThemeChoices { Width = 396, ... }` in RetroFrame `SettingsTab.cs`), and the
-section list beside the card is a fixed 180 wide. In an 800 wide window the card has about 250, so
-the right half of the picker is cut off: the dark theme names ("Solarized Da", "Synthwave '"), the
-"Active" badge, and RetroFrame's own line "The theme and the icons change at once and are
-remembered". Nothing scrolls sideways to them (the card's scroll viewer turns that off). The same
-window was fine before the move, because the old tab strip ran across the top and left the full
-width.
+`AppearanceIsNotCutOffTests.NothingInAppearanceIsCutOffAtTheRightEdge(640, 420)` is red on purpose,
+and the picture is `settings-appearance-smallest.png`. At the main window's smallest size (640 by
+420, side panel open) the settings card beside the 180 wide section list leaves about 108 for its
+content. RetroFrame's theme picker puts its three mode buttons (Light, Dark, Follow Windows) in one
+row of fixed 40 wide buttons with 8 between them, 136 in all, so Follow Windows ends at 153 where
+the content ends at 139 and is cut off. Nothing scrolls sideways to it.
 
-The cause is in RetroFrame, not in this repository, so it is fixed there: the picker has to fit
-the width it is given (for example, its two columns one under the other when there is no room).
-RetroTerm's own rows under Appearance were made one column wide on the same day, so they fit a
-card of 250.
+The cause is in RetroFrame (`ThemeChoices`, the mode row), not in this repository, so it is fixed
+there. RetroFrame 6a0cf5d already stacks the two theme columns when the card is narrow (that was
+B44, now fixed: at 800 by 600 every name, the Active badge and the note line show); the mode row
+needs the same. Every RetroTerm row under Appearance fits at 640.
