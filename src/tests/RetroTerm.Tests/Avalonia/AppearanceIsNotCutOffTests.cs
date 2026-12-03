@@ -25,8 +25,8 @@ namespace RetroTerm.Tests.Avalonia;
 /// smallest size and at its default size, with the side panel open. Found 3 December 2026 (it was
 /// BUGS.md B44): RetroFrame's theme picker had a fixed width of 396, the card beside the section
 /// list had about 250, and the dark theme names, the Active badge and the note line were cut off.
-/// RetroFrame 6a0cf5d stacks the two theme columns when the card is narrower. Red at 640 by 420 on
-/// purpose: RetroFrame's row of three mode buttons is wider than the card there (BUGS.md B45).
+/// RetroFrame 6a0cf5d stacks the two theme columns when the card is narrower, and e480031 wraps
+/// the row of three mode buttons, which was cut off at 640 by 420 (it was BUGS.md B45).
 /// </summary>
 [Collection("Avalonia")]
 public class AppearanceIsNotCutOffTests

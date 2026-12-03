@@ -606,17 +606,3 @@ What SINTRAN sends is known and works: PED's start text, captured from a live se
 20 August 2026 (`PedStartupCaptureTests`), is four separate strings, ESC P L10 ESC \ through
 ESC P L40 ESC \, each ended by ST. So the two missing rules only matter for a host that sends a
 malformed DCS L.
-
-## B45 - Settings, Appearance: the Follow Windows button is cut off at the smallest window
-
-`AppearanceIsNotCutOffTests.NothingInAppearanceIsCutOffAtTheRightEdge(640, 420)` is red on purpose,
-and the picture is `settings-appearance-smallest.png`. At the main window's smallest size (640 by
-420, side panel open) the settings card beside the 180 wide section list leaves about 108 for its
-content. RetroFrame's theme picker puts its three mode buttons (Light, Dark, Follow Windows) in one
-row of fixed 40 wide buttons with 8 between them, 136 in all, so Follow Windows ends at 153 where
-the content ends at 139 and is cut off. Nothing scrolls sideways to it.
-
-The cause is in RetroFrame (`ThemeChoices`, the mode row), not in this repository, so it is fixed
-there. RetroFrame 6a0cf5d already stacks the two theme columns when the card is narrow (that was
-B44, now fixed: at 800 by 600 every name, the Active badge and the note line show); the mode row
-needs the same. Every RetroTerm row under Appearance fits at 640.
