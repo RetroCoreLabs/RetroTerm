@@ -105,10 +105,43 @@ read-only `dasdcat`, the running system not touched), to compare against the tes
   printer is only `CUU0C7 LOCAL TERM=3286,CUADDR=0C7,ISTATUS=ACTIVE` (no LOGTAB, LOGAPPL or
   FEATUR2).
 
-The test image's copies of these three were NOT read: the Docker engine was not running on
-3 December 2026 (not on Windows, not in WSL), so the container could not be started. Next, with
-the container up: read the same three from the image and compare them line by line; then the
-device trace on 00C7 and the VTAM I/O trace on CUU0C7 during one job, read in order.
+**The test image against the full TK5, measured 3 December 2026 (evening): the MVS side is the
+same.** Read from the image's own untouched disks (a second container started with the
+entrypoint replaced, because the running Hercules holds the disk files open and dasdcat then
+cannot read members; and its output must go to a file, since this dasdcat build fails with
+`ftruncate: Invalid argument` when writing to a pipe):
+
+- conf/tk5.cnf: the same `00C0`..`00C6 3270`, `00C7 3287`.
+- JRPINIT and SYS1.VTAMLST(L3274): word for word the same as above.
+- SYS2.PROCLIB(JRP): the same (`EXEC PGM=JRP100`, `JRPDATA DD ...SYS2.SYSINLIB(&M)`).
+- The twelve JRP load modules in SYS2.LINKLIB (JRP100 to JRP400): byte for byte the same
+  (SHA-256 of each member compared).
+- What IS different: Hercules. The full TK5 runs SDL Hercules 4.9.1.11612 (built
+  7 December 2025); the image runs 4.10.0.11783-SDL-DEV (built 18 October 2026).
+
+**The device trace (Hercules `t+0C7`, CCW trace), read in order:**
+
+- Switched on before VTAM started (19:48:29; NET started 19:48:31). When VTAM activated L3274 it
+  wrote to every terminal 0C0 to 0C6, and each write failed with `IEA000I 0Cn,IOE,05,0200`
+  (nobody connected). On 0C7: not one CCW line. VTAM does no I/O on the printer at activation.
+- During a full Tk5PrinterTests run: RetroTerm's printer connected to 0C7 (`HHC01018I`), JRP
+  logged `JRPI400 ... BEGINNING ON PRT4(CUU0C7)` and `JRPI403 ... ENDED` in the same second, and
+  from the trace being switched on to the printer disconnecting there is not one CCW line for
+  0C7. Hercules' `devlist 0C7` afterwards: `IO[3]` for its whole life (0C0: `IO[42]`).
+  `D U,,,0C7,1`: `3286 A`. `D NET,ID=CUU0C7,E`: `STATUS= ACT`, `ALLOC TO=` empty, `SIO=
+  00000000`: no program ever held a session with the printer, yet JRP says it printed.
+- Control, the same trace on 0C0: connecting a terminal makes Hercules raise attention
+  (`HHC01305I 0:00C0 CHAN: attention`), VTAM answers with its channel programs, and every CCW
+  is logged. So the trace works, and the absence on 0C7 is real.
+- Hercules never raises attention for a printer when a client connects
+  (console.c `raise_device_attention`: `devclass != 'P'`). That rule dates from 2016 (d160706f),
+  so both Hercules builds have it; it is not the difference.
+
+So JRP accepts the job and ends it without VTAM ever starting a session or an I/O on CUU0C7, with
+identical MVS software on both systems. Next to measure: JRP's VTAM requests for PRT4 (a VTAM
+buffer trace or GTF on CUU0C7 and on JRP's application, to see whether its session request is
+refused and what the return code is), and the same test against the image with Hercules 4.9.1 in
+place of 4.10.0-DEV.
 
 Not known: why VTAM or JRP never drives 0C7 on this image while the same test printed on the full
 TK5 on 23 November 2026. Nothing points at RetroTerm: no byte reaches it. Next to measure: a VTAM
