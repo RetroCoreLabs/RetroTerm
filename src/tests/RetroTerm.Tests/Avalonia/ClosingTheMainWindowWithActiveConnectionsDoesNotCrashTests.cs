@@ -47,8 +47,23 @@ namespace RetroTerm.Tests.Avalonia;
 /// instead of re-entering teardown.
 /// </remarks>
 [Collection("Avalonia")]
-public class ClosingTheMainWindowWithActiveConnectionsDoesNotCrashTests
+public class ClosingTheMainWindowWithActiveConnectionsDoesNotCrashTests : System.IDisposable
 {
+    // These tests are about the close question itself, so the pop-up asks, not the test app's
+    // standing answer (MainWindow.CloseQuestionAnswerForTesting, BUGS.md B46).
+    private readonly System.Func<int, System.Threading.Tasks.Task<bool>>? _standingAnswer = MainWindow.CloseQuestionAnswerForTesting;
+
+    public ClosingTheMainWindowWithActiveConnectionsDoesNotCrashTests()
+    {
+        MainWindow.CloseQuestionAnswerForTesting = null;
+    }
+
+    public void Dispose()
+    {
+        MainWindow.CloseQuestionAnswerForTesting = _standingAnswer;
+        System.GC.SuppressFinalize(this);
+    }
+
     private static async Task<Window?> WaitForOwnedWindowAsync(Window owner)
     {
         for (int i = 0; i < 100; i++)

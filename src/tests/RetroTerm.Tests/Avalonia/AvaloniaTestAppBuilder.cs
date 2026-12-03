@@ -110,6 +110,12 @@ public class TestApp : Application
         RetroTerm.Desktop.Themes.ThemeManager.PreferencesPathForTesting = PreferencesFile;
         RetroTerm.Desktop.Themes.ThemeManager.Instance.LoadPreferencesForTesting();
 
+        // A test window closed while a tab is still connected answers "Close all N active
+        // connections?" with Close All, so it really closes (BUGS.md B46, 3 December 2026: 36 of
+        // 44 such questions in a run were never answered and stayed open). The tests of the
+        // question itself set this to null for their own run.
+        RetroTerm.Desktop.MainWindow.CloseQuestionAnswerForTesting = _ => System.Threading.Tasks.Task.FromResult(true);
+
         Styles.Add(new global::Avalonia.Themes.Fluent.FluentTheme());
         // The dock's styles, in App.axaml's place: after Fluent, before RetroTerm's own. Loaded
         // before any control is attached, or a docked tool draws nothing and its test proves nothing.

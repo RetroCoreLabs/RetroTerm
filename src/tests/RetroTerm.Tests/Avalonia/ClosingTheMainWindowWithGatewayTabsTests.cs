@@ -34,8 +34,23 @@ namespace RetroTerm.Tests.Avalonia;
 /// <c>MainWindow.OnClosing</c> stops the gateway listener BEFORE it asks.
 /// </remarks>
 [Collection("Avalonia")]
-public class ClosingTheMainWindowWithGatewayTabsTests
+public class ClosingTheMainWindowWithGatewayTabsTests : System.IDisposable
 {
+    // These tests are about the close question itself, so the pop-up asks, not the test app's
+    // standing answer (MainWindow.CloseQuestionAnswerForTesting, BUGS.md B46).
+    private readonly System.Func<int, System.Threading.Tasks.Task<bool>>? _standingAnswer = MainWindow.CloseQuestionAnswerForTesting;
+
+    public ClosingTheMainWindowWithGatewayTabsTests()
+    {
+        MainWindow.CloseQuestionAnswerForTesting = null;
+    }
+
+    public void Dispose()
+    {
+        MainWindow.CloseQuestionAnswerForTesting = _standingAnswer;
+        System.GC.SuppressFinalize(this);
+    }
+
     private static Button? FindButtonByName(Visual root, string name)
     {
         var stack = new Stack<Visual>();

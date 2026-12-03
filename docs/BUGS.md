@@ -606,11 +606,3 @@ What SINTRAN sends is known and works: PED's start text, captured from a live se
 20 August 2026 (`PedStartupCaptureTests`), is four separate strings, ESC P L10 ESC \ through
 ESC P L40 ESC \, each ended by ST. So the two missing rules only matter for a host that sends a
 malformed DCS L.
-
-## B46 - RetroTermPopupsTests.TheSavePromptIsRetroFramesAndTheCommandsPressItsButtons fails in the full suite only
-
-Measured 3 December 2026: the full suite without the Hercules tests gave 9157 passed, 1 failed,
-1 skipped, the failure being this test (32 ms). Run on its own, both RetroTermPopupsTests pass.
-So something left behind by an earlier test in the same run changes what this test sees: most
-likely a RetroFrame dialog or settings state shared across the test app. The error message was
-not captured. Not known yet: which earlier test, and what state. Stays red until found.

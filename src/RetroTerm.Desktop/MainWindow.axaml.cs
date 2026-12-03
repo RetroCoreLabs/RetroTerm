@@ -4509,6 +4509,22 @@ public partial class MainWindow : Window
     /// </remarks>
     internal Task CloseRequestHandledForTesting { get; private set; } = Task.CompletedTask;
 
+    /// <summary>
+    /// Answers "Close all N active connections?" in place of the pop-up, for tests: given the
+    /// count, true for Close All and false for Cancel, as the pop-up does. Null asks the person.
+    /// </summary>
+    /// <remarks>
+    /// The test app sets it to Close All for the whole run (AvaloniaTestAppBuilder), so a test that
+    /// closes its window while a tab is still connected really closes it. Found 3 December 2026
+    /// (BUGS.md B46): 36 of the 44 close questions asked in a run of the window tests were never
+    /// answered, so those windows were never closed and their questions stayed open. The question
+    /// became RetroFrame's pop-up that day, and RetroFrame lists the open ones for every test
+    /// (Dialogs.Open), so a later test found a stranger's question there. The tests of the
+    /// question itself set this back to null for their own run. Static, like
+    /// <see cref="ConfigPathForTesting"/>, because the windows are made inside the tests.
+    /// </remarks>
+    internal static Func<int, Task<bool>>? CloseQuestionAnswerForTesting { get; set; }
+
     private async Task HandleCloseRequestAsync(WindowClosingEventArgs e)
     {
         e.Cancel = true;
@@ -4534,7 +4550,9 @@ public partial class MainWindow : Window
 
         if (activeCount > 0)
         {
-            var confirmed = await ShowCloseConfirmationDialog(activeCount);
+            var confirmed = CloseQuestionAnswerForTesting != null
+                ? await CloseQuestionAnswerForTesting(activeCount)
+                : await ShowCloseConfirmationDialog(activeCount);
             if (!confirmed)
             {
                 // e.Cancel is already true — the window stays open, and nothing was stopped.
