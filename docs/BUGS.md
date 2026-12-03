@@ -94,6 +94,22 @@ INACTIVE, as on the full TK5 on 23 November) and submits both jobs.
   `IEA000I 0C7,IOE,0D,...` seven times. Not explained, not reproduced with RetroTerm.)
 - JRP's own log (JRPLOG, after `P JRP`) says nothing about PRT4.
 
+**The full TK5's printer setup, read 3 December 2026** (from its disk images with Hercules'
+read-only `dasdcat`, the running system not touched), to compare against the test image:
+
+- Hercules: `00C7 3287`; 00C0 to 00C6 are `3270` (conf/tk5.cnf).
+- SYS2.SYSINLIB(JRPINIT): `NOWTOR`, `COMMCHR=$`, `SMFID=253`, then `PRT4 LPP=56, MLIN=0, S=N,
+  C=G, LU=CUU0C7, LGMD=S3270, SCS=N, DRAIN`.
+- SYS1.VTAMLST(L3274), `L3274 LBUILD SUBAREA=2`: the terminals are `CUU0C0`..`CUU0C6 LOCAL
+  TERM=3277,CUADDR=0Cn,ISTATUS=ACTIVE,LOGTAB=ETHLOGVM,LOGAPPL=NETSOL,FEATUR2=(MODEL2,PFK)`; the
+  printer is only `CUU0C7 LOCAL TERM=3286,CUADDR=0C7,ISTATUS=ACTIVE` (no LOGTAB, LOGAPPL or
+  FEATUR2).
+
+The test image's copies of these three were NOT read: the Docker engine was not running on
+3 December 2026 (not on Windows, not in WSL), so the container could not be started. Next, with
+the container up: read the same three from the image and compare them line by line; then the
+device trace on 00C7 and the VTAM I/O trace on CUU0C7 during one job, read in order.
+
 Not known: why VTAM or JRP never drives 0C7 on this image while the same test printed on the full
 TK5 on 23 November 2026. Nothing points at RetroTerm: no byte reaches it. Next to measure: a VTAM
 I/O trace on CUU0C7 (`F NET,TRACE,TYPE=IO,ID=CUU0C7`) during a job, and JRP's PRT4 definition in
