@@ -143,6 +143,18 @@ buffer trace or GTF on CUU0C7 and on JRP's application, to see whether its sessi
 refused and what the return code is), and the same test against the image with Hercules 4.9.1 in
 place of 4.10.0-DEV.
 
+**Hercules is not the cause, measured 3 December 2026 (night).** Between the two builds (Ronny's
+ee86c4de and the image's a7423980, 171 commits) console.c, which carries every 3270 and 3287
+client, gained only the WebSocket console transport (3557ce18), a listening-socket error fix and
+spelling fixes; channel.c is reformatting, device tracing and the `mips` counters. Nothing touches
+printers. To measure rather than read: Hercules was built from source at ee86c4de on Debian trixie
+and put in place of /opt/hercules in an image built on the test image (it reports `4.9.1.11612-SDL-gee86c4de`,
+the same string as Ronny's TK5), and Tk5PrinterTests ran against it: the same failure, `Job 1: no
+print file after 120000 ms. The host sent 0 bytes to the printer`. That image was removed again.
+What is left that differs from the 23 November run that printed: the host (Ronny's TK5 is the
+Windows build; the container is Linux) and whatever state the full TK5's disks have that the
+image's do not. Neither is measured.
+
 Not known: why VTAM or JRP never drives 0C7 on this image while the same test printed on the full
 TK5 on 23 November 2026. Nothing points at RetroTerm: no byte reaches it. Next to measure: a VTAM
 I/O trace on CUU0C7 (`F NET,TRACE,TYPE=IO,ID=CUU0C7`) during a job, and JRP's PRT4 definition in
