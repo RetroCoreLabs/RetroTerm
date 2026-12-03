@@ -1,0 +1,304 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "terminal-types.schema.json",
+  "title": "SINTRAN III VTM terminal tables, decoded",
+  "description": "Shape of terminal-types.json, made by decode_vtm.py from the DDBTABLES-<rev>:VTM files. Every decoded value carries a proof level; see README.md.",
+  "type": "object",
+  "required": ["title", "generated_by", "source_location", "byte_order", "proof_levels", "manual_type_list", "files"],
+  "additionalProperties": false,
+  "properties": {
+    "title": {"type": "string"},
+    "generated_by": {"type": "string"},
+    "source_location": {"type": "string"},
+    "byte_order": {"type": "string"},
+    "proof_levels": {
+      "type": "object",
+      "required": ["bytes", "manual", "inferred", "unknown"],
+      "additionalProperties": {"type": "string"}
+    },
+    "manual_type_list": {"type": "string"},
+    "files": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/file"}}
+  },
+  "$defs": {
+    "proof": {"enum": ["bytes", "manual", "inferred", "unknown"]},
+    "hexString": {
+      "description": "Byte data: upper-case hex, two digits per byte, no spaces, in file order. Example: 1B5B37386C is ESC [ 7 8 l.",
+      "type": "string", "pattern": "^([0-9A-F]{2})*$"
+    },
+    "hexWords": {
+      "description": "A list of 16-bit big-endian words: four upper-case hex digits per word, words separated by one space. Example: 8000 8001 029F.",
+      "type": "string", "pattern": "^([0-9A-F]{4}( [0-9A-F]{4})*)?$"
+    },
+    "readableText": {
+      "description": "Readable form of byte data, pure printable ASCII. Bytes 0x20-0x7E are themselves, except '<' (0x3C), which is <x3C>. Bytes 0x00-0x1F are their control names in angle brackets (<NUL> <SOH> <STX> <ETX> <EOT> <ENQ> <ACK> <BEL> <BS> <HT> <LF> <VT> <FF> <CR> <SO> <SI> <DLE> <DC1> <DC2> <DC3> <DC4> <NAK> <SYN> <ETB> <CAN> <EM> <SUB> <ESC> <FS> <GS> <RS> <US>), 0x7F is <DEL>, 0x9B (8-bit CSI) is <CSI>, and any other byte is <xHH>. The 7-bit two-byte CSI stays <ESC>[ .",
+      "type": "string",
+      "pattern": "^([ -;=-~]|<(NUL|SOH|STX|ETX|EOT|ENQ|ACK|BEL|BS|HT|LF|VT|FF|CR|SO|SI|DLE|DC1|DC2|DC3|DC4|NAK|SYN|ETB|CAN|EM|SUB|ESC|FS|GS|RS|US|DEL|CSI|x[0-9A-F]{2})>)*$"
+    },
+    "field": {
+      "description": "One decoded value with its proof level. citation is given for proof 'manual', reason for the others.",
+      "type": "object",
+      "required": ["value", "proof"],
+      "additionalProperties": false,
+      "properties": {
+        "value": true,
+        "proof": {"$ref": "#/$defs/proof"},
+        "citation": {"type": "string"},
+        "reason": {"type": "string"}
+      },
+      "allOf": [
+        {"if": {"properties": {"proof": {"const": "manual"}}}, "then": {"required": ["citation"]}},
+        {"if": {"properties": {"proof": {"enum": ["inferred"]}}}, "then": {"required": ["reason"]}}
+      ]
+    },
+    "file": {
+      "type": "object",
+      "required": ["file_name", "size_bytes", "size_words", "sha256", "header", "layout", "directory", "name_list", "types", "identical_to"],
+      "additionalProperties": false,
+      "properties": {
+        "file_name": {"type": "string"},
+        "size_bytes": {"type": "integer", "minimum": 0},
+        "size_words": {"type": "integer", "minimum": 0},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "layout": {"enum": ["CDE", "G"], "description": "CDE: 16-byte directory entries at byte 0x4C. G: 64-byte entries at byte 0x78."},
+        "header": {
+          "type": "object",
+          "required": ["entry_count", "prompt_text"],
+          "additionalProperties": {"$ref": "#/$defs/field"}
+        },
+        "directory": {
+          "type": "object",
+          "required": ["offset_bytes", "entry_size_bytes", "proof", "reason"],
+          "additionalProperties": false,
+          "properties": {
+            "offset_bytes": {"type": "integer"},
+            "entry_size_bytes": {"enum": [16, 64]},
+            "proof": {"$ref": "#/$defs/proof"},
+            "reason": {"type": "string"}
+          }
+        },
+        "name_list": {
+          "type": "object",
+          "required": ["offset_words", "length_words", "heading", "entries", "closing_prompt", "raw_hex"],
+          "additionalProperties": false,
+          "properties": {
+            "offset_words": {"type": "integer"},
+            "length_words": {"type": "integer"},
+            "heading": {"$ref": "#/$defs/field"},
+            "entries": {
+              "allOf": [{"$ref": "#/$defs/field"}],
+              "properties": {
+                "value": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["type", "name"],
+                    "additionalProperties": false,
+                    "properties": {"type": {"type": "integer"}, "name": {"type": "string"}}
+                  }
+                }
+              }
+            },
+            "closing_prompt": {"$ref": "#/$defs/field"},
+            "raw_hex": {"$ref": "#/$defs/hexString"}
+          }
+        },
+        "identical_to": {"type": "array", "items": {"type": "string"}},
+        "types": {"type": "array", "items": {"$ref": "#/$defs/terminalType"}}
+      }
+    },
+    "terminalType": {
+      "type": "object",
+      "required": ["type", "name", "block_count", "directory_entry_hex", "blocks"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"type": "integer", "minimum": 0, "maximum": 998},
+        "name": {"$ref": "#/$defs/field"},
+        "block_count": {"type": "integer", "minimum": 1, "maximum": 5},
+        "directory_entry_hex": {"$ref": "#/$defs/hexString"},
+        "blocks": {"type": "array", "minItems": 1, "maxItems": 5, "items": {"$ref": "#/$defs/block"}}
+      }
+    },
+    "bitInfo": {
+      "type": "object",
+      "required": ["value", "proof", "citation", "meaning"],
+      "properties": {
+        "bit": {"type": "integer", "minimum": 0, "maximum": 15},
+        "value": {"type": ["boolean", "integer"]},
+        "proof": {"const": "manual"},
+        "citation": {"type": "string"},
+        "meaning": {"type": "string"},
+        "matches_directory_type": {"type": "boolean"}
+      },
+      "additionalProperties": false
+    },
+    "typeWord": {
+      "type": "object",
+      "required": ["hex", "octal", "unsigned", "signed", "proof", "reason", "bits"],
+      "additionalProperties": false,
+      "properties": {
+        "hex": {"type": "string", "pattern": "^[0-9A-F]{4}$"},
+        "octal": {"type": "string", "pattern": "^[0-7]{6}$"},
+        "unsigned": {"type": "integer", "minimum": 0, "maximum": 65535},
+        "signed": {"type": "integer", "minimum": -32768, "maximum": 32767},
+        "proof": {"$ref": "#/$defs/proof"},
+        "reason": {"type": "string"},
+        "bits": {
+          "type": "object",
+          "required": ["model_bits_0_7", "bits_8_9", "esc_on_input", "cursor_positioning", "form_feed_clears_screen", "backspace_works", "screen_terminal", "official_nd_type"],
+          "additionalProperties": {"$ref": "#/$defs/bitInfo"}
+        }
+      }
+    },
+    "block": {
+      "type": "object",
+      "required": ["index", "offset_words", "offset_bytes", "length_words", "header", "pre_table_area", "subtables", "tail", "raw_hex"],
+      "additionalProperties": false,
+      "properties": {
+        "index": {"type": "integer", "minimum": 0, "maximum": 4},
+        "offset_words": {"type": "integer"},
+        "offset_bytes": {"type": "integer"},
+        "length_words": {"type": "integer"},
+        "header": {
+          "type": "object",
+          "required": ["subtable_pointers", "lines", "columns", "type_word", "word_8", "other_header_words"],
+          "additionalProperties": false,
+          "properties": {
+            "subtable_pointers": {"$ref": "#/$defs/field"},
+            "lines": {"$ref": "#/$defs/field"},
+            "columns": {"$ref": "#/$defs/field"},
+            "type_word": {"$ref": "#/$defs/typeWord"},
+            "word_19": {"$ref": "#/$defs/field"},
+            "word_19_block_length": {"$ref": "#/$defs/field"},
+            "word_8": {"$ref": "#/$defs/field"},
+            "other_header_words": {"$ref": "#/$defs/field"}
+          },
+          "oneOf": [{"required": ["word_19"]}, {"required": ["word_19_block_length"]}]
+        },
+        "pre_table_area": {"$ref": "#/$defs/field"},
+        "subtables": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "pointer_word", "pointer_value", "start_word_in_block", "length_words", "proof", "reason", "words_hex"],
+            "additionalProperties": false,
+            "properties": {
+              "name": {"enum": ["A", "B", "C", "D", "E"]},
+              "pointer_word": {"type": "integer", "minimum": 0, "maximum": 4},
+              "pointer_value": {"type": "integer", "minimum": 1},
+              "start_word_in_block": {"type": "integer"},
+              "length_words": {"type": "integer", "minimum": 0},
+              "proof": {"$ref": "#/$defs/proof"},
+              "reason": {"type": "string"},
+              "words_hex": {"$ref": "#/$defs/hexWords"}
+            }
+          }
+        },
+        "tail": {
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "object",
+              "required": ["f_record_6_words", "f_entries", "items", "strings_around_record"],
+              "additionalProperties": false,
+              "properties": {
+                "f_record_6_words": {"$ref": "#/$defs/field"},
+                "f_entries": {
+                  "type": "object",
+                  "required": ["proof", "reason", "entries"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "proof": {"$ref": "#/$defs/proof"},
+                    "reason": {"type": "string"},
+                    "entries": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["offset_byte_in_block", "hex", "first_byte_flags_hex", "length_bytes"],
+                        "additionalProperties": false,
+                        "properties": {
+                          "offset_byte_in_block": {"type": "integer"},
+                          "hex": {"$ref": "#/$defs/hexString"},
+                          "first_byte_flags_hex": {"enum": ["80", "C0"]},
+                          "length_bytes": {"type": "integer", "minimum": 2, "maximum": 63}
+                        }
+                      }
+                    }
+                  }
+                },
+                "items": {
+                  "type": "object",
+                  "required": ["proof", "reason", "parse_ends_exactly_at_block_end", "string_count", "word_item_count", "list"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "proof": {"$ref": "#/$defs/proof"},
+                    "reason": {"type": "string"},
+                    "parse_ends_exactly_at_block_end": {"type": "boolean"},
+                    "string_count": {"type": "integer"},
+                    "word_item_count": {"type": "integer"},
+                    "list": {"type": "array", "items": {"$ref": "#/$defs/item"}}
+                  }
+                },
+                "strings_around_record": {
+                  "type": "object",
+                  "required": ["six_byte_record_item_indexes", "proof", "reason"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "six_byte_record_item_indexes": {"type": "array", "items": {"type": "integer"}},
+                    "proof": {"$ref": "#/$defs/proof"},
+                    "reason": {"type": "string"},
+                    "record": {
+                      "type": "object", "required": ["item_index", "hex"], "additionalProperties": false,
+                      "properties": {"item_index": {"type": "integer"}, "hex": {"$ref": "#/$defs/hexString"}}
+                    },
+                    "string_before_record": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/stringRef"}]},
+                    "strings_after_record": {"type": "array", "items": {"$ref": "#/$defs/stringRef"}}
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "raw_hex": {"$ref": "#/$defs/hexString"}
+      }
+    },
+    "stringRef": {
+      "type": "object",
+      "required": ["item_index", "hex", "readable"],
+      "additionalProperties": false,
+      "properties": {
+        "item_index": {"type": "integer"},
+        "hex": {"$ref": "#/$defs/hexString"},
+        "readable": {"$ref": "#/$defs/readableText"}
+      }
+    },
+    "item": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["index", "kind", "offset_byte_in_block", "length", "hex", "readable"],
+          "additionalProperties": false,
+          "properties": {
+            "index": {"type": "integer"},
+            "kind": {"const": "string"},
+            "offset_byte_in_block": {"type": "integer"},
+            "length": {"type": "integer", "minimum": 0, "maximum": 127},
+            "hex": {"$ref": "#/$defs/hexString"},
+            "readable": {"$ref": "#/$defs/readableText"}
+          }
+        },
+        {
+          "type": "object",
+          "required": ["index", "kind", "offset_byte_in_block", "count", "hex"],
+          "additionalProperties": false,
+          "properties": {
+            "index": {"type": "integer"},
+            "kind": {"const": "words"},
+            "offset_byte_in_block": {"type": "integer"},
+            "count": {"type": "integer", "minimum": 1},
+            "hex": {"$ref": "#/$defs/hexWords"}
+          }
+        }
+      ]
+    }
+  }
+}
