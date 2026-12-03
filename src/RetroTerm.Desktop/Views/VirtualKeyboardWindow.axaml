@@ -40,6 +40,12 @@
                        MaxWidth="{Binding #DescribedKeyboard.Bounds.Width}" />
             <controls:DescribedKeyboardView Name="DescribedKeyboard" HorizontalAlignment="Left" />
         </StackPanel>
+        <!-- A tab whose terminal has no keyboard drawing yet (a VT terminal, for one): this
+             sentence instead of another terminal's keyboard (Ronny, 3 December 2026). -->
+        <TextBlock Name="NoKeyboardText" IsVisible="False"
+                   Text="No keyboard for this terminal type"
+                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                   FontSize="14" Foreground="{DynamicResource SecondaryTextBrush}" />
     </Panel>
 
 </Window>

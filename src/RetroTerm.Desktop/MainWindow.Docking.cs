@@ -126,6 +126,9 @@ public partial class MainWindow
         var dockable = new ToolDockable(tool, window.Title ?? tool, frame, window);
         _dockedTools[tool] = dockable;
         _dockFactory!.AddTool(dockable);
+        // Hiding the window above ran before the tool counted as docked; the keyboard button
+        // by the theme picker stays pressed while it is docked.
+        SyncKeyboardButton();
         return CommandResult.Ok(tool + " is docked");
     }
 
@@ -142,6 +145,8 @@ public partial class MainWindow
 
         TakeOutOfDock(dockable);
         dockable.Window.Show(this);
+        // The keyboard goes back under the main window when it was snapped there.
+        if (tool == "virtual-keyboard" && _keyboardSnapped) PlaceKeyboard();
         dockable.Window.Activate();
         return CommandResult.Ok(tool + " is in its own window");
     }
@@ -231,6 +236,7 @@ public partial class MainWindow
         TakeOutOfDock(dockable);
         if (tool != "virtual-keyboard")
             dockable.Window.Close();
+        SyncKeyboardButton();
     }
 
     /// <summary>Moves the frame back into its window and forgets the dockable. The window stays

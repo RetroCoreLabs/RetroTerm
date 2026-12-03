@@ -76,7 +76,7 @@ namespace RetroTerm.Tests.Avalonia
         {
             var window = new VirtualKeyboardWindow();
             var keyboards = new Ibm3270Emulator().OnScreenKeyboards;
-            window.ShowKeyboardsFor(keyboards);
+            window.ShowKeyboardsFor(keyboards, isTdv: false);
             var view = window.FindControl<DescribedKeyboardView>("DescribedKeyboard")!;
             view.Description = Ibm3270Keyboards.Find(id)!;
             var description = view.Description;

@@ -25,6 +25,9 @@ namespace RetroTerm.Desktop.Views
     {
         private VirtualKeyboardPanel? _virtualKeyboard;
 
+        // "No keyboard for this terminal type", for a tab whose terminal has no keyboard drawing.
+        private TextBlock? _noKeyboardText;
+
         // The shared keyboard control and its keyboard choice (a 3270 tab).
         private StackPanel? _describedPanel;
         private ComboBox? _describedChoice;
@@ -62,29 +65,56 @@ namespace RetroTerm.Desktop.Views
         public bool ShowsDescribedKeyboard => _describedPanel?.IsVisible == true;
 
         /// <summary>
+        /// True while the window shows the TDV panel (a TDV tab).
+        /// </summary>
+        public bool ShowsTdvKeyboard => _virtualKeyboard?.IsVisible == true;
+
+        /// <summary>
+        /// True while the window says "No keyboard for this terminal type" (a tab whose terminal
+        /// has no keyboard drawing).
+        /// </summary>
+        public bool ShowsNoKeyboard => _noKeyboardText?.IsVisible == true;
+
+        /// <summary>
         /// The keyboard shown by the shared control, or null while the TDV panel shows.
         /// </summary>
         public KeyboardDescription? CurrentDescribedKeyboard => ShowsDescribedKeyboard ? _describedKeyboard?.Description : null;
 
         /// <summary>
         /// Shows the keyboard that belongs to the active tab's terminal: its own descriptions when
-        /// it has them (the 3270), otherwise the TDV panel.
+        /// it has them (the 3270), the TDV panel for a TDV terminal, and otherwise the sentence
+        /// "No keyboard for this terminal type" rather than another terminal's keyboard (Ronny,
+        /// 3 December 2026; until then every other terminal got the TDV panel).
         /// </summary>
         /// <param name="keyboards">
         /// The terminal's keyboards, or null for a terminal without descriptions.
+        /// </param>
+        /// <param name="isTdv">
+        /// True when the terminal is a TDV, whose keyboard is the TDV panel.
         /// </param>
         /// <remarks>
         /// The window stays open across tab changes and resizes to fit, so every key is visible
         /// (Ronny, 22 November 2026). Which keyboard is shown comes from
         /// <see cref="OnScreenKeyboardChoice"/> in Core.
         /// </remarks>
-        public void ShowKeyboardsFor(IReadOnlyList<KeyboardDescription>? keyboards)
+        public void ShowKeyboardsFor(IReadOnlyList<KeyboardDescription>? keyboards, bool isTdv)
         {
-            if (_describedPanel == null || _describedChoice == null || _virtualKeyboard == null)
+            if (_describedPanel == null || _describedChoice == null || _virtualKeyboard == null || _noKeyboardText == null)
             {
                 return;
             }
 
+            if ((keyboards == null || keyboards.Count == 0) && !isTdv)
+            {
+                _describedKeyboards = null;
+                _describedPanel.IsVisible = false;
+                _virtualKeyboard.IsVisible = false;
+                _noKeyboardText.IsVisible = true;
+                Title = "Virtual Keyboard";
+                return;
+            }
+
+            _noKeyboardText.IsVisible = false;
             if (keyboards == null || keyboards.Count == 0)
             {
                 _describedKeyboards = null;
@@ -263,6 +293,7 @@ namespace RetroTerm.Desktop.Views
 
             // Get reference to virtual keyboard panel
             _virtualKeyboard = this.FindControl<VirtualKeyboardPanel>("VirtualKeyboard");
+            _noKeyboardText = this.FindControl<TextBlock>("NoKeyboardText");
 
             if (_virtualKeyboard != null)
             {

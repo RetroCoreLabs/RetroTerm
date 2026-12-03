@@ -4336,6 +4336,12 @@ public partial class MainWindow : Window
             _virtualKeyboardWindow.InputReceived += OnVirtualKeyboardInput;
             _virtualKeyboardWindow.LayoutChanged += OnVirtualKeyboardLayoutChanged;
             _virtualKeyboardWindow.DescribedKeyPressed += OnDescribedKeyPressed;
+            WireKeyboardSnap(_virtualKeyboardWindow);
+            // The icon button by the theme picker follows the window, however it was hidden.
+            _virtualKeyboardWindow.PropertyChanged += (_, args) =>
+            {
+                if (args.Property == IsVisibleProperty) SyncKeyboardButton();
+            };
         }
 
         _virtualKeyboardWindow.SetKeyboardMapper(_activeTab?.Control.GetKeyboardMapper());
@@ -4362,9 +4368,14 @@ public partial class MainWindow : Window
         }
         else
         {
+            if (_keyboardSnapped) PlaceKeyboard(beforeShow: true);
             _virtualKeyboardWindow.Show();
+            // Under the main window when it is snapped (MainWindow.KeyboardSnap.cs).
+            if (_keyboardSnapped) PlaceKeyboard();
             if (menuItem != null) menuItem.Header = "\u2713 Virtual Keyboard";
         }
+
+        SyncKeyboardButton();
     }
 
     private void OnCopyClick(object? sender, RoutedEventArgs e) => _activeTab?.Control.Copy();
@@ -4392,8 +4403,11 @@ public partial class MainWindow : Window
         // The keyboard of the tab's own terminal: a 3270 brings its descriptions, every other
         // terminal shows the TDV panel (until the TDV moves onto the shared model, docs\PLAN.md).
         // Called on tab change, on open and after a connect, so the window always follows the tab.
+        // A TDV gets the TDV panel; any other terminal without descriptions gets "No keyboard
+        // for this terminal type" (Ronny, 3 December 2026), not the TDV panel it used to get.
         _virtualKeyboardWindow.ShowKeyboardsFor(
-            (_activeTab?.Session?.Emulator as RetroTerm.Core.Terminal.Input.Keyboards.IHasOnScreenKeyboards)?.OnScreenKeyboards);
+            (_activeTab?.Session?.Emulator as RetroTerm.Core.Terminal.Input.Keyboards.IHasOnScreenKeyboards)?.OnScreenKeyboards,
+            _activeTab?.Session?.Emulator is TDVEmulatorBase);
         _virtualKeyboardWindow.UpdateConnectionLamps(
             _activeTab?.Session?.Status ?? ConnectionStatus.Disconnected);
     }

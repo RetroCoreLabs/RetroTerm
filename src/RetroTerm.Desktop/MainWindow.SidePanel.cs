@@ -207,7 +207,35 @@ public partial class MainWindow
                 RunUiCommand("ui.theme.set", "theme", theme.DisplayName);
         };
         picker.Choices.PickMode = mode => RunUiCommand("ui.theme.mode", "mode", Views.PreferencesView.UiThemeModeName(mode));
+        AddKeyboardButton(picker);
     }
+
+    // The virtual keyboard's icon button, just right of the bottom theme picker (Ronny, 3 December
+    // 2026). RetroFrame's IconToggleButton with its keyboard icon: pressed while the keyboard is
+    // open (its own window or docked), and a click runs ui.tool.open or ui.tool.close like the menu.
+    private IconToggleButton? _keyboardButton;
+
+    private void AddKeyboardButton(ThemePickerButton picker)
+    {
+        if (picker.Parent is not Panel row) return;
+        _keyboardButton = new IconToggleButton { Icon = LineIcons.Keyboard, Tip = "Virtual keyboard", Name = "VirtualKeyboardButton" };
+        _keyboardButton.Click += (_, _) => OnVirtualKeyboardClick(null, new global::Avalonia.Interactivity.RoutedEventArgs());
+        row.Children.Insert(row.Children.IndexOf(picker) + 1, _keyboardButton);
+        SyncKeyboardButton();
+    }
+
+    // Shows the button pressed exactly while the keyboard is open. Called after every open, close,
+    // dock and undock, and when the keyboard window is hidden or shown by any other way.
+    private void SyncKeyboardButton()
+    {
+        if (_keyboardButton == null) return;
+        _keyboardButton.IsChecked = IsToolDocked("virtual-keyboard") || _virtualKeyboardWindow?.IsVisible == true;
+    }
+
+    /// <summary>
+    /// The virtual keyboard's icon button by the theme picker. For tests.
+    /// </summary>
+    internal IconToggleButton? KeyboardButtonForTesting => _keyboardButton;
 
     // The frame's theme picker, found in its logical tree (AppFrame does not hand it out).
     private static ThemePickerButton? FindThemePicker(global::Avalonia.LogicalTree.ILogical parent)

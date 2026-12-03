@@ -629,7 +629,7 @@ namespace RetroTerm.Tests.Avalonia
                 // Shown first: a window given its keyboard before it is shown keeps the XAML's
                 // 900 px width in the headless platform and the capture cuts the keyboard off.
                 window.Show();
-                window.ShowKeyboardsFor(new[] { Ibm3270Keyboards.Ibm3278, Ibm3270Keyboards.Kb3270Plus });
+                window.ShowKeyboardsFor(new[] { Ibm3270Keyboards.Ibm3278, Ibm3270Keyboards.Kb3270Plus }, isTdv: false);
                 global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 var choice = global::Avalonia.Controls.ControlExtensions.FindControl<global::Avalonia.Controls.ComboBox>(window, "ColourStyleChoice")!;
                 Assert.Equal(0, choice.SelectedIndex);

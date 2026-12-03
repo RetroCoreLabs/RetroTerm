@@ -150,7 +150,10 @@ namespace RetroTerm.Tests.Avalonia
             main.SelectTabForTesting(vt);
             Assert.True(keyboard.IsVisible);
             Assert.False(keyboard.ShowsDescribedKeyboard);
-            Assert.True(keyboard.FindControl<VirtualKeyboardPanel>("VirtualKeyboard")!.IsVisible);
+            // A VT100 has no keyboard drawing: the window says so rather than showing the TDV
+            // panel, which it did until 3 December 2026 (Ronny's instruction that day).
+            Assert.False(keyboard.FindControl<VirtualKeyboardPanel>("VirtualKeyboard")!.IsVisible);
+            Assert.True(keyboard.ShowsNoKeyboard);
 
             main.SelectTabForTesting(ibm);
             Assert.True(keyboard.IsVisible);
