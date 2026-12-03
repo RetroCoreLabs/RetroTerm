@@ -548,5 +548,15 @@ public partial class MainWindow
 
             return await Dispatcher.UIThread.InvokeAsync(() => _window.OpenAnotherConnectionAsync(name));
         }
+
+        public async Task<CommandResult> EditSavedConnectionAsync(string name)
+        {
+            if (Dispatcher.UIThread.CheckAccess())
+            {
+                return await _window.EditSavedConnectionAsync(name);
+            }
+
+            return await Dispatcher.UIThread.InvokeAsync(() => _window.EditSavedConnectionAsync(name));
+        }
     }
 }

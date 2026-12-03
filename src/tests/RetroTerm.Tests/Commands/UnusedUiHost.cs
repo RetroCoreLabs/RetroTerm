@@ -55,6 +55,8 @@ internal sealed class UnusedUiHost : IUiHost
 
     public Task<CommandResult> OpenAnotherConnectionAsync(string name) => throw new InvalidOperationException("never asked");
 
+    public Task<CommandResult> EditSavedConnectionAsync(string name) => throw new InvalidOperationException("never asked");
+
     public Task<CommandResult> SetThemeModeAsync(string mode) => throw new InvalidOperationException("never asked");
 
     public Task<CommandResult> SetColouredIconsAsync(bool coloured) => throw new InvalidOperationException("never asked");

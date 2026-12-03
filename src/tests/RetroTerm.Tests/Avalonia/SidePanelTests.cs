@@ -23,6 +23,7 @@ using RetroTerm.Core.Protocols;
 using RetroTerm.Desktop;
 using RetroTerm.Desktop.Models;
 using RetroTerm.Desktop.Themes;
+using RetroTerm.Desktop.Views;
 using RetroTerm.Tests.TDV;
 
 using Xunit;
@@ -103,28 +104,29 @@ public sealed class SidePanelTests
             Assert.Equal(ItemStatus.Off, rows[2].Status);
             Assert.Equal("1 of 3 connected", frame.SidePanelSummary);
 
-            // A single click only selects (UI style guide section 3, Ronny 2 December 2026): on an
-            // open one it leaves the front tab where it is, on one that is not open it connects
-            // nothing.
+            // A single click selects the row and, when a tab is open for it, brings that tab to
+            // the front; on one that is not open it only selects and connects nothing (Ronny,
+            // 3 December 2026).
             int tabsBeforeClick = window.TabCountForTesting;
             rows[1].RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             await Task.Yield();
             Dispatcher.UIThread.RunJobs();
             Assert.True(window.SidePanelRowsForTesting[1].IsSelected, "the clicked row is not selected");
             Assert.False(window.SidePanelRowsForTesting[0].IsSelected);
-            Assert.Same(d100, window.ActiveTabForTesting);
+            Assert.Same(lab, window.ActiveTabForTesting);
+            Assert.Equal(tabsBeforeClick, window.TabCountForTesting);
             rows[2].RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             await Task.Yield();
             Dispatcher.UIThread.RunJobs();
             Assert.True(window.SidePanelRowsForTesting[2].IsSelected);
             Assert.Equal(ItemStatus.Off, window.SidePanelRowsForTesting[2].Status);
             Assert.Equal(tabsBeforeClick, window.TabCountForTesting);
-            Assert.Same(d100, window.ActiveTabForTesting);
+            Assert.Same(lab, window.ActiveTabForTesting);
 
             // A refresh (a dot changing) keeps the user's pick; the front tab changing picks its row.
-            window.SelectTabForTesting(lab);
+            window.SelectTabForTesting(d100);
             Dispatcher.UIThread.RunJobs();
-            Assert.True(window.SidePanelRowsForTesting[1].IsSelected, "the front tab's row is not selected");
+            Assert.True(window.SidePanelRowsForTesting[0].IsSelected, "the front tab's row is not selected");
 
             // ui.connection.open does the same, and refuses a name that is not saved.
             CommandResult again = await window.RunUiCommandAsync("ui.connection.open", "name", "d100");
@@ -239,8 +241,10 @@ public sealed class SidePanelTests
             Assert.Equal(tabs, window.TabCountForTesting);
             Assert.True(window.SidePanelRowsForTesting[2].IsSelected, "Enter did not bring the open tab to the front");
 
-            // Shift+F10 opens the row's menu; its first entry, RetroFrame's Start another, makes a
-            // second session through ui.connection.another.
+            // Shift+F10 opens the row's menu: "Connect" and "Edit settings...", nothing else
+            // (RetroFrame's Start another is not there, Ronny 3 December 2026). Connect on Sim,
+            // which is open, makes a second session through ui.connection.another.
+            Assert.Null(sim.StartAnotherCommand);
             await Task.Yield();
             Dispatcher.UIThread.RunJobs();
             window.ReleaseKeyboard();
@@ -250,20 +254,31 @@ public sealed class SidePanelTests
             Dispatcher.UIThread.RunJobs();
             ContextMenu menu = sim.ContextMenu!;
             Assert.True(menu.IsOpen, "Shift+F10 did not open the row's menu");
-            MenuItem another = null!;
-            for (int i = 0; i < menu.Items.Count; i++)
-            {
-                if (menu.Items[i] is MenuItem item && item.Name == "StartAnother") another = item;
-            }
-
-            Assert.Same(another, menu.Items[0]);
-            Assert.Equal("Start another", another.Header);
             Assert.Equal(2, menu.Items.Count);
-            another.RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+            MenuItem connect = Assert.IsType<MenuItem>(menu.Items[0]);
+            MenuItem edit = Assert.IsType<MenuItem>(menu.Items[1]);
+            Assert.Equal("Connect", connect.Header);
+            Assert.Equal("Edit settings...", edit.Header);
+            connect.RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
             menu.Close();
             await Task.Yield();
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(tabs + 1, window.TabCountForTesting);
+
+            // Edit settings... opens Manage Connections with Sim chosen (ui.connection.edit).
+            edit.RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+            for (int wait = 0; wait < 500 && window.ManageConnectionsForTesting == null; wait++)
+            {
+                await Task.Delay(10);
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            ManageConnectionsWindow? manager = window.ManageConnectionsForTesting;
+            Assert.NotNull(manager);
+            Assert.Equal(sim.Key, manager!.SelectedConnectionIdForTesting);
+            manager.Close();
+            Dispatcher.UIThread.RunJobs();
+            Assert.False((await window.RunUiCommandAsync("ui.connection.edit", "name", "nowhere")).Success);
 
             // The same as a named command, and a name that is not saved is refused.
             CommandResult third = await window.RunUiCommandAsync("ui.connection.another", "name", "sim");
@@ -271,6 +286,17 @@ public sealed class SidePanelTests
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(tabs + 2, window.TabCountForTesting);
             Assert.False((await window.RunUiCommandAsync("ui.connection.another", "name", "nowhere")).Success);
+
+            // Connect on Lab, which is not open, connects it in a new tab.
+            int beforeLab = window.TabCountForTesting;
+            SideNavItem labRow = window.SidePanelRowsForTesting[1];
+            Assert.Equal(ItemStatus.Off, labRow.Status);
+            MenuItem labConnect = Assert.IsType<MenuItem>(labRow.ContextMenu!.Items[0]);
+            labConnect.RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+            await Task.Yield();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(beforeLab + 1, window.TabCountForTesting);
+            Assert.NotEqual(ItemStatus.Off, window.SidePanelRowsForTesting[1].Status);
         }
         finally
         {
@@ -340,6 +366,15 @@ public sealed class SidePanelTests
                     Dispatcher.UIThread.RunJobs();
                     using (RenderedScreenshot open = RenderedScreenshot.CaptureWindow(window, "side-panel-open-" + names[t], saveZoom: 1)!)
                         Assert.NotNull(open);
+
+                    // The row's right-click menu: Connect and Edit settings....
+                    SideNavItem d100Row = window.SidePanelRowsForTesting[0];
+                    d100Row.ContextMenu!.Open(d100Row);
+                    Dispatcher.UIThread.RunJobs();
+                    using (RenderedScreenshot menu = RenderedScreenshot.CaptureWindow(window, "side-panel-row-menu-" + names[t], saveZoom: 1)!)
+                        Assert.NotNull(menu);
+                    d100Row.ContextMenu.Close();
+                    Dispatcher.UIThread.RunJobs();
 
                     window.FrameForTesting!.SidePanelState = SidePanelState.Narrow;
                     Dispatcher.UIThread.RunJobs();

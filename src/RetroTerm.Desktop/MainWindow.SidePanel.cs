@@ -112,22 +112,24 @@ public partial class MainWindow
             {
                 row = new SideNavItem { Key = config.Id };
                 string id = config.Id;
-                // A single click only selects the row (UI style guide section 3, Ronny 2 December
-                // 2026). A double click and Enter run, through RetroFrame's StartCommand, the same
-                // command an MCP client or a script would: open it when it is not open, bring its
-                // tab to the front when it is, never a second one. RetroFrame's row opens the
-                // right-click menu from the menu key and Shift+F10 too.
+                // A single click selects the row and, when a tab is open for that connection,
+                // brings that tab to the front (through ui.connection.open, which does exactly
+                // that for an open one); with none open it only selects and connects nothing
+                // (Ronny, 3 December 2026). A double click and Enter run, through RetroFrame's
+                // StartCommand, the same command an MCP client or a script would: open it when it
+                // is not open, bring its tab to the front when it is, never a second one.
+                // RetroFrame's row opens the right-click menu from the menu key and Shift+F10 too.
                 row.Click += (_, _) =>
                 {
                     _sideChosenKey = id;
                     if (_frame != null) _frame.SelectedNavKey = id;
+                    string? name = NameOfSaved(id);
+                    if (name != null && FindTabForSaved(name) != null)
+                        RunUiCommand("ui.connection.open", "name", name);
                 };
                 row.StartCommand = new Helpers.ActionCommand(() => RunUiCommand("ui.connection.open", "name", NameOfSaved(id) ?? string.Empty));
-                // "Start another", first in the row's menu, is RetroFrame's (UI style guide
-                // section 3: RetroTerm is the app where more than one of a thing is allowed). It
-                // is the ONLY way to a second session of the same saved connection from the side
-                // panel, and it runs ui.connection.another.
-                row.StartAnotherCommand = new Helpers.ActionCommand(() => RunUiCommand("ui.connection.another", "name", NameOfSaved(id) ?? string.Empty));
+                // No RetroFrame "Start another" entry (StartAnotherCommand stays null): the row's
+                // own "Connect" does that job (Ronny, 3 December 2026).
                 row.ContextMenu = RowMenu(id);
                 _sideRows[config.Id] = row;
             }
@@ -221,14 +223,21 @@ public partial class MainWindow
     internal ThemePickerButton? ThemePickerForTesting => _frame == null ? null : FindThemePicker(_frame);
 
     // The row's right-click menu, which the menu key and Shift+F10 open too (RetroFrame's
-    // SideNavItem does that). RetroFrame puts its "Start another" entry first (StartAnotherCommand
-    // above); the entries here go in Items, never ItemsSource, or RetroFrame cannot put it in.
+    // SideNavItem does that). Two entries (Ronny, 3 December 2026):
+    // "Connect" runs ui.connection.another: with no tab open for the connection that connects it
+    // in a new tab, with one open it starts ANOTHER session - RetroTerm is the app where more
+    // than one of a thing is allowed (UI style guide section 3).
+    // "Edit settings..." runs ui.connection.edit: Manage Connections with that connection chosen.
+    // The entries go in Items, never ItemsSource (RetroFrame's row menu needs that).
     private ContextMenu RowMenu(string id)
     {
-        var open = new MenuItem { Header = "Open", Name = "SideRowOpen" };
-        open.Click += (_, _) => RunUiCommand("ui.connection.open", "name", NameOfSaved(id) ?? string.Empty);
+        var connect = new MenuItem { Header = "Connect", Name = "SideRowConnect" };
+        connect.Click += (_, _) => RunUiCommand("ui.connection.another", "name", NameOfSaved(id) ?? string.Empty);
+        var edit = new MenuItem { Header = "Edit settings...", Name = "SideRowEdit" };
+        edit.Click += (_, _) => RunUiCommand("ui.connection.edit", "name", NameOfSaved(id) ?? string.Empty);
         var menu = new ContextMenu();
-        menu.Items.Add(open);
+        menu.Items.Add(connect);
+        menu.Items.Add(edit);
         return menu;
     }
 
@@ -286,6 +295,27 @@ public partial class MainWindow
 
         await ConnectSavedAsync(config);
         return CommandResult.Ok(config.Name + ": connecting in a new tab");
+    }
+
+    /// <summary>
+    /// Opens Manage Connections with a saved connection chosen, for ui.connection.edit and the
+    /// side panel row's "Edit settings...". Returns once the window is open, not when it closes.
+    /// </summary>
+    /// <param name="name">
+    /// The saved connection's name, any case.
+    /// </param>
+    /// <returns>
+    /// What happened, or why not.
+    /// </returns>
+    internal Task<CommandResult> EditSavedConnectionAsync(string name)
+    {
+        HostConfiguration? config = ConnectionCommands.FindByName(_configManager, name);
+        if (config == null)
+            return Task.FromResult(CommandResult.Fail("no saved connection named '" + name + "' - CONNLIST shows them"));
+
+        // Not awaited: the window stays open until the user closes it, and the command answers now.
+        _ = ShowManageConnectionsAsync(config.Id);
+        return Task.FromResult(CommandResult.Ok(config.Name + ": Manage Connections is open on it"));
     }
 
     /// <summary>

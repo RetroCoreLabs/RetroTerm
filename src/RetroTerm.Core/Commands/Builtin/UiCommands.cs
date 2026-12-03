@@ -258,6 +258,18 @@ public interface IUiHost
     Task<CommandResult> OpenAnotherConnectionAsync(string name);
 
     /// <summary>
+    /// Opens Manage Connections with a saved connection chosen: the side panel row's
+    /// "Edit settings...". Answers once the window is open.
+    /// </summary>
+    /// <param name="name">
+    /// The saved connection's name, any case (CONNLIST shows them).
+    /// </param>
+    /// <returns>
+    /// What happened, or why not.
+    /// </returns>
+    Task<CommandResult> EditSavedConnectionAsync(string name);
+
+    /// <summary>
     /// Sets which theme is in use: always the chosen light theme, always the chosen dark theme,
     /// or the one that matches Windows. The three mode buttons of the theme picker run it.
     /// </summary>
@@ -627,6 +639,16 @@ public static class UiCommands
                     "The saved connection's name (CONNLIST shows them)"),
             },
             (h, a) => h.OpenAnotherConnectionAsync(a.GetString("name") ?? string.Empty)));
+
+        registry.Register(new UiCommand(host, "ui.connection.edit",
+            "Open Manage Connections with a saved connection chosen, as the side panel row's Edit settings... does",
+            "ui.connection.edit name=\"ND-lab\"",
+            new[]
+            {
+                new CommandParameter("name", CommandParameterType.String, required: true, defaultValue: null,
+                    "The saved connection's name (CONNLIST shows them)"),
+            },
+            (h, a) => h.EditSavedConnectionAsync(a.GetString("name") ?? string.Empty)));
     }
 
     private static int? Optional(CommandArgs args, string name)

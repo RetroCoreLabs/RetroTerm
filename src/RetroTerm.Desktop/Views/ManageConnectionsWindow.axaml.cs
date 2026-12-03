@@ -223,6 +223,39 @@ public partial class ManageConnectionsWindow : Window
     {
     }
 
+    /// <summary>
+    /// Selects a saved connection in the list and loads it into the form, as a click on it would:
+    /// the side panel row's "Edit settings..." opens the window this way.
+    /// </summary>
+    /// <param name="id">
+    /// The saved connection's id.
+    /// </param>
+    /// <returns>
+    /// False when no saved connection has that id; nothing is changed then.
+    /// </returns>
+    public bool SelectConnection(string id)
+    {
+        IReadOnlyList<HostConfiguration> all = _viewModel.AllConnections;
+        for (int i = 0; i < all.Count; i++)
+        {
+            if (all[i].Id != id) continue;
+            _viewModel.SelectProfile(all[i]);
+            LoadProfileIntoForm();
+            // Rebuilding marks the selected row without running the selection handler again.
+            RebuildConnectionList();
+            var deleteBtn = this.FindControl<Button>("DeleteBtn");
+            if (deleteBtn != null) deleteBtn.IsEnabled = true;
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// The id of the connection loaded in the form, or null for a new one. For tests.
+    /// </summary>
+    internal string? SelectedConnectionIdForTesting => _viewModel.SelectedConfiguration?.Id;
+
     private void OnThemeChanged()
     {
         ThemeBrushes.Recolour(this, ThemeManager.Instance.PreviousColours, ThemeManager.Instance.CurrentColours);

@@ -2560,11 +2560,26 @@ public partial class MainWindow : Window
 
     private async void OnManageConnectionsClick(object? sender, RoutedEventArgs e)
     {
+        await ShowManageConnectionsAsync(null);
+    }
+
+    /// <summary>
+    /// The Manage Connections window open now, or null. For tests.
+    /// </summary>
+    internal ManageConnectionsWindow? ManageConnectionsForTesting { get; private set; }
+
+    // Manage Connections, from the menu (nothing chosen) or from a side panel row's
+    // "Edit settings..." (that saved connection chosen). Connects what the window hands back.
+    private async Task ShowManageConnectionsAsync(string? selectId)
+    {
         try
         {
             await _configManager.LoadAsync();
 
             var dialog = new ManageConnectionsWindow(_configManager, _gatewayListener);
+            if (selectId != null) dialog.SelectConnection(selectId);
+            ManageConnectionsForTesting = dialog;
+            dialog.Closed += (_, _) => { if (ReferenceEquals(ManageConnectionsForTesting, dialog)) ManageConnectionsForTesting = null; };
             var parameters = await dialog.ShowDialog<ConnectionFactory.ConnectionParameters?>(this);
 
             // Rebuild favorites whenever the manager closes (may have changed)
