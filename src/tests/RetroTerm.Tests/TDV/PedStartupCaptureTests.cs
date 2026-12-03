@@ -115,12 +115,13 @@ public class PedStartupCaptureTests
         // User's Guide section 11.2. Mode 62 went the same day: GRM, the Graphic Rendition Mode
         // switch, 2215 section 8.7.1, three positions - ATTR, UNDERLINE, SGR.
         //
-        // What is left is mode 7, Vertical Editing Mode, which is known and not implemented, and
-        // mode 30, which is in no manual held here.
+        // Mode 7 went on 4 December 2026: VEM, the Vertical Editing Mode switch, 2215 section
+        // 8.7.1 and ND-1200 section 5.64 (VerticalEditingModeTests). What is left is mode 30,
+        // which is in no manual held here (BUGS.md B44).
         var unhandled = TdvAfterPedStartup().UnrecognisedSequences;
 
         Assert.True(unhandled.ContainsKey("mode 30 reset"), Keys(unhandled));
-        Assert.True(unhandled.ContainsKey("mode 7 reset"), Keys(unhandled));
+        Assert.False(unhandled.ContainsKey("mode 7 reset"), Keys(unhandled));
         Assert.False(unhandled.ContainsKey("mode 80 reset"), Keys(unhandled));
         Assert.False(unhandled.ContainsKey("mode 62 set"), Keys(unhandled));
     }
@@ -200,14 +201,14 @@ public class PedStartupCaptureTests
         // The boundary, and the reason this test is worth having at all. If a future change breaks
         // CUP, ED or the DCS framing, the count grows and this goes red naming the newcomer.
         //
-        // TWO keys now: mode 30 and mode 7. It was five until mode 80 was looked up in the
+        // ONE key now: mode 30. Mode 7 (VEM) came off on 4 December 2026. It was five until mode 80 was looked up in the
         // 2200 manual on 11 September 2026, then four, then three when mode 62 turned out to be
         // GRM in the 2215's own table, and two when DCS L became lamp control on 2 December 2026.
         // The number in this assertion is a measure of how much of a real PED handshake this
         // program still does not understand, and it is meant to fall.
         var unhandled = TdvAfterPedStartup().UnrecognisedSequences;
 
-        Assert.Equal(2, unhandled.Count);
+        Assert.Single(unhandled);
     }
 
     /// <summary>

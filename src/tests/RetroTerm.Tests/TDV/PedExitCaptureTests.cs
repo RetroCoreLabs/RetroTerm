@@ -138,9 +138,10 @@ public class PedExitCaptureTests
         emulator.ProcessData(Encoding.ASCII.GetBytes(Escape + "[30;7;80l"));
         var unhandled = emulator.UnrecognisedSequences;
 
-        Assert.Equal(2, unhandled.Count);
+        // ONE now: mode 7 became VEM on 4 December 2026 (VerticalEditingModeTests).
+        Assert.Single(unhandled);
         Assert.True(unhandled.ContainsKey("mode 30 reset"), Keys(unhandled));
-        Assert.True(unhandled.ContainsKey("mode 7 reset"), Keys(unhandled));
+        Assert.False(unhandled.ContainsKey("mode 7 reset"), Keys(unhandled));
         Assert.False(unhandled.ContainsKey("mode 80 reset"), Keys(unhandled));
     }
 

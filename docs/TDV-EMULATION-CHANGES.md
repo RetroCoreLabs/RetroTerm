@@ -14,6 +14,8 @@ and methods changed, the tests with their exact expected results, and any open q
 |---|---|---|
 | 1. ND private mode list `CSI > n h/l` | no | yes: TDV 1200, TDV 2200, TDV 2215 |
 | 2. 2115 compatible mode shows sequences as text | no (done in the TDV input loop, before the shared parser) | yes: TDV 2215 only |
+| 3. VEM, mode 7 (IL and DL direction) | yes: IL and DL now go through two virtual methods | yes: TDV 1200, TDV 2200, TDV 2215 |
+| 4. A '?' sequence that is not SM/RM never reaches the mode tables | no | yes: every TDV |
 
 ## Left unfixed on purpose
 
@@ -130,3 +132,89 @@ said every model still carries out sequences in 2115 mode):
 **Open questions.** BUGS.md B48: whether the TDV 1200 and TDV 2200 do the same (their manuals do
 not say), and 2215 section 7.9.1's "ESC 0 will turn the Extended Control switch on", which
 disagrees with 3.1 and 7.9.2 (ESC Q is done, ESC 0 is not).
+
+## 3. VEM, the Vertical Editing Mode switch (mode 7)
+
+**Input.**
+
+| Hex | Readable | Result |
+|---|---|---|
+| `1B 5B 37 68` | `<ESC>[7h` | VEM PRECEDING |
+| `1B 5B 37 6C` | `<ESC>[7l` | VEM FOLLOWING (power-on setting) |
+| `1B 5B 4C`, `1B 5B 6E 4C` | `<ESC>[L`, `<ESC>[nL` | IL, direction set by VEM |
+| `1B 5B 4D`, `1B 5B 6E 4D` | `<ESC>[M`, `<ESC>[nM` | DL, direction set by VEM |
+
+SINTRAN/PED sends `<ESC>[30;7;80l` at program start (types 53 to 103), so the switch is set to
+FOLLOWING there.
+
+**Applies to.** TDV 1200, TDV 2200, TDV 2215. Not the `>` table (`<ESC>[>7h` is the decimal
+separator, unchanged).
+
+**Old behaviour.** Mode 7 was counted as an unhandled `mode 7 set` / `mode 7 reset`; IL and DL
+always worked FOLLOWING. Report 2 parameter 1 bit 2 was always 0.
+
+**New behaviour.** RM 7 is FOLLOWING, SM 7 is PRECEDING. FOLLOWING is the ordinary IL/DL.
+PRECEDING, with the active line inside the scrolling region:
+
+- IL n: the lines from the region top down to the active line move UP n lines; the top n are
+  lost; the active line and the n-1 lines above it are blank. (Equal to deleting n lines at the
+  region top in the part that ends at the active line.)
+- DL n: the active line and the n-1 lines above it are removed; the lines above move DOWN; n blank
+  lines appear at the region top. (Equal to inserting n lines at the region top in the part that
+  ends at the active line.)
+- The cursor does not move. A cursor outside the region does nothing, as for FOLLOWING.
+
+Report 2 (`<ESC>[2x`) parameter 1 bit 2 (value 4) is set while PRECEDING (ND-12054-1 5.48).
+
+**Source.** TDV 2215 Functional Specifications 8.7.1 (7: RM FOL, 1.SM PRE), 4.1 power-on list
+("Vertical Editing Mode Following"), 8.7 IL and DL ("shifted away from / towards the active
+line", "following or preceding lines"). ND-12054-1 5.64 (7: Reset FOLLOWING, Set PRECEDING), 5.48
+(report 2 p1 bit 2). ND-12045-1 Display menu ("Preceding: Insertion of a line will cause the line
+with the cursor, and the lines above, to move up one line. If a line is deleted, the lines above
+will move down one line.").
+
+**C# changed.** `TerminalEmulatorBase.cs`: IL and DL call new virtual `InsertLinesAtCursor` and
+`DeleteLinesAtCursor` (default: the old `InsertLinesWithinMargins` / `DeleteLinesWithinMargins`).
+`TDVEmulatorBase.cs`: new `VerticalEditingPreceding`, overrides of both methods, `IsNDPrivateMode`
+(plain 7), `HandleNDPrivateSequence` (case 7), `IsoModeBits` (bit 2), `ResetToInitialState`.
+
+**Tests.** `src/tests/RetroTerm.Tests/TDV/VerticalEditingModeTests.cs`, each model, 80 x 25,
+rows 0 to 5 hold `A` to `F` in column 0, cursor on row 3 (`D`); a blank cell is written `.`:
+
+- `FollowingIsThePowerOnSettingAndInsertsDownward`: `<ESC>[L` gives `ABC.DE`.
+- `PrecedingInsertShiftsTheActiveLineAndTheLinesAboveUp`: `<ESC>[7h<ESC>[L` gives `BCD.EF`, cursor
+  row 3, no `mode 7 set` counted.
+- `PrecedingDeleteRemovesTheActiveLineAndTheLinesAboveAndShiftsDown`: `<ESC>[7h<ESC>[2M` gives
+  `..ABEF`.
+- `ResetModeSevenReturnsToFollowing`: `<ESC>[7h<ESC>[7l<ESC>[M` gives `ABCEF.`.
+- `ReportTwoParameterOneBitTwoIsSetWhilePreceding` (TDV 1200): `<ESC>[7h<ESC>[2x` answers one
+  reply starting `<ESC>[2;4;`.
+
+`PedStartupCaptureTests` and `PedExitCaptureTests` now expect `mode 7 reset` NOT counted; only
+`mode 30 reset` is left.
+
+**Open questions.** BUGS.md B49: ND-12054-1 chapter 4.4 prints the opposite direction; whether
+the region top bounds PRECEDING; the TDV 2200's number for the switch.
+
+## 4. A `?` sequence that is not SM or RM never reaches the mode tables
+
+**Input.** `1B 5B 3F 37 24 70` = `<ESC>[?7$p` (DECRQM, "report DEC mode 7"), and any other
+`<ESC>[?...` sequence whose final is not `h`, `l`, `A`, `B` or `C`.
+
+**Applies to.** Every TDV model.
+
+**Old behaviour.** After the lamp sequences (`?...A/B/C`), any `?` sequence fell into the TDV mode
+tables whatever its final was, and was acted on as if it were SM or RM when its number matched.
+Found when mode 7 got a handler: `<ESC>[?7$p` set VEM to FOLLOWING and sent no answer.
+
+**New behaviour.** Only `h` and `l` reach the mode tables; anything else goes on to the ordinary
+handling, so `<ESC>[?7$p` is answered by the shared DECRQM code (`<ESC>[?7;1$y` or `;2$y`, DECAWM).
+
+**Source.** A mode is only set by SM (`h`) or reset by RM (`l`): ND-12054-1 5.64, TDV 2215 8.7.
+
+**C# changed.** `TDVEmulatorBase.HandleNDPrivateSequence`: returns false for a final other than
+`h`/`l` after the lamp sequences.
+
+**Tests.** `TDVTerminalTestsComprehensiveTests.Modes_AllThreeInOneList_AreEachSetAndEachReset`
+(TDV 2200): after `<ESC>[60;31;36h`, `<ESC>[?7$p` must answer a reply containing `?7;1`. It went
+red with the mode 7 handler in place and this guard missing (empty reply), green with the guard.

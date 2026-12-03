@@ -278,6 +278,7 @@ public abstract class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.Core.Ter
         KeyClickEnabled = false;                             // ND private 4 RESET: DISABLE
         PushKeyLabelsHidden = false;                         // ND private 5 RESET: labels ON
         ProgramKeyLabelsHidden = false;                      // ND private 6 RESET: labels ON
+        VerticalEditingPreceding = false;                    // mode 7 RESET: FOLLOWING (2215 4.1 power-on list)
 
         // Reset character sets to defaults per TDV specification
         // G0/G1: US ASCII by default (no character mapping, fontNum stays at 0)
@@ -527,6 +528,7 @@ public abstract class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.Core.Ter
             55 => true, // AR  - Auto Repeat, 2215 8.7.1. RM is ON, SET is OFF - inverted like KC.
             68 => true, // CT  - Cursor Type, 2215 8.7.1. RESET is LINE, SET is BLOCK.
             60 => true, // RT  - Roll Type, STEP or SMOOTH, 2215 8.7.1
+            7 => true,  // VEM - Vertical Editing Mode, 2215 8.7.1 and ND-1200 5.64. RM FOLLOWING, SM PRECEDING.
             62 => true, // GRM - Graphic Rendition Mode, 2215 8.7.1. THREE positions, and a real
                         // PED initialisation string sends it: ESC [ 62;36;66 l.
             66 => true, // EC  - Extended Control. RESET is the 2115 side. See Handle2115CompatibilityMode.
@@ -597,6 +599,15 @@ public abstract class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.Core.Ter
         if (privateMarker == (byte)'?' && (final == 'A' || final == 'B' || final == 'C'))
         {
             return HandleMessageLampSequence(final, parameters);
+        }
+
+        // Everything below is a MODE switch, and a mode is only ever set by SM ('h') or reset by RM
+        // ('l'). Until 4 December 2026 any other final with a '?' marker fell through to the mode
+        // tables too: CSI ? 7 $ p (DECRQM, "what is DEC mode 7?") set the Vertical Editing Mode
+        // to FOLLOWING and answered nothing, the moment mode 7 got a handler.
+        if (final != 'h' && final != 'l')
+        {
+            return false;
         }
 
         var mode = parameters.Length > 0 ? parameters[0] : 0;
@@ -682,6 +693,13 @@ public abstract class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.Core.Ter
                      // private mode 8, DECARM, where SET means repeat - so the two run opposite
                      // ways and both are obeyed.
                 AutoRepeatKeys = !enable;
+                return true;
+
+            case 7: // VEM - Vertical Editing Mode. RESET is FOLLOWING, SET is PRECEDING:
+                    // TDV 2215 section 8.7.1 (RM FOL, 1.SM PRE) and ND-12054-1 section 5.64
+                    // (Reset FOLLOWING, Set PRECEDING) agree. ND-12054-1 chapter 4.4 prints the
+                    // opposite; the two tables are followed and the conflict is BUGS.md B49.
+                VerticalEditingPreceding = enable;
                 return true;
 
             case 60: // RT - Roll Type, 2215 section 8.7.1. RESET is STEP, SET is SMOOTH.
@@ -825,6 +843,87 @@ public abstract class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.Core.Ter
     /// is held and reported.
     /// </remarks>
     public bool KeyClickEnabled { get; protected set; }
+
+    /// <summary>
+    /// The Vertical Editing Mode switch (VEM, mode 7): true is PRECEDING, false is FOLLOWING.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// TDV 2215 Functional Specifications section 8.7.1 gives mode 7 as RM FOL, 1.SM PRE, and
+    /// section 4.1's power-on list says "Vertical Editing Mode Following". ND-12054-1 section 5.64
+    /// gives the same number and direction for the TDV 1200. The TDV 2200/9 S User's Guide lists
+    /// the switch (Following / Preceding) but not its number; the 2215's number is used.
+    /// </para>
+    /// <para>
+    /// The switch changes IL and DL only (2215 section 8.7, "affected by the setting of the GRM
+    /// and VEM switches"); see <see cref="InsertLinesAtCursor"/> and
+    /// <see cref="DeleteLinesAtCursor"/>.
+    /// </para>
+    /// </remarks>
+    public bool VerticalEditingPreceding { get; protected set; }
+
+    /// <summary>
+    /// IL with the Vertical Editing Mode switch obeyed.
+    /// </summary>
+    /// <param name="count">
+    /// How many lines to insert.
+    /// </param>
+    /// <remarks>
+    /// FOLLOWING is the ordinary IL. PRECEDING, TDV 2215 section 8.7: "p1 erased lines are inserted
+    /// at the active line and down/up-ward. The contents of the active line and all
+    /// following/preceding lines are shifted away from the active line. The contents of p1 lines
+    /// at the other end of the shifted part are removed." So the lines from the top of the
+    /// scrolling region down to the active line move UP by count, the top count are lost, and the
+    /// active line and the count-1 above it are blank - exactly a delete of count lines at the
+    /// region top, bounded below by the active line. That the region top bounds the shifted part
+    /// mirrors FOLLOWING, which is bounded by the region bottom; no manual says it in words.
+    /// </remarks>
+    protected override void InsertLinesAtCursor(int count)
+    {
+        if (!VerticalEditingPreceding)
+        {
+            base.InsertLinesAtCursor(count);
+            return;
+        }
+
+        int row = Cursor.Row;
+        if (row < ScrollTop || row > ScrollBottom)
+        {
+            return;
+        }
+
+        Buffer.DeleteLines(ScrollTop, Math.Max(1, count), row);
+    }
+
+    /// <summary>
+    /// DL with the Vertical Editing Mode switch obeyed.
+    /// </summary>
+    /// <param name="count">
+    /// How many lines to delete.
+    /// </param>
+    /// <remarks>
+    /// PRECEDING, TDV 2215 section 8.7: "The contents of the active line and the p1-1 following or
+    /// preceding lines are removed. The contents of all adjacent lines are shifted towards the
+    /// active line. p1 lines at the other end of the shifted part are erased." So the lines above
+    /// move DOWN onto the removed ones and count blank lines appear at the region top - an insert of
+    /// count lines at the region top, bounded below by the active line.
+    /// </remarks>
+    protected override void DeleteLinesAtCursor(int count)
+    {
+        if (!VerticalEditingPreceding)
+        {
+            base.DeleteLinesAtCursor(count);
+            return;
+        }
+
+        int row = Cursor.Row;
+        if (row < ScrollTop || row > ScrollBottom)
+        {
+            return;
+        }
+
+        Buffer.InsertLines(ScrollTop, Math.Max(1, count), row);
+    }
 
     /// <summary>
     /// Whether the PUSH-key labels are hidden.
@@ -2146,6 +2245,7 @@ public abstract class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.Core.Ter
     {
         int bits = 0;
         if (InsertMode) { bits |= 1 << 1; }             // IRM
+        if (VerticalEditingPreceding) { bits |= 1 << 2; } // VEM: SET is PRECEDING
         if (NewLineMode) { bits |= 1 << 5; }            // LNM
         return bits;
     }

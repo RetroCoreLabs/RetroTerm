@@ -3009,12 +3009,12 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
                 break;
 
             case 'L': // IL - Insert Lines (bounded by the active scrolling region)
-                InsertLinesWithinMargins(Cursor.Row, parser.GetParam(0, 1));
+                InsertLinesAtCursor(parser.GetParam(0, 1));
                 FinishLineEdit();
                 break;
 
             case 'M': // DL - Delete Lines (bounded by the active scrolling region)
-                DeleteLinesWithinMargins(Cursor.Row, parser.GetParam(0, 1));
+                DeleteLinesAtCursor(parser.GetParam(0, 1));
                 FinishLineEdit();
                 break;
 
@@ -5878,6 +5878,36 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
         // Same homing rule as a region that WAS set - the region is now the whole page, so both
         // readings of "line 1" land on the same row, but the column still follows the margins.
         MoveCursorHomeAsTheHostSeesIt();
+    }
+
+    /// <summary>
+    /// IL, CSI n L: the effect of an insert-line request at the cursor.
+    /// </summary>
+    /// <param name="count">
+    /// How many lines to insert (the parsed parameter, default 1).
+    /// </param>
+    /// <remarks>
+    /// The parser's job ends at the sequence; this is the emulator's effect, and it is virtual so
+    /// a terminal with a switch that changes the direction (the TDV's Vertical Editing Mode) says
+    /// so in one place instead of re-parsing CSI L.
+    /// </remarks>
+    protected virtual void InsertLinesAtCursor(int count)
+    {
+        InsertLinesWithinMargins(Cursor.Row, count);
+    }
+
+    /// <summary>
+    /// DL, CSI n M: the effect of a delete-line request at the cursor.
+    /// </summary>
+    /// <param name="count">
+    /// How many lines to delete (the parsed parameter, default 1).
+    /// </param>
+    /// <remarks>
+    /// Virtual for the same reason as <see cref="InsertLinesAtCursor"/>.
+    /// </remarks>
+    protected virtual void DeleteLinesAtCursor(int count)
+    {
+        DeleteLinesWithinMargins(Cursor.Row, count);
     }
 
     /// <summary>

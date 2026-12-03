@@ -706,3 +706,16 @@ sent", and the TDV 2200/9 User's Guide says "Attr. Off" makes the terminal TDV 2
 Neither states the text rule, so the TDV 1200 and TDV 2200 still carry out sequences in 2115 mode.
 Also open: 2215 section 7.9.1 says "ESC 0 will turn the Extended Control switch on", while 3.1 and
 7.9.2 say ESC Q. ESC Q is done; ESC 0 is not.
+
+## B49 - TDV 1200 manual: chapter 4.4 and section 5.64 disagree about mode 7 (open, asked)
+
+ND-12054-1 section 5.64 (the RM/SM table) gives mode 7 "Vert. editing mode" as Reset FOLLOWING,
+Set PRECEDING, the same as TDV 2215 Functional Specifications 8.7.1 (RM FOL, 1.SM PRE). Chapter
+4.4 of the same ND-12054-1 prints SET MODE: FOLLOWING and RESET MODE: PRECEDING, and its wording
+of the direction ("FOLLOWING - A line insertion causes the contents of the cursor line and the
+following lines to be shifted up") also disagrees with the 1200 User Guide ND-12045-1 (Display
+menu: Following moves the cursor line and the lines below DOWN on an insert). Since 4 December
+2026 the two tables and the User Guide are followed (VerticalEditingModeTests). Chapter 4.4 is
+taken to be a misprint; that is not proven. Also not stated anywhere: whether PRECEDING is
+bounded by the top of a scrolling region (it is, mirroring FOLLOWING), and the TDV 2200/9 S
+User's Guide lists the switch but not its number (the 2215's number 7 is used for the 2200 too).
