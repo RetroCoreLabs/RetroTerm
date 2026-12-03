@@ -42,7 +42,7 @@
             </Grid>
         </Border>
 
-        <!-- The shared Put back button (Controls/PutBackButton.cs, UI style guide section 5),
+        <!-- RetroFrame's back button (PopOutButton, an icon with the tooltip "Back to main window", UI style guide section 5),
              placed here in code, at the right end of a thin bar above the terminal. -->
         <Border Name="PutBackBar"
                 DockPanel.Dock="Top"

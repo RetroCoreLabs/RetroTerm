@@ -104,7 +104,7 @@ public sealed class RetroTermDockFactory : Factory
     /// <summary>
     /// Raised when the user drags a docked tool out of the main window (or the dock asks to float
     /// it any other way). The tool goes back into its OWN RetroTerm window, never into the Dock
-    /// library's floating window: that one has no Put back button, no theme of its own and no
+    /// library's floating window: that one has no back button, no theme of its own and no
     /// place in ui.state (Ronny, 2 December 2026). The arguments are the tool and where the dock
     /// wanted the window, in screen pixels (NaN when it did not say).
     /// </summary>

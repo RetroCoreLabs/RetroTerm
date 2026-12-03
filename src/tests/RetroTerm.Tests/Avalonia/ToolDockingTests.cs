@@ -48,7 +48,7 @@ public sealed class ToolDockingTests
             LogViewerWindow log = OnlyOwned<LogViewerWindow>(window);
             var frame = Assert.IsType<ToolFrame>(log.Content);
             Control inner = frame.Content;
-            Assert.Equal(PutBackButton.PutBackText, frame.ToggleButton.Content);
+            Assert.True(frame.ToggleButton.IsInOwnWindow);
 
             CommandResult docked = await window.RunUiCommandAsync("ui.tool.dock", "tool", "log");
             Assert.True(docked.Success, docked.Error);
@@ -56,7 +56,7 @@ public sealed class ToolDockingTests
             Assert.True(window.IsToolDocked("log"));
             Assert.False(log.IsVisible);
             Assert.Null(log.Content);
-            Assert.Equal(PutBackButton.PopOutText, frame.ToggleButton.Content);
+            Assert.False(frame.ToggleButton.IsInOwnWindow);
 
             // One unit: the same content, inside the main window, beside the work area.
             RetroTermDockFactory factory = window.DockFactoryForTesting!;
@@ -84,7 +84,7 @@ public sealed class ToolDockingTests
             Assert.Same(frame, log.Content);
             Assert.Same(inner, frame.Content);
             Assert.Null(FindTool(factory.Root!, "log"));
-            Assert.Equal(PutBackButton.PutBackText, frame.ToggleButton.Content);
+            Assert.True(frame.ToggleButton.IsInOwnWindow);
         }
         finally
         {
@@ -166,7 +166,7 @@ public sealed class ToolDockingTests
             Assert.Null(FindTool(factory.Root!, "log"));
             Assert.True(logWindow.IsVisible, "the log's own window did not open");
             Assert.Same(log.Frame, logWindow.Content);
-            Assert.Equal(PutBackButton.PutBackText, log.Frame.ToggleButton.Content);
+            Assert.True(log.Frame.ToggleButton.IsInOwnWindow);
             Assert.True(factory.Root!.Windows == null || factory.Root.Windows.Count == 0, "the Dock library made a floating window");
 
             // The Float command goes the same way.

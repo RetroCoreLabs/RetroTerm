@@ -39,8 +39,11 @@ public class PutBackButtonTests
         TerminalPopoutWindow popout = window.PopOutTabForTesting(tab);
         Assert.False(window.HasTabForTesting(tab));
         Assert.NotNull(popout.PutBackButton);
-        Assert.Equal(PutBackButton.PutBackText, popout.PutBackButton!.Content);
+        Assert.True(popout.PutBackButton!.IsInOwnWindow);
         Assert.True(popout.PutBackButton.IsEffectivelyVisible);
+        // An icon, no words (UI style guide section 5): the tooltip says what it does.
+        Assert.False(popout.PutBackButton.Content is string, "the back button still has words");
+        Assert.Equal(RetroFrame.Avalonia.Controls.PopOutButton.BackTip, ToolTip.GetTip(popout.PutBackButton));
 
         popout.PutBackButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await window.RunUiCommandAsync("ui.state");
@@ -87,9 +90,10 @@ public class PutBackButtonTests
     public void TheToolFrameUsesTheSameButton()
     {
         var frame = new ToolFrame(new TextBlock(), () => { }, () => { });
-        Assert.IsType<PutBackButton>(frame.ToggleButton);
-        Assert.Equal(PutBackButton.PutBackText, frame.ToggleButton.Content);
+        Assert.IsType<RetroFrame.Avalonia.Controls.PopOutButton>(frame.ToggleButton);
+        Assert.True(frame.ToggleButton.IsInOwnWindow);
         frame.IsDocked = true;
-        Assert.Equal(PutBackButton.PopOutText, frame.ToggleButton.Content);
+        Assert.False(frame.ToggleButton.IsInOwnWindow);
+        Assert.Equal(RetroFrame.Avalonia.Controls.PopOutButton.OpenTip, ToolTip.GetTip(frame.ToggleButton));
     }
 }

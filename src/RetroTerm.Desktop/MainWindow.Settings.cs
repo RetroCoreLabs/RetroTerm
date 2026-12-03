@@ -12,6 +12,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using RetroFrame.Avalonia.Controls;
 
 using RetroTerm.Core.Commands;
 using RetroTerm.Desktop.Helpers;
@@ -31,7 +32,12 @@ public partial class MainWindow
     private PreferencesView? _settingsView;
     private Border? _settingsHeader;
     private TextBlock? _settingsTitle;
-    private Button? _settingsCloseButton;
+    private TabCloseButton? _settingsCloseButton;
+
+    /// <summary>
+    /// The Settings tab's close button, or null while the tab is not open. For tests.
+    /// </summary>
+    internal TabCloseButton? SettingsCloseButtonForTesting => _settingsCloseButton;
 
     /// <summary>True while the Settings tab is the one in front.</summary>
     private bool _settingsShown;
@@ -238,18 +244,20 @@ public partial class MainWindow
             VerticalAlignment = VerticalAlignment.Center,
         };
 
-        _settingsCloseButton = new Button
+        // RetroFrame's close button, the same as on every terminal tab (UI style guide section 1).
+        _settingsCloseButton = new TabCloseButton
         {
-            Content = "×",
-            Classes = { "TabClose" },
-            Margin = new Thickness(6, 0, 0, 0),
+            Title = "Settings",
+            Margin = new Thickness(6, 4, 8, 4),
         };
         _settingsCloseButton.Click += async (_, _) => await RequestCloseSettingsTabAsync();
 
-        var inner = new DockPanel { LastChildFill = true };
+        // The panel that directly holds the close button is RetroFrame's tab-host (see the
+        // terminal tabs' header in MainWindow.axaml.cs); its padding is inside it for the hover.
+        var inner = new DockPanel { LastChildFill = true, Background = s_transparent, Classes = { "tab-host" } };
         DockPanel.SetDock(_settingsCloseButton, global::Avalonia.Controls.Dock.Right);
         inner.Children.Add(_settingsCloseButton);
-        var left = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        var left = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
         left.Children.Add(gear);
         left.Children.Add(_settingsTitle);
         inner.Children.Add(left);
@@ -260,7 +268,6 @@ public partial class MainWindow
             Background = TabInactiveBackground,
             BorderThickness = new Thickness(0, 2, 0, 0),
             BorderBrush = s_transparent,
-            Padding = new Thickness(12, 7, 8, 7),
             Margin = new Thickness(0, 0, 1, 0),
             Cursor = new Cursor(StandardCursorType.Hand),
             Tag = "settings",
@@ -283,7 +290,8 @@ public partial class MainWindow
             _settingsTitle.FontWeight = active ? FontWeight.SemiBold : FontWeight.Normal;
         }
 
-        // The close button shows on the Settings tab always: it is how the tab goes away.
-        if (_settingsCloseButton != null) _settingsCloseButton.Foreground = TabInactiveText;
+        // RetroFrame shows the close button while the tab is in front, and on hover otherwise,
+        // as on every other tab (UI style guide section 1).
+        (_settingsHeader.Child as Control)?.Classes.Set("chosen", active);
     }
 }

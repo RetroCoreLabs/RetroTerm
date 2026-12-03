@@ -66,7 +66,19 @@ public partial class MainWindow : Window
     // Per-tab header UI elements (for fast updates)
     private readonly Dictionary<Guid, Ellipse> _tabStatusDots = new();
     private readonly Dictionary<Guid, TextBlock> _tabTitleTexts = new();
-    private readonly Dictionary<Guid, Button> _tabCloseButtons = new();
+    private readonly Dictionary<Guid, TabCloseButton> _tabCloseButtons = new();
+
+    /// <summary>
+    /// A tab's close button, or null when the tab has no header. For tests.
+    /// </summary>
+    /// <param name="tab">
+    /// The tab.
+    /// </param>
+    /// <returns>
+    /// The button.
+    /// </returns>
+    internal TabCloseButton? TabCloseButtonForTesting(TabSession tab) =>
+        _tabCloseButtons.TryGetValue(tab.Id, out TabCloseButton? close) ? close : null;
     private readonly Dictionary<Guid, Border> _tabHeaders = new();
 
     // Status bar controls
@@ -946,19 +958,26 @@ public partial class MainWindow : Window
             MaxWidth = 180
         };
 
-        // Close button (invisible by default, shown on hover/active)
-        var closeButton = new Button
+        // RetroFrame's close button, the same in every tab row (UI style guide section 1): a cross
+        // in a 24 square, tooltip "Close (Ctrl+W)". It shows on the active tab always and on the
+        // others while hovered, and keeps its space when hidden so tabs do not change width. For
+        // that the panel that directly holds it carries the class tab-host, and chosen while it is
+        // the active tab (RetroFrame's rule is ":is(Panel).tab-host.chosen > Button.tab-close").
+        var closeButton = new TabCloseButton
         {
-            Content = "\u00d7",
-            Classes = { "TabClose" },
-            Margin = new Thickness(6, 0, 0, 0)
+            Title = tab.Title,
+            Margin = new Thickness(6, 4, 8, 4)
         };
         closeButton.Click += (_, _) => CloseTab(tab);
 
         // Layout: dot + title fill, close button on right
+        // A see-through background and the header's padding inside it, so hovering anywhere on
+        // the tab is hovering this panel and shows the close button.
         var innerPanel = new DockPanel
         {
-            LastChildFill = true
+            LastChildFill = true,
+            Background = s_transparent,
+            Classes = { "tab-host" }
         };
         DockPanel.SetDock(closeButton, global::Avalonia.Controls.Dock.Right);
         innerPanel.Children.Add(closeButton);
@@ -966,7 +985,8 @@ public partial class MainWindow : Window
         var leftPanel = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            VerticalAlignment = VerticalAlignment.Center
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(12, 0, 0, 0)
         };
         leftPanel.Children.Add(dot);
         leftPanel.Children.Add(titleText);
@@ -979,7 +999,6 @@ public partial class MainWindow : Window
             Background = TabInactiveBackground,
             BorderThickness = new Thickness(0, 2, 0, 0),
             BorderBrush = s_transparent,
-            Padding = new Thickness(12, 7, 8, 7),
             Margin = new Thickness(0, 0, 1, 0),
             Cursor = new Cursor(StandardCursorType.Hand),
             Tag = tab.Id
@@ -1001,17 +1020,12 @@ public partial class MainWindow : Window
             {
                 header.Background = TabHoverBackground;
             }
-            closeButton.Foreground = TabInactiveText; // show close button
         };
         header.PointerExited += (_, _) =>
         {
             if (tab != _activeTab)
             {
                 header.Background = TabInactiveBackground;
-            }
-            if (tab != _activeTab)
-            {
-                closeButton.Foreground = s_transparent; // hide close button
             }
         };
 
@@ -1043,6 +1057,11 @@ public partial class MainWindow : Window
                 if (_tabTitleTexts.ContainsKey(tab.Id))
                 {
                     _tabTitleTexts[tab.Id].Text = tab.Title;
+                }
+
+                if (_tabCloseButtons.TryGetValue(tab.Id, out TabCloseButton? close))
+                {
+                    close.Title = tab.Title;
                 }
 
                 RefreshSidePanel();
@@ -1288,10 +1307,7 @@ public partial class MainWindow : Window
                 title.Foreground = TabActiveText;
                 title.FontWeight = FontWeight.SemiBold;
             }
-            if (_tabCloseButtons.TryGetValue(tab.Id, out var close))
-            {
-                close.Foreground = TabInactiveText; // visible on active tab
-            }
+            (header.Child as Control)?.Classes.Set("chosen", true); // RetroFrame shows the close button on the active tab
         }
         else
         {
@@ -1302,10 +1318,7 @@ public partial class MainWindow : Window
                 title.Foreground = TabInactiveText;
                 title.FontWeight = FontWeight.Normal;
             }
-            if (_tabCloseButtons.TryGetValue(tab.Id, out var close))
-            {
-                close.Foreground = s_transparent; // hidden on inactive tab
-            }
+            (header.Child as Control)?.Classes.Set("chosen", false); // only while hovered on the others
         }
     }
 

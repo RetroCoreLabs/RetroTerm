@@ -47,7 +47,7 @@ public partial class MainWindow
     private readonly Dictionary<string, ToolDockable> _dockedTools = new Dictionary<string, ToolDockable>(StringComparer.Ordinal);
 
     /// <summary>The frames put round each tool window's content, by ui.tool name, so the
-    /// Put back / Pop out button is the same object wherever the tool is.</summary>
+    /// pop-out / back button is the same object wherever the tool is.</summary>
     private readonly Dictionary<string, ToolFrame> _toolFrames = new Dictionary<string, ToolFrame>(StringComparer.Ordinal);
 
     /// <summary>The dock's layout, or null before the first tool was docked. For tests.</summary>
@@ -76,7 +76,7 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Puts the Put back button on a tool window that does not have it yet. Called after
+    /// Puts the pop-out / back button on a tool window that does not have it yet. Called after
     /// ui.tool.open has opened (or found) the window.
     /// </summary>
     private void AttachToolFrame(string tool, Window window)
@@ -290,23 +290,30 @@ public partial class MainWindow
 }
 
 /// <summary>
-/// The frame round a tool window's content: a thin bar with the shared Put back / Pop out button
-/// (<see cref="PutBackButton"/>) above the content, which is left exactly as it was (UI style
+/// The frame round a tool window's content: a thin bar with RetroFrame's pop-out button, an icon
+/// with the tooltip "Open in own window" or "Back to main window" (<see cref="RetroFrame.Avalonia.Controls.PopOutButton"/>), above the content, which is left exactly as it was (UI style
 /// guide section 5: a tool is one unit; without a mouse, the button docks and undocks it).
 /// </summary>
 internal sealed class ToolFrame : DockPanel
 {
-    private readonly PutBackButton _button;
+    private readonly RetroFrame.Avalonia.Controls.PopOutButton _button;
 
     public ToolFrame(Control content, Action dock, Action undock)
     {
         Content = content;
-        PutBackButton? button = null;
-        button = new PutBackButton("this tool", () =>
+        // Starts in its own window, as a tool opens; IsDocked turns it round.
+        var button = new RetroFrame.Avalonia.Controls.PopOutButton
         {
-            if (button!.IsInMainWindow) undock();
-            else dock();
-        });
+            Name = "PopOutButton",
+            IsInOwnWindow = true,
+            HorizontalAlignment = global::Avalonia.Layout.HorizontalAlignment.Right,
+            Margin = new global::Avalonia.Thickness(0, 2, 4, 2),
+        };
+        button.Click += (_, _) =>
+        {
+            if (button.IsInOwnWindow) dock();
+            else undock();
+        };
         _button = button;
         SetDock(_button, global::Avalonia.Controls.Dock.Top);
         Children.Add(_button);
@@ -316,14 +323,14 @@ internal sealed class ToolFrame : DockPanel
     /// <summary>The tool window's own content, untouched.</summary>
     public Control Content { get; }
 
-    /// <summary>The Put back / Pop out button. For tests.</summary>
-    internal PutBackButton ToggleButton => _button;
+    /// <summary>The pop-out / back button. For tests.</summary>
+    internal RetroFrame.Avalonia.Controls.PopOutButton ToggleButton => _button;
 
-    /// <summary>Whether the frame is in the dock now; switches the button's word.</summary>
+    /// <summary>Whether the frame is in the dock now; switches the button's icon and tooltip.</summary>
     public bool IsDocked
     {
-        get => _button.IsInMainWindow;
-        set => _button.IsInMainWindow = value;
+        get => !_button.IsInOwnWindow;
+        set => _button.IsInOwnWindow = !value;
     }
 
     /// <summary>

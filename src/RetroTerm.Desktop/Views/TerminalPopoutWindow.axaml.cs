@@ -9,6 +9,7 @@ using System;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Threading;
+using RetroFrame.Avalonia.Controls;
 using RetroTerm.Core.Protocols;
 using RetroTerm.Desktop.Controls;
 using RetroTerm.Desktop.Models;
@@ -25,13 +26,16 @@ public partial class TerminalPopoutWindow : Window
     public event Action<TerminalPopoutWindow, TabSession>? PopoutClosed;
 
     /// <summary>
-    /// Raised when the Put back button is clicked; MainWindow runs ui.tab.putback for this window's
+    /// Raised when the back button is clicked; MainWindow runs ui.tab.putback for this window's
     /// tab, so the button, the keyboard and MCP all take the same path.
     /// </summary>
     public event Action<TerminalPopoutWindow>? PutBackRequested;
 
-    /// <summary>The shared Put back button at the top of the window (UI style guide section 5).</summary>
-    internal PutBackButton? PutBackButton { get; private set; }
+    /// <summary>
+    /// RetroFrame's back button at the top of the window: an icon, tooltip "Back to main window"
+    /// (UI style guide section 5).
+    /// </summary>
+    internal PopOutButton? PutBackButton { get; private set; }
 
     // True once the tab has been handed back to the main window: closing the window then leaves
     // the tab and its session alone.
@@ -54,11 +58,18 @@ public partial class TerminalPopoutWindow : Window
         _recIndicator = this.FindControl<TextBlock>("PopoutRecIndicator");
         _connectionInfo = this.FindControl<TextBlock>("PopoutConnectionInfo");
 
-        // The shared Put back button, at the right end of the bar above the terminal.
+        // RetroFrame's back button, at the right end of the bar above the terminal.
         var bar = this.FindControl<Border>("PutBackBar");
         if (bar != null)
         {
-            PutBackButton = new PutBackButton("this tab", () => PutBackRequested?.Invoke(this));
+            PutBackButton = new PopOutButton
+            {
+                Name = "PutBackButton",
+                IsInOwnWindow = true,
+                HorizontalAlignment = global::Avalonia.Layout.HorizontalAlignment.Right,
+                Margin = new global::Avalonia.Thickness(0, 2, 4, 2),
+            };
+            PutBackButton.Click += (_, _) => PutBackRequested?.Invoke(this);
             bar.Child = PutBackButton;
         }
 
