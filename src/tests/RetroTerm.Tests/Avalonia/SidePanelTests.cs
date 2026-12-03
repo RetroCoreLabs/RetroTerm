@@ -32,7 +32,8 @@ namespace RetroTerm.Tests.Avalonia;
 /// <summary>
 /// The side panel of connections (UI style guide section 2, Ronny 2 December 2026): the SAVED
 /// connections, each with its kind's tile, its name and a dot lit while a tab for it is open; a
-/// click brings its tab to the front or connects it in a new tab; a connection typed in and not
+/// single click only selects it, a double click or Enter brings its tab to the front or connects
+/// it in a new tab; a connection typed in and not
 /// saved is only a tab. Open, a narrow strip of icons, or hidden with a summary; the
 /// ui.sidepanel command, the View menu and Ctrl+B move between them; it starts open.
 /// </summary>
@@ -102,11 +103,28 @@ public sealed class SidePanelTests
             Assert.Equal(ItemStatus.Off, rows[2].Status);
             Assert.Equal("1 of 3 connected", frame.SidePanelSummary);
 
-            // A click on an open one brings its tab to the front.
+            // A single click only selects (UI style guide section 3, Ronny 2 December 2026): on an
+            // open one it leaves the front tab where it is, on one that is not open it connects
+            // nothing.
+            int tabsBeforeClick = window.TabCountForTesting;
             rows[1].RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             await Task.Yield();
             Dispatcher.UIThread.RunJobs();
-            Assert.True(window.SidePanelRowsForTesting[1].IsSelected, "clicking the row did not bring its tab to the front");
+            Assert.True(window.SidePanelRowsForTesting[1].IsSelected, "the clicked row is not selected");
+            Assert.False(window.SidePanelRowsForTesting[0].IsSelected);
+            Assert.Same(d100, window.ActiveTabForTesting);
+            rows[2].RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            await Task.Yield();
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(window.SidePanelRowsForTesting[2].IsSelected);
+            Assert.Equal(ItemStatus.Off, window.SidePanelRowsForTesting[2].Status);
+            Assert.Equal(tabsBeforeClick, window.TabCountForTesting);
+            Assert.Same(d100, window.ActiveTabForTesting);
+
+            // A refresh (a dot changing) keeps the user's pick; the front tab changing picks its row.
+            window.SelectTabForTesting(lab);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(window.SidePanelRowsForTesting[1].IsSelected, "the front tab's row is not selected");
 
             // ui.connection.open does the same, and refuses a name that is not saved.
             CommandResult again = await window.RunUiCommandAsync("ui.connection.open", "name", "d100");
@@ -221,7 +239,8 @@ public sealed class SidePanelTests
             Assert.Equal(tabs, window.TabCountForTesting);
             Assert.True(window.SidePanelRowsForTesting[2].IsSelected, "Enter did not bring the open tab to the front");
 
-            // Shift+F10 opens the row's menu; Open another connection makes a second session.
+            // Shift+F10 opens the row's menu; its first entry, RetroFrame's Start another, makes a
+            // second session through ui.connection.another.
             await Task.Yield();
             Dispatcher.UIThread.RunJobs();
             window.ReleaseKeyboard();
@@ -234,10 +253,12 @@ public sealed class SidePanelTests
             MenuItem another = null!;
             for (int i = 0; i < menu.Items.Count; i++)
             {
-                if (menu.Items[i] is MenuItem item && item.Name == "SideRowOpenAnother") another = item;
+                if (menu.Items[i] is MenuItem item && item.Name == "StartAnother") another = item;
             }
 
-            Assert.Equal("Open another connection", another.Header);
+            Assert.Same(another, menu.Items[0]);
+            Assert.Equal("Start another", another.Header);
+            Assert.Equal(2, menu.Items.Count);
             another.RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
             menu.Close();
             await Task.Yield();

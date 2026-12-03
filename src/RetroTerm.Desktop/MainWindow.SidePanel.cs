@@ -41,6 +41,15 @@ public partial class MainWindow
     private readonly StackPanel _sideList = new StackPanel { Name = "ConnectionList", Spacing = 2, Margin = new global::Avalonia.Thickness(4, 6) };
     private readonly Dictionary<string, SideNavItem> _sideRows = new(StringComparer.Ordinal);
 
+    // The row the user picked with a single click, or the row of the tab in front. A single click
+    // only selects (UI style guide section 3, Ronny 2 December 2026); the front tab changing picks
+    // its own row again.
+    private string? _sideChosenKey;
+
+    // The saved connection whose tab was in front at the last refresh, so a refresh moves the
+    // selection only when the front tab changed.
+    private string? _sideFrontKey;
+
     /// <summary>
     /// Puts the connection list in the frame's side panel. Called once, from the constructor.
     /// </summary>
@@ -103,13 +112,22 @@ public partial class MainWindow
             {
                 row = new SideNavItem { Key = config.Id };
                 string id = config.Id;
-                // The click runs the same command an MCP client or a script would, and so do a
-                // double click and Enter, through RetroFrame's StartCommand: open it when it is not
-                // open, bring its tab to the front when it is, never a second one (UI style guide
-                // section 3, starting a thing from the side panel). RetroFrame's row opens the
+                // A single click only selects the row (UI style guide section 3, Ronny 2 December
+                // 2026). A double click and Enter run, through RetroFrame's StartCommand, the same
+                // command an MCP client or a script would: open it when it is not open, bring its
+                // tab to the front when it is, never a second one. RetroFrame's row opens the
                 // right-click menu from the menu key and Shift+F10 too.
-                row.Click += (_, _) => RunUiCommand("ui.connection.open", "name", NameOfSaved(id) ?? string.Empty);
+                row.Click += (_, _) =>
+                {
+                    _sideChosenKey = id;
+                    if (_frame != null) _frame.SelectedNavKey = id;
+                };
                 row.StartCommand = new Helpers.ActionCommand(() => RunUiCommand("ui.connection.open", "name", NameOfSaved(id) ?? string.Empty));
+                // "Start another", first in the row's menu, is RetroFrame's (UI style guide
+                // section 3: RetroTerm is the app where more than one of a thing is allowed). It
+                // is the ONLY way to a second session of the same saved connection from the side
+                // panel, and it runs ui.connection.another.
+                row.StartAnotherCommand = new Helpers.ActionCommand(() => RunUiCommand("ui.connection.another", "name", NameOfSaved(id) ?? string.Empty));
                 row.ContextMenu = RowMenu(id);
                 _sideRows[config.Id] = row;
             }
@@ -136,7 +154,19 @@ public partial class MainWindow
             ToolTip.SetTip(row, config.Name + " - " + row.StatusText);
         }
 
-        _frame.SelectedNavKey = selectedKey;
+        // The front tab changed: its row is the chosen one. Otherwise the user's single click
+        // stays, as long as its row is still there.
+        if (!string.Equals(selectedKey, _sideFrontKey, StringComparison.Ordinal))
+        {
+            _sideFrontKey = selectedKey;
+            _sideChosenKey = selectedKey;
+        }
+        else if (_sideChosenKey != null && !_sideRows.ContainsKey(_sideChosenKey))
+        {
+            _sideChosenKey = selectedKey;
+        }
+
+        _frame.SelectedNavKey = _sideChosenKey;
 
         // Stands in for the hidden panel (clicking it opens the panel again): the open sessions,
         // saved or not.
@@ -191,17 +221,14 @@ public partial class MainWindow
     internal ThemePickerButton? ThemePickerForTesting => _frame == null ? null : FindThemePicker(_frame);
 
     // The row's right-click menu, which the menu key and Shift+F10 open too (RetroFrame's
-    // SideNavItem does that). "Open another connection" is the ONLY way to a second session of
-    // the same saved connection from the side panel.
+    // SideNavItem does that). RetroFrame puts its "Start another" entry first (StartAnotherCommand
+    // above); the entries here go in Items, never ItemsSource, or RetroFrame cannot put it in.
     private ContextMenu RowMenu(string id)
     {
         var open = new MenuItem { Header = "Open", Name = "SideRowOpen" };
         open.Click += (_, _) => RunUiCommand("ui.connection.open", "name", NameOfSaved(id) ?? string.Empty);
-        var another = new MenuItem { Header = "Open another connection", Name = "SideRowOpenAnother" };
-        another.Click += (_, _) => RunUiCommand("ui.connection.another", "name", NameOfSaved(id) ?? string.Empty);
         var menu = new ContextMenu();
         menu.Items.Add(open);
-        menu.Items.Add(another);
         return menu;
     }
 
