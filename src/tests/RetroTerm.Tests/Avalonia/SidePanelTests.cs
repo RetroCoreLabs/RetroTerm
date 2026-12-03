@@ -185,6 +185,8 @@ public sealed class SidePanelTests
             window.ReleaseKeyboard();
             SideNavItem sim = window.SidePanelRowsForTesting[2];
             Assert.Equal("Sim", sim.Text);
+            // Double click and Enter go through RetroFrame's StartCommand (ui.connection.open).
+            Assert.NotNull(sim.StartCommand);
             int tabs = window.TabCountForTesting;
 
             // A real double click with the mouse on Sim, which is not open: ONE session of it.

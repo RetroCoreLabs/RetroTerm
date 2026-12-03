@@ -197,12 +197,13 @@ public sealed class SettingsTabTests : IDisposable
             StartCursorCombo(view).SelectedIndex = 1;
             Assert.False(view.Save());
 
-            Border strip = view.FindControl<Border>("SaveErrorStrip")!;
+            // RetroFrame's red strip (SettingsTab's ErrorMessage), drawn by its error-strip style.
+            Border strip = view.PartForTesting<Border>("SettingsError")!;
             Assert.True(strip.IsVisible);
-            Assert.Contains("could not be written", view.FindControl<TextBlock>("SaveErrorText")!.Text, StringComparison.Ordinal);
+            Assert.Contains("error-strip", strip.Classes);
+            Assert.Contains("could not be written", view.SaveError, StringComparison.Ordinal);
             Assert.Same(view, window.SettingsViewForTesting);
             Assert.True(view.HasUnsavedChanges);
-            Assert.Equal(view.FindResource("ErrorBrush"), strip.Background);
         }
         finally
         {
@@ -214,35 +215,100 @@ public sealed class SettingsTabTests : IDisposable
     public async Task TheThemeListGoesThroughUiThemeSet()
     {
         // In the main window: the theme applies at once and saves itself, outside Save/Cancel.
+        // The theme list is RetroFrame's picker in SettingsTab's Appearance section; a click
+        // runs ui.theme.set, and a mode button ui.theme.mode (UI style guide section 13).
         var (window, view) = SettingsTabHost.Open();
         try
         {
-            ThemeCombo(view).SelectedItem = BuiltInThemes.Light;
-            Dispatcher.UIThread.RunJobs();
+            Click(view.PartForTesting<Button>("Theme_" + BuiltInThemes.Light.FrameId)!);
             Assert.Equal(BuiltInThemes.Light.Id, ThemeManager.Instance.CurrentTheme.Id);
             Assert.Contains("theme=" + BuiltInThemes.Light.Id, File.ReadAllText(_prefsFile), StringComparison.Ordinal);
 
             // A theme changed elsewhere (the command, as the MCP server would) moves the list.
             await window.RunUiCommandAsync("ui.theme.set", "theme", BuiltInThemes.Nord.DisplayName);
             Dispatcher.UIThread.RunJobs();
-            Assert.Same(BuiltInThemes.Nord, ThemeCombo(view).SelectedItem);
+            Assert.Contains("chosen", view.PartForTesting<Button>("Theme_" + BuiltInThemes.Nord.FrameId)!.Classes);
+
+            // A mode button goes through ui.theme.mode.
+            Click(view.PartForTesting<Button>("ModeLight")!);
+            Assert.Equal(RetroFrame.Avalonia.Themes.ThemeMode.Light, RetroFrame.Avalonia.Themes.ThemeManager.Instance.Mode);
+            Assert.True((await window.RunUiCommandAsync("ui.theme.mode", "mode", "dark")).Success);
+            Assert.Equal(RetroFrame.Avalonia.Themes.ThemeMode.Dark, RetroFrame.Avalonia.Themes.ThemeManager.Instance.Mode);
+            Assert.False((await window.RunUiCommandAsync("ui.theme.mode", "mode", "sideways")).Success);
+
+            // The bottom-left picker runs the same commands: it is wired, and a click in it changes the theme.
+            RetroFrame.Avalonia.Controls.ThemeChoices bottom = window.ThemePickerForTesting!.Choices;
+            Assert.NotNull(bottom.PickTheme);
+            Assert.NotNull(bottom.PickMode);
+            Click(FindByName<Button>(bottom, "Theme_" + BuiltInThemes.Dark.FrameId)!);
+            Assert.Equal(BuiltInThemes.Dark.Id, ThemeManager.Instance.CurrentTheme.Id);
         }
         finally
         {
             window.Close();
         }
 
-        // Without the command the list cannot change the theme by itself, and it says why.
+        // Without the command the picker cannot change the theme by itself, and it says why.
         ThemeManager.Instance.ApplyTheme(BuiltInThemes.Dark, persist: false);
         var lone = new Window { Content = new PreferencesView() };
         try
         {
             lone.Show();
             var loneView = (PreferencesView)lone.Content!;
-            ThemeCombo(loneView).SelectedItem = BuiltInThemes.Light;
-            Dispatcher.UIThread.RunJobs();
+            Click(loneView.PartForTesting<Button>("Theme_" + BuiltInThemes.Light.FrameId)!);
             Assert.Equal(BuiltInThemes.Dark.Id, ThemeManager.Instance.CurrentTheme.Id);
-            Assert.True(loneView.FindControl<Border>("SaveErrorStrip")!.IsVisible);
+            Assert.True(loneView.PartForTesting<Border>("SettingsError")!.IsVisible);
+            Assert.Contains("ui.theme.set", loneView.SaveError, StringComparison.Ordinal);
+        }
+        finally
+        {
+            lone.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task TheColouredIconsBoxGoesThroughUiIconsColoured()
+    {
+        // The Coloured icons box in Appearance runs ui.icons.coloured (UI style guide section 13),
+        // like the theme list: it applies at once and saves itself, outside Save/Cancel.
+        var frame = RetroFrame.Avalonia.Themes.ThemeManager.Instance;
+        frame.SetColouredIcons(true, persist: false);
+        var (window, view) = SettingsTabHost.Open();
+        try
+        {
+            var box = view.SettingsPage.ColouredIconsBox;
+            Assert.NotNull(box.PickColouredIcons);
+            Assert.True(box.IsChecked);
+
+            box.IsChecked = false;
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(frame.ColouredIcons);
+            Assert.False(box.IsChecked);
+            Assert.False(view.HasUnsavedChanges);
+
+            // The command itself, as an MCP client or a script would run it, moves the box.
+            Assert.True((await window.RunUiCommandAsync("ui.icons.coloured", "on", "true")).Success);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(frame.ColouredIcons);
+            Assert.True(box.IsChecked);
+        }
+        finally
+        {
+            window.Close();
+            frame.SetColouredIcons(true, persist: false);
+        }
+
+        // Without the command the box cannot change the setting by itself, and it says why.
+        var lone = new Window { Content = new PreferencesView() };
+        try
+        {
+            lone.Show();
+            var loneView = (PreferencesView)lone.Content!;
+            loneView.SettingsPage.ColouredIconsBox.IsChecked = false;
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(frame.ColouredIcons);
+            Assert.True(loneView.SettingsPage.ColouredIconsBox.IsChecked);
+            Assert.Contains("ui.icons.coloured", loneView.SaveError, StringComparison.Ordinal);
         }
         finally
         {
@@ -261,7 +327,7 @@ public sealed class SettingsTabTests : IDisposable
             var (window, view) = SettingsTabHost.Open();
             try
             {
-                Button save = view.FindControl<Button>("SaveButton")!;
+                Button save = view.PartForTesting<Button>("SettingsSave")!;
                 Assert.True(save.IsEffectivelyVisible);
                 Assert.Equal(view.FindResource("ControlBackgroundBrush"), view.Background);
                 using RenderedScreenshot shot = RenderedScreenshot.CaptureWindow(window, names[t], saveZoom: 1)!;
@@ -292,17 +358,22 @@ public sealed class SettingsTabTests : IDisposable
                 var (window, view) = SettingsTabHost.Open();
                 try
                 {
-                    TabControl sections = view.FindControl<TabControl>("SectionTabs")!;
-                    TabItem last = Assert.IsType<TabItem>(sections.Items[sections.ItemCount - 1]);
-                    Assert.Equal("About", last.Header);
+                    // SettingsTab's list: Appearance first, RetroTerm's sections, About last.
+                    ListBox sections = view.PartForTesting<ListBox>("SettingsSections")!;
+                    var all = (System.Collections.Generic.IList<RetroFrame.Avalonia.Controls.SettingsSection>)sections.ItemsSource!;
+                    Assert.Equal("Appearance", all[0].Title);
+                    Assert.Equal("Kermit", all[1].Title);
+                    Assert.Equal("Emulators", all[all.Count - 2].Title);
+                    Assert.Equal("About", all[all.Count - 1].Title);
 
-                    Assert.Equal("Version " + RetroTerm.Desktop.BuildInfo.Version, view.FindControl<TextBlock>("AboutVersionText")!.Text);
-                    Assert.StartsWith("Commit " + RetroTerm.Core.BuildIdentity.Commit, view.FindControl<TextBlock>("AboutCommitText")!.Text, System.StringComparison.Ordinal);
-                    Assert.Equal("Build: " + RetroTerm.Desktop.BuildInfo.BuildDateTimeString, view.FindControl<TextBlock>("AboutBuildText")!.Text);
-                    Assert.Equal(RetroTerm.Desktop.BuildInfo.Copyright, view.FindControl<TextBlock>("AboutCopyrightText")!.Text);
-
-                    sections.SelectedItem = last;
+                    // Only the chosen section is on screen, so About is shown before it is read.
+                    sections.SelectedItem = all[all.Count - 1];
                     Dispatcher.UIThread.RunJobs();
+                    string about = view.PartForTesting<SelectableTextBlock>("SettingsAbout")!.Text!;
+                    Assert.Contains("Version " + RetroTerm.Desktop.BuildInfo.Version, about, System.StringComparison.Ordinal);
+                    Assert.Contains("Commit " + RetroTerm.Core.BuildIdentity.Commit, about, System.StringComparison.Ordinal);
+                    Assert.Contains("Build: " + RetroTerm.Desktop.BuildInfo.BuildDateTimeString, about, System.StringComparison.Ordinal);
+                    Assert.Contains(RetroTerm.Desktop.BuildInfo.Copyright, about, System.StringComparison.Ordinal);
                     using RenderedScreenshot shot = RenderedScreenshot.CaptureWindow(window, names[t], saveZoom: 1)!;
                     Assert.NotNull(shot);
                 }
@@ -362,7 +433,26 @@ public sealed class SettingsTabTests : IDisposable
 
     private static ComboBox StartCursorCombo(PreferencesView view) => view.FindControl<ComboBox>("Ibm3270StartCursorCombo")!;
 
-    private static ComboBox ThemeCombo(PreferencesView view) => view.FindControl<ComboBox>("ThemeCombo")!;
+    // A click, and the UI work it starts.
+    private static void Click(Button button)
+    {
+        button.RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    // A control by name in a part's logical tree (the bottom picker's choices are not in a page).
+    private static T? FindByName<T>(global::Avalonia.LogicalTree.ILogical parent, string name) where T : Control
+    {
+        var children = parent.LogicalChildren;
+        for (int i = 0; i < children.Count; i++)
+        {
+            if (children[i] is T control && control.Name == name) return control;
+            T? deeper = FindByName<T>(children[i], name);
+            if (deeper != null) return deeper;
+        }
+
+        return null;
+    }
 
     private static int CountSettingsHeaders(Window window)
     {

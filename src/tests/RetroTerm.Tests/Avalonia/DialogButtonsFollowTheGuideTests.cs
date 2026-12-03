@@ -77,8 +77,9 @@ public sealed class DialogButtonsFollowTheGuideTests
     public void TheSettingsTabHasSaveThenCancel()
     {
         var view = new PreferencesView();
-        Button save = view.FindControl<Button>("SaveButton")!;
-        Button cancel = view.FindControl<Button>("CancelButton")!;
+        // RetroFrame's SettingsTab draws them (SettingsSave, SettingsCancel).
+        Button save = view.PartForTesting<Button>("SettingsSave")!;
+        Button cancel = view.PartForTesting<Button>("SettingsCancel")!;
         Assert.Equal("Save", save.Content as string);
         Assert.Equal("Cancel", cancel.Content as string);
         Assert.True(save.IsDefault);

@@ -58,15 +58,15 @@ public sealed class TextBoxTextIsNotCutOffTests : IDisposable
         if (System.IO.File.Exists(_prefsFile)) System.IO.File.Delete(_prefsFile);
     }
 
-    private static TabControl Tabs(Control window)
+    // Every section of the Settings tab in its order: RetroFrame's SettingsTab shows Appearance
+    // first and About last, around the app's own sections.
+    private static List<string> SectionTitles(PreferencesView view)
     {
-        var descendants = window.GetLogicalDescendants();
-        var e = descendants.GetEnumerator();
-        while (e.MoveNext())
-        {
-            if (e.Current is TabControl tabs) return tabs;
-        }
-        throw new InvalidOperationException("the Preferences window has no TabControl");
+        var titles = new List<string> { "Appearance" };
+        var own = view.SettingsPage.Sections;
+        for (int i = 0; i < own.Count; i++) titles.Add(own[i].Title);
+        titles.Add("About");
+        return titles;
     }
 
     /// <summary>
@@ -116,13 +116,14 @@ public sealed class TextBoxTextIsNotCutOffTests : IDisposable
         int measured = 0;
         try
         {
-            var tabs = Tabs(view);
-            for (int t = 0; t < tabs.ItemCount; t++)
+            // Only the chosen section is on screen, so each one is shown in turn.
+            var titles = SectionTitles(view);
+            for (int t = 0; t < titles.Count; t++)
             {
-                tabs.SelectedIndex = t;
+                view.SettingsPage.SelectedSection = titles[t];
                 Dispatcher.UIThread.RunJobs();
 
-                var header = (tabs.Items[t] as TabItem)?.Header as string ?? ("tab" + t);
+                var header = titles[t];
                 var shot = RenderedScreenshot.CaptureWindow(window, "preferences-tab-" + header.ToLowerInvariant().Replace(' ', '-'));
                 shot?.Dispose();
 

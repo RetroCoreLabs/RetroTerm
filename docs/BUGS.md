@@ -606,3 +606,21 @@ What SINTRAN sends is known and works: PED's start text, captured from a live se
 20 August 2026 (`PedStartupCaptureTests`), is four separate strings, ESC P L10 ESC \ through
 ESC P L40 ESC \, each ended by ST. So the two missing rules only matter for a host that sends a
 malformed DCS L.
+
+## B44 - Settings, Appearance: the dark theme column is cut off in a narrow main window
+
+Seen in `settings-tab-dark.png`, `settings-tab-light.png` and `preferences-tab-appearance.png`
+(the tests' 800 by 600 window, side panel open). The Settings tab is RetroFrame's `SettingsTab`
+since 3 December 2026. It sets its theme picker to a fixed width of 396
+(`_choices = new ThemeChoices { Width = 396, ... }` in RetroFrame `SettingsTab.cs`), and the
+section list beside the card is a fixed 180 wide. In an 800 wide window the card has about 250, so
+the right half of the picker is cut off: the dark theme names ("Solarized Da", "Synthwave '"), the
+"Active" badge, and RetroFrame's own line "The theme and the icons change at once and are
+remembered". Nothing scrolls sideways to them (the card's scroll viewer turns that off). The same
+window was fine before the move, because the old tab strip ran across the top and left the full
+width.
+
+The cause is in RetroFrame, not in this repository, so it is fixed there: the picker has to fit
+the width it is given (for example, its two columns one under the other when there is no room).
+RetroTerm's own rows under Appearance were made one column wide on the same day, so they fit a
+card of 250.

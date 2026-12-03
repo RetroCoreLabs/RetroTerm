@@ -82,8 +82,18 @@ public sealed class PreferencesEmulatorsTabTests : IDisposable
         var window = Open();
         try
         {
-            Assert.NotNull(FindTab(window, "Emulators"));
-            Assert.Null(FindTab(window, "Gateway"));
+            // There is an Emulators section and no section called Gateway.
+            bool emulators = false;
+            bool gateway = false;
+            var own = window.View.SettingsPage.Sections;
+            for (int s = 0; s < own.Count; s++)
+            {
+                if (own[s].Title == "Emulators") emulators = true;
+                if (own[s].Title == "Gateway") gateway = true;
+            }
+
+            Assert.True(emulators);
+            Assert.False(gateway);
 
             string intro = window.FindControl<TextBlock>("EmulatorsIntroText")!.Text!;
             Assert.StartsWith("Only needed if you run a RetroCore emulator, such as the ND-100 emulator nd100x.", intro, StringComparison.Ordinal);
@@ -382,9 +392,10 @@ public sealed class PreferencesEmulatorsTabTests : IDisposable
     {
         var (window, view) = SettingsTabHost.Open();
         var opened = new Opened(window, view);
-        TabItem tab = FindTab(opened, "Emulators")!;
-        tab.IsSelected = true;
+        // RetroFrame's SettingsTab shows one section at a time.
+        view.SettingsPage.SelectedSection = "Emulators";
         Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Emulators", view.SettingsPage.SelectedSection);
         return opened;
     }
 
@@ -414,26 +425,4 @@ public sealed class PreferencesEmulatorsTabTests : IDisposable
         public void Close() => Host.Close();
     }
 
-    private static TabItem? FindTab(Opened window, string header) => FindTab(window.View, header);
-
-    private static TabItem? FindTab(Control window, string header)
-    {
-        var pending = new List<Visual> { window };
-        for (int i = 0; i < pending.Count; i++)
-        {
-            if (pending[i] is TabControl tabs)
-            {
-                for (int t = 0; t < tabs.ItemCount; t++)
-                {
-                    if (tabs.Items[t] is TabItem tab && (string?)tab.Header == header) return tab;
-                }
-
-                return null;
-            }
-
-            pending.AddRange(global::Avalonia.VisualTree.VisualExtensions.GetVisualChildren(pending[i]));
-        }
-
-        return null;
-    }
 }

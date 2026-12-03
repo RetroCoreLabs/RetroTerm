@@ -58,6 +58,8 @@ public partial class MainWindow
             _settingsView = new PreferencesView
             {
                 ThemeCommand = name => RunUiCommandAsync("ui.theme.set", "theme", name),
+                ModeCommand = mode => RunUiCommandAsync("ui.theme.mode", "mode", mode),
+                IconsCommand = coloured => RunUiCommandAsync("ui.icons.coloured", "on", coloured ? "true" : "false"),
                 SettingsCommand = name => RunUiCommandAsync(name),
             };
             _settingsView.Finished += _ => RemoveSettingsTab();

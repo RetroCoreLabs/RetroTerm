@@ -419,6 +419,31 @@ public partial class MainWindow
             return CommandResult.Fail("no theme called " + theme + "; there are " + names);
         });
 
+        public Task<CommandResult> SetThemeModeAsync(string mode) => OnUiThread(() =>
+        {
+            RetroFrame.Avalonia.Themes.ThemeMode chosen;
+            switch (mode.ToLowerInvariant())
+            {
+                case "light": chosen = RetroFrame.Avalonia.Themes.ThemeMode.Light; break;
+                case "dark": chosen = RetroFrame.Avalonia.Themes.ThemeMode.Dark; break;
+                case "windows": chosen = RetroFrame.Avalonia.Themes.ThemeMode.FollowWindows; break;
+                default: return CommandResult.Fail("no theme mode " + mode + "; there are light, dark and windows");
+            }
+
+            // RetroFrame keeps and saves the mode and puts the theme on screen; RetroTerm's
+            // colours follow it (ThemeManager.OnFrameApplied).
+            RetroFrame.Avalonia.Themes.ThemeManager.Instance.SetMode(chosen);
+            return CommandResult.Ok("theme mode: " + mode.ToLowerInvariant());
+        });
+
+        public Task<CommandResult> SetColouredIconsAsync(bool coloured) => OnUiThread(() =>
+        {
+            // RetroFrame keeps and saves the setting and redraws the icons; the Coloured icons
+            // box follows it.
+            RetroFrame.Avalonia.Themes.ThemeManager.Instance.SetColouredIcons(coloured);
+            return CommandResult.Ok(coloured ? "icons: coloured" : "icons: text colour");
+        });
+
         public Task<CommandResult> PlaceWindowAsync(string window, int? x, int? y, int? width, int? height) => OnUiThread(() =>
         {
             Window? found = _window.FindPlaceableWindow(window);

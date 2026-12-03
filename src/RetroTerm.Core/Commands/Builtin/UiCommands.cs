@@ -224,6 +224,30 @@ public interface IUiHost
     /// What happened, or why not.
     /// </returns>
     Task<CommandResult> OpenAnotherConnectionAsync(string name);
+
+    /// <summary>
+    /// Sets which theme is in use: always the chosen light theme, always the chosen dark theme,
+    /// or the one that matches Windows. The three mode buttons of the theme picker run it.
+    /// </summary>
+    /// <param name="mode">
+    /// "light", "dark" or "windows".
+    /// </param>
+    /// <returns>
+    /// What happened, or why not.
+    /// </returns>
+    Task<CommandResult> SetThemeModeAsync(string mode);
+
+    /// <summary>
+    /// Draws the icons of the side panel and the menus in their colours, or all in the text
+    /// colour. The "Coloured icons" box in Settings, Appearance runs it.
+    /// </summary>
+    /// <param name="coloured">
+    /// True for coloured icons.
+    /// </param>
+    /// <returns>
+    /// What happened.
+    /// </returns>
+    Task<CommandResult> SetColouredIconsAsync(bool coloured);
 }
 
 /// <summary>
@@ -418,6 +442,26 @@ public static class UiCommands
                     "The theme's name as Preferences lists it, for example Dark, Light or Nord"),
             },
             (h, a) => h.SetThemeAsync((a.GetString("theme") ?? string.Empty))));
+
+        registry.Register(new UiCommand(host, "ui.theme.mode",
+            "Use the chosen light theme, the chosen dark theme, or the one that matches Windows; it applies at once and is saved",
+            "ui.theme.mode mode=windows",
+            new[]
+            {
+                new CommandParameter("mode", CommandParameterType.String, required: true, defaultValue: null,
+                    "light, dark or windows"),
+            },
+            (h, a) => h.SetThemeModeAsync(a.GetString("mode") ?? string.Empty)));
+
+        registry.Register(new UiCommand(host, "ui.icons.coloured",
+            "Draw the icons in their colours, or all in the text colour, as the Coloured icons box in Settings does; it applies at once and is saved",
+            "ui.icons.coloured on=false",
+            new[]
+            {
+                new CommandParameter("on", CommandParameterType.Bool, required: true, defaultValue: null,
+                    "true for coloured icons, false for icons in the text colour"),
+            },
+            (h, a) => h.SetColouredIconsAsync(a.GetBool("on", true))));
 
         registry.Register(new UiCommand(host, "ui.window.place",
             "Move and/or resize a window: the main window, a tool window or a popped-out tab",

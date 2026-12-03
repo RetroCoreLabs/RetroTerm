@@ -85,13 +85,8 @@ public sealed class PrintFolderPreferenceTests : IDisposable
             box.Text = other;
             Assert.Equal(_folder, ThemeManager.Instance.PrintFolder);
 
-            // Show the Printing tab and look at it.
-            TabControl tabs = FindTabs(view);
-            for (int i = 0; i < tabs.ItemCount; i++)
-            {
-                if (tabs.Items[i] is TabItem tab && (string?)tab.Header == "Printing") tabs.SelectedIndex = i;
-            }
-
+            // Show the Printing section and look at it.
+            view.SettingsPage.SelectedSection = "Printing";
             Dispatcher.UIThread.RunJobs();
             Assert.True(box.IsEffectivelyVisible);
             using RenderedScreenshot shot = RenderedScreenshot.CaptureWindow(window, "preferences-print-folder")!;
@@ -108,16 +103,4 @@ public sealed class PrintFolderPreferenceTests : IDisposable
         }
     }
 
-    private static TabControl FindTabs(Control window)
-    {
-        var pending = new System.Collections.Generic.List<global::Avalonia.Visual> { window };
-        for (int i = 0; i < pending.Count; i++)
-        {
-            if (pending[i] is TabControl tabs) return tabs;
-            pending.AddRange(global::Avalonia.VisualTree.VisualExtensions.GetVisualChildren(pending[i]));
-        }
-
-        Assert.Fail("No tabs in Preferences.");
-        return null!;
-    }
 }

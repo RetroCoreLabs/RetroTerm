@@ -47,6 +47,7 @@ public partial class MainWindow
     private void InitializeSidePanel()
     {
         if (_frame == null) return;
+        WireBottomThemePicker();
 
         // RetroFrame's side panel part (UI style guide section 14: the shared parts, not an own
         // copy). It holds the rows and scrolls them; no filter box and no grouping choice, as
@@ -102,13 +103,14 @@ public partial class MainWindow
             {
                 row = new SideNavItem { Key = config.Id };
                 string id = config.Id;
-                // The click runs the same command an MCP client or a script would. The row is a
-                // button, so Enter on it and each click of a double click do the same: open it
-                // when it is not open, bring its tab to the front when it is, never a second one
-                // (UI style guide section 3, starting a thing from the side panel).
+                // The click runs the same command an MCP client or a script would, and so do a
+                // double click and Enter, through RetroFrame's StartCommand: open it when it is not
+                // open, bring its tab to the front when it is, never a second one (UI style guide
+                // section 3, starting a thing from the side panel). RetroFrame's row opens the
+                // right-click menu from the menu key and Shift+F10 too.
                 row.Click += (_, _) => RunUiCommand("ui.connection.open", "name", NameOfSaved(id) ?? string.Empty);
+                row.StartCommand = new Helpers.ActionCommand(() => RunUiCommand("ui.connection.open", "name", NameOfSaved(id) ?? string.Empty));
                 row.ContextMenu = RowMenu(id);
-                row.KeyDown += OnSideRowKeyDown;
                 _sideRows[config.Id] = row;
             }
 
@@ -151,9 +153,46 @@ public partial class MainWindow
             : connected.ToString(CultureInfo.InvariantCulture) + " of " + connections.ToString(CultureInfo.InvariantCulture) + " connected";
     }
 
-    // The row's right-click menu, which the menu key and Shift+F10 open too (Avalonia raises
-    // ContextRequested for both on the focused row). "Open another connection" is the ONLY way
-    // to a second session of the same saved connection from the side panel.
+    // The theme picker at the bottom left (RetroFrame builds it inside the frame, from the start)
+    // runs ui.theme.set and ui.theme.mode like the Settings tab's picker, so every way of changing
+    // the theme is the one named command (UI style guide section 13). Wired once, here.
+    private void WireBottomThemePicker()
+    {
+        ThemePickerButton? picker = FindThemePicker(_frame!);
+        if (picker == null) return;
+        picker.Choices.PickTheme = id =>
+        {
+            Themes.ThemeDefinition? theme = Themes.BuiltInThemes.FindByFrameId(id);
+            if (theme == null)
+                ShowError("RetroTerm has no theme " + id);
+            else
+                RunUiCommand("ui.theme.set", "theme", theme.DisplayName);
+        };
+        picker.Choices.PickMode = mode => RunUiCommand("ui.theme.mode", "mode", Views.PreferencesView.UiThemeModeName(mode));
+    }
+
+    // The frame's theme picker, found in its logical tree (AppFrame does not hand it out).
+    private static ThemePickerButton? FindThemePicker(global::Avalonia.LogicalTree.ILogical parent)
+    {
+        var children = parent.LogicalChildren;
+        for (int i = 0; i < children.Count; i++)
+        {
+            if (children[i] is ThemePickerButton picker) return picker;
+            ThemePickerButton? deeper = FindThemePicker(children[i]);
+            if (deeper != null) return deeper;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The bottom-left theme picker. For tests.
+    /// </summary>
+    internal ThemePickerButton? ThemePickerForTesting => _frame == null ? null : FindThemePicker(_frame);
+
+    // The row's right-click menu, which the menu key and Shift+F10 open too (RetroFrame's
+    // SideNavItem does that). "Open another connection" is the ONLY way to a second session of
+    // the same saved connection from the side panel.
     private ContextMenu RowMenu(string id)
     {
         var open = new MenuItem { Header = "Open", Name = "SideRowOpen" };
@@ -164,21 +203,6 @@ public partial class MainWindow
         menu.Items.Add(open);
         menu.Items.Add(another);
         return menu;
-    }
-
-    // The menu key and Shift+F10 open the row's menu (UI style guide section 3). Done here, not
-    // left to the platform: Avalonia's own list of context-menu keys holds only the menu key in
-    // the headless tests (measured 2 December 2026), and what the Windows window adds is not
-    // something a test here can see. Opening a menu that is already open changes nothing.
-    private static void OnSideRowKeyDown(object? sender, KeyEventArgs e)
-    {
-        bool menuKey = e.Key == Key.Apps && e.KeyModifiers == KeyModifiers.None;
-        bool shiftF10 = e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.Shift;
-        if ((menuKey || shiftF10) && sender is Control row && row.ContextMenu != null)
-        {
-            row.ContextMenu.Open(row);
-            e.Handled = true;
-        }
     }
 
     // The saved connection's name by its id now (it may have been renamed since the row was made).

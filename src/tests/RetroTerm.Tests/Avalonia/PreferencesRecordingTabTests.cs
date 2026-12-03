@@ -51,24 +51,12 @@ public sealed class PreferencesRecordingTabTests : IDisposable
         if (File.Exists(_prefsFile)) File.Delete(_prefsFile);
     }
 
-    private static TabControl Tabs(Control window)
+    // RetroFrame's SettingsTab shows one section at a time; this one is Recording.
+    private static void ShowRecording(PreferencesView view)
     {
-        var descendants = window.GetLogicalDescendants();
-        var e = descendants.GetEnumerator();
-        while (e.MoveNext())
-        {
-            if (e.Current is TabControl tabs) return tabs;
-        }
-        throw new InvalidOperationException("the Preferences window has no TabControl");
-    }
-
-    private static int RecordingTabIndex(TabControl tabs)
-    {
-        for (int i = 0; i < tabs.ItemCount; i++)
-        {
-            if (tabs.Items[i] is TabItem item && (item.Header as string) == "Recording") return i;
-        }
-        throw new InvalidOperationException("the Preferences window has no Recording tab");
+        view.SettingsPage.SelectedSection = "Recording";
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Recording", view.SettingsPage.SelectedSection);
     }
 
     [AvaloniaFact]
@@ -78,9 +66,7 @@ public sealed class PreferencesRecordingTabTests : IDisposable
         var (window, view) = SettingsTabHost.Open();
         try
         {
-            var tabs = Tabs(view);
-            tabs.SelectedIndex = RecordingTabIndex(tabs);
-            Dispatcher.UIThread.RunJobs();
+            ShowRecording(view);
 
             var box = view.FindControl<TextBox>("FfmpegPathBox")!;
             Assert.Equal(SavedPath, box.Text);
@@ -123,9 +109,7 @@ public sealed class PreferencesRecordingTabTests : IDisposable
         var (window, view) = SettingsTabHost.Open();
         try
         {
-            var tabs = Tabs(view);
-            tabs.SelectedIndex = RecordingTabIndex(tabs);
-            Dispatcher.UIThread.RunJobs();
+            ShowRecording(view);
 
             var box = view.FindControl<TextBox>("FfmpegPathBox")!;
             Assert.True(box.IsEffectivelyVisible);

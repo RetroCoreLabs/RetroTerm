@@ -12,6 +12,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using RetroFrame.Avalonia.Controls;
 using RetroTerm.Core.Commands;
 using RetroTerm.Core.Configuration;
 using RetroTerm.Core.Protocols.WebSocket.Gateway;
@@ -30,7 +31,6 @@ namespace RetroTerm.Desktop.Views;
 public partial class PreferencesView : UserControl
 {
     private bool _initializing = true;
-    private readonly List<ThemeDefinition> _themes = new();
 
     /// <summary>True once something on the tab has changed since it opened or was last saved.</summary>
     private bool _dirty;
@@ -47,6 +47,19 @@ public partial class PreferencesView : UserControl
     /// the theme (UI style guide section 13). Left null, choosing a theme says so in the red strip.
     /// </summary>
     public Func<string, Task<CommandResult>>? ThemeCommand { get; set; }
+
+    /// <summary>
+    /// Runs ui.theme.mode with "light", "dark" or "windows", set by MainWindow: the picker's three
+    /// mode buttons go through it, for the same reason as <see cref="ThemeCommand"/>. Left null,
+    /// a mode button says so in the red strip.
+    /// </summary>
+    public Func<string, Task<CommandResult>>? ModeCommand { get; set; }
+
+    /// <summary>
+    /// Runs ui.icons.coloured, set by MainWindow: the Coloured icons box goes through it, for the
+    /// same reason as <see cref="ThemeCommand"/>. Left null, a click on the box says so in the red strip.
+    /// </summary>
+    public Func<bool, Task<CommandResult>>? IconsCommand { get; set; }
 
     /// <summary>
     /// Runs a ui.settings.* command by name; the Save and Cancel buttons go through it. Set by
@@ -159,19 +172,15 @@ public partial class PreferencesView : UserControl
     private int SelectedEthernetChoice() => _chosenEthernet;
 
     // The About section: the build stamp, as the Welcome page shows it (MainWindow.WelcomeText).
+    // SettingsTab shows it as the last section, one fact a line.
     private void FillAbout()
     {
-        SetText("AboutVersionText", "Version " + BuildInfo.Version);
-        SetText("AboutCommitText", "Commit " + RetroTerm.Core.BuildIdentity.Commit
-            + (RetroTerm.Core.BuildIdentity.IsDirty ? " (uncommitted changes)" : string.Empty));
-        SetText("AboutBuildText", "Build: " + BuildInfo.BuildDateTimeString);
-        SetText("AboutCopyrightText", BuildInfo.Copyright);
-    }
-
-    private void SetText(string name, string text)
-    {
-        TextBlock? block = this.FindControl<TextBlock>(name);
-        if (block != null) block.Text = text;
+        SettingsPage.About = "RetroTerm" + Environment.NewLine
+            + "Version " + BuildInfo.Version + Environment.NewLine
+            + "Commit " + RetroTerm.Core.BuildIdentity.Commit
+            + (RetroTerm.Core.BuildIdentity.IsDirty ? " (uncommitted changes)" : string.Empty) + Environment.NewLine
+            + "Build: " + BuildInfo.BuildDateTimeString + Environment.NewLine
+            + BuildInfo.Copyright;
     }
 
     public PreferencesView()
@@ -181,7 +190,16 @@ public partial class PreferencesView : UserControl
         _pendingTerminalForeground = tm0.DefaultTerminalForeground;
         _pendingTerminalBackground = tm0.DefaultTerminalBackground;
         _pendingTerminalMono = tm0.DefaultTerminalSinglePhosphor;
-        PopulateThemes();
+        WireThemePicker();
+        // Save and Cancel are SettingsTab's buttons; they run the same commands as before.
+        SettingsPage.SaveCommand = new Helpers.ActionCommand(() => RunSettingsCommand("ui.settings.save"));
+        SettingsPage.CancelCommand = new Helpers.ActionCommand(() => RunSettingsCommand("ui.settings.cancel"));
+        // The strip's Dismiss button empties ErrorMessage; SaveError follows it.
+        SettingsPage.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == SettingsTab.ErrorMessageProperty && string.IsNullOrEmpty(SettingsPage.ErrorMessage))
+                SaveError = null;
+        };
         FillAbout();
         LoadCurrentSettings();
         LoadTerminalColours();
@@ -210,34 +228,14 @@ public partial class PreferencesView : UserControl
         base.OnDetachedFromVisualTree(e);
     }
 
+    // The picker follows the theme by itself; the terminal colour sample follows it here, when
+    // the default follows the window theme.
     private void OnThemeChangedElsewhere()
     {
-        var combo = this.FindControl<ComboBox>("ThemeCombo");
-        if (combo == null) return;
-        string currentId = ThemeManager.Instance.CurrentTheme.Id;
-        bool wasInitializing = _initializing;
-        _initializing = true;
-        try
-        {
-            for (int i = 0; i < _themes.Count; i++)
-            {
-                if (_themes[i].Id == currentId) combo.SelectedIndex = i;
-            }
-        }
-        finally
-        {
-            _initializing = wasInitializing;
-        }
-
-        UpdatePreview(ThemeManager.Instance.CurrentTheme);
         RefreshTerminalSwatch();
     }
 
     // ── Save and Cancel ─────────────────────────────────────────────
-
-    private void OnSaveClick(object? sender, RoutedEventArgs e) => RunSettingsCommand("ui.settings.save");
-
-    private void OnCancelClick(object? sender, RoutedEventArgs e) => RunSettingsCommand("ui.settings.cancel");
 
     /// <summary>
     /// The Save and Cancel buttons run ui.settings.save and ui.settings.cancel, the same commands
@@ -356,12 +354,37 @@ public partial class PreferencesView : UserControl
     /// <summary>Shows a failure in the red strip at the top of the tab, or hides the strip.</summary>
     private void ShowSaveError(string? message)
     {
-        var strip = this.FindControl<Border>("SaveErrorStrip");
-        var text = this.FindControl<TextBlock>("SaveErrorText");
-        if (strip == null || text == null) return;
         SaveError = message;
-        text.Text = message ?? string.Empty;
-        strip.IsVisible = message != null;
+        SettingsPage.ErrorMessage = message;
+    }
+
+    /// <summary>
+    /// A part of the page by its name, also one RetroFrame's SettingsTab builds in code (SettingsSave,
+    /// SettingsCancel, SettingsError, SettingsAbout, SettingsSections, ModeLight, and Theme_ followed by a theme id). For tests.
+    /// </summary>
+    /// <typeparam name="T">
+    /// The control's type.
+    /// </typeparam>
+    /// <param name="name">
+    /// Its name.
+    /// </param>
+    /// <returns>
+    /// The control, or null when there is none of that name and type.
+    /// </returns>
+    internal T? PartForTesting<T>(string name) where T : Control => FindPart<T>(this, name);
+
+    // Depth first through the logical tree, which holds the parts before the page is on screen.
+    private static T? FindPart<T>(global::Avalonia.LogicalTree.ILogical parent, string name) where T : Control
+    {
+        var children = parent.LogicalChildren;
+        for (int i = 0; i < children.Count; i++)
+        {
+            if (children[i] is T control && control.Name == name) return control;
+            T? deeper = FindPart<T>(children[i], name);
+            if (deeper != null) return deeper;
+        }
+
+        return null;
     }
 
     private const string FollowThemeItem = "Follow the window theme";
@@ -611,37 +634,8 @@ public partial class PreferencesView : UserControl
         }
     }
 
-    private void PopulateThemes()
-    {
-        var combo = this.FindControl<ComboBox>("ThemeCombo");
-        if (combo == null) return;
-
-        for (int i = 0; i < BuiltInThemes.All.Length; i++)
-        {
-            _themes.Add(BuiltInThemes.All[i]);
-        }
-
-        combo.ItemsSource = _themes;
-        combo.ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<ThemeDefinition>(
-            (theme, _) => new TextBlock { Text = theme.DisplayName });
-    }
-
     private void LoadCurrentSettings()
     {
-        var combo = this.FindControl<ComboBox>("ThemeCombo");
-        if (combo != null)
-        {
-            string currentId = ThemeManager.Instance.CurrentTheme.Id;
-            for (int i = 0; i < _themes.Count; i++)
-            {
-                if (_themes[i].Id == currentId)
-                {
-                    combo.SelectedIndex = i;
-                    break;
-                }
-            }
-        }
-
         var autoClose = this.FindControl<CheckBox>("AutoCloseCheck");
         if (autoClose != null)
             autoClose.IsChecked = ThemeManager.Instance.AutoCloseTransferWindow;
@@ -689,20 +683,40 @@ public partial class PreferencesView : UserControl
         UpdateMcpInfoText();
 
         LoadRecordingSettings();
-
-        UpdatePreview(ThemeManager.Instance.CurrentTheme);
     }
 
-    /// <summary>
-    /// The theme applies at once and saves itself, outside Save and Cancel (UI style guide
-    /// section 4), and it goes through ui.theme.set like every other way of changing it.
-    /// </summary>
-    private async void OnThemeSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    // SettingsTab's theme picker runs the app's commands instead of changing the theme itself
+    // (UI style guide section 13): a theme through ui.theme.set, a mode through ui.theme.mode.
+    // The theme and the mode apply at once and save themselves, outside Save and Cancel
+    // (section 4). The Coloured icons box runs ui.icons.coloured the same way.
+    private void WireThemePicker()
     {
-        if (_initializing) return;
+        SettingsPage.ThemeChoices.PickTheme = OnThemePicked;
+        SettingsPage.ThemeChoices.PickMode = OnModePicked;
+        SettingsPage.ColouredIconsBox.PickColouredIcons = OnColouredIconsPicked;
+    }
 
-        var combo = this.FindControl<ComboBox>("ThemeCombo");
-        if (combo?.SelectedItem is not ThemeDefinition theme) return;
+    private async void OnColouredIconsPicked(bool coloured)
+    {
+        if (IconsCommand == null)
+        {
+            ShowSaveError("The icons cannot be changed here: this tab is not connected to the ui.icons.coloured command.");
+            return;
+        }
+
+        CommandResult result = await IconsCommand(coloured);
+        if (!result.Success)
+            ShowSaveError(result.Error);
+    }
+
+    private async void OnThemePicked(string frameThemeId)
+    {
+        ThemeDefinition? theme = BuiltInThemes.FindByFrameId(frameThemeId);
+        if (theme == null)
+        {
+            ShowSaveError("RetroTerm has no theme " + frameThemeId + ".");
+            return;
+        }
 
         if (ThemeCommand == null)
         {
@@ -717,10 +731,38 @@ public partial class PreferencesView : UserControl
             return;
         }
 
-        UpdatePreview(ThemeManager.Instance.CurrentTheme);
         // When the default follows the window theme, the sample follows it too.
         RefreshTerminalSwatch();
     }
+
+    private async void OnModePicked(RetroFrame.Avalonia.Themes.ThemeMode mode)
+    {
+        if (ModeCommand == null)
+        {
+            ShowSaveError("The theme mode cannot be changed here: this tab is not connected to the ui.theme.mode command.");
+            return;
+        }
+
+        CommandResult result = await ModeCommand(UiThemeModeName(mode));
+        if (!result.Success)
+            ShowSaveError(result.Error);
+    }
+
+    /// <summary>
+    /// The ui.theme.mode word for a RetroFrame theme mode.
+    /// </summary>
+    /// <param name="mode">
+    /// The mode.
+    /// </param>
+    /// <returns>
+    /// "light", "dark" or "windows".
+    /// </returns>
+    internal static string UiThemeModeName(RetroFrame.Avalonia.Themes.ThemeMode mode) => mode switch
+    {
+        RetroFrame.Avalonia.Themes.ThemeMode.Light => "light",
+        RetroFrame.Avalonia.Themes.ThemeMode.Dark => "dark",
+        _ => "windows",
+    };
 
     /// <summary>
     /// What the terminal default chosen on this tab looks like now: the unsaved choice, or the
@@ -733,19 +775,6 @@ public partial class PreferencesView : UserControl
             ThemeManager.Instance.CurrentTheme);
 
     private void OnAutoCloseChanged(object? sender, RoutedEventArgs e) => MarkDirty();
-
-    private void UpdatePreview(ThemeDefinition theme)
-    {
-        var accent = this.FindControl<Border>("PreviewAccent");
-        var success = this.FindControl<Border>("PreviewSuccess");
-        var warning = this.FindControl<Border>("PreviewWarning");
-        var error = this.FindControl<Border>("PreviewError");
-
-        if (accent != null) accent.Background = new SolidColorBrush(theme.Accent);
-        if (success != null) success.Background = new SolidColorBrush(theme.Success);
-        if (warning != null) warning.Background = new SolidColorBrush(theme.Warning);
-        if (error != null) error.Background = new SolidColorBrush(theme.Error);
-    }
 
     private void OnKermitSettingChanged(object? sender, SelectionChangedEventArgs e) => MarkDirty();
 

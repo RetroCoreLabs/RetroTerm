@@ -3,105 +3,18 @@
              xmlns:rf="using:RetroFrame.Avalonia.Controls"
              x:Class="RetroTerm.Desktop.Views.PreferencesView"
              Background="{DynamicResource ControlBackgroundBrush}">
-    <!-- The Settings tab of the main window (UI style guide section 4, settings tab rules).
-         Nothing here applies until Save, and Cancel throws the changes away. The theme is the
-         exception the guide names: it applies at once and saves itself, through ui.theme.set. -->
-    <DockPanel Margin="16" MaxWidth="900" HorizontalAlignment="Left">
-        <!-- Title -->
-        <TextBlock DockPanel.Dock="Top"
-                   Text="Settings"
-                   Foreground="{DynamicResource PrimaryTextBrush}"
-                   FontSize="18"
-                   FontWeight="SemiBold"
-                   Margin="0,0,0,12"/>
-
-        <!-- The red strip a failed Save writes its reason into (UI style guide section 7).
-             Hidden until something fails; the tab stays open with the changes kept. -->
-        <Border x:Name="SaveErrorStrip"
-                DockPanel.Dock="Top"
-                IsVisible="False"
-                Background="{DynamicResource ErrorBrush}"
-                CornerRadius="4"
-                Padding="12,8"
-                Margin="0,0,0,12">
-            <TextBlock x:Name="SaveErrorText"
-                       Foreground="{DynamicResource OnErrorBrush}"
-                       TextWrapping="Wrap"/>
-        </Border>
-
-        <!-- Bottom buttons: main action first, Cancel last (UI style guide section 6). -->
-        <StackPanel DockPanel.Dock="Bottom"
-                    Orientation="Horizontal"
-                    HorizontalAlignment="Right"
-                    Spacing="8"
-                    Margin="0,12,0,0">
-            <Button x:Name="SaveButton" Classes="Primary" Content="Save" IsDefault="True"
-                    Click="OnSaveClick"
-                    Padding="16,6"/>
-            <Button x:Name="CancelButton" Classes="Secondary" Content="Cancel" IsCancel="True"
-                    Click="OnCancelClick"
-                    Padding="16,6"/>
-        </StackPanel>
-        <!-- Content: one tab per settings area -->
-        <TabControl x:Name="SectionTabs" Padding="12,0,0,0" TabStripPlacement="Left">
-            <!-- The section list reads left-aligned, as the lists in RetroAdmin (2 December 2026). -->
-            <TabControl.Styles>
-                <Style Selector="TabItem">
-                    <Setter Property="HorizontalContentAlignment" Value="Left"/>
-                </Style>
-            </TabControl.Styles>
-
-            <!-- ═══════════════ Appearance ═══════════════ -->
-            <TabItem Header="Appearance" FontSize="13">
-                <!-- Scrolls, so a small main window cuts nothing off (UI style guide section 6). -->
-                <ScrollViewer HorizontalScrollBarVisibility="Disabled" Padding="0,0,12,0">
-                <StackPanel Spacing="8" Margin="0,8,0,0">
-                    <Border Background="{DynamicResource SectionBackgroundBrush}"
-                            BorderBrush="{DynamicResource BorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="4"
-                            Padding="12,10">
-                        <StackPanel Spacing="8">
-                            <TextBlock Text="Appearance"
-                                       Foreground="{DynamicResource SectionHeader1Brush}"
-                                       FontSize="13"
-                                       FontWeight="SemiBold"/>
-                            <Grid ColumnDefinitions="120,*" RowDefinitions="Auto" Margin="4,0">
-                                <TextBlock Grid.Row="0" Grid.Column="0" Text="Theme:"
-                                           Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12"
-                                           VerticalAlignment="Center"/>
-                                <ComboBox Grid.Row="0" Grid.Column="1" Name="ThemeCombo"
-                                          FontSize="12" Padding="6,4" MinWidth="180" HorizontalAlignment="Left"
-                                          SelectionChanged="OnThemeSelectionChanged"/>
-                            </Grid>
-
-                            <!-- RetroFrame's Coloured icons setting (UI style guide section 2): each
-                                 item's icon in its kind's colour, or all in the text colour. Like the
-                                 theme it applies at once and saves itself (RetroFrame keeps it with
-                                 the theme choice), so it is not part of Save and Cancel. -->
-                            <rf:ColouredIconsCheckBox Name="ColouredIconsBox" Margin="128,0,0,0" FontSize="12"/>
-
-                            <!-- Theme preview -->
-                            <Border Name="ThemePreview"
-                                    Background="{DynamicResource SectionBackgroundBrush}"
-                                    BorderBrush="{DynamicResource BorderBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="4"
-                                    Padding="12,8"
-                                    Margin="4,4,4,0">
-                                <StackPanel Spacing="4">
-                                    <TextBlock Name="PreviewTitle" Text="Preview" FontSize="12" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource PrimaryTextBrush}"/>
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <Border Name="PreviewAccent" Width="40" Height="20" CornerRadius="3"/>
-                                        <Border Name="PreviewSuccess" Width="40" Height="20" CornerRadius="3"/>
-                                        <Border Name="PreviewWarning" Width="40" Height="20" CornerRadius="3"/>
-                                        <Border Name="PreviewError" Width="40" Height="20" CornerRadius="3"/>
-                                    </StackPanel>
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
-                    </Border>
+    <!-- The Settings tab of the main window (UI style guide sections 4 and 14): RetroFrame's
+         SettingsTab part, not an own copy. Appearance first (the theme picker and Coloured icons,
+         which apply at once and save themselves; RetroTerm's own Keyboard and Terminal colours
+         follow them), then RetroTerm's sections, About last, Save and Cancel at the bottom right.
+         Nothing but the theme and the icons applies until Save, and Cancel throws the changes away.
+         The theme picker runs ui.theme.set and ui.theme.mode (section 13): PreferencesView wires it. -->
+    <rf:SettingsTab x:Name="SettingsPage" Margin="16">
+        <rf:SettingsTab.AppearanceExtra>
+            <!-- Every row here is one column (label above its list, text under its button): beside
+                 the section list the card is about 250 wide at an 800 window, and anything laid out
+                 side by side made the page wider than the card and cut off the theme list. -->
+            <StackPanel Spacing="8">
                     <!-- Keyboard capture (UI style guide section 12): while a terminal has the focus
                          every key goes to the host; this key, on its own, gives them back. -->
                     <Border Background="{DynamicResource SectionBackgroundBrush}"
@@ -117,15 +30,14 @@
                             <TextBlock Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12"
                                        TextWrapping="Wrap" Margin="4,0"
                                        Text="While a terminal has the focus, every key goes to the host, Esc and Alt included. Press and let go of this key on its own to use RetroTerm's menus and shortcuts; click the terminal to go back."/>
-                            <Grid ColumnDefinitions="120,*" RowDefinitions="Auto" Margin="4,0">
-                                <TextBlock Grid.Column="0" Text="Release key:"
-                                           Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12"
-                                           VerticalAlignment="Center"/>
-                                <ComboBox Grid.Column="1" Name="ReleaseKeyCombo"
+                            <StackPanel Spacing="4" Margin="4,0">
+                                <TextBlock Text="Release key:"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12" TextWrapping="Wrap"/>
+                                <ComboBox Name="ReleaseKeyCombo"
                                           FontSize="12" Padding="6,4" MinWidth="180" HorizontalAlignment="Left"
                                           ToolTip.Tip="Right Ctrl unless the host needs it. Right Alt is not offered: on many keyboards it is AltGr."
                                           SelectionChanged="OnReleaseKeyChanged"/>
-                            </Grid>
+                            </StackPanel>
                         </StackPanel>
                     </Border>
                     <!-- Terminal colours: the default for every terminal whose connection saved none -->
@@ -142,15 +54,14 @@
                             <TextBlock Text="The text and background colours of a terminal whose connection did not save colours of its own. A connection's own colours, or a tab's Terminal Color menu, still win."
                                        Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12"
                                        TextWrapping="Wrap" Margin="4,0"/>
-                            <Grid ColumnDefinitions="120,*" Margin="4,0">
-                                <TextBlock Grid.Column="0" Text="Default colours:"
-                                           Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12"
-                                           VerticalAlignment="Center"/>
-                                <ComboBox Grid.Column="1" Name="TerminalColourCombo"
+                            <StackPanel Spacing="4" Margin="4,0">
+                                <TextBlock Text="Default colours:"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12" TextWrapping="Wrap"/>
+                                <ComboBox Name="TerminalColourCombo"
                                           FontSize="12" Padding="6,4" MinWidth="220" HorizontalAlignment="Left"
                                           SelectionChanged="OnTerminalColourChanged"/>
-                            </Grid>
-                            <Border Name="TerminalColourSwatch" Width="260" Padding="10,6" CornerRadius="3"
+                            </StackPanel>
+                            <Border Name="TerminalColourSwatch" MinWidth="220" MaxWidth="260" Padding="10,6" CornerRadius="3"
                                     BorderThickness="1" HorizontalAlignment="Left" Margin="4,0"
                                     BorderBrush="{DynamicResource BorderBrush}">
                                 <TextBlock Name="TerminalColourSample" Text="Sample text  0123456789" FontSize="13"/>
@@ -158,96 +69,92 @@
                             <TextBlock Name="TerminalColourWarning" FontSize="12" TextWrapping="Wrap" Margin="4,0"
                                        Foreground="{DynamicResource WarningBrush}" IsVisible="False"/>
                             <CheckBox Name="TerminalMonoCheck"
-                                      Content="Single phosphor (draw the ANSI colours as brightnesses of the text colour, like a one-colour CRT)"
                                       Foreground="{DynamicResource PrimaryTextBrush}" FontSize="12"
                                       Margin="4,0"
-                                      IsCheckedChanged="OnTerminalMonoChanged"/>
+                                      IsCheckedChanged="OnTerminalMonoChanged">
+                                <TextBlock TextWrapping="Wrap"
+                                           Text="Single phosphor (draw the ANSI colours as brightnesses of the text colour, like a one-colour CRT)"/>
+                            </CheckBox>
                             <!-- How the on-screen IBM keyboards colour their keys (Ronny, 1 December 2026).
                                  The order of the items is the order of IbmKeyboardColourStyle. -->
-                            <Grid ColumnDefinitions="Auto,*" Margin="4,8,4,0">
-                                <TextBlock Grid.Column="0" Text="IBM keyboard colours:" FontSize="12"
-                                           Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,8,0"
-                                           VerticalAlignment="Center"/>
-                                <ComboBox Grid.Column="1" Name="IbmKeyboardColoursCombo"
+                            <StackPanel Spacing="4" Margin="4,8,4,0">
+                                <TextBlock Text="IBM keyboard colours:" FontSize="12"
+                                           Foreground="{DynamicResource PrimaryTextBrush}" TextWrapping="Wrap"/>
+                                <ComboBox Name="IbmKeyboardColoursCombo"
                                           FontSize="12" Padding="6,4" MinWidth="220" HorizontalAlignment="Left"
                                           ToolTip.Tip="Colour guide colours each key of the 3278 and KB 3270 Plus by what it does; IBM original shows the real keyboard's colours"
                                           SelectionChanged="OnIbmKeyboardColoursChanged">
                                     <ComboBoxItem Content="Colour guide (keys coloured by what they do)"/>
                                     <ComboBoxItem Content="IBM original"/>
                                 </ComboBox>
-                            </Grid>
-                            <Grid ColumnDefinitions="Auto,*" Margin="4,8,4,0">
-                                <TextBlock Grid.Column="0" Text="KB 3270 Plus keys PF1 to PF12:" FontSize="12"
-                                           Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,8,0"
-                                           VerticalAlignment="Center"/>
-                                <ComboBox Grid.Column="1" Name="Kb3270PlusPfColourCombo"
+                            </StackPanel>
+                            <StackPanel Spacing="4" Margin="4,8,4,0">
+                                <TextBlock Text="KB 3270 Plus keys PF1 to PF12:" FontSize="12"
+                                           Foreground="{DynamicResource PrimaryTextBrush}" TextWrapping="Wrap"/>
+                                <ComboBox Name="Kb3270PlusPfColourCombo"
                                           FontSize="12" Padding="6,4" MinWidth="220" HorizontalAlignment="Left"
                                           SelectionChanged="OnKb3270PlusPfColourChanged">
                                     <ComboBoxItem Content="Grey, as on the real keyboard"/>
                                     <ComboBoxItem Content="Blue"/>
                                 </ComboBox>
-                            </Grid>
+                            </StackPanel>
                             <!-- How a new 3270 tab's cursor starts (Ronny, 30 November 2026). The order of the
                                  items is the order of Ibm3270StartCursor. -->
-                            <Grid ColumnDefinitions="Auto,*" Margin="4,8,4,0">
-                                <TextBlock Grid.Column="0" Text="3270 cursor at start:" FontSize="12"
-                                           Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,8,0"
-                                           VerticalAlignment="Center"/>
-                                <ComboBox Grid.Column="1" Name="Ibm3270StartCursorCombo"
+                            <StackPanel Spacing="4" Margin="4,8,4,0">
+                                <TextBlock Text="3270 cursor at start:" FontSize="12"
+                                           Foreground="{DynamicResource PrimaryTextBrush}" TextWrapping="Wrap"/>
+                                <ComboBox Name="Ibm3270StartCursorCombo"
                                           FontSize="12" Padding="6,4" MinWidth="220" HorizontalAlignment="Left"
                                           SelectionChanged="OnIbm3270StartCursorChanged">
                                     <ComboBoxItem Content="Blinking underline"/>
                                     <ComboBoxItem Content="Blinking block"/>
                                     <ComboBoxItem Content="Steady underline (IBM 3278)"/>
                                 </ComboBox>
-                            </Grid>
+                            </StackPanel>
                             <TextBlock Text="For new 3270 tabs only; open tabs keep their cursor. Alt+B (blink) and Alt+Shift+B (block) still switch it on a tab, and that is not saved."
                                        Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12"
                                        TextWrapping="Wrap" Margin="4,0"/>
                             <!-- The ISPF action-bar shortcut (Ronny, 1 December 2026). Alt+letter stays with the
                                  IBM keys; KEYBOARD.md section 8.1, clash 1. The order of the items is the order of
                                  Ibm3270IspfMenuKey. -->
-                            <Grid ColumnDefinitions="Auto,*" Margin="4,8,4,0">
-                                <TextBlock Grid.Column="0" Text="3270 ISPF menu key:" FontSize="12"
-                                           Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,8,0"
-                                           VerticalAlignment="Center"/>
-                                <ComboBox Grid.Column="1" Name="Ibm3270IspfMenuKeyCombo"
+                            <StackPanel Spacing="4" Margin="4,8,4,0">
+                                <TextBlock Text="3270 ISPF menu key:" FontSize="12"
+                                           Foreground="{DynamicResource PrimaryTextBrush}" TextWrapping="Wrap"/>
+                                <ComboBox Name="Ibm3270IspfMenuKeyCombo"
                                           FontSize="12" Padding="6,4" MinWidth="220" HorizontalAlignment="Left"
                                           SelectionChanged="OnIbm3270IspfMenuKeyChanged">
                                     <ComboBoxItem Content="Alt+Shift+letter (Windows, Linux)"/>
                                     <ComboBoxItem Content="Ctrl+Alt+letter (Ctrl+Option on a Mac)"/>
                                     <ComboBoxItem Content="Off"/>
                                 </ComboBox>
-                            </Grid>
+                            </StackPanel>
                             <TextBlock Text="Picks the underlined letter on the first row of the screen (the ISPF action bar) and presses Enter. Alt+letter stays the IBM keys. On Windows Ctrl+Alt is also AltGr, so it takes letters your layout types with AltGr. For new 3270 tabs only."
                                        Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12"
                                        TextWrapping="Wrap" Margin="4,0"/>
                             <!-- The user's own colour schemes, for every kind of terminal (30 November 2026) -->
-                            <StackPanel Orientation="Horizontal" Spacing="8" Margin="4,8,4,0">
-                                <Button Name="ColourSchemesButton" Classes="Secondary" Content="Colour schemes..." FontSize="12"
+                            <StackPanel Spacing="4" Margin="4,8,4,0">
+                                <Button Name="ColourSchemesButton" Classes="Secondary" Content="Colour schemes..." FontSize="12" HorizontalAlignment="Left"
                                         Click="OnColourSchemesClick"/>
                                 <TextBlock Text="Make your own colour schemes for text terminals and 3270 displays, from scratch or as a copy."
                                            Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12"
-                                           TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                           TextWrapping="Wrap"/>
                             </StackPanel>
                             <!-- The user's own 3270 key maps: which PC key presses which 3270 key (30 November 2026) -->
-                            <StackPanel Orientation="Horizontal" Spacing="8" Margin="4,8,4,0">
-                                <Button Name="KeyMapsButton" Classes="Secondary" Content="3270 key maps..." FontSize="12"
+                            <StackPanel Spacing="4" Margin="4,8,4,0">
+                                <Button Name="KeyMapsButton" Classes="Secondary" Content="3270 key maps..." FontSize="12" HorizontalAlignment="Left"
                                         Click="OnKeyMapsClick"/>
                                 <TextBlock Text="Choose which PC key presses which 3270 key: RetroTerm default, x3270 / wc3270 style, or a copy of your own."
                                            Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12"
-                                           TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                           TextWrapping="Wrap"/>
                             </StackPanel>
                         </StackPanel>
                     </Border>
-                </StackPanel>
-                </ScrollViewer>
-            </TabItem>
+            </StackPanel>
+        </rf:SettingsTab.AppearanceExtra>
+
 
             <!-- ═══════════════ Kermit (incl. file transfer) ═══════════════ -->
-            <TabItem Header="Kermit" FontSize="13">
-                <!-- Scrolls, so a small main window cuts nothing off (UI style guide section 6). -->
-                <ScrollViewer HorizontalScrollBarVisibility="Disabled" Padding="0,0,12,0">
+            <rf:SettingsSection Title="Kermit">
                 <StackPanel Spacing="8" Margin="0,8,0,0">
                     <!-- File Transfer (part of the Kermit configuration) -->
                     <Border Background="{DynamicResource SectionBackgroundBrush}"
@@ -381,13 +288,10 @@
                         </StackPanel>
                     </Border>
                 </StackPanel>
-                </ScrollViewer>
-            </TabItem>
+            </rf:SettingsSection>
 
             <!-- ═══════════════ MCP ═══════════════ -->
-            <TabItem Header="MCP" FontSize="13">
-                <!-- Scrolls, so a small main window cuts nothing off (UI style guide section 6). -->
-                <ScrollViewer HorizontalScrollBarVisibility="Disabled" Padding="0,0,12,0">
+            <rf:SettingsSection Title="MCP">
                 <StackPanel Spacing="8" Margin="0,8,0,0">
                     <Border Background="{DynamicResource SectionBackgroundBrush}"
                             BorderBrush="{DynamicResource BorderBrush}"
@@ -424,15 +328,12 @@
                         </StackPanel>
                     </Border>
                 </StackPanel>
-                </ScrollViewer>
-            </TabItem>
+            </rf:SettingsSection>
 
             <!-- ═══════════════ Recording ═══════════════ -->
             <!-- RECORDSTOP makes an MP4 beside the animated PNG with this ffmpeg, or with the one on
                  the PATH when the box is empty (RetroTerm.Core.Recording.FfmpegLocator). -->
-            <TabItem Header="Recording" FontSize="13">
-                <!-- Scrolls, so a small main window cuts nothing off (UI style guide section 6). -->
-                <ScrollViewer HorizontalScrollBarVisibility="Disabled" Padding="0,0,12,0">
+            <rf:SettingsSection Title="Recording">
                 <StackPanel Spacing="8" Margin="0,8,0,0">
                     <Border Background="{DynamicResource SectionBackgroundBrush}"
                             BorderBrush="{DynamicResource BorderBrush}"
@@ -445,14 +346,15 @@
                                        FontSize="13"
                                        FontWeight="SemiBold"/>
 
-                            <Grid ColumnDefinitions="70,*,Auto" Margin="4,0">
-                                <TextBlock Grid.Column="0" Text="ffmpeg:"
-                                           Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12"
-                                           VerticalAlignment="Center"/>
-                                <TextBox Grid.Column="1" Name="FfmpegPathBox"
+                            <!-- The label above, so the box and Browse have the whole row: beside the
+                                 Settings tab's section list a label column left the box 92 wide at 800. -->
+                            <TextBlock Text="ffmpeg:" Margin="4,0"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12"/>
+                            <Grid ColumnDefinitions="*,Auto" Margin="4,0">
+                                <TextBox Grid.Column="0" Name="FfmpegPathBox"
                                          FontSize="12"
                                          PlaceholderText="empty: the ffmpeg on the PATH"/>
-                                <Button Grid.Column="2" Classes="Secondary" Content="Browse..."
+                                <Button Grid.Column="1" Classes="Secondary" Content="Browse..."
                                         Margin="6,0,0,0" Padding="10,4"
                                         Click="OnFfmpegBrowseClick"/>
                             </Grid>
@@ -464,16 +366,13 @@
                         </StackPanel>
                     </Border>
                 </StackPanel>
-                </ScrollViewer>
-            </TabItem>
+            </rf:SettingsSection>
 
             <!-- ═══════════════ Printing ═══════════════ -->
             <!-- The RetroTerm print folder (Ronny, 1 December 2026): every print whose connection
                  names no folder of its own goes here. Empty is Documents\RetroTerm\Printer.
                  ThemeManager.PrintFolder hands it to Core, PrintJobFiles.DefaultFolder. -->
-            <TabItem Header="Printing" FontSize="13">
-                <!-- Scrolls, so a small main window cuts nothing off (UI style guide section 6). -->
-                <ScrollViewer HorizontalScrollBarVisibility="Disabled" Padding="0,0,12,0">
+            <rf:SettingsSection Title="Printing">
                 <StackPanel Spacing="8" Margin="0,8,0,0">
                     <Border Background="{DynamicResource SectionBackgroundBrush}"
                             BorderBrush="{DynamicResource BorderBrush}"
@@ -486,13 +385,14 @@
                                        FontSize="13"
                                        FontWeight="SemiBold"/>
 
-                            <Grid ColumnDefinitions="70,*,Auto" Margin="4,0">
-                                <TextBlock Grid.Column="0" Text="Folder:"
-                                           Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12"
-                                           VerticalAlignment="Center"/>
-                                <TextBox Grid.Column="1" Name="PrintFolderBox"
+                            <!-- The label above, so the box and Browse have the whole row: beside the
+                                 Settings tab's section list a label column left the box 92 wide at 800. -->
+                            <TextBlock Text="Folder:" Margin="4,0"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12"/>
+                            <Grid ColumnDefinitions="*,Auto" Margin="4,0">
+                                <TextBox Grid.Column="0" Name="PrintFolderBox"
                                          FontSize="12"/>
-                                <Button Grid.Column="2" Classes="Secondary" Content="Browse..."
+                                <Button Grid.Column="1" Classes="Secondary" Content="Browse..."
                                         Name="PrintFolderBrowseButton"
                                         Margin="6,0,0,0" Padding="10,4"
                                         Click="OnPrintFolderBrowseClick"/>
@@ -505,16 +405,14 @@
                         </StackPanel>
                     </Border>
                 </StackPanel>
-                </ScrollViewer>
-            </TabItem>
+            </rf:SettingsSection>
 
             <!-- Emulators tab (was "Gateway", redone 1 December 2026 so a normal user can read it).
                  RetroCore emulators such as the ND-100 emulator nd100x connect to RetroTerm's
                  WebSocket listener and get their terminals, disk images and network from here.
                  The saved values (gateway.json, eth-* in preferences.txt) and the network spec
                  grammar shared with RetroCore are unchanged; only the words and layout are new. -->
-            <TabItem Header="Emulators" FontSize="13">
-                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <rf:SettingsSection Title="Emulators">
                 <StackPanel Spacing="8" Margin="0,8,0,0">
                     <Border Background="{DynamicResource SectionBackgroundBrush}"
                             BorderBrush="{DynamicResource BorderBrush}"
@@ -729,35 +627,9 @@
                         </StackPanel>
                     </Border>
                 </StackPanel>
-                </ScrollViewer>
-            </TabItem>
+            </rf:SettingsSection>
 
-            <!-- About: always the LAST section of Settings, in every app (UI style guide, Ronny
-                 2 December 2026): the version, the commit and the build date, the same build stamp
-                 the Welcome page shows. Filled in by FillAbout. -->
-            <TabItem Header="About" FontSize="13" Name="AboutSection">
-                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Spacing="8" Margin="0,8,0,0">
-                    <Border Background="{DynamicResource SectionBackgroundBrush}"
-                            BorderBrush="{DynamicResource BorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="4"
-                            Padding="12,10">
-                        <StackPanel Spacing="6">
-                            <TextBlock Text="RetroTerm"
-                                       Foreground="{DynamicResource SectionHeader1Brush}"
-                                       FontSize="13"
-                                       FontWeight="SemiBold"/>
-                            <TextBlock Name="AboutVersionText" Foreground="{DynamicResource PrimaryTextBrush}" FontSize="12" Margin="4,0" TextWrapping="Wrap"/>
-                            <TextBlock Name="AboutCommitText" Foreground="{DynamicResource PrimaryTextBrush}" FontSize="12" Margin="4,0" TextWrapping="Wrap"/>
-                            <TextBlock Name="AboutBuildText" Foreground="{DynamicResource PrimaryTextBrush}" FontSize="12" Margin="4,0" TextWrapping="Wrap"/>
-                            <TextBlock Name="AboutCopyrightText" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12" Margin="4,0" TextWrapping="Wrap"/>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-                </ScrollViewer>
-            </TabItem>
-
-        </TabControl>
-    </DockPanel>
+        <!-- About is always the LAST section (UI style guide, Ronny 2 December 2026): SettingsTab
+             puts it there; PreferencesView fills it with the build stamp the Welcome page shows. -->
+    </rf:SettingsTab>
 </UserControl>
