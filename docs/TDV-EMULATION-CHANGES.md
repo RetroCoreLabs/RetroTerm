@@ -18,7 +18,8 @@ and methods changed, the tests with their exact expected results, and any open q
 | 4. A '?' sequence that is not SM/RM never reaches the mode tables | no | yes: every TDV |
 | 5. SGR obeyed only in the GRM switch's SGR position | no | yes: TDV 2215 only |
 | 6. NDSSKL `CSI s w` and SEE `CSI s Q` / `CSI > s Q` | no | yes: TDV 1200 only |
-| 7. Mode 61, the Clear Lamps switch, decides whether SYN clears the lamps | no | yes: every TDV (documented for the TDV 2215) |
+| 7. Mode 61, the Clear Lamps switch, decides whether SYN clears the lamps | no | yes: TDV 2215 only (every TDV until change 8) |
+| 8. Mode 61 is a TDV mode on the TDV 2215 only | no | yes: TDV 1200 and TDV 2200 lose it |
 
 ## Left unfixed on purpose
 
@@ -355,3 +356,39 @@ chapter 4 power-on list ("Clear Lamps Both"), 8.4 SYN ("Affected by CLL switch (
   Key (`<ESC>[61h`).
 
 **Open questions.** None for SYN. The CLEAR key is a separate piece of work.
+
+## 8. Mode 61 belongs to the TDV 2215 only
+
+**Input.** `CSI 61 h` (`1B 5B 36 31 68`) or `CSI 61 l` (`1B 5B 36 31 6C`), on a TDV 1200 or TDV 2200.
+
+**Applies to.** TDV 1200 and TDV 2200. The TDV 2215 is unchanged.
+
+**Old behaviour (change 7 until this one).** Every model walked the Clear Lamps switch, so on a
+1200 or 2200 `CSI 61 h` put SYN out of action for the lamps.
+
+**New behaviour.** On the 1200 and 2200 mode 61 is not a TDV mode: it goes to the ANSI modes, which
+do not know it, and is counted (`mode 61 set` / `mode 61 reset`) as before change 7. The switch
+stays at Both, so SYN always clears lamps L1 to L3 on those models.
+
+**Source.** Only TDV 2215 Functional Specifications 4.2.10 and 8.7.1 give mode 61. ND-12054-1 5.64
+(TDV 1200 mode tables) and the TDV 2200/9 S User's Guide do not list it. Same treatment as the GRM
+rule in change 5: a rule goes only to the models whose manual states it.
+
+**C# changed.** `TDVEmulatorBase.ModeTable.cs`: `ModeEntry.OnlyWhereDocumented` (default false);
+`FindMode` takes the model and refuses a marked row for a model not in `DocumentedIn`; the new
+virtual `Model` (None in the base, overridden as `Tdv1200` / `Tdv2200` / `Tdv2215` in the three
+emulators); `IsNDPrivateMode` is now an instance method. Row 61 is the only marked row. Every other
+row is still obeyed by every model.
+
+**Tests.** `src/tests/RetroTerm.Tests/TDV/ClearLampsSwitchModelTests.cs`, 80 x 25:
+
+- `Mode61IsNotATdvModeOnModelsWhoseManualLacksIt` (1200, 2200): `<ESC>[61h`; switch still Both,
+  one sequence counted.
+- `SynStillClearsTheLampsAfterMode61OnThoseModels` (1200, 2200): `<ESC>[61h`, ENQ ACK NAK
+  (`05 06 15`), SYN (`16`): all three lamps off.
+- `The2215StillObeysMode61`: `<ESC>[61h`; switch Key, nothing counted.
+
+Seen failing (4 of 5) with the row's `onlyWhereDocumented` set to false.
+
+**Open questions.** None. Every other row also lists fewer models than obey it; changing those
+is a decision per row, not done here.

@@ -54,9 +54,10 @@ public abstract partial class TDVEmulatorBase
     ///
     /// <para><b>Models</b></para>
     /// <see cref="DocumentedIn"/> records which manuals give the mode. It does not decide whether
-    /// a model obeys it: today every TDV model obeys every row, as before the table existed.
-    /// Making a model refuse a mode its manual does not list is a behaviour change, and each one
-    /// needs its manual read first.
+    /// a model obeys it: every TDV model obeys every row, as before the table existed - except a
+    /// row marked <see cref="OnlyWhereDocumented"/>, which only the models in DocumentedIn own
+    /// (compared with <see cref="Model"/>). Marking a row is a behaviour change, and each one
+    /// needs its manual read first. Marked so far: mode 61 (4 December 2026).
     /// </remarks>
     private readonly struct ModeEntry
     {
@@ -81,7 +82,11 @@ public abstract partial class TDVEmulatorBase
         /// <param name="apply">
         /// What SM (true) or RM (false) does. A static lambda, so calling it allocates nothing.
         /// </param>
-        public ModeEntry(byte marker, int number, string name, TdvModels documentedIn, string section, Action<TDVEmulatorBase, bool> apply)
+        /// <param name="onlyWhereDocumented">
+        /// True when only the models in <paramref name="documentedIn"/> own the row; false (the
+        /// default) when every TDV model does.
+        /// </param>
+        public ModeEntry(byte marker, int number, string name, TdvModels documentedIn, string section, Action<TDVEmulatorBase, bool> apply, bool onlyWhereDocumented = false)
         {
             Marker = marker;
             Number = number;
@@ -89,6 +94,7 @@ public abstract partial class TDVEmulatorBase
             DocumentedIn = documentedIn;
             Section = section;
             Apply = apply;
+            OnlyWhereDocumented = onlyWhereDocumented;
         }
 
         /// <summary>
@@ -107,9 +113,15 @@ public abstract partial class TDVEmulatorBase
         public string Name { get; }
 
         /// <summary>
-        /// The models whose manual gives this mode. Not a gate; see the remarks on the struct.
+        /// The models whose manual gives this mode. A gate only when
+        /// <see cref="OnlyWhereDocumented"/> is set; see the remarks on the struct.
         /// </summary>
         public TdvModels DocumentedIn { get; }
+
+        /// <summary>
+        /// True when a model not in <see cref="DocumentedIn"/> does not own this mode at all.
+        /// </summary>
+        public bool OnlyWhereDocumented { get; }
 
         /// <summary>
         /// The manual sections the row is taken from.
@@ -121,6 +133,15 @@ public abstract partial class TDVEmulatorBase
         /// </summary>
         public Action<TDVEmulatorBase, bool> Apply { get; }
     }
+
+    /// <summary>
+    /// Which TDV model this emulator is, for the mode rows that only some models own.
+    /// </summary>
+    /// <remarks>
+    /// None here, so an emulator that does not say (a test double) owns only the rows every
+    /// model owns. Each real model overrides it.
+    /// </remarks>
+    public virtual TdvModels Model => TdvModels.None;
 
     private const byte NoMarker = 0;
     private const byte NdPrivateMarker = (byte)'>';
@@ -222,7 +243,9 @@ public abstract partial class TDVEmulatorBase
         new(NoMarker, 61, "CLL Clear Lamps", TdvModels.Tdv2215, "2215 4.2.10 and 8.7.1",
             // RESET is BOTH, 1.SM is KEY, 2.SM is SYN: which of the CLEAR key and SYN clear the
             // keyboard lamps L1 to L3.
-            static (t, set) => t.StepClearLampsSwitch(set)),
+            // Only the 2215's manual gives it (ND-12054-1 5.64 and the 2200/9 S User's Guide do
+            // not), so only the 2215 owns it; on the others CSI 61 h goes to the ANSI modes.
+            static (t, set) => t.StepClearLampsSwitch(set), onlyWhereDocumented: true),
         new(NoMarker, 62, "GRM Graphic Rendition Mode", TdvModels.Tdv2215, "2215 8.7.1",
             // RESET is ATTR, 1.SM is UNDERLINE, 2.SM is SGR. THREE positions, and a real PED
             // initialisation string sends it: ESC [ 62;36;66 l.
@@ -269,7 +292,10 @@ public abstract partial class TDVEmulatorBase
     /// The final is checked HERE, not by the caller, so that no route into the mode handlers can
     /// skip it. A linear scan of twenty rows: no allocation, and cheaper than hashing.
     /// </remarks>
-    private static int FindMode(char final, byte marker, int number)
+    /// <param name="model">
+    /// The model asking, for rows marked <see cref="ModeEntry.OnlyWhereDocumented"/>.
+    /// </param>
+    private static int FindMode(char final, byte marker, int number, TdvModels model)
     {
         if (final != 'h' && final != 'l')
         {
@@ -282,7 +308,7 @@ public abstract partial class TDVEmulatorBase
             ref readonly ModeEntry entry = ref modes[i];
             if (entry.Number == number && entry.Marker == marker)
             {
-                return i;
+                return entry.OnlyWhereDocumented && (entry.DocumentedIn & model) == 0 ? -1 : i;
             }
         }
 
@@ -304,9 +330,9 @@ public abstract partial class TDVEmulatorBase
     /// <returns>
     /// True when this emulator owns the mode.
     /// </returns>
-    protected static bool IsNDPrivateMode(char final, int mode, byte privateMarker)
+    protected bool IsNDPrivateMode(char final, int mode, byte privateMarker)
     {
-        return FindMode(final, privateMarker, mode) >= 0;
+        return FindMode(final, privateMarker, mode, Model) >= 0;
     }
 
     /// <summary>
@@ -326,7 +352,7 @@ public abstract partial class TDVEmulatorBase
     /// </returns>
     protected virtual bool ApplyTdvMode(char final, int mode, byte privateMarker)
     {
-        int index = FindMode(final, privateMarker, mode);
+        int index = FindMode(final, privateMarker, mode, Model);
         if (index < 0)
         {
             return false;

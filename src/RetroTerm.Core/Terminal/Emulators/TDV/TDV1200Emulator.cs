@@ -21,6 +21,9 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV;
 public class TDV1200Emulator : TDVEmulatorBase
 {
     /// <inheritdoc/>
+    public override TdvModels Model => TdvModels.Tdv1200;
+
+    /// <inheritdoc/>
     public override Profiles.TerminalProfile Profile => TdvProfile;
 
     /// <inheritdoc/>
