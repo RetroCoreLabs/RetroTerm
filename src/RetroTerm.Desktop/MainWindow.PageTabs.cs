@@ -182,8 +182,8 @@ public partial class MainWindow
             _pageTabs.Look = ThemeManager.Instance.OneLineTabs ? TabLook.Card : TabLook.TwoLines;
         }
 
-        // The look changes every tab's width; keep the tab in front in view.
-        Dispatcher.UIThread.Post(ScrollActiveTabIntoView, DispatcherPriority.Loaded);
+        // The look changes every tab's width; PageTabs keeps the tab in front in view itself
+        // (RetroFrame 5c3c479), so nothing more is needed here.
     }
 
     /// <summary>
@@ -431,12 +431,6 @@ public partial class MainWindow
         icon.Tag = data;
         _pageTabs.SetIcon(key, icon);
         _pageTabs.SetDetail(key, detail);
-
-        // A new icon or second line changes the tab's width, and so the place of every tab after
-        // it. PageTabs brings the tab in front into view only when it is shown, so with more tabs
-        // than fit the tab in front could end up outside the strip's view; bring it back once the
-        // strip is laid out again.
-        Dispatcher.UIThread.Post(ScrollActiveTabIntoView, DispatcherPriority.Loaded);
     }
 
     /// <summary>

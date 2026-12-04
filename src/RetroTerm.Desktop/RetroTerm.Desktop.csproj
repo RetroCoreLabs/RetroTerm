@@ -107,7 +107,7 @@
          terminal connection kinds, SideMenu, SettingsTab, the theme picker and Coloured icons hooks, the side panel
          rows' StartCommand and keyboard menu, Dialogs with EnterButton and Code, TabCloseButton, PopOutButton, the row menu's StartAnotherText and EditSettingsCommand, LineIcons.Keyboard and IconToggleButton); that commit is local only and NOT on GitHub yet, so the GitHub
          workflows cannot restore it until it is published. -->
-    <PackageReference Include="RetroFrame.Avalonia" Version="0.1.0-local.20261204125947" />
+    <PackageReference Include="RetroFrame.Avalonia" Version="0.1.0-local.20261204132347" />
     <!--Condition below is needed to remove Avalonia.Diagnostics package from build output in Release configuration.-->
     <PackageReference Include="Avalonia.Diagnostics" Version="11.3.22">
       <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>

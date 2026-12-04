@@ -894,3 +894,8 @@ What is known:
 To close: keep the actual value when it fails again (xUnit prints both colours; save the run's output),
 run the test after each test that changes the theme in turn to find the one it fails after, then
 fix the shared state at its root. Not to be retried until green or marked flaky.
+
+Seen again, 4 December 2026 afternoon: failed in a full run (9282 passed, 1 failed) after the
+RetroFrame 132347 update that removed RetroTerm's own tab-scroll workaround, passed in the runs
+before and after. So it fails in about one full run in three here, unrelated to the change in that
+run. Still open.
