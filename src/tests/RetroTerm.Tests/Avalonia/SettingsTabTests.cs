@@ -415,11 +415,17 @@ public sealed class SettingsTabTests : IDisposable
 
                 Border active = window.TabHeaderForTesting(second)!;
                 Border inactive = window.TabHeaderForTesting(first)!;
-                // As RetroFrame's page tabs (2 December 2026): the tab in front filled with the panel
-                // colour, the others without a fill, on the page (window) colour of the strip.
-                Assert.Same(window.FindResource("PanelBackgroundBrush"), active.Background);
-                Assert.Same(window.FindResource("AccentBrush"), active.BorderBrush);
-                Assert.Equal(global::Avalonia.Media.Brushes.Transparent, inactive.Background);
+                // RetroFrame's PageTabs (4 December 2026): the tab in front is a card filled with the
+                // panel colour and underlined in the accent, the others have no fill of their own.
+                Assert.Contains("chosen", active.Classes);
+                Assert.DoesNotContain("chosen", inactive.Classes);
+                // The strip's brushes are looked up from the strip itself, where its styles find them.
+                Assert.True(global::Avalonia.Application.Current!.TryGetResource("UiPanelBrush", window.ActualThemeVariant, out object? panel), "no UiPanelBrush");
+                Assert.Same(panel, active.Background);
+                Button activeTitle = window.FindControlForTesting<Button>("TabTitle_" + MainWindow.PageTabKey(second))!;
+                Assert.True(global::Avalonia.Application.Current!.TryGetResource("UiAccentBrush", window.ActualThemeVariant, out object? accent), "no UiAccentBrush");
+                Assert.Same(accent, activeTitle.BorderBrush);
+                Assert.Null(inactive.Background);
 
                 using RenderedScreenshot shot = RenderedScreenshot.CaptureWindow(window, pictures[i], saveZoom: 1)!;
                 Assert.NotNull(shot);
@@ -460,7 +466,8 @@ public sealed class SettingsTabTests : IDisposable
         var pending = new List<Visual> { window };
         for (int i = 0; i < pending.Count; i++)
         {
-            if (pending[i] is Border { Tag: "settings" }) count++;
+            // The Settings tab's frame in the strip (RetroFrame PageTabs names it Tab_ and its key).
+            if (pending[i] is Border { Name: "Tab_" + MainWindow.SettingsTabKey }) count++;
             pending.AddRange(global::Avalonia.VisualTree.VisualExtensions.GetVisualChildren(pending[i]));
         }
 

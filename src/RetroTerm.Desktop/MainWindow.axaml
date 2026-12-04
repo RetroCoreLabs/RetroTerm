@@ -343,76 +343,13 @@
              document, so tools sit beside it and it is never replaced. -->
         <DockPanel Name="WorkArea">
         <!-- Tab Bar -->
-        <!-- On the page colour, as RetroFrame's tab row in RetroAdmin (2 December 2026). -->
-        <Border DockPanel.Dock="Top"
-                Background="{DynamicResource WindowBackgroundBrush}"
-                BorderBrush="{DynamicResource BorderBrush}"
-                BorderThickness="0,0,0,1">
-            <DockPanel>
-                <!-- Docked Right in this order, so left-to-right they read: < > list + -->
-                <!-- + opens Quick Connect, the same as Connection, Quick Connect and Ctrl+Shift+N;
-                     the new tab appears only once the user connects (Ronny, 2 December 2026: it
-                     used to open an empty VT100 tab with the welcome text). File, New Tab and
-                     Ctrl+T still open an empty tab. -->
-                <Button Name="NewTabButton"
-                        DockPanel.Dock="Right"
-                        Click="OnQuickConnectClick"
-                        ToolTip.Tip="Quick connect (Ctrl+Shift+N)"
-                        Content="+"
-                        Classes="NewTabButton"
-                        FontSize="17"
-                        Width="34" Height="30"
-                        VerticalContentAlignment="Center"
-                        HorizontalContentAlignment="Center"
-                        Padding="0"
-                        Margin="0,0,4,0"/>
-                <!-- Every open session, docked tabs AND popped-out windows, in one list. With
-                     enough tabs open the strip cannot show them all, and scrolling to hunt for
-                     one is worse than picking it by name. Always visible: it is the only way to
-                     reach a popped-out window from here. -->
-                <Button Name="TabListButton"
-                        DockPanel.Dock="Right"
-                        Click="OnTabListClick"
-                        Content="&#x2261;"
-                        ToolTip.Tip="All open sessions"
-                        Classes="NewTabButton"
-                        FontSize="15"
-                        Width="28" Height="30"
-                        VerticalContentAlignment="Center"
-                        HorizontalContentAlignment="Center"
-                        Padding="0"/>
-                <!-- Only shown when the strip actually overflows - see UpdateTabScrollButtons. -->
-                <Button Name="ScrollTabsRightButton"
-                        DockPanel.Dock="Right"
-                        Click="OnScrollTabsRightClick"
-                        Content="&#x203A;"
-                        ToolTip.Tip="Scroll tabs right"
-                        Classes="NewTabButton"
-                        FontSize="17"
-                        Width="22" Height="30"
-                        IsVisible="False"
-                        VerticalContentAlignment="Center"
-                        HorizontalContentAlignment="Center"
-                        Padding="0"/>
-                <Button Name="ScrollTabsLeftButton"
-                        DockPanel.Dock="Right"
-                        Click="OnScrollTabsLeftClick"
-                        Content="&#x2039;"
-                        ToolTip.Tip="Scroll tabs left"
-                        Classes="NewTabButton"
-                        FontSize="17"
-                        Width="22" Height="30"
-                        IsVisible="False"
-                        VerticalContentAlignment="Center"
-                        HorizontalContentAlignment="Center"
-                        Padding="0"/>
-                <ScrollViewer Name="TabStripScroller"
-                              HorizontalScrollBarVisibility="Hidden"
-                              VerticalScrollBarVisibility="Disabled">
-                    <StackPanel Name="TabStrip" Orientation="Horizontal" Margin="4,0,0,0"/>
-                </ScrollViewer>
-            </DockPanel>
-        </Border>
+        <!-- Tab Bar: RetroFrame's PageTabs, the standard tab strip of every Retro app (4 December 2026,
+             RetroFrame e8e429b). Only its strip is used here: its own page area is given an empty
+             page, and the terminal of the tab in front still goes into TabContent below the
+             special-keys bar, so docking, pop-out and the Settings tab swap content as before.
+             The wiring (status dots, the + for Quick Connect, the all-sessions list in Tools, drag
+             out to pop out, each tab's right-click menu) is in MainWindow.PageTabs.cs. -->
+        <rf:PageTabs Name="PageTabs" DockPanel.Dock="Top"/>
 
         <!-- The special-keys bar for the tab in front, hidden unless that tab asks for it. -->
         <controls:SpecialKeysBar Name="SpecialKeysBar" DockPanel.Dock="Top" IsVisible="False"/>

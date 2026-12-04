@@ -196,8 +196,10 @@ public class TabOverflowNavigationTests
         var window = new MainWindow { Width = 420, Height = 400 };
         window.Show();
 
-        var left = window.FindControlForTesting<Button>("ScrollTabsLeftButton");
-        var right = window.FindControlForTesting<Button>("ScrollTabsRightButton");
+        // The strip is RetroFrame's PageTabs since 4 December 2026; these are its own framed
+        // scroll buttons.
+        var left = window.FindControlForTesting<Button>("TabScrollBack");
+        var right = window.FindControlForTesting<Button>("TabScrollOn");
         var list = window.FindControlForTesting<Button>("TabListButton");
 
         Assert.NotNull(left);
@@ -212,8 +214,10 @@ public class TabOverflowNavigationTests
             window.AddTabForTesting("a-fairly-long-hostname-" + i + ":23");
         }
 
+        // A real layout pass: PageTabs decides its scroll buttons from its own scroller's size.
         Dispatcher.UIThread.RunJobs();
-        window.UpdateTabScrollButtonsForTesting();
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
 
         // The strip must NAME its tabs. A strip of identical "RetroTerm" labels would make the
         // overflow problem worse, not better - you could not tell which one to scroll to.

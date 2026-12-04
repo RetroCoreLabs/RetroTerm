@@ -48,9 +48,6 @@ public partial class MainWindow : Window
     private readonly List<TerminalPopoutWindow> _popoutWindows = new();
     private bool _isClosingConfirmed;
 
-    // Custom tab bar controls
-    private StackPanel? _tabStrip;
-
     /// <summary>
     /// The status bar's display-size dropdown.
     /// </summary>
@@ -63,11 +60,6 @@ public partial class MainWindow : Window
     private bool _updatingZoomSelector;
     private ContentControl? _tabContent;
 
-    // Per-tab header UI elements (for fast updates)
-    private readonly Dictionary<Guid, Ellipse> _tabStatusDots = new();
-    private readonly Dictionary<Guid, TextBlock> _tabTitleTexts = new();
-    private readonly Dictionary<Guid, TabCloseButton> _tabCloseButtons = new();
-
     /// <summary>
     /// A tab's close button, or null when the tab has no header. For tests.
     /// </summary>
@@ -78,8 +70,7 @@ public partial class MainWindow : Window
     /// The button.
     /// </returns>
     internal TabCloseButton? TabCloseButtonForTesting(TabSession tab) =>
-        _tabCloseButtons.TryGetValue(tab.Id, out TabCloseButton? close) ? close : null;
-    private readonly Dictionary<Guid, Border> _tabHeaders = new();
+        FindPageTabsPart<TabCloseButton>("TabClose_" + PageTabKey(tab));
 
     // Status bar controls
     // The shared frame (RetroFrame AppFrame); its StatusText is the bottom row's one status text.
@@ -277,19 +268,9 @@ public partial class MainWindow : Window
         }
     }
 
-    // Tab header colours, read from the active theme each time a header is styled (B41, fixed
-    // 2 December 2026). They were fixed dark colours until then, so in a light theme the tab
-    // strip stayed dark. A theme change restyles every header (RestyleTabHeaders).
-    // As RetroFrame's page tabs in RetroAdmin (2 December 2026): the strip sits on the page colour
-    // (the window colour), the tab in front is filled with the panel colour and underlined in the
-    // accent, the others have no fill of their own.
-    private static IBrush TabActiveBackground => Themes.ThemeBrushes.Get("PanelBackgroundBrush");
-    private static IBrush TabInactiveBackground => Brushes.Transparent;
-    private static IBrush TabHoverBackground => Themes.ThemeBrushes.Get("HoverBackgroundBrush");
-    private static IBrush TabAccent => Themes.ThemeBrushes.Get("AccentBrush");
-    private static IBrush TabActiveText => Themes.ThemeBrushes.Get("PrimaryTextBrush");
-    private static IBrush TabInactiveText => Themes.ThemeBrushes.Get("SecondaryTextBrush");
-    private static readonly SolidColorBrush s_connectedDot = new(Color.Parse("#4EC9B0"));
+    // The tab strip's colours (B41, fixed 2 December 2026, when the strip stayed dark in a light
+    // theme) now come from RetroFrame's PageTabs styles, which follow the theme by themselves
+    // (4 December 2026, MainWindow.PageTabs.cs).
     private static readonly SolidColorBrush s_transparent = new(Colors.Transparent);
 
     public MainWindow()
@@ -304,14 +285,11 @@ public partial class MainWindow : Window
         // Terminals that use the default colours or the window theme's pair follow both live. The
         // subscriptions are on a process-wide singleton, so they are dropped when the window closes.
         Action followColours = () => Avalonia.Threading.Dispatcher.UIThread.Post(RefreshTerminalColours);
-        Action restyleTabs = () => Avalonia.Threading.Dispatcher.UIThread.Post(RestyleTabHeaders);
         Themes.ThemeManager.Instance.ThemeChanged += followColours;
-        Themes.ThemeManager.Instance.ThemeChanged += restyleTabs;
         Themes.ThemeManager.Instance.TerminalDefaultsChanged += followColours;
         Closed += (_, _) =>
         {
             Themes.ThemeManager.Instance.ThemeChanged -= followColours;
-            Themes.ThemeManager.Instance.ThemeChanged -= restyleTabs;
             Themes.ThemeManager.Instance.TerminalDefaultsChanged -= followColours;
         };
 
@@ -611,7 +589,7 @@ public partial class MainWindow : Window
 
     private void InitializeTabSystem()
     {
-        _tabStrip = this.FindControl<StackPanel>("TabStrip");
+        InitializePageTabs();
         _tabContent = this.FindControl<ContentControl>("TabContent");
         _frame = this.FindControl<RetroFrame.Avalonia.Controls.AppFrame>("Frame");
         _frame!.SettingsCommand = new SettingsGearCommand(this);
@@ -629,16 +607,6 @@ public partial class MainWindow : Window
         _terminalStatusTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
         _terminalStatusTimer.Tick += (_, _) => UpdateTerminalStatusInfo();
         _terminalStatusTimer.Start();
-
-        // Apply style class to "+" button
-        var newTabButton = this.FindControl<Button>("NewTabButton");
-        if (newTabButton != null)
-        {
-            newTabButton.Classes.Add("NewTabButton");
-        }
-
-        // The scroll buttons and the all-sessions list beside it.
-        InitializeTabOverflow();
 
         // Every terminal the factory can build, openable without saving a connection first.
         BuildNewTabAsSubmenu();
@@ -750,13 +718,10 @@ public partial class MainWindow : Window
         // The special-keys bar follows this tab's choice while it is in front.
         WatchSpecialKeys(tab);
 
-        // 7. Create tab header + add to strip
-        var header = CreateTabHeader(tab);
+        // 7. Put the tab in the strip (MainWindow.PageTabs.cs); the strip shows its own scroll
+        // buttons when one more tab no longer fits.
+        CreateTabHeader(tab);
         _tabs.Add(tab);
-        _tabStrip?.Children.Add(header);
-
-        // One more tab may be the one that no longer fits.
-        UpdateTabScrollButtons();
 
         // 8. Select the new tab
         SelectTab(tab);
@@ -933,148 +898,6 @@ public partial class MainWindow : Window
             foreground, background, mono, Themes.TerminalColourSource.Tab, scheme?.AnsiColoursIfChanged());
         tab.ColorPreset = presetName;
         ApplyTerminalColours(tab, tab.LastConnectionParameters);
-    }
-
-    private Border CreateTabHeader(TabSession tab)
-    {
-        // Status dot (connected indicator)
-        var dot = new Ellipse
-        {
-            Width = 7,
-            Height = 7,
-            Fill = s_transparent,
-            Margin = new Thickness(0, 0, 6, 0),
-            VerticalAlignment = VerticalAlignment.Center
-        };
-
-        // Title text
-        var titleText = new TextBlock
-        {
-            Text = tab.Title,
-            FontSize = 12,
-            Foreground = TabInactiveText,
-            VerticalAlignment = VerticalAlignment.Center,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            MaxWidth = 180
-        };
-
-        // RetroFrame's close button, the same in every tab row (UI style guide section 1): a cross
-        // in a 24 square, tooltip "Close (Ctrl+W)". It shows on the active tab always and on the
-        // others while hovered, and keeps its space when hidden so tabs do not change width. For
-        // that the panel that directly holds it carries the class tab-host, and chosen while it is
-        // the active tab (RetroFrame's rule is ":is(Panel).tab-host.chosen > Button.tab-close").
-        var closeButton = new TabCloseButton
-        {
-            Title = tab.Title,
-            Margin = new Thickness(6, 4, 8, 4)
-        };
-        closeButton.Click += (_, _) => CloseTab(tab);
-
-        // Layout: dot + title fill, close button on right
-        // A see-through background and the header's padding inside it, so hovering anywhere on
-        // the tab is hovering this panel and shows the close button.
-        var innerPanel = new DockPanel
-        {
-            LastChildFill = true,
-            Background = s_transparent,
-            Classes = { "tab-host" }
-        };
-        DockPanel.SetDock(closeButton, global::Avalonia.Controls.Dock.Right);
-        innerPanel.Children.Add(closeButton);
-
-        var leftPanel = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(12, 0, 0, 0)
-        };
-        leftPanel.Children.Add(dot);
-        leftPanel.Children.Add(titleText);
-        innerPanel.Children.Add(leftPanel);
-
-        // Tab header border
-        var header = new Border
-        {
-            Child = innerPanel,
-            Background = TabInactiveBackground,
-            BorderThickness = new Thickness(0, 2, 0, 0),
-            BorderBrush = s_transparent,
-            Margin = new Thickness(0, 0, 1, 0),
-            Cursor = new Cursor(StandardCursorType.Hand),
-            Tag = tab.Id
-        };
-
-        // Click to select
-        header.PointerPressed += (_, e) =>
-        {
-            if (e.GetCurrentPoint(header).Properties.IsLeftButtonPressed)
-            {
-                SelectTab(tab);
-            }
-        };
-
-        // Hover effects
-        header.PointerEntered += (_, _) =>
-        {
-            if (tab != _activeTab)
-            {
-                header.Background = TabHoverBackground;
-            }
-        };
-        header.PointerExited += (_, _) =>
-        {
-            if (tab != _activeTab)
-            {
-                header.Background = TabInactiveBackground;
-            }
-        };
-
-        // Context menu
-        var popOutItem = new MenuItem { Header = "Pop Out" };
-        popOutItem.Click += (_, _) => RunUiCommand("ui.tab.popout", "tab", (_tabs.IndexOf(tab) + 1).ToString(System.Globalization.CultureInfo.InvariantCulture));
-
-        // Terminal Color submenu, rebuilt each time the menu opens so a preset saved a moment ago
-        // from the picker is already in it.
-        var colorMenu = new MenuItem { Header = "Terminal Color" };
-        PopulateTerminalColourMenu(tab, colorMenu);
-
-        var closeMenuItem = new MenuItem { Header = "Close" };
-        closeMenuItem.Click += (_, _) => CloseTab(tab);
-        var closeAllMenuItem = new MenuItem { Header = "Close All Tabs" };
-        closeAllMenuItem.Click += (_, _) => CloseAllTabs();
-        var headerMenu = new ContextMenu
-        {
-            Items = { popOutItem, colorMenu, new Separator(), closeMenuItem, closeAllMenuItem }
-        };
-        headerMenu.Opening += (_, _) => PopulateTerminalColourMenu(tab, colorMenu);
-        header.ContextMenu = headerMenu;
-
-        // Wire title changes
-        tab.TitleChanged += () =>
-        {
-            Dispatcher.UIThread.Post(() =>
-            {
-                if (_tabTitleTexts.ContainsKey(tab.Id))
-                {
-                    _tabTitleTexts[tab.Id].Text = tab.Title;
-                }
-
-                if (_tabCloseButtons.TryGetValue(tab.Id, out TabCloseButton? close))
-                {
-                    close.Title = tab.Title;
-                }
-
-                RefreshSidePanel();
-            });
-        };
-
-        // Store references for fast lookup
-        _tabHeaders[tab.Id] = header;
-        _tabStatusDots[tab.Id] = dot;
-        _tabTitleTexts[tab.Id] = titleText;
-        _tabCloseButtons[tab.Id] = closeButton;
-
-        return header;
     }
 
     /// <summary>
@@ -1283,53 +1106,14 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>
-    /// Styles every tab header again with the active theme's colours, after a theme change.
-    /// </summary>
-    private void RestyleTabHeaders()
-    {
-        for (int i = 0; i < _tabs.Count; i++)
-            ApplyTabHeaderStyle(_tabs[i], _tabs[i] == _activeTab && !_settingsShown);
-        if (_settingsHeader != null)
-            ApplySettingsHeaderStyle(_settingsShown);
-    }
-
     private void ApplyTabHeaderStyle(TabSession tab, bool active)
     {
-        if (!_tabHeaders.TryGetValue(tab.Id, out var header)) return;
-
+        // The strip draws the tab in front itself (RetroFrame's chosen card); a tab stepping
+        // back needs nothing, the next one shown takes the card.
         if (active)
         {
-            header.Background = TabActiveBackground;
-            header.BorderBrush = TabAccent;
-            if (_tabTitleTexts.TryGetValue(tab.Id, out var title))
-            {
-                title.Foreground = TabActiveText;
-                title.FontWeight = FontWeight.SemiBold;
-            }
-            (header.Child as Control)?.Classes.Set("chosen", true); // RetroFrame shows the close button on the active tab
+            ShowPageTab(PageTabKey(tab));
         }
-        else
-        {
-            header.Background = TabInactiveBackground;
-            header.BorderBrush = s_transparent;
-            if (_tabTitleTexts.TryGetValue(tab.Id, out var title))
-            {
-                title.Foreground = TabInactiveText;
-                title.FontWeight = FontWeight.Normal;
-            }
-            (header.Child as Control)?.Classes.Set("chosen", false); // only while hovered on the others
-        }
-    }
-
-    private void UpdateTabStatusDot(TabSession tab)
-    {
-        if (_tabStatusDots.TryGetValue(tab.Id, out var dot))
-        {
-            dot.Fill = tab.IsConnected ? s_connectedDot : s_transparent;
-        }
-
-        RefreshSidePanel();
     }
 
     // ───────────────────────────────────────────────────────────────────
@@ -1626,14 +1410,17 @@ public partial class MainWindow : Window
         }
 
         _tabs.Clear();
-        if (_tabStrip != null)
+        if (_pageTabs != null)
         {
-            _tabStrip.Children.Clear();
+            var keys = _pageTabs.Keys;
+            for (int i = 0; i < keys.Count; i++)
+            {
+                if (keys[i] != SettingsTabKey)
+                {
+                    RemovePageTab(keys[i]);
+                }
+            }
         }
-        _tabHeaders.Clear();
-        _tabStatusDots.Clear();
-        _tabTitleTexts.Clear();
-        _tabCloseButtons.Clear();
 
         // Disconnect and dispose all
         for (int i = 0; i < tabsToClose.Length; i++)
@@ -1655,22 +1442,10 @@ public partial class MainWindow : Window
 
     private void RemoveTabHeader(TabSession tab)
     {
-        if (_tabStrip != null && _tabHeaders.TryGetValue(tab.Id, out var header))
-        {
-            _tabStrip.Children.Remove(header);
-        }
-
-        // Clean up dictionaries
-        _tabHeaders.Remove(tab.Id);
-        _tabStatusDots.Remove(tab.Id);
-        _tabTitleTexts.Remove(tab.Id);
-        _tabCloseButtons.Remove(tab.Id);
+        RemovePageTab(PageTabKey(tab));
 
         // The side panel loses the row too.
         RefreshSidePanel();
-
-        // One fewer tab may be the one that made the strip fit again.
-        UpdateTabScrollButtons();
     }
 
     private void PopOutTab(TabSession tab)
@@ -1742,10 +1517,8 @@ public partial class MainWindow : Window
         popout.PopoutClosed -= OnPopoutWindowClosed;
         TabSession tab = popout.HandBack();
 
-        var header = CreateTabHeader(tab);
+        CreateTabHeader(tab);
         _tabs.Add(tab);
-        _tabStrip?.Children.Add(header);
-        UpdateTabScrollButtons();
         SelectTab(tab);
         Activate();
     }
@@ -1788,10 +1561,15 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Ctrl+W = Close Tab
+        // Ctrl+W = Close Tab: the tab in front, which is the Settings tab while it shows (it asks
+        // about unsaved changes first), as the strip's own Ctrl+W does.
         if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.W)
         {
-            if (_activeTab != null)
+            if (_settingsShown)
+            {
+                _ = RequestCloseSettingsTabAsync();
+            }
+            else if (_activeTab != null)
             {
                 CloseTab(_activeTab);
             }
@@ -1857,7 +1635,7 @@ public partial class MainWindow : Window
     internal int OpenTabCount => _tabs.Count;
 
     /// <summary>The header of a tab in the tab strip. For tests.</summary>
-    internal Border? TabHeaderForTesting(TabSession tab) => _tabHeaders.TryGetValue(tab.Id, out Border? header) ? header : null;
+    internal Border? TabHeaderForTesting(TabSession tab) => FindPageTabsPart<Border>("Tab_" + PageTabKey(tab));
 
     /// <summary>
     /// Adds a tab carrying a given host string, for tests that need the tab list populated.
@@ -4669,10 +4447,6 @@ public partial class MainWindow : Window
         // (MainWindow.Recording.cs, FilmFinishLimitOnExit, says why).
         await FinishClosedFilmsBeforeExitAsync();
 
-        _tabHeaders.Clear();
-        _tabStatusDots.Clear();
-        _tabTitleTexts.Clear();
-        _tabCloseButtons.Clear();
     }
 
     /// <summary>

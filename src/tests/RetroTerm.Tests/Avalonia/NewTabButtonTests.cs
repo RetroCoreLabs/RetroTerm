@@ -34,7 +34,9 @@ public sealed class NewTabButtonTests
         try
         {
             Dispatcher.UIThread.RunJobs();
-            Button plus = window.FindControl<Button>("NewTabButton")!;
+            // The strip's own new-tab button (RetroFrame PageTabs, 4 December 2026).
+            Button plus = window.FindControlForTesting<Button>("TabNew")!;
+            Assert.True(plus.IsVisible, "the + is hidden");
             Assert.Equal("Quick connect (Ctrl+Shift+N)", ToolTip.GetTip(plus));
             int tabs = window.TabCountForTesting;
 

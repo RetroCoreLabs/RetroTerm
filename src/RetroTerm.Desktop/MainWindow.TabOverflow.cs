@@ -30,6 +30,11 @@ namespace RetroTerm.Desktop;
 /// scroll buttons for nudging along the strip, PLUS a dropdown listing every open session by name
 /// to jump straight to one. Popped-out windows appear in the SAME list as docked tabs rather than
 /// in a section of their own, and picking one focuses that window.
+///
+/// <para><b>Since 4 December 2026</b></para>
+/// The strip is RetroFrame's PageTabs (MainWindow.PageTabs.cs). Its own framed scroll buttons
+/// appear only while the tabs do not fit, and its own all-tabs list lists the docked tabs. The
+/// all-sessions list below, with popped-out windows, is the button in its Tools.
 /// </remarks>
 public partial class MainWindow
 {
@@ -41,10 +46,6 @@ public partial class MainWindow
     /// the reader's place, and the button is cheap to press twice.
     /// </remarks>
     private const double TabScrollStepPixels = 120;
-
-    private ScrollViewer? _tabStripScroller;
-    private Button? _scrollTabsLeftButton;
-    private Button? _scrollTabsRightButton;
 
     /// <summary>
     /// One open session, whether it sits in the tab strip or in a window of its own.
@@ -114,22 +115,12 @@ public partial class MainWindow
     /// <summary>
     /// How far the tab strip is currently scrolled, for the test that pins the clamping.
     /// </summary>
-    internal double TabStripScrollOffsetForTesting => _tabStripScroller?.Offset.X ?? 0;
+    internal double TabStripScrollOffsetForTesting => FindPageTabsPart<ScrollViewer>("TabScroll")?.Offset.X ?? 0;
 
     /// <summary>
     /// The tab in front, for tests that check which session a navigation action landed on.
     /// </summary>
     internal TabSession? ActiveTabForTesting => _activeTab;
-
-    /// <summary>
-    /// Recomputes the scroll buttons' visibility, for the test that drives the real layout.
-    /// </summary>
-    /// <remarks>
-    /// A layout pass in a headless test does not reliably raise the scroller's own
-    /// <c>ScrollChanged</c>, so the test asks directly rather than waiting for an event that may
-    /// never come.
-    /// </remarks>
-    internal void UpdateTabScrollButtonsForTesting() => UpdateTabScrollButtons();
 
     /// <summary>
     /// Finds a named control in this window, for tests that need to see one the window does not
@@ -144,8 +135,12 @@ public partial class MainWindow
     /// <returns>
     /// The control, or null when there is none by that name.
     /// </returns>
+    /// <remarks>
+    /// Also finds the parts of the tab strip (RetroFrame's PageTabs builds them in code, so they
+    /// are in no name scope): TabScrollBack, TabScrollOn, TabList, TabNew, TabListButton.
+    /// </remarks>
     internal T? FindControlForTesting<T>(string name) where T : Control
-        => this.FindControl<T>(name);
+        => this.FindControl<T>(name) ?? FindPageTabsPart<T>(name);
 
     /// <summary>
     /// The text actually showing on a tab header in the strip.
@@ -168,24 +163,8 @@ public partial class MainWindow
             return null;
         }
 
-        return _tabTitleTexts.TryGetValue(_tabs[index].Id, out var text) ? text.Text : null;
-    }
-
-    private void InitializeTabOverflow()
-    {
-        _tabStripScroller = this.FindControl<ScrollViewer>("TabStripScroller");
-        _scrollTabsLeftButton = this.FindControl<Button>("ScrollTabsLeftButton");
-        _scrollTabsRightButton = this.FindControl<Button>("ScrollTabsRightButton");
-
-        if (_tabStripScroller != null)
-        {
-            // The strip's width changes for reasons this class does not see - a tab renamed by the
-            // host, the window resized. Asking the scroller itself is the only account that is
-            // always current.
-            _tabStripScroller.ScrollChanged += (_, _) => UpdateTabScrollButtons();
-        }
-
-        UpdateTabScrollButtons();
+        Button? pick = FindPageTabsPart<Button>("TabTitle_" + PageTabKey(_tabs[index]));
+        return (pick?.Content as TextBlock)?.Text;
     }
 
     /// <summary>
@@ -201,36 +180,13 @@ public partial class MainWindow
     /// True when the contents do not fit.
     /// </returns>
     /// <remarks>
-    /// Split out as a plain function so the RULE can be tested without a real layout pass, which
-    /// a headless test cannot be relied on to produce for a strip that has never been measured.
-    /// The half-pixel margin keeps a strip that fits exactly from flickering its buttons on and
-    /// off as rounding moves the last pixel about.
+    /// The rule the strip follows: RetroFrame's PageTabs shows its framed scroll buttons on the
+    /// same test (more than half a pixel over), so a strip that fits exactly does not flicker its
+    /// buttons on and off as rounding moves the last pixel about.
     /// </remarks>
     internal static bool ShouldShowTabScrollButtons(double extentWidth, double viewportWidth)
     {
         return extentWidth - viewportWidth > 0.5;
-    }
-
-    private void UpdateTabScrollButtons()
-    {
-        if (_tabStripScroller == null)
-        {
-            return;
-        }
-
-        bool show = ShouldShowTabScrollButtons(
-            _tabStripScroller.Extent.Width,
-            _tabStripScroller.Viewport.Width);
-
-        if (_scrollTabsLeftButton != null)
-        {
-            _scrollTabsLeftButton.IsVisible = show;
-        }
-
-        if (_scrollTabsRightButton != null)
-        {
-            _scrollTabsRightButton.IsVisible = show;
-        }
     }
 
     /// <summary>
@@ -241,18 +197,19 @@ public partial class MainWindow
     /// </param>
     internal void ScrollTabStrip(double deltaPixels)
     {
-        if (_tabStripScroller == null)
+        ScrollViewer? scroller = FindPageTabsPart<ScrollViewer>("TabScroll");
+        if (scroller == null)
         {
             return;
         }
 
-        double maximum = _tabStripScroller.Extent.Width - _tabStripScroller.Viewport.Width;
+        double maximum = scroller.Extent.Width - scroller.Viewport.Width;
         if (maximum < 0)
         {
             maximum = 0;
         }
 
-        double target = _tabStripScroller.Offset.X + deltaPixels;
+        double target = scroller.Offset.X + deltaPixels;
         if (target < 0)
         {
             target = 0;
@@ -262,14 +219,8 @@ public partial class MainWindow
             target = maximum;
         }
 
-        _tabStripScroller.Offset = new Vector(target, _tabStripScroller.Offset.Y);
+        scroller.Offset = new Vector(target, scroller.Offset.Y);
     }
-
-    private void OnScrollTabsLeftClick(object? sender, RoutedEventArgs e)
-        => ScrollTabStrip(-TabScrollStepPixels);
-
-    private void OnScrollTabsRightClick(object? sender, RoutedEventArgs e)
-        => ScrollTabStrip(TabScrollStepPixels);
 
     /// <summary>
     /// Brings the active tab's header into view, so selecting a tab from the list does not leave
@@ -282,10 +233,7 @@ public partial class MainWindow
             return;
         }
 
-        if (_tabHeaders.TryGetValue(_activeTab.Id, out var header))
-        {
-            header.BringIntoView();
-        }
+        FindPageTabsPart<Border>("Tab_" + PageTabKey(_activeTab))?.BringIntoView();
     }
 
     /// <summary>
@@ -365,7 +313,7 @@ public partial class MainWindow
 
     private void OnTabListClick(object? sender, RoutedEventArgs e)
     {
-        var button = sender as Button ?? this.FindControl<Button>("TabListButton");
+        var button = sender as Button ?? _tabListButton;
         if (button == null)
         {
             return;

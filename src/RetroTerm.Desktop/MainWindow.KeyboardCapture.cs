@@ -67,8 +67,9 @@ public partial class MainWindow
     /// </summary>
     internal void ReleaseKeyboard()
     {
-        Button? target = this.FindControl<Button>("TabListButton");
-        target?.Focus(NavigationMethod.Tab);
+        // The all-sessions button at the end of the tab strip (in PageTabs' Tools since
+        // 4 December 2026, MainWindow.PageTabs.cs).
+        _tabListButton?.Focus(NavigationMethod.Tab);
         UpdateKeyboardCaptureText();
     }
 

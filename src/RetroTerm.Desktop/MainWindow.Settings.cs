@@ -30,14 +30,11 @@ namespace RetroTerm.Desktop;
 public partial class MainWindow
 {
     private PreferencesView? _settingsView;
-    private Border? _settingsHeader;
-    private TextBlock? _settingsTitle;
-    private TabCloseButton? _settingsCloseButton;
 
     /// <summary>
-    /// The Settings tab's close button, or null while the tab is not open. For tests.
+    /// The Settings tab's close button in the strip, or null while the tab is not open. For tests.
     /// </summary>
-    internal TabCloseButton? SettingsCloseButtonForTesting => _settingsCloseButton;
+    internal TabCloseButton? SettingsCloseButtonForTesting => FindPageTabsPart<TabCloseButton>("TabClose_" + SettingsTabKey);
 
     /// <summary>True while the Settings tab is the one in front.</summary>
     private bool _settingsShown;
@@ -69,9 +66,11 @@ public partial class MainWindow
                 SettingsCommand = name => RunUiCommandAsync(name),
             };
             _settingsView.Finished += _ => RemoveSettingsTab();
-            _settingsHeader = CreateSettingsHeader();
-            _tabStrip?.Children.Add(_settingsHeader);
-            UpdateTabScrollButtons();
+
+            // At the end of the strip, with RetroFrame's close button like every terminal tab
+            // (UI style guide section 1); closing it asks about unsaved changes (MayClose in
+            // MainWindow.PageTabs.cs runs RequestCloseSettingsTabAsync).
+            ShowInStrip(() => _pageTabs?.Open(SettingsTabKey, "Settings", _emptyTabPage));
         }
 
         ShowSettingsTab();
@@ -149,7 +148,7 @@ public partial class MainWindow
         }
 
         _settingsShown = true;
-        ApplySettingsHeaderStyle(true);
+        ShowPageTab(SettingsTabKey);
     }
 
     /// <summary>
@@ -159,8 +158,9 @@ public partial class MainWindow
     private void HideSettingsTab()
     {
         if (!_settingsShown) return;
+
+        // The strip moves its card to the terminal tab SelectTab shows next.
         _settingsShown = false;
-        ApplySettingsHeaderStyle(false);
     }
 
     /// <summary>
@@ -201,14 +201,10 @@ public partial class MainWindow
     private void RemoveSettingsTab()
     {
         if (_settingsView == null) return;
-        if (_settingsHeader != null) _tabStrip?.Children.Remove(_settingsHeader);
+        RemovePageTab(SettingsTabKey);
         bool wasShown = _settingsShown;
         _settingsView = null;
-        _settingsHeader = null;
-        _settingsTitle = null;
-        _settingsCloseButton = null;
         _settingsShown = false;
-        UpdateTabScrollButtons();
 
         if (wasShown && _activeTab != null)
         {
@@ -221,77 +217,5 @@ public partial class MainWindow
             ApplyTabHeaderStyle(_activeTab, true);
             _activeTab.Control.Focus();
         }
-    }
-
-    /// <summary>The Settings tab's header: a gear, the word Settings and a close button, drawn
-    /// like a terminal tab's header so the strip reads as one row.</summary>
-    private Border CreateSettingsHeader()
-    {
-        var gear = new TextBlock
-        {
-            Text = "⚙",
-            FontSize = 12,
-            Margin = new Thickness(0, 0, 6, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        gear.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("AccentBrush"));
-
-        _settingsTitle = new TextBlock
-        {
-            Text = "Settings",
-            FontSize = 12,
-            Foreground = TabInactiveText,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-
-        // RetroFrame's close button, the same as on every terminal tab (UI style guide section 1).
-        _settingsCloseButton = new TabCloseButton
-        {
-            Title = "Settings",
-            Margin = new Thickness(6, 4, 8, 4),
-        };
-        _settingsCloseButton.Click += async (_, _) => await RequestCloseSettingsTabAsync();
-
-        // The panel that directly holds the close button is RetroFrame's tab-host (see the
-        // terminal tabs' header in MainWindow.axaml.cs); its padding is inside it for the hover.
-        var inner = new DockPanel { LastChildFill = true, Background = s_transparent, Classes = { "tab-host" } };
-        DockPanel.SetDock(_settingsCloseButton, global::Avalonia.Controls.Dock.Right);
-        inner.Children.Add(_settingsCloseButton);
-        var left = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
-        left.Children.Add(gear);
-        left.Children.Add(_settingsTitle);
-        inner.Children.Add(left);
-
-        var header = new Border
-        {
-            Child = inner,
-            Background = TabInactiveBackground,
-            BorderThickness = new Thickness(0, 2, 0, 0),
-            BorderBrush = s_transparent,
-            Margin = new Thickness(0, 0, 1, 0),
-            Cursor = new Cursor(StandardCursorType.Hand),
-            Tag = "settings",
-        };
-        header.PointerPressed += (_, e) =>
-        {
-            if (e.GetCurrentPoint(header).Properties.IsLeftButtonPressed) ShowSettingsTab();
-        };
-        return header;
-    }
-
-    private void ApplySettingsHeaderStyle(bool active)
-    {
-        if (_settingsHeader == null) return;
-        _settingsHeader.Background = active ? TabActiveBackground : TabInactiveBackground;
-        _settingsHeader.BorderBrush = active ? TabAccent : s_transparent;
-        if (_settingsTitle != null)
-        {
-            _settingsTitle.Foreground = active ? TabActiveText : TabInactiveText;
-            _settingsTitle.FontWeight = active ? FontWeight.SemiBold : FontWeight.Normal;
-        }
-
-        // RetroFrame shows the close button while the tab is in front, and on hover otherwise,
-        // as on every other tab (UI style guide section 1).
-        (_settingsHeader.Child as Control)?.Classes.Set("chosen", active);
     }
 }
