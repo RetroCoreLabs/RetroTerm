@@ -658,6 +658,9 @@ public partial class TerminalSession : IDisposable
             $"Query/response wired for {Emulator.GetType().Name} (unified byte channel)");
     }
 
+    // A keepalive NOP was written: record it in the trace (timer thread; the channel locks itself).
+    private void OnKeepaliveNopWritten(byte[] bytes) => ProtocolTrace.TraceKeepaliveNop(bytes);
+
     /// <summary>
     /// Connects the session using the specified connection
     /// </summary>
@@ -691,6 +694,12 @@ public partial class TerminalSession : IDisposable
         if (_connection is IPrintJobEndConnection printJobEnd)
         {
             printJobEnd.EndOfJobReceived += OnConnectionEndOfJobReceived;
+        }
+
+        // Keepalive NOPs go out under the session; this puts each one in the protocol trace.
+        if (_connection is IKeepaliveConnection keepalive)
+        {
+            keepalive.Keepalive.NopWritten += OnKeepaliveNopWritten;
         }
 
         try
@@ -905,6 +914,11 @@ public partial class TerminalSession : IDisposable
         if (conn is IPrintJobEndConnection printJobEndConn)
         {
             printJobEndConn.EndOfJobReceived -= OnConnectionEndOfJobReceived;
+        }
+
+        if (conn is IKeepaliveConnection keepaliveConn)
+        {
+            keepaliveConn.Keepalive.NopWritten -= OnKeepaliveNopWritten;
         }
 
         _connection = null;
@@ -1488,6 +1502,11 @@ public partial class TerminalSession : IDisposable
         if (_connection is IPrintJobEndConnection printJobEnd)
         {
             printJobEnd.EndOfJobReceived -= OnConnectionEndOfJobReceived;
+        }
+
+        if (_connection is IKeepaliveConnection keepalive)
+        {
+            keepalive.Keepalive.NopWritten -= OnKeepaliveNopWritten;
         }
 
         // Dispose connection

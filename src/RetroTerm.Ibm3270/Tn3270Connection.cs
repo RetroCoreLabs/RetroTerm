@@ -21,7 +21,7 @@ namespace RetroTerm.Ibm3270
     /// each <see cref="SendAsync"/> sends ONE record; the telnet framing is done by
     /// <see cref="Tn3270Protocol"/>. Pair it with <see cref="Ibm3270Emulator"/>, which expects exactly that.
     /// </summary>
-    public sealed class Tn3270Connection : IConnection, IBreakConnection, ITn3270EConnection, IPrintJobEndConnection, IHostRecordResponseConnection, ITlsConnection
+    public sealed class Tn3270Connection : IConnection, IBreakConnection, ITn3270EConnection, IPrintJobEndConnection, IHostRecordResponseConnection, ITlsConnection, IKeepaliveConnection
     {
         private readonly string _host;
         private readonly int _port;

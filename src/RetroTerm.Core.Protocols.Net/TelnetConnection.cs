@@ -20,7 +20,7 @@ namespace RetroTerm.Core.Protocols.Net;
 /// Telnet protocol implementation (RFC 854)
 /// Supports basic Telnet commands and option negotiation
 /// </summary>
-public class TelnetConnection : IConnection, IBreakConnection, ITlsConnection
+public class TelnetConnection : IConnection, IBreakConnection, ITlsConnection, IKeepaliveConnection
 {
     // A plain socket rather than a TcpClient: TcpConnector picks it from every address the host
     // name resolves to (BUGS.md B12), and TcpClient cannot adopt a socket connected elsewhere.

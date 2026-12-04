@@ -90,6 +90,34 @@ public sealed class ProtocolTraceChannel
     /// </param>
     public void TraceOutgoing(ReadOnlySpan<byte> data) => Trace(TraceDirection.Tx, TraceStreamKind.Terminal, data);
 
+    /// <summary>
+    /// Traces a telnet NOP the connection's keepalive sent (IAC NOP, RFC 854). It goes out under
+    /// the session, through the connection's own write path, so it is recorded here as one telnet
+    /// entry rather than fed to the terminal decoder, which would read FF F1 as two characters.
+    /// </summary>
+    /// <param name="bytes">
+    /// The bytes sent.
+    /// </param>
+    public void TraceKeepaliveNop(byte[] bytes)
+    {
+        if (!ProtocolTracer.Enabled)
+        {
+            return;
+        }
+
+        Stamp(new ProtocolTraceEntry
+        {
+            Timestamp = DateTime.Now,
+            Direction = TraceDirection.Tx,
+            Kind = TraceKind.Telnet,
+            Bytes = bytes,
+            Mnemonic = "IAC NOP",
+            Name = "Telnet NOP - keepalive",
+            Rendered = "IAC NOP",
+            IsKnown = true
+        });
+    }
+
     private void Trace(TraceDirection direction, TraceStreamKind stream, ReadOnlySpan<byte> data)
     {
         if (!ProtocolTracer.Enabled || data.Length == 0)

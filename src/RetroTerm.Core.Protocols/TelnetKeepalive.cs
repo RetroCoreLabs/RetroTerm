@@ -71,6 +71,22 @@ public sealed class TelnetKeepalive : IDisposable
     private Timer? _timer;
 
     /// <summary>
+    /// Says a NOP was written to the host.
+    /// </summary>
+    /// <param name="bytes">
+    /// The bytes written: IAC NOP.
+    /// </param>
+    public delegate void NopWrittenHandler(byte[] bytes);
+
+    /// <summary>
+    /// Raised after each NOP is written, on the timer thread. The session uses it to put the NOP
+    /// in the protocol trace: the NOP goes out through the connection's own write path, under the
+    /// session, so without this the trace showed what a host answered to it with nothing sent
+    /// before (4 December 2026, a RetroCore terminal port echoing each NOP as "??").
+    /// </summary>
+    public event NopWrittenHandler? NopWritten;
+
+    /// <summary>
     /// Creates a keepalive that is not running yet.
     /// </summary>
     /// <param name="seconds">
@@ -185,8 +201,10 @@ public sealed class TelnetKeepalive : IDisposable
 
         try
         {
-            await _write(new byte[] { Iac, Nop }).ConfigureAwait(false);
+            byte[] nop = new byte[] { Iac, Nop };
+            await _write(nop).ConfigureAwait(false);
             NopsSent++;
+            NopWritten?.Invoke(nop);
         }
         catch (Exception ex)
         {
