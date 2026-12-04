@@ -16,6 +16,7 @@ and methods changed, the tests with their exact expected results, and any open q
 | 2. 2115 compatible mode shows sequences as text | no (done in the TDV input loop, before the shared parser) | yes: TDV 2215 only |
 | 3. VEM, mode 7 (IL and DL direction) | yes: IL and DL now go through two virtual methods | yes: TDV 1200, TDV 2200, TDV 2215 |
 | 4. A '?' sequence that is not SM/RM never reaches the mode tables | no | yes: every TDV |
+| 5. SGR obeyed only in the GRM switch's SGR position | no | yes: TDV 2215 only |
 
 ## Left unfixed on purpose
 
@@ -218,3 +219,34 @@ handling, so `<ESC>[?7$p` is answered by the shared DECRQM code (`<ESC>[?7;1$y` 
 **Tests.** `TDVTerminalTestsComprehensiveTests.Modes_AllThreeInOneList_AreEachSetAndEachReset`
 (TDV 2200): after `<ESC>[60;31;36h`, `<ESC>[?7$p` must answer a reply containing `?7;1`. It went
 red with the mode 7 handler in place and this guard missing (empty reply), green with the guard.
+
+## 5. TDV 2215: SGR is obeyed only in the Graphic Rendition Mode switch's SGR position
+
+**Input.** `CSI Ps m` (SGR), e.g. `1B 5B 37 6D` = `<ESC>[7m`, while mode 62 (GRM) is in ATTR
+(`1B 5B 36 32 6C` = `<ESC>[62l`) or UNDERLINE (`<ESC>[62l<ESC>[62h`).
+
+**Applies to.** TDV 2215 only. Not the TDV 1200 or TDV 2200 (BUGS.md B50).
+
+**Old behaviour.** SGR was obeyed in every GRM position.
+
+**New behaviour.** In ATTR and UNDERLINE the SGR is ignored: no rendition changes and nothing is
+counted as unhandled. In SGR (`<ESC>[62;62h` from ATTR, or power on) it is obeyed as before.
+The start position is unchanged (SGR). Not done: the screen erase on a GRM change and the ATTR /
+UNDERLINE meanings of SO and SI (BUGS.md B50 and the remarks on `GraphicRenditionMode`).
+
+**Source.** TDV 2215 Functional Specifications 4.2.3 ("In the ATTR. state the terminal will not
+react to the SGR code"), 8.7 SGR ("This code has effect only if the GRM switch (4.2.3) is set to
+SGR"), 8.7.1 (62: RM ATTR, 1.SM UNDERLINE, 2.SM SGR).
+
+**C# changed.** `TDVEmulatorBase.cs`: new virtual `ObeysSgrOnlyInSgrPosition` (false), override of
+`HandleSgr`. `TDV2215Emulator.cs`: `ObeysSgrOnlyInSgrPosition` true.
+
+**Tests.** `src/tests/RetroTerm.Tests/TDV/GraphicRenditionModeSgrTests.cs`, 80 x 25:
+
+- `Tdv2215InAttrIgnoresSgr`: `<ESC>[62l<ESC>[7mX`; GRM is ATTR, cell (0,0) not Reverse.
+- `Tdv2215InUnderlineIgnoresSgr`: `<ESC>[62l<ESC>[62h<ESC>[7mX`; GRM is UNDERLINE, not Reverse.
+- `Tdv2215InSgrObeysSgr`: `<ESC>[62l<ESC>[62;62h<ESC>[7mX`; GRM is SGR, cell (0,0) Reverse.
+- `TheOtherModelsStillObeySgrInAttr` (TDV1200, TDV2200): `<ESC>[62l<ESC>[7mX`; Reverse.
+
+**Open questions.** BUGS.md B50: whether the TDV 1200 and TDV 2200 block SGR too; the TDV 1200's
+mode 62 has only two positions in ND-12054-1 5.64 but walks three here.

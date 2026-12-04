@@ -609,6 +609,12 @@ public class TDV2215Emulator : TDVEmulatorBase
     public override bool ShowsSequencesAsTextIn2115Mode => true;
 
     /// <summary>
+    /// The TDV 2215 obeys SGR only in the GRM switch's SGR position: Functional Specifications
+    /// section 4.2.3 and section 8.7 (SGR). See <see cref="TDVEmulatorBase.ObeysSgrOnlyInSgrPosition"/>.
+    /// </summary>
+    public override bool ObeysSgrOnlyInSgrPosition => true;
+
+    /// <summary>
     /// Handles 2115 compatibility mode for TDV2215
     /// </summary>
     protected override void Handle2115CompatibilityMode(bool enable)

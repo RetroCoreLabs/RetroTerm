@@ -719,3 +719,16 @@ menu: Following moves the cursor line and the lines below DOWN on an insert). Si
 taken to be a misprint; that is not proven. Also not stated anywhere: whether PRECEDING is
 bounded by the top of a scrolling region (it is, mirroring FOLLOWING), and the TDV 2200/9 S
 User's Guide lists the switch but not its number (the 2215's number 7 is used for the 2200 too).
+
+## B50 - TDV 1200 and TDV 2200: does the Graphic Rendition Mode switch block SGR? (open, asked)
+
+The TDV 2215 Functional Specifications say SGR has effect only in the switch's SGR position (4.2.3
+"In the ATTR. state the terminal will not react to the SGR code"; 8.7 SGR "effect only if the GRM
+switch is set to SGR"); that is done for the TDV 2215 since 4 December 2026. The TDV 2200/9 S
+User's Guide lists the same three positions (Attr. / Underline / SGR) and says SGR goes with
+Extended Control On, but does not state the rule. ND-12054-1 5.64 gives the TDV 1200's mode 62 only
+two positions, ATTRIBUTE and UNDERLINE (no SGR position), "included for historical reasons", and
+its SGR section 5.67 does not mention the switch. So the TDV 1200 and TDV 2200 still obey SGR in
+every position, and the TDV 1200 still walks three positions (ATTR, UNDERLINE, SGR) like the 2215.
+Also not done on any model, though 4.2.3 states it: "When the GRM switch is changed, the screen
+will be erased", and the ATTR and UNDERLINE meanings of SO and SI.

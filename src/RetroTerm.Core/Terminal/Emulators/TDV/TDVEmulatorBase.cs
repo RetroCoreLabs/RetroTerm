@@ -1064,9 +1064,44 @@ public abstract class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.Core.Ter
     /// two meanings, character-set shift in native operation and underline in 2115 operation - and
     /// that is a decision with a visible effect on every TDV session, so it is Ronny's rather than
     /// mine.
+    ///
+    /// One part IS done, since 4 December 2026, for the model whose manual states it: on the TDV
+    /// 2215 SGR is obeyed only in the SGR position (<see cref="ObeysSgrOnlyInSgrPosition"/>).
     /// </remarks>
     public TDVGraphicRenditionMode GraphicRenditionMode { get; protected set; }
         = TDVGraphicRenditionMode.Sgr;
+
+    /// <summary>
+    /// Whether SGR is obeyed only while <see cref="GraphicRenditionMode"/> is in the SGR position.
+    /// </summary>
+    /// <remarks>
+    /// True for the TDV 2215: Functional Specifications section 4.2.3, "In the ATTR. state the
+    /// terminal will not react to the SGR code", and section 8.7, SGR, "This code has effect only
+    /// if the GRM switch (4.2.3) is set to SGR." False here because neither the TDV 1200 manual
+    /// (ND-12054-1 5.67, SGR; 5.64 gives mode 62 only two positions, ATTRIBUTE and UNDERLINE) nor
+    /// the TDV 2200/9 S User's Guide states the rule (BUGS.md B50).
+    /// </remarks>
+    public virtual bool ObeysSgrOnlyInSgrPosition => false;
+
+    /// <summary>
+    /// SGR, with the Graphic Rendition Mode switch obeyed where the model's manual says so.
+    /// </summary>
+    /// <param name="parameters">
+    /// The SGR parameters, as parsed.
+    /// </param>
+    /// <remarks>
+    /// An ignored SGR is not counted as unhandled: the manual says the terminal "will not react",
+    /// which is a defined behaviour, not an unknown sequence.
+    /// </remarks>
+    protected override void HandleSgr(ReadOnlySpan<int> parameters)
+    {
+        if (ObeysSgrOnlyInSgrPosition && GraphicRenditionMode != TDVGraphicRenditionMode.Sgr)
+        {
+            return;
+        }
+
+        base.HandleSgr(parameters);
+    }
 
     /// <summary>
     /// Walks the GRM switch, or sends it home.
