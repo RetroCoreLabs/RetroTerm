@@ -17,6 +17,7 @@ and methods changed, the tests with their exact expected results, and any open q
 | 3. VEM, mode 7 (IL and DL direction) | yes: IL and DL now go through two virtual methods | yes: TDV 1200, TDV 2200, TDV 2215 |
 | 4. A '?' sequence that is not SM/RM never reaches the mode tables | no | yes: every TDV |
 | 5. SGR obeyed only in the GRM switch's SGR position | no | yes: TDV 2215 only |
+| 6. NDSSKL `CSI s w` and SEE `CSI s Q` / `CSI > s Q` | no | yes: TDV 1200 only |
 
 ## Left unfixed on purpose
 
@@ -250,3 +251,70 @@ SGR"), 8.7.1 (62: RM ATTR, 1.SM UNDERLINE, 2.SM SGR).
 
 **Open questions.** BUGS.md B50: whether the TDV 1200 and TDV 2200 block SGR too; the TDV 1200's
 mode 62 has only two positions in ND-12054-1 5.64 but walks three here.
+
+## 6. TDV 1200: NDSSKL sets the soft-key level, SEE sets what ICH and DCH shift
+
+**Input.**
+
+| Hex | Readable | Meaning |
+|---|---|---|
+| `1B 5B 73 77`, s = 1..6 | `<ESC>[sw` | NDSSKL. Empty or 0 means 1. 1 PUSH, 2 PROGRAM, 3 TERMINAL; 4, 5, 6 the same with labels suppressed |
+| `1B 5B 73 51`, s = 0, 1 | `<ESC>[sQ` | SEE. Empty or 0: the entire page. 1: the active line |
+| `1B 5B 3E 30 51` | `<ESC>[>0Q` | SEE '>'. Empty or 0: the part of the active line inside the work area |
+
+Only without an intermediate byte. With one the sequence goes on to the base class as before.
+
+**Applies to.** TDV 1200 only. The TDV 2200 and TDV 2215 are unchanged.
+
+**Old behaviour.** `CSI s w` was counted as unhandled. `CSI s Q` went to the base class, where it
+is PPR (Page Position Relative) and moved to another page of memory. ICH and DCH shifted the
+active line only.
+
+**New behaviour.**
+
+- NDSSKL sets `SoftKeyLevel` (Push, Program, Terminal) and `SoftKeyLabelsSuppressed`. Any other
+  value is ignored and counted as `NDSSKL n`. Nothing on screen draws the soft keys by level yet.
+- SEE sets `EditingExtent`: `Page`, `Line` or `WorkAreaLine`. Any other value is ignored and
+  counted as `SEE n` or `SEE > n`.
+- ICH (`CSI n @`), DCH (`CSI n P`) and insert mode follow the extent. `Page`: the cells from the
+  cursor to the end of the screen are one run; what passes the end of a line continues at the
+  start of the next, and what passes the end of the screen is lost. `Line`: as before.
+  `WorkAreaLine`: only the cells of the active line inside the work area move, and nothing moves
+  when the cursor is outside it. "Inside" is TDVWorkAreas' rule, which counts its boundary
+  columns as outside.
+- The extent at power on stays `Line`, which is what the 1200 did before. The manual gives SEE a
+  parameter default of 0 (page) but no power-on value (BUGS.md B51).
+
+**Source.** ND-12054-1 5.55 NDSSKL (page 98), 5.65 SEE (pages 106 and 107), 5.30 ICH ("The extent
+of the shifted part depends on the setting of the 'Origin Mode' switch and the extent established
+by Select Editing Extent (SEE)"), 5.19 DCH, and the Horizontal Editing Mode note in chapter 4
+("Insertion and deletion of characters also depends on the editing extent").
+
+**C# changed.** `TDV1200Emulator.cs`: `HandleSoftKeyLevelOrEditingExtent`, `SetEditingExtent`,
+properties `SoftKeyLevel`, `SoftKeyLabelsSuppressed`, `EditingExtent`, overrides of
+`ShiftCharactersRight` and `DeleteCharacters`, `ShiftPage`, `ShiftWorkAreaLine`, `ShiftRun`; enums
+`Tdv1200SoftKeyLevel` and `Tdv1200EditingExtent`. `TerminalEmulatorBase.cs`: `DropRegisColours` is
+protected instead of private.
+
+**Tests.** `src/tests/RetroTerm.Tests/TDV/Tdv1200SoftKeyLevelAndEditingExtentTests.cs`, TDV 1200,
+80 x 24:
+
+- `NdsSklSetsTheSoftKeyLevelAndWhetherItsLabelsAreSuppressed`: after `<ESC>[3w`, `<ESC>[w` and
+  `<ESC>[1w` give Push, `2` Program, `3` Terminal, unsuppressed; `4`, `5`, `6` the same suppressed.
+  Nothing counted.
+- `AMeaninglessSoftKeyLevelIsIgnoredAndCounted`: `<ESC>[2w<ESC>[7w`; Program, `NDSSKL 7` counted.
+- `SeeSetsTheEditingExtent`: `<ESC>[Q` and `<ESC>[0Q` Page, `<ESC>[1Q` Line, `<ESC>[>0Q` and
+  `<ESC>[>Q` WorkAreaLine; the page is still 1 (no PPR); nothing counted.
+- `AMeaninglessEditingExtentIsIgnoredAndCounted`: `<ESC>[1Q<ESC>[2Q<ESC>[>1Q`; Line, `SEE 2` and
+  `SEE > 1` counted.
+- `InPageExtentIchShiftsTheRestOfThePageAcrossLineEnds`: 78 x `a`, `XYnext`, `<ESC>[0Q<ESC>[1;77H<ESC>[2@`;
+  row 0 columns 76-77 blank, 78-79 `a`, row 1 starts `XYnext`.
+- `InPageExtentDchPullsTheNextLineBack`: 80 x `a`, `XYnext`, `<ESC>[0Q<ESC>[1;79H<ESC>[2P`; row 0
+  columns 78-79 `XY`, row 1 starts `next`.
+- `InLineExtentIchStaysOnTheLine`: as the first ICH test with `<ESC>[1Q`; row 1 starts `next`.
+- `InWorkAreaLineExtentNothingShiftsWhenTheCursorIsOutsideTheWorkArea`: `abcdef`, work area
+  (10,5)-(30,15), `<ESC>[>0Q<ESC>[1;1H<ESC>[2@`; row 0 still `abcdef`.
+- `InWorkAreaLineExtentOnlyThePartInsideTheWorkAreaShifts`: row 5 40 x `x`, work area
+  (10,4)-(20,15), `<ESC>[>0Q<ESC>[6;12H<ESC>[2@`; row 5 is 11 x `x`, two blanks, 27 x `x`.
+
+**Open questions.** BUGS.md B51.

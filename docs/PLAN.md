@@ -61,7 +61,6 @@ costs to find out, and by who or what each one needs.
 
 Done so far: CSI > list, 2215 2115-mode text, VEM mode 7, 2215 SGR gated by GRM (docs\TDV-EMULATION-CHANGES.md 1 to 5).
 
-- [ ] TDV 1200 NDSSKL CSI n w (ND-12054 5.55, ND-12045 2.8) and SEE CSI n Q (ND-12054 5.65)
 - [ ] TDV 1200 status line above the soft keys (ND-12045-2 page 56), only if the manual defines it well enough; render dark and light and look
 - [ ] TDV 2215 PM privacy message on the last line (TDV2215.md about line 2411)
 - [ ] Mode 61 Clear Lamps switch controlling SYN (2215 4.2.10)

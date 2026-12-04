@@ -732,3 +732,24 @@ its SGR section 5.67 does not mention the switch. So the TDV 1200 and TDV 2200 s
 every position, and the TDV 1200 still walks three positions (ATTR, UNDERLINE, SGR) like the 2215.
 Also not done on any model, though 4.2.3 states it: "When the GRM switch is changed, the screen
 will be erased", and the ATTR and UNDERLINE meanings of SO and SI.
+
+## B51 - TDV 1200 NDSSKL and SEE: what the manual leaves out (open, asked)
+
+NDSSKL (ND-12054-1 5.55) and SEE (5.65) are decoded since 4 December 2026 (docs/TDV-EMULATION-CHANGES.md
+entry 6). What the manual held here does not say, so is not done or is kept as it was:
+
+- **The editing extent at power on.** SEE's parameter default is 0 (the entire page), but no
+  power-on value is given. It stays the active line, which is what ICH and DCH did before.
+- **How the soft-key level is shown.** The level and the "suppress labels" choice are kept, but
+  nothing draws the soft-key labels by level. ND-12045-2 describes the three soft-key sets
+  (CTRL+P6, P7, P8) but not which NDSSKL level each one is, nor how NDSSKL 4 to 6 relate to ND
+  private modes 5 and 6 (PUSH-key and PROGRAM-key labels).
+- **ICH with too little room.** 5.30: "If there is not enough space for the characters to be
+  inserted within the editing extent, the sequence is ignored." Not done; the characters are
+  shifted off the end as before.
+- **Origin Mode and the Horizontal Editing Mode.** 5.30 says the shifted part also depends on the
+  Origin Mode switch, and chapter 4 has a PRECEDING setting that shifts towards the start. Neither
+  is done; shifting is always towards the end.
+- **The work area's edges.** TDVWorkAreas counts its boundary columns as outside the work area;
+  SEE '>' follows that rule. Whether NDDWA's edges are inside or outside has not been checked
+  against 5.40 NDDWA.

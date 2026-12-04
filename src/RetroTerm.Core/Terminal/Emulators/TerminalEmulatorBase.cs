@@ -7096,7 +7096,7 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
     /// <param name="row">
     /// Row to strip.
     /// </param>
-    private void DropRegisColours(int row)
+    protected void DropRegisColours(int row)
     {
         if (row < 0 || row >= Buffer.Height) return;
 

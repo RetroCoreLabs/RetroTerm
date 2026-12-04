@@ -123,6 +123,13 @@ public class TDV1200Emulator : TDVEmulatorBase
         // nothing, which silently swallowed all cursor movement and erase in 2115 mode.
         // 2115 mode does not change those sequences on any TDV model.
 
+        // NDSSKL and SEE carry no intermediate byte; with one they are some other sequence, and
+        // go on to the base class as before.
+        if (parser.Intermediates.Length == 0 && HandleSoftKeyLevelOrEditingExtent(final, parameters, privateMarker))
+        {
+            return;
+        }
+
         // Handle TDV1200-specific sequences
         if (HandleTDV1200Sequence(final, parameters, privateMarker))
         {
@@ -131,6 +138,298 @@ public class TDV1200Emulator : TDVEmulatorBase
 
         // Fall back to base TDV handling
         base.HandleCsiSequence(parser);
+    }
+
+    /// <summary>
+    /// The soft-key level NDSSKL last set. Not drawn yet: nothing on screen shows the soft-key
+    /// labels by level (docs\BUGS.md B51).
+    /// </summary>
+    public Tdv1200SoftKeyLevel SoftKeyLevel { get; private set; } = Tdv1200SoftKeyLevel.Push;
+
+    /// <summary>
+    /// True when NDSSKL chose a level with its labels suppressed (parameters 4, 5 and 6).
+    /// </summary>
+    public bool SoftKeyLabelsSuppressed { get; private set; }
+
+    /// <summary>
+    /// The editing extent SEE last set: how much of the screen ICH and DCH shift.
+    /// </summary>
+    /// <remarks>
+    /// Starts at <see cref="Tdv1200EditingExtent.Line"/>, which is what ICH and DCH did on this
+    /// model before SEE was decoded. ND-12054-1 gives SEE a parameter DEFAULT of 0 (page) but
+    /// does not say which extent the terminal has at power on (docs\BUGS.md B51).
+    /// </remarks>
+    public Tdv1200EditingExtent EditingExtent { get; private set; } = Tdv1200EditingExtent.Line;
+
+    /// <summary>
+    /// NDSSKL, CSI s w, and SEE, CSI s Q and CSI &gt; s Q.
+    /// </summary>
+    /// <param name="final">
+    /// The final byte.
+    /// </param>
+    /// <param name="parameters">
+    /// The parameters.
+    /// </param>
+    /// <param name="privateMarker">
+    /// The private marker byte, or zero.
+    /// </param>
+    /// <returns>
+    /// True when the sequence was one of the two, acted on or counted as a parameter error.
+    /// </returns>
+    /// <remarks>
+    /// Parameter errors are counted, not latched; no error condition is latched anywhere yet
+    /// (docs\BUGS.md B46).
+    /// </remarks>
+    private bool HandleSoftKeyLevelOrEditingExtent(char final, ReadOnlySpan<int> parameters, byte privateMarker)
+    {
+        // Missing and 0 both mean the default: ECMA-48 5.4.2, and the parser leaves an empty
+        // parameter list for "CSI w".
+        int value = parameters.Length > 0 ? parameters[0] : 0;
+
+        if (final == 'w' && privateMarker == 0)
+        {
+            // ND-12054-1 5.55: DEFAULT 1. 1 PUSH, 2 PROGRAM, 3 TERMINAL; 4, 5 and 6 the same
+            // three levels with their labels suppressed.
+            int level = value == 0 ? 1 : value;
+            if (level < 1 || level > 6)
+            {
+                CountUnrecognisedSequence("NDSSKL " + value.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                return true;
+            }
+
+            SoftKeyLevel = (Tdv1200SoftKeyLevel)(level > 3 ? level - 3 : level);
+            SoftKeyLabelsSuppressed = level > 3;
+            return true;
+        }
+
+        if (final == 'Q' && privateMarker == 0)
+        {
+            // ND-12054-1 5.65: DEFAULT 0. 0 the entire page, 1 the active line.
+            Tdv1200EditingExtent? extent = value switch
+            {
+                0 => Tdv1200EditingExtent.Page,
+                1 => Tdv1200EditingExtent.Line,
+                _ => null,
+            };
+            return SetEditingExtent(extent, "SEE ", value);
+        }
+
+        if (final == 'Q' && privateMarker == (byte)'>')
+        {
+            // ND-12054-1 5.65, "ND private sequence with intermediate character '>'": DEFAULT 0,
+            // and 0 is the only parameter - the part of the active line inside the work area.
+            return SetEditingExtent(value == 0 ? Tdv1200EditingExtent.WorkAreaLine : null, "SEE > ", value);
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Sets the editing extent, or counts a meaningless parameter and leaves it alone.
+    /// </summary>
+    /// <param name="extent">
+    /// The new extent, or null when the parameter is meaningless.
+    /// </param>
+    /// <param name="shape">
+    /// The start of the unhandled-sequence name.
+    /// </param>
+    /// <param name="value">
+    /// The parameter.
+    /// </param>
+    /// <returns>
+    /// Always true: the sequence was SEE.
+    /// </returns>
+    private bool SetEditingExtent(Tdv1200EditingExtent? extent, string shape, int value)
+    {
+        if (extent is { } chosen)
+        {
+            EditingExtent = chosen;
+        }
+        else
+        {
+            // 5.65: "Meaningless parameters are ignored, and an error condition occurs."
+            CountUnrecognisedSequence(shape + value.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// ICH on the 1200: the shifted part is the one SEE chose.
+    /// </summary>
+    /// <param name="row">
+    /// The cursor row.
+    /// </param>
+    /// <param name="col">
+    /// The cursor column.
+    /// </param>
+    /// <param name="count">
+    /// How many blanks to insert.
+    /// </param>
+    /// <remarks>
+    /// ND-12054-1 5.30: "The extent of the shifted part depends on the setting of the 'Origin
+    /// Mode' switch and the extent established by Select Editing Extent (SEE)." The Origin Mode
+    /// part and the Horizontal Editing Mode switch (PRECEDING) are not done (docs\BUGS.md B51);
+    /// shifting is FOLLOWING, away from the cursor towards the end.
+    /// </remarks>
+    protected override void ShiftCharactersRight(int row, int col, int count)
+    {
+        switch (EditingExtent)
+        {
+            case Tdv1200EditingExtent.Page:
+                ShiftPage(row, col, count);
+                return;
+
+            case Tdv1200EditingExtent.WorkAreaLine:
+                ShiftWorkAreaLine(row, col, count);
+                return;
+
+            default:
+                base.ShiftCharactersRight(row, col, count);
+                return;
+        }
+    }
+
+    /// <summary>
+    /// DCH on the 1200: the shifted part is the one SEE chose. See <see cref="ShiftCharactersRight"/>.
+    /// </summary>
+    /// <param name="row">
+    /// The cursor row.
+    /// </param>
+    /// <param name="col">
+    /// The cursor column.
+    /// </param>
+    /// <param name="count">
+    /// How many characters to delete.
+    /// </param>
+    protected override void DeleteCharacters(int row, int col, int count)
+    {
+        switch (EditingExtent)
+        {
+            case Tdv1200EditingExtent.Page:
+                ShiftPage(row, col, -count);
+                return;
+
+            case Tdv1200EditingExtent.WorkAreaLine:
+                ShiftWorkAreaLine(row, col, -count);
+                return;
+
+            default:
+                base.DeleteCharacters(row, col, count);
+                return;
+        }
+    }
+
+    /// <summary>
+    /// Shifts every cell from the cursor to the end of the screen, read as one run that continues
+    /// from the end of each line to the start of the next.
+    /// </summary>
+    /// <param name="row">
+    /// The cursor row.
+    /// </param>
+    /// <param name="col">
+    /// The cursor column.
+    /// </param>
+    /// <param name="by">
+    /// Positive to insert that many blanks at the cursor, negative to delete that many cells.
+    /// </param>
+    /// <remarks>
+    /// The cells are moved in place, one at a time, in the direction that never reads a cell
+    /// already written - no copy of the screen is made.
+    /// </remarks>
+    private void ShiftPage(int row, int col, int by)
+    {
+        int width = Width;
+        int start = (row * width) + col;
+        int end = Width * Height; // one past the last cell
+        ShiftRun(start, end, by, width);
+    }
+
+    /// <summary>
+    /// Shifts the part of the cursor's line inside the work area. Nothing moves when the cursor
+    /// is outside the work area (ND-12054-1 5.65, '&gt;' 0).
+    /// </summary>
+    /// <param name="row">
+    /// The cursor row.
+    /// </param>
+    /// <param name="col">
+    /// The cursor column.
+    /// </param>
+    /// <param name="by">
+    /// Positive to insert, negative to delete.
+    /// </param>
+    private void ShiftWorkAreaLine(int row, int col, int by)
+    {
+        if (!WorkAreas.IsInWorkArea(row, col))
+        {
+            return;
+        }
+
+        var (_, _, right, _) = WorkAreas.GetCurrentWorkArea();
+        int width = Width;
+        // TDVWorkAreas treats its boundary columns as outside the work area (IsInWorkArea), so the
+        // run ends before the right boundary column, the same rule the cursor test above used.
+        ShiftRun((row * width) + col, (row * width) + right, by, width);
+    }
+
+    /// <summary>
+    /// Moves the cells of the run [start, end) by <paramref name="by"/> places and blanks the
+    /// cells that open up. Positions are row * width + column.
+    /// </summary>
+    /// <param name="start">
+    /// The first cell of the run.
+    /// </param>
+    /// <param name="end">
+    /// One past the last cell of the run.
+    /// </param>
+    /// <param name="by">
+    /// Positive moves towards the end (insert), negative towards the start (delete).
+    /// </param>
+    /// <param name="width">
+    /// The screen width.
+    /// </param>
+    private void ShiftRun(int start, int end, int by, int width)
+    {
+        if (by == 0 || start >= end)
+        {
+            return;
+        }
+
+        int length = end - start;
+        int distance = Math.Min(Math.Abs(by), length);
+
+        for (int r = start / width; r <= (end - 1) / width; r++)
+        {
+            DropRegisColours(r);
+        }
+
+        if (by > 0)
+        {
+            // Back to front, so a cell is read before anything is written over it.
+            for (int to = end - 1; to >= start + distance; to--)
+            {
+                int from = to - distance;
+                Buffer[to / width, to % width] = Buffer[from / width, from % width];
+            }
+
+            for (int p = start; p < start + distance; p++)
+            {
+                Buffer[p / width, p % width].Clear();
+            }
+        }
+        else
+        {
+            for (int to = start; to < end - distance; to++)
+            {
+                int from = to + distance;
+                Buffer[to / width, to % width] = Buffer[from / width, from % width];
+            }
+
+            for (int p = end - distance; p < end; p++)
+            {
+                Buffer[p / width, p % width].Clear();
+            }
+        }
     }
 
     /// <summary>
@@ -257,4 +556,46 @@ public class TDV1200Emulator : TDVEmulatorBase
     #region Character Set Variant (ISO 646)
 
     #endregion
+}
+
+/// <summary>
+/// The three soft-key levels of the ND Display Terminal 1200 (ND-12054-1 section 5.55).
+/// </summary>
+public enum Tdv1200SoftKeyLevel
+{
+    /// <summary>
+    /// PUSH-key level, NDSSKL 1 (4 with labels suppressed).
+    /// </summary>
+    Push = 1,
+
+    /// <summary>
+    /// PROGRAM-key level, NDSSKL 2 (5 with labels suppressed).
+    /// </summary>
+    Program = 2,
+
+    /// <summary>
+    /// TERMINAL-key level, NDSSKL 3 (6 with labels suppressed).
+    /// </summary>
+    Terminal = 3,
+}
+
+/// <summary>
+/// What ICH and DCH shift on the ND Display Terminal 1200 (ND-12054-1 section 5.65, SEE).
+/// </summary>
+public enum Tdv1200EditingExtent
+{
+    /// <summary>
+    /// SEE 0: the entire page.
+    /// </summary>
+    Page,
+
+    /// <summary>
+    /// SEE 1: the active line.
+    /// </summary>
+    Line,
+
+    /// <summary>
+    /// SEE &gt; 0: the part of the active line inside the work area.
+    /// </summary>
+    WorkAreaLine,
 }
