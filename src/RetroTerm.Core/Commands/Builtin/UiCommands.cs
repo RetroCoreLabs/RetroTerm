@@ -300,6 +300,18 @@ public interface IUiHost
     /// What happened.
     /// </returns>
     Task<CommandResult> SetColouredIconsAsync(bool coloured);
+
+    /// <summary>
+    /// Sets how the tabs look: two lines (name, and the connection state under it) or one-line
+    /// cards. The shared Tab style choice in Settings, Appearance runs it.
+    /// </summary>
+    /// <param name="style">
+    /// twolines or card.
+    /// </param>
+    /// <returns>
+    /// What happened.
+    /// </returns>
+    Task<CommandResult> SetTabStyleAsync(string style);
 }
 
 /// <summary>
@@ -514,6 +526,16 @@ public static class UiCommands
                     "true for coloured icons, false for icons in the text colour"),
             },
             (h, a) => h.SetColouredIconsAsync(a.GetBool("on", true))));
+
+        registry.Register(new UiCommand(host, "ui.tabs.style",
+            "Show the tabs on two lines (name, and the connection state under it) or as one-line cards, as the Tab style choice in Settings does; it applies at once and is saved",
+            "ui.tabs.style style=card",
+            new[]
+            {
+                new CommandParameter("style", CommandParameterType.String, required: true, defaultValue: null,
+                    "twolines or card", allowedValues: new[] { "twolines", "card" }),
+            },
+            (h, a) => h.SetTabStyleAsync(a.GetString("style") ?? string.Empty)));
 
         registry.Register(new UiCommand(host, "ui.dialog.list",
             "List the pop-ups open now (questions, confirmations, errors), newest last, with their buttons' words",

@@ -444,6 +444,21 @@ public partial class MainWindow
             return CommandResult.Ok(coloured ? "icons: coloured" : "icons: text colour");
         });
 
+        public Task<CommandResult> SetTabStyleAsync(string style) => OnUiThread(() =>
+        {
+            // RetroFrame keeps and saves the setting; every tab strip that does not set its own
+            // look (RetroTerm's does not) and the Tab style choice in Settings follow it.
+            RetroFrame.Avalonia.Controls.TabLook look;
+            if (string.Equals(style, "twolines", StringComparison.OrdinalIgnoreCase))
+                look = RetroFrame.Avalonia.Controls.TabLook.TwoLines;
+            else if (string.Equals(style, "card", StringComparison.OrdinalIgnoreCase))
+                look = RetroFrame.Avalonia.Controls.TabLook.Card;
+            else
+                return CommandResult.Fail("style must be twolines or card, not " + style);
+            RetroFrame.Avalonia.Themes.ThemeManager.Instance.SetTabLook(look);
+            return CommandResult.Ok("tabs: " + style.ToLowerInvariant());
+        });
+
         public Task<CommandResult> PlaceWindowAsync(string window, int? x, int? y, int? width, int? height) => OnUiThread(() =>
         {
             Window? found = _window.FindPlaceableWindow(window);

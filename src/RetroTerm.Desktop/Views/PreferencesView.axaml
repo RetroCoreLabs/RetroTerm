@@ -15,30 +15,6 @@
                  the section list the card is about 250 wide at an 800 window, and the lists fill the card up to 360 instead of a fixed width (the card is 156 wide at the smallest window, 640), and anything laid out
                  side by side made the page wider than the card and cut off the theme list. -->
             <StackPanel Spacing="8">
-                    <!-- Tab style (UI style guide section 1, Ronny 4 December 2026): two-line tabs
-                         are the default, the one-line card the other choice. Applies on Save. -->
-                    <Border Background="{DynamicResource SectionBackgroundBrush}"
-                            BorderBrush="{DynamicResource BorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="4"
-                            Padding="12,10">
-                        <StackPanel Spacing="8">
-                            <TextBlock Text="Tab style"
-                                       Foreground="{DynamicResource SectionHeader1Brush}"
-                                       FontSize="13"
-                                       FontWeight="SemiBold"/>
-                            <TextBlock Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12"
-                                       TextWrapping="Wrap" Margin="4,0"
-                                       Text="Two lines shows each tab's icon, its name and, under the name, whether it is connected and to where. One line shows the icon and the name only."/>
-                            <StackPanel Spacing="4" Margin="4,0">
-                                <TextBlock Text="Tabs:"
-                                           Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12" TextWrapping="Wrap"/>
-                                <ComboBox Name="TabStyleCombo"
-                                          FontSize="12" Padding="6,4" MaxWidth="360" HorizontalAlignment="Stretch"
-                                          SelectionChanged="OnTabStyleChanged"/>
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
                     <!-- Keyboard capture (UI style guide section 12): while a terminal has the focus
                          every key goes to the host; this key, on its own, gives them back. -->
                     <Border Background="{DynamicResource SectionBackgroundBrush}"

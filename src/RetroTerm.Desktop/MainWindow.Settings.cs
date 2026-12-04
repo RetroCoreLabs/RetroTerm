@@ -63,6 +63,7 @@ public partial class MainWindow
                 ThemeCommand = name => RunUiCommandAsync("ui.theme.set", "theme", name),
                 ModeCommand = mode => RunUiCommandAsync("ui.theme.mode", "mode", mode),
                 IconsCommand = coloured => RunUiCommandAsync("ui.icons.coloured", "on", coloured ? "true" : "false"),
+                TabStyleCommand = style => RunUiCommandAsync("ui.tabs.style", "style", style),
                 SettingsCommand = name => RunUiCommandAsync(name),
             };
             _settingsView.Finished += _ => RemoveSettingsTab();

@@ -62,4 +62,6 @@ internal sealed class UnusedUiHost : IUiHost
     public Task<CommandResult> SetThemeModeAsync(string mode) => throw new InvalidOperationException("never asked");
 
     public Task<CommandResult> SetColouredIconsAsync(bool coloured) => throw new InvalidOperationException("never asked");
+
+    public Task<CommandResult> SetTabStyleAsync(string style) => throw new InvalidOperationException("never asked");
 }

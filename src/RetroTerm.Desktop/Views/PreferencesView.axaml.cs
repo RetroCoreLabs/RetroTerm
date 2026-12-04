@@ -92,6 +92,12 @@ public partial class PreferencesView : UserControl
     public Func<bool, Task<CommandResult>>? IconsCommand { get; set; }
 
     /// <summary>
+    /// Runs ui.tabs.style, set by MainWindow: the shared Tab style choice goes through it, for the
+    /// same reason as <see cref="ThemeCommand"/>. Left null, a click says so in the red strip.
+    /// </summary>
+    public Func<string, Task<CommandResult>>? TabStyleCommand { get; set; }
+
+    /// <summary>
     /// Runs a ui.settings.* command by name; the Save and Cancel buttons go through it. Set by
     /// MainWindow.
     /// </summary>
@@ -315,9 +321,6 @@ public partial class PreferencesView : UserControl
         tm.AutoCloseTransferWindow = this.FindControl<CheckBox>("AutoCloseCheck")?.IsChecked == true;
         CollectKermitSettings(tm);
         CollectMcpSettings(tm);
-        var tabStyleCombo = this.FindControl<ComboBox>("TabStyleCombo");
-        if (tabStyleCombo != null && tabStyleCombo.SelectedIndex >= 0)
-            tm.OneLineTabs = tabStyleCombo.SelectedIndex == 1;
         var releaseCombo = this.FindControl<ComboBox>("ReleaseKeyCombo");
         if (releaseCombo != null && releaseCombo.SelectedIndex >= 0)
             tm.KeyboardReleaseKey = ReleaseKeys[releaseCombo.SelectedIndex];
@@ -718,7 +721,6 @@ public partial class PreferencesView : UserControl
         if (mcpPort != null) mcpPort.Value = tm.McpPort;
 
         LoadReleaseKey();
-        LoadTabStyle();
 
         UpdateMcpInfoText();
 
@@ -768,6 +770,8 @@ public partial class PreferencesView : UserControl
     private void WireThemePicker()
     {
         SettingsPage.ThemeChoices.PickTheme = OnThemePicked;
+        // The shared Tab style's picture choices run ui.tabs.style, so a click and MCP do the same.
+        SettingsPage.TabLookChoices.PickTabLook = OnTabLookPicked;
         SettingsPage.ThemeChoices.PickMode = OnModePicked;
         SettingsPage.ColouredIconsBox.PickColouredIcons = OnColouredIconsPicked;
     }
@@ -781,6 +785,19 @@ public partial class PreferencesView : UserControl
         }
 
         CommandResult result = await IconsCommand(coloured);
+        if (!result.Success)
+            ShowSaveError(result.Error);
+    }
+
+    private async void OnTabLookPicked(RetroFrame.Avalonia.Controls.TabLook look)
+    {
+        if (TabStyleCommand == null)
+        {
+            ShowSaveError("The tab style cannot be changed here: this tab is not connected to the ui.tabs.style command.");
+            return;
+        }
+
+        CommandResult result = await TabStyleCommand(look == RetroFrame.Avalonia.Controls.TabLook.Card ? "card" : "twolines");
         if (!result.Success)
             ShowSaveError(result.Error);
     }
@@ -914,22 +931,6 @@ public partial class PreferencesView : UserControl
     }
 
     private void OnReleaseKeyChanged(object? sender, SelectionChangedEventArgs e) => MarkDirty();
-
-    // Tab style: "Two lines" (the default) or "One line", in that order (index 1 is one line).
-    private void LoadTabStyle()
-    {
-        var combo = this.FindControl<ComboBox>("TabStyleCombo");
-        if (combo == null) return;
-        if (combo.ItemCount == 0)
-        {
-            combo.Items.Add("Two lines (name and connection state)");
-            combo.Items.Add("One line (name only)");
-        }
-
-        combo.SelectedIndex = ThemeManager.Instance.OneLineTabs ? 1 : 0;
-    }
-
-    private void OnTabStyleChanged(object? sender, SelectionChangedEventArgs e) => MarkDirty();
 
     private void OnMcpSettingChanged(object? sender, RoutedEventArgs e) => MarkDirty();
 

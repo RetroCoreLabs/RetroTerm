@@ -307,13 +307,13 @@ public sealed class PageTabsWiringTests
             // RetroFrame scrolls the chosen tab into view once laid out (a posted job).
             Dispatcher.UIThread.RunJobs();
 
-            // Both tab styles (Preferences, Appearance, Tab style) in both themes.
+            // Both tab styles (the shared Tab style in Preferences, Appearance) in both themes.
             string[] themes = { "Dark", "Light", "Dark", "Light" };
             bool[] oneLine = { false, false, true, true };
             string[] pictures = { "page-tabs-overflow-dark", "page-tabs-overflow-light", "page-tabs-overflow-oneline-dark", "page-tabs-overflow-oneline-light" };
             for (int i = 0; i < themes.Length; i++)
             {
-                RetroTerm.Desktop.Themes.ThemeManager.Instance.OneLineTabs = oneLine[i];
+                RetroFrame.Avalonia.Themes.ThemeManager.Instance.SetTabLook(oneLine[i] ? TabLook.Card : TabLook.TwoLines, persist: false);
                 CommandResult set = await window.RunUiCommandAsync("ui.theme.set", "theme", themes[i]);
                 Assert.True(set.Success, set.Error);
                 Dispatcher.UIThread.RunJobs();
@@ -340,7 +340,7 @@ public sealed class PageTabsWiringTests
         }
         finally
         {
-            RetroTerm.Desktop.Themes.ThemeManager.Instance.OneLineTabs = false;
+            RetroFrame.Avalonia.Themes.ThemeManager.Instance.SetTabLook(TabLook.TwoLines, persist: false);
             window.Close();
             RetroTerm.Desktop.Themes.ThemeManager.Instance.ApplyTheme(RetroTerm.Desktop.Themes.BuiltInThemes.Dark, persist: false);
         }

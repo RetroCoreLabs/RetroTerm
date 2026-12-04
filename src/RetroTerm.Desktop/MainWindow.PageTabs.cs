@@ -54,7 +54,7 @@ namespace RetroTerm.Desktop;
 /// words, kept live from the status changes (<see cref="TabDetailFor"/>). The Settings tab has the
 /// gear, and its second line is "Unsaved changes" while it has some. The one-line card (icon and
 /// name only) is the other style, chosen under Tab style on the Appearance page of Preferences
-/// (<see cref="ThemeManager.OneLineTabs"/>, applied by ApplyTabStyle).
+/// (the shared Tab style, RetroFrame's ThemeManager.TabLook, which the strip follows itself).
 ///
 /// The tab row (<c>TabRow</c>) is still reached by name, to follow a tab dragged to a new place;
 /// PageTabs has no event for that.
@@ -124,11 +124,9 @@ public partial class MainWindow
         // The strip runs edge to edge; the terminal below has no margin round it.
         _pageTabs.PageMargin = new Thickness(0);
 
-        // Two-line tabs or one-line cards, from Preferences (Appearance, Tab style); follows a
-        // change at once.
-        ApplyTabStyle();
-        ThemeManager.Instance.TabStyleChanged += ApplyTabStyle;
-        Closed += (_, _) => ThemeManager.Instance.TabStyleChanged -= ApplyTabStyle;
+        // Two-line tabs or one-line cards: RetroTerm does not set Look, so the strip follows the
+        // shared Tab style in Preferences, Appearance (RetroFrame's ThemeManager.TabLook), live.
+        // Ronny, 4 December 2026: RetroTerm's own Tab style setting gave way to the shared one.
         _pageTabs.Selected += OnPageTabSelected;
         _pageTabs.MayClose = OnPageTabMayClose;
 
@@ -172,18 +170,6 @@ public partial class MainWindow
         {
             row.Children.CollectionChanged += OnPageTabRowChanged;
         }
-    }
-
-    // The strip's look from the saved Tab style.
-    private void ApplyTabStyle()
-    {
-        if (_pageTabs != null)
-        {
-            _pageTabs.Look = ThemeManager.Instance.OneLineTabs ? TabLook.Card : TabLook.TwoLines;
-        }
-
-        // The look changes every tab's width; PageTabs keeps the tab in front in view itself
-        // (RetroFrame 5c3c479), so nothing more is needed here.
     }
 
     /// <summary>

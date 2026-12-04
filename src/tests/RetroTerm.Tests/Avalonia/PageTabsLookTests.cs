@@ -161,46 +161,54 @@ public sealed class PageTabsLookTests
         }
     }
 
+    /// <summary>
+    /// RetroTerm uses the shared Tab style (Ronny, 4 December 2026): it never sets the strip's
+    /// look itself, so the strip follows RetroFrame's setting live, and ui.tabs.style sets it.
+    /// </summary>
     [AvaloniaFact]
-    public void TheTabStyleIsSavedAndLoadedAndTheStripFollowsIt()
+    public async Task TheStripFollowsTheSharedTabStyleAndUiTabsStyleSetsIt()
     {
-        string file = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "RetroTermTabStyle-" + System.Guid.NewGuid().ToString("N") + ".txt");
-        ThemeManager.PreferencesPathForTesting = file;
+        var themes = RetroFrame.Avalonia.Themes.ThemeManager.Instance;
+        themes.SetTabLook(TabLook.TwoLines, persist: false);
         var window = new MainWindow { Width = 1000, Height = 600 };
         window.Show();
         try
         {
             Dispatcher.UIThread.RunJobs();
-            Assert.False(ThemeManager.Instance.OneLineTabs, "two-line tabs are not the default");
             Assert.Equal(TabLook.TwoLines, window.PageTabsForTesting!.Look);
 
-            // Chosen: the strip follows at once.
-            ThemeManager.Instance.OneLineTabs = true;
+            // Changed in the shared setting: the strip follows at once.
+            themes.SetTabLook(TabLook.Card, persist: false);
+            Dispatcher.UIThread.RunJobs();
             Assert.Equal(TabLook.Card, window.PageTabsForTesting.Look);
-
-            // Saved and read back.
-            ThemeManager.Instance.SavePreferences();
-            Assert.Contains("tab-style=one-line", System.IO.File.ReadAllText(file), System.StringComparison.Ordinal);
-            ThemeManager.Instance.OneLineTabs = false;
+            themes.SetTabLook(TabLook.TwoLines, persist: false);
+            Dispatcher.UIThread.RunJobs();
             Assert.Equal(TabLook.TwoLines, window.PageTabsForTesting.Look);
-            ThemeManager.Instance.LoadPreferencesForTesting();
-            Assert.True(ThemeManager.Instance.OneLineTabs);
+
+            // The command sets it too, and refuses what it does not know.
+            CommandResult card = await window.RunUiCommandAsync("ui.tabs.style", "style", "card");
+            Assert.True(card.Success, card.Error);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(TabLook.Card, themes.TabLook);
             Assert.Equal(TabLook.Card, window.PageTabsForTesting.Look);
+            Assert.False((await window.RunUiCommandAsync("ui.tabs.style", "style", "sideways")).Success);
         }
         finally
         {
-            ThemeManager.Instance.OneLineTabs = false;
+            themes.SetTabLook(TabLook.TwoLines, persist: false);
             window.Close();
-            ThemeManager.PreferencesPathForTesting = TestApp.PreferencesFile;
-            System.IO.File.Delete(file);
         }
     }
 
+    /// <summary>
+    /// The shared Tab style's picture choices in Settings, Appearance run ui.tabs.style, and
+    /// RetroTerm's own Tab style card is gone.
+    /// </summary>
     [AvaloniaFact]
-    public async Task TheSettingsPageOffersTheTabStyleAndSaveAppliesIt()
+    public async Task TheSettingsPageOffersTheSharedTabStyleThroughTheCommand()
     {
-        string file = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "RetroTermTabStyle-" + System.Guid.NewGuid().ToString("N") + ".txt");
-        ThemeManager.PreferencesPathForTesting = file;
+        var themes = RetroFrame.Avalonia.Themes.ThemeManager.Instance;
+        themes.SetTabLook(TabLook.TwoLines, persist: false);
         var window = new MainWindow { Width = 1000, Height = 600 };
         window.Show();
         try
@@ -208,24 +216,23 @@ public sealed class PageTabsLookTests
             CommandResult opened = await window.RunUiCommandAsync("ui.settings.open");
             Assert.True(opened.Success, opened.Error);
             Dispatcher.UIThread.RunJobs();
-            ComboBox combo = window.SettingsViewForTesting!.FindControl<ComboBox>("TabStyleCombo")!;
-            Assert.NotNull(combo);
-            Assert.Equal(0, combo.SelectedIndex);
-            Assert.Equal(2, combo.ItemCount);
+            Assert.Null(window.SettingsViewForTesting!.FindControl<ComboBox>("TabStyleCombo"));
+            Assert.NotNull(window.SettingsViewForTesting!.SettingsPage.TabLookChoices.PickTabLook);
 
-            combo.SelectedIndex = 1;
-            CommandResult saved = await window.RunUiCommandAsync("ui.settings.save");
-            Assert.True(saved.Success, saved.Error);
-            Dispatcher.UIThread.RunJobs();
-            Assert.True(ThemeManager.Instance.OneLineTabs);
+            window.SettingsViewForTesting!.SettingsPage.TabLookChoices.PickTabLook!(TabLook.Card);
+            for (int i = 0; i < 20 && themes.TabLook != TabLook.Card; i++)
+            {
+                await Task.Yield();
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            Assert.Equal(TabLook.Card, themes.TabLook);
             Assert.Equal(TabLook.Card, window.PageTabsForTesting!.Look);
         }
         finally
         {
-            ThemeManager.Instance.OneLineTabs = false;
+            themes.SetTabLook(TabLook.TwoLines, persist: false);
             window.Close();
-            ThemeManager.PreferencesPathForTesting = TestApp.PreferencesFile;
-            System.IO.File.Delete(file);
         }
     }
 }
