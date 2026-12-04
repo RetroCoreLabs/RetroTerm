@@ -753,3 +753,29 @@ entry 6). What the manual held here does not say, so is not done or is kept as i
 - **The work area's edges.** TDVWorkAreas counts its boundary columns as outside the work area;
   SEE '>' follows that rule. Whether NDDWA's edges are inside or outside has not been checked
   against 5.40 NDDWA.
+
+## B52 - TDV 1200 status line: the manuals say too little to build it (open, asked)
+
+What the manuals held here say:
+
+- ND-12045-2 (User Guide) page 54, "Error messages on the status line": error messages are
+  written "on the status line, just above the soft key labels in the bottom of your screen". First
+  "ERROR! (Push CLEAR key)" appears; CTRL + P5 replaces it with the message itself, for example
+  "Receive Buffer Overflow (Push CLEAR key)"; CTRL + P5 again goes on.
+- ND-12045-2 page 56 and ND-12045.1 page 43: the power-on self-test messages (Configuration
+  Error, RAM Test Error, PROM Checksum Test Error, Communication Error Ch.A / Ch.B / with
+  Keyboard, CRT / DMA / Timer Controller Error) go on the status line.
+- ND-12054-1 (Functional Specifications) 5.20 DCS lists "Messages displayed on the status line"
+  among the things a device control string controls, and gives no format for it.
+
+What is missing, so nothing is built:
+
+- Which screen row the status line is, and whether the 25 host lines move up or the status line
+  covers one of them.
+- Whether the host can write it: the DCS format (introducer letter, parameters, how long the text
+  may be, how it is cleared) is not given anywhere held here.
+- Which errors the emulator should report there at all: RetroTerm has no receive buffer that can
+  overflow and no self-test, so the only listed messages that could happen are none.
+- How it looks (inverse, highlighted, framed) and whether it blinks.
+
+Needs a TDV 1200 firmware dump, another manual, or a photograph of a real terminal showing it.
