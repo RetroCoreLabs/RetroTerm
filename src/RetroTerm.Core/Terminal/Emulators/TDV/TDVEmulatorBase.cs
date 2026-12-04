@@ -26,7 +26,7 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV;
 /// 
 /// Derived classes implement specific TDV models (TDV1200, TDV2215, TDV2200).
 /// </summary>
-public abstract class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.Core.Terminal.Input.ISpecialKeysTerminal
+public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.Core.Terminal.Input.ISpecialKeysTerminal
 {
     /// <summary>
     /// The TDV keys with no PC key, for the special-keys bar. Built from TDV2200KeyRegistry, the
@@ -310,10 +310,27 @@ public abstract class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.Core.Ter
             return HandleModeList(final, parameters, privateMarker);
         }
 
-        // ND-specific sequences use private marker '?' or specific final characters
-        if (privateMarker == (byte)'?' || IsNDSpecificFinal(final))
+        // The message lamps are not modes at all - they are three sequences of their own that
+        // happen to share the '?' marker.
+        //
+        //     CSI ? n1 ; n2 ... A   NDCLED   clear   ND-1200 section 5.38
+        //     CSI ? n1 ; n2 ... B   NDSLED   light   ND-1200 section 5.52
+        //     CSI ? n1 ; n2 ... C   NDBLED   blink   ND-1200 section 5.37
+        //
+        // The parameters name the lamp - 0 all, 1 EXPAND, 2 APPEND, 3 BUSY, 4 MESSAGE - and the
+        // default is 0. Nothing decoded these until 11 September 2026: the lamp state existed and
+        // the virtual keyboard drew it, but no host could reach it.
+        //
+        // Until 4 December 2026 every '?' sequence and every sequence with an ND final ('z', 'u',
+        // 'v', '~', '<', '{', '|', '}', the old IsNDSpecificFinal) was sent on to
+        // HandleNDPrivateSequence. That method acted only on the lamps and on 'h'/'l', so for every
+        // other final it returned false and the sequence went on to the model's own handler or the
+        // base class anyway - the route did nothing but give a '?' sequence with another final a
+        // way into the mode switch (f75c53f, CSI ? 7 $ p). The ND finals are the models' own
+        // (HandleTDV1200Sequence, HandleTDV2200Sequence, HandleTDV2215Sequence).
+        if (privateMarker == (byte)'?' && final is 'A' or 'B' or 'C')
         {
-            return HandleNDPrivateSequence(final, parameters, privateMarker);
+            return HandleMessageLampSequence(final, parameters);
         }
 
         return false;
@@ -337,7 +354,7 @@ public abstract class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.Core.Ter
     /// <remarks>
     /// <para><b>The defect this replaces</b></para>
     /// The previous code tested <c>parameters[0]</c> alone, and on a match handed the WHOLE
-    /// sequence to <see cref="HandleNDPrivateSequence"/>, which also reads only the first
+    /// sequence to HandleNDPrivateSequence (now the mode table), which also read only the first
     /// parameter. Every mode after the first was therefore neither acted on nor counted as
     /// unhandled - it vanished. Measured on <c>CSI 66;62;80 l</c>: mode 66 was handled, 62 and 80
     /// disappeared, while the same two numbers sent one at a time were counted correctly.
@@ -375,7 +392,7 @@ public abstract class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.Core.Ter
         bool carriesAnNdMode = false;
         for (int i = 0; i < parameters.Length; i++)
         {
-            if (IsNDPrivateMode(parameters[i], privateMarker))
+            if (IsNDPrivateMode(final, parameters[i], privateMarker))
             {
                 carriesAnNdMode = true;
                 break;
@@ -391,13 +408,14 @@ public abstract class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.Core.Ter
 
         for (int i = 0; i < parameters.Length; i++)
         {
-            if (IsNDPrivateMode(parameters[i], privateMarker))
+            // A TDV mode from the table (TDVEmulatorBase.ModeTable.cs) first; any other number in
+            // the list goes where it would have gone on its own.
+            if (ApplyTdvMode(final, parameters[i], privateMarker))
             {
-                // A one-element slice, so the handler's read of parameters[0] sees THIS mode.
-                // Slicing a span allocates nothing.
-                HandleNDPrivateSequence(final, parameters.Slice(i, 1), privateMarker);
+                continue;
             }
-            else if (privateMarker == (byte)'?')
+
+            if (privateMarker == (byte)'?')
             {
                 SetDecPrivateMode(parameters[i], enable);
             }
@@ -444,307 +462,13 @@ public abstract class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.Core.Ter
 
         for (int i = 0; i < parameters.Length; i++)
         {
-            if (IsNDPrivateMode(parameters[i], (byte)'>'))
-            {
-                // A one-element slice, so the handler's read of parameters[0] sees THIS mode.
-                HandleNDPrivateSequence(final, parameters.Slice(i, 1), (byte)'>');
-            }
-            else
+            if (!ApplyTdvMode(final, parameters[i], NdPrivateMarker))
             {
                 CountUnrecognisedSequence("CSI > mode " + parameters[i].ToString(System.Globalization.CultureInfo.InvariantCulture) + action);
             }
         }
     }
 
-    /// <summary>
-    /// Whether a mode number is one of the ND/TDV private modes handled by
-    /// <see cref="HandleNDPrivateSequence"/>.
-    /// </summary>
-    /// <returns>
-    /// True for the ND private modes; false for everything else, including ANSI modes.
-    /// </returns>
-    /// <remarks>
-    /// <para><b>These numbers come from the manuals now, and every one of them used to be wrong</b></para>
-    /// Until 11 September 2026 this listed 40, 66, 67, 68 and 69 as PRIVATE modes carrying a '?'
-    /// marker, on the authority of two documents in <c>docs\</c> that cite no source. All five were
-    /// a different switch in the real manuals - 40 is the printer code format, 67 the XON/XOFF
-    /// handshake, 68 the cursor type, 69 the printer mode - and 66, the only right number, had its
-    /// polarity and its marker wrong. The whole story, with sections quoted, is in
-    /// <c>docs\TDV-MODES-AND-REPORTS-FROM-THE-MANUALS.md</c>.
-    ///
-    /// <para><b>The ND modes carry no '?'. They are ANSI modes, or they carry '>'</b></para>
-    /// TDV 2215 Functional Specifications section 8.7.1 lists them as plain SM/RM parameter values;
-    /// ND Display Terminal 1200 section 5.64 splits them into an ANSI table, a DEC-compatible '?'
-    /// table that uses DEC's own numbers, and an ND private '>' table. Nothing here is claimed for
-    /// the '?' marker any more: the DEC-compatible modes are DEC's and the base class already owns
-    /// them, which is the "one behaviour, one place" rule this file keeps being caught by.
-    ///
-    /// <para><b>Why these numbers cannot collide with real ANSI modes</b></para>
-    /// ECMA-48's own mode numbers stop in the low twenties. 31, 36, 60, 66 and 80 are all above
-    /// that, so claiming them here takes nothing away from <see cref="TerminalEmulatorBase"/>.
-    /// </remarks>
-    /// <param name="mode">
-    /// The mode number from the SM or RM parameter list.
-    /// </param>
-    /// <param name="privateMarker">
-    /// The private marker byte the sequence carried, or zero when it carried none.
-    /// </param>
-    /// <returns>
-    /// True when this emulator owns the mode and <see cref="HandleNDPrivateSequence"/> should have it.
-    /// </returns>
-    protected static bool IsNDPrivateMode(int mode, byte privateMarker)
-    {
-        // ND private modes, ND-1200 section 5.64, third table: CSI > n h / CSI > n l.
-        if (privateMarker == (byte)'>')
-        {
-            return mode switch
-            {
-                1 => true, // NDBLWM - Beginning of Line Wrap Mode
-                2 => true, // NDELWM - End of Line Wrap Mode
-                3 => true, // Roll/page mode
-                4 => true, // Key click mode
-                5 => true, // PUSH-key label mode
-                6 => true, // PROGRAM-key label mode
-                7 => true, // Decimal separator mode - PERIOD, COMMA, SEQUENCE
-                _ => false
-            };
-        }
-
-        // Anything carrying '?' is DEC's, and the base class answers for it.
-        if (privateMarker != 0)
-        {
-            return false;
-        }
-
-        // ANSI modes, 2215 section 8.7.1 and ND-1200 section 5.64 first table.
-        return mode switch
-        {
-            31 => true, // BOL - Beginning of Line Wrap, 2215 8.7.1
-            32 => true, // CR  - Cursor Return, 2215 8.7.1. RESET is CR, SET is CR+LF.
-            36 => true, // EOL - End of Line Wrap, 2215 8.7.1. A real TDV2200 termcap sets this.
-            47 => true, // RPM - Roll/Page, 2215 8.7.1. Same switch as ND private mode 3.
-            53 => true, // KC  - Key Click, 2215 8.7.1. RM is ON here and SET is ON in the ND
-                        // numbering - the polarity really is opposite. See the handler.
-            55 => true, // AR  - Auto Repeat, 2215 8.7.1. RM is ON, SET is OFF - inverted like KC.
-            68 => true, // CT  - Cursor Type, 2215 8.7.1. RESET is LINE, SET is BLOCK.
-            60 => true, // RT  - Roll Type, STEP or SMOOTH, 2215 8.7.1
-            7 => true,  // VEM - Vertical Editing Mode, 2215 8.7.1 and ND-1200 5.64. RM FOLLOWING, SM PRECEDING.
-            62 => true, // GRM - Graphic Rendition Mode, 2215 8.7.1. THREE positions, and a real
-                        // PED initialisation string sends it: ESC [ 62;36;66 l.
-            66 => true, // EC  - Extended Control. RESET is the 2115 side. See Handle2115CompatibilityMode.
-            80 => true, // Numeric pad Function/Numeric, TDV 2200/9 S User's Guide 11.2
-            _ => false
-        };
-    }
-
-    /// <summary>
-    /// Determines if a final character is ND-specific
-    /// </summary>
-    protected virtual bool IsNDSpecificFinal(char final)
-    {
-        return final switch
-        {
-            'z' => true, // NDSAR - Set Attribute in Rectangle
-            'u' => true, // NDSREC - Save Rectangle
-            'v' => true, // NDRREC - Restore Rectangle
-            '~' => true, // NDDWA - Define Work Area
-            '<' => true, // NDVIDEO - Alpha/Graphics toggle
-            '{' => true, // NDAAR - Add Attribute in Rectangle, hex 7B
-            '|' => true, // NDRAR - Remove Attribute in Rectangle, hex 7C
-            '}' => true, // NDFC  - Fill Character(s) in Rectangle, hex 7D
-            _ => false
-        };
-    }
-
-    /// <summary>
-    /// Acts on one ND or TDV mode from an SM or RM sequence.
-    /// </summary>
-    /// <param name="final">
-    /// The final byte - 'h' to set, 'l' to reset.
-    /// </param>
-    /// <param name="parameters">
-    /// A one-element span holding the mode number.
-    /// </param>
-    /// <param name="privateMarker">
-    /// The private marker byte, or zero when the sequence carried none.
-    /// </param>
-    /// <returns>
-    /// True when the mode was acted on.
-    /// </returns>
-    /// <remarks>
-    /// <para><b>Every number here is quoted from a manual. None of them used to be</b></para>
-    /// See <c>docs\TDV-MODES-AND-REPORTS-FROM-THE-MANUALS.md</c>. The previous version used
-    /// <c>CSI ? 40/66/67/68/69 h</c> on the authority of two uncited documents; four of those five
-    /// numbers name a completely different switch in the manuals and the fifth was inverted.
-    ///
-    /// <para><b>One behaviour, one place</b></para>
-    /// The wrap modes and the smooth scroll route into the flags
-    /// <see cref="TerminalEmulatorBase"/> already keeps, rather than growing a second copy on the
-    /// TDV side. That is the whole reason "NDBLWM" and "NDELWM" had drifted into meaning "blink"
-    /// and "enhanced blink" - two dead fields nothing ever read, sitting beside working flags that
-    /// did the real job.
-    /// </remarks>
-    protected virtual bool HandleNDPrivateSequence(char final, ReadOnlySpan<int> parameters, byte privateMarker)
-    {
-        // The message lamps come first, because they are not modes at all - they are three
-        // sequences of their own that happen to share the '?' marker.
-        //
-        //     CSI ? n1 ; n2 ... A   NDCLED   clear   ND-1200 section 5.38
-        //     CSI ? n1 ; n2 ... B   NDSLED   light   ND-1200 section 5.52
-        //     CSI ? n1 ; n2 ... C   NDBLED   blink   ND-1200 section 5.37
-        //
-        // The parameters name the lamp - 0 all, 1 EXPAND, 2 APPEND, 3 BUSY, 4 MESSAGE - and the
-        // default is 0. Nothing decoded these until 11 September 2026: the lamp state existed and
-        // the virtual keyboard drew it, but no host could reach it.
-        if (privateMarker == (byte)'?' && (final == 'A' || final == 'B' || final == 'C'))
-        {
-            return HandleMessageLampSequence(final, parameters);
-        }
-
-        // Everything below is a MODE switch, and a mode is only ever set by SM ('h') or reset by RM
-        // ('l'). Until 4 December 2026 any other final with a '?' marker fell through to the mode
-        // tables too: CSI ? 7 $ p (DECRQM, "what is DEC mode 7?") set the Vertical Editing Mode
-        // to FOLLOWING and answered nothing, the moment mode 7 got a handler.
-        if (final != 'h' && final != 'l')
-        {
-            return false;
-        }
-
-        var mode = parameters.Length > 0 ? parameters[0] : 0;
-        var enable = final == 'h'; // 'h' = set, 'l' = reset
-
-        // ND private modes, ND-1200 section 5.64 third table: CSI > n h / CSI > n l.
-        if (privateMarker == (byte)'>')
-        {
-            switch (mode)
-            {
-                case 1: // NDBLWM - Beginning of Line Wrap. SET wraps to the preceding line.
-                    ReverseWrapMode = enable;
-                    return true;
-
-                case 2: // NDELWM - End of Line Wrap. SET wraps, RESET stops at the margin.
-                    SetEndOfLineWrap(enable);
-                    return true;
-
-                case 3: // Roll/page mode. RESET is ROLL, SET is PAGE.
-                    PageMode = enable;
-                    return true;
-
-                case 4: // Key click. RESET is DISABLE, SET is ENABLE - and the 2215's own number
-                        // for this switch runs the OTHER WAY. See the remarks on KeyClickEnabled.
-                    KeyClickEnabled = enable;
-                    return true;
-
-                case 5: // PUSH-key label mode. RESET is labels ON, SET is labels OFF.
-                    PushKeyLabelsHidden = enable;
-                    return true;
-
-                case 6: // PROGRAM-key label mode. RESET is labels ON, SET is labels OFF.
-                    ProgramKeyLabelsHidden = enable;
-                    return true;
-
-                case 7: // Decimal separator mode. THREE positions, not two - see the remarks.
-                    StepDecimalSeparatorMode(enable);
-                    return true;
-
-                default:
-                    return false;
-            }
-        }
-
-        switch (mode)
-        {
-            case 31: // BOL - Beginning of Line Wrap, 2215 section 8.7.1. The 2215's number for NDBLWM.
-                ReverseWrapMode = enable;
-                return true;
-
-            case 36: // EOL - End of Line Wrap, 2215 section 8.7.1. A real TDV2200 termcap sets this.
-                SetEndOfLineWrap(enable);
-                return true;
-
-            case 32: // CR - Cursor Return, 2215 section 8.7.1. RESET is CR, SET is CRLF.
-                     //
-                     // That is LNM's meaning under the 2215's own number: whether a carriage
-                     // return also moves down a line. DEC calls it mode 20 and this program
-                     // already keeps the flag, so the two numbers meet on one state rather than
-                     // this model growing a second copy that could disagree with the first.
-                NewLineMode = enable;
-                return true;
-
-            case 47: // RPM - Roll/Page Mode, 2215 section 8.7.1. RESET is ROLL, SET is PAGE.
-                     // Same switch as ND private mode 3, and the same way round.
-                PageMode = enable;
-                return true;
-
-            case 53: // KC - Key Click, 2215 section 8.7.1. RESET is ON, SET is OFF.
-                     //
-                     // THE POLARITY IS INVERTED HERE, and it is not a slip. Section 8.7.1's table
-                     // gives 53 as RM = ON, 1.SM = OFF, while ND-1200 section 5.64 gives its own
-                     // mode 4 as RESET = DISABLE, SET = ENABLE. Two manuals, one switch, opposite
-                     // directions, so each sequence is written with ITS OWN manual's polarity and
-                     // they meet in one flag.
-                KeyClickEnabled = !enable;
-                return true;
-
-            case 55: // AR - Auto Repeat, 2215 section 8.7.1. RM is ON, 1.SM is OFF.
-                     //
-                     // Inverted, like the key click above, and for the same reason: the 2215's
-                     // table names the ordinary state first. DEC's own number for this switch is
-                     // private mode 8, DECARM, where SET means repeat - so the two run opposite
-                     // ways and both are obeyed.
-                AutoRepeatKeys = !enable;
-                return true;
-
-            case 7: // VEM - Vertical Editing Mode. RESET is FOLLOWING, SET is PRECEDING:
-                    // TDV 2215 section 8.7.1 (RM FOL, 1.SM PRE) and ND-12054-1 section 5.64
-                    // (Reset FOLLOWING, Set PRECEDING) agree. ND-12054-1 chapter 4.4 prints the
-                    // opposite; the two tables are followed and the conflict is BUGS.md B49.
-                VerticalEditingPreceding = enable;
-                return true;
-
-            case 60: // RT - Roll Type, 2215 section 8.7.1. RESET is STEP, SET is SMOOTH.
-                SmoothScrollMode = enable;
-                return true;
-
-            // EC - Extended Control, 2215 section 8.7.1 and section 3.1; the same switch is
-            // ND-1200 section 5.64's "66: 2115 mode".
-            //
-            // THE POLARITY IS THE OPPOSITE OF WHAT THIS PROGRAM USED TO ASSUME, and it is not an
-            // inference. 2215 section 3.1: "When this switch is set to OFF, the terminal works like
-            // a TDV 2115 from the host computer's point of view." ND-1200's table gives RESET as
-            // "2115 codes" and SET as "N/A", and its section 8.1 spells it out: enter with
-            // CSI 66 l, leave with ESC Q.
-            //
-            // A real TDV2200 termcap proves it independently. Its init string is
-            //     ESC [ 62;36;66 l   ESC Q   ESC [ 36;62;62 h   ESC [ 0 m
-            // - reset 66, then IMMEDIATELY ESC Q, which is the manual's documented way OUT of 2115
-            // mode and is meaningless unless the byte before it went in. A second termcap does the
-            // mirror image: ESC Q then ESC [ 66 h.
-            case 66:
-                Handle2115CompatibilityMode(!enable);
-                return true;
-
-            case 62: // GRM - Graphic Rendition Mode. RESET is ATTR, 1.SM is UNDERLINE, 2.SM is SGR.
-                StepGraphicRenditionMode(enable);
-                return true;
-
-            case 68: // CT - Cursor Type, 2215 section 8.7.1. RESET is LINE, SET is BLOCK.
-                     //
-                     // Whether the cursor BLINKS is a different switch - the manual puts it among
-                     // the convenience options that NDRQ report type 3 covers - so the blink of
-                     // whatever style is current is carried across rather than reset here.
-                SetCursorTypeFromModeSixtyEight(enable);
-                return true;
-
-            case 80: // Numeric pad: SET is "Function" mode, RESET is "Numeric".
-                     // TDV 2200/9 S User's Guide section 11.2. PED's exit ritual resets it.
-                NumericPadFunctionMode = enable;
-                return true;
-
-            default:
-                return false;
-        }
-    }
 
     /// <summary>
     /// NDCLED, NDSLED and NDBLED - the three operations on the four message lamps.
