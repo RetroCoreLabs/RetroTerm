@@ -692,3 +692,91 @@ Not found: GINO, DI-3000, PLOT-10 as ND products; any graphics library besides G
 - The TDV 1200 graphic emulator's commands: no source found.
 - Any terminal's real reply to DA or ESC ENQ: not found in the ND documents. "+NDGRAPHICS" in the
   TDV 1200 reply appears in no ND source (BUGS.md).
+
+## 12. NOTIS-BG on a TDV 2200: what the VTM tables say about the graphic types, 4 December 2026
+
+Questions from the NDInsight session, which ran NOTIS-BG C04 on RetroTerm's TDV 2200 against the
+K-102 machine and traced it. "Verified" means read from the bytes in
+`docs/spec/SINTRAN-TERMINAL-TYPES/terminal-types.json` (DDBTABLES-C11.VTM) or from a document held
+here; "inferred" and "not known" say so.
+
+### 12.1 Is there a graphic-option flag in the VTM entry? (types 78, 80, 90, 100, 103)
+
+- **Type 78 (Tektronix 4105) is not in any of the four VTM files held here** (C11, D11, E11, G06).
+  Nothing about it can be read from the tables. Verified (the type lists in the JSON).
+- **Types 80, 90, 100 and 103 have the same flag bits.** Their type words are EC50, EC5A, EC64 and
+  EC67 hex: the low byte is the type number and the high byte EC is the same for all of them, and
+  for the ND-NOTIS types 53, 83 and 93 as well. Verified. The bits the manual defines (ESC input,
+  cursor addressing, FF clears, BS, screen, official ND type; ND-30.003.7 section 6.4.1) have no
+  graphics bit, so **the type word does not say "graphic option"**.
+- **103 is not "text only".** Its name in the table is "Tandberg TDV 2200/9S 25 ND-NOTIS"; 100 is
+  "Tandberg TDV 2200/9S 25 ND-NET"; 80 is "TDV 2200/9 ND-NET", 90 "TDV 2200/9S ND-NET". Verified
+  (the type 999 name list). The pairs differ in their key tables and in their start texts (12.2).
+- **The only header word that differs between the ND-NET and ND-NOTIS types** besides the type word
+  is word 18: 2500 (53), 3100 (80), 5800 (90 and 100), 5100 (103) hex. What it means is not known,
+  and nothing shows that NOTIS-BG reads it.
+
+### 12.2 The start-up bytes are SINTRAN's start text for type 103, not NOTIS-BG's
+
+The sequence traced at NOTIS-BG start-up,
+`ESC Q  CSI 30;7;80 l  CSI 62;62 h  ESC P L10 ESC \ .. ESC P L40 ESC \  CSI 78 l`, is byte for byte
+the 53-byte string in the type 103 entry of DDBTABLES-C11 (hex `1B51 1B5B33303B373B38306C ...
+1B5B37386C`). Verified. Type 100's string is the same except that it has `CSI > BS h` in place of
+the final `CSI 78 l`, so **the line traced behaved as a type 103 terminal at that moment**, whatever
+type the test meant to set (inferred from the bytes; how K-102's terminal type was set is not known
+here). What each part does on the TDV 2200/9 S:
+
+- `ESC Q`: leave 2115 mode (User's Guide; section 3 of this file). Verified.
+- `CSI 30;7;80 l`: reset mode 7 (vertical editing: FOLLOWING), mode 80 (numeric pad: Numeric,
+  section 10.4) and mode 30. Mode 30 is not in any manual held here (BUGS.md B44).
+- `CSI 62;62 h`: set mode 62, Graphic Rendition mode, to UNDERLINE (the mode tables above). It is
+  about text attributes, not the graphic option.
+- `ESC P L10 ESC \` to `L40`: DCS L, read by RetroTerm's 2200 as lamp control; the 2215 reads DCS as
+  PUSH-key loading (section 10.4, still unsettled).
+- `CSI 78 l`: mode 78, not in any manual held here (B44).
+
+**None of these is a graphic-option mode switch.** They are the ordinary SINTRAN set-up for that
+terminal type. The graphic option speaks `ESC "` sequences (section 11.3).
+
+What follows in the trace does look like the graphic option, read against
+`docs/spec/Tektronix/nd-graphic-terminal-analysis.md` (a Ghidra analysis of GRAPHIC-TERM-B00,
+section 11.3):
+- `US`: Tektronix alpha mode. Verified as a Tektronix code; that BG means it as such is inferred.
+- `ESC "1` then `7h`, if the two pieces are one sequence split across two network blocks, is
+  `ESC "17h`, which the analysis names "Enable graphic display (show graphics plane)", the code
+  GRAPHIC-TERM's SELECT-DEVICE sends. Inferred: the trace shows two entries, and RetroTerm's trace
+  can show one sequence as two when it arrives in two blocks.
+- `ESC FF`: Tektronix erase screen; `CAN`: on a Tektronix terminal, leave graphics. Tektronix
+  meanings, verified only for Tektronix; that the ND option does the same is inferred.
+
+### 12.3 What makes NOTIS-BG offer SHIFT+PRINT?
+
+Not known. What can be said:
+- The VTM type word cannot be the reason (12.1).
+- BG sent no `ESC ENQ` and no other query in this trace, so in this run it did not ask the terminal.
+  GRAPHIC-TERM decides from the 7-byte `ESC ENQ` reply (section 11.3); BG did not ask that.
+- So BG decides from something it already knows: its own set-up file or terminal table, the
+  terminal type number, or VTM word 18 or another word not decoded yet. Which one is not known.
+  The NOTIS-BG manual ND-63.033.2 is where to look next.
+
+### 12.4 Type 78: Tektronix 4105 commands
+
+- No Tektronix 4100-series manual is held in this repository; `docs/spec/Tektronix/` holds the 4014
+  manual (`4014-um.pdf`). RetroTerm implements the 4010/4014 command set (`Tek4014Emulator`) and has
+  no 4105 emulator. Verified.
+- The traced families: `ESC % ! 0` / `ESC % ! 1` around bursts, `ESC L I`, `ESC L B`, `ESC L L`,
+  `ESC K T`, and many `ESC K` records with 6 to 8 printable characters. In the 4100 series these
+  are two-letter command codes with the parameters packed into printable characters. The meanings
+  are not verified here; from memory only, `ESC % ! 0` selects Tektronix code and `ESC % ! 1`
+  selects ANSI code. In RetroTerm today the TDV 2200 reports them as unknown, prints the `ESC K`
+  parameter characters as text, and takes the `ESC c` inside a burst as a full reset.
+- To draw them RetroTerm needs a 4105 emulator built from the 4100-series programmer's manual
+  (Tektronix 4105 Programmer's Reference, or the 4100 Series Host Programmer's Manual), which has to
+  be found first. Until then type 78 cannot be emulated, and guessing the commands is not allowed.
+
+### 12.5 Open
+
+- Which type K-102's terminal really had during the trace, and whether that matches 12.2.
+- What VTM header word 18 means.
+- The NOTIS-BG manual's terminal set-up section, for 12.3.
+- A Tektronix 4100-series manual, for 12.4.
