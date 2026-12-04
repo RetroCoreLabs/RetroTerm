@@ -801,3 +801,40 @@ from TDV 2215 Functional Specifications 8.5 and 7.9.2. Not stated there, so chos
   indicator, the printer routines, the lamps under the CLL switch) are not done either.
 - **The TDV 1200 and TDV 2200** do not list PM; there ESC ^ goes on to the parser as before.
 - **8-bit PM (9E hex)** is not recognised; only ESC ^.
+
+## B54 - TDV 2200 graphics model: the ND sources disagree with what RetroTerm assumes (open, asked)
+
+RetroTerm's ND graphics (`ESC "` sequences, a 1024 x 780 grid) come from
+`docs\spec\Tektronix\nd-graphic-terminal-analysis.md`. Where that came from (git log -S, 4 December
+2026): the file was already in `a876110` ("fresh history for GitHub", 28 September 2026), so the
+earlier history is gone. The file itself says it was reverse-engineered with Ghidra and nd100x traces
+from `graphic-term-b00.test`, the TPE diagnostic program GRAPHIC-TERM (version B00, 1986-10-17). So
+the `ESC "` byte layouts have an ND program behind them (a reading of its code, not a manual). The
+resolution does not: its line is "~1024x780 (standard Tek 4014 grid)", an assumption from the Tek
+4014, not from any ND document.
+
+What real ND documents say (NDInsight search, 4 December 2026):
+
+- ND-103200-A1 page 3: "ND 103211 Graphic Option ... Tektronix 4010/4014 compatible graphic
+  terminal, with extensions for enhanced text manipulation. The resolution is 720 x 336 dots", 70 Hz.
+- ND-322-A1: "Bit map raster scan, 720 x 336, 1 font down-loadable, Transparent mode".
+- The Tempest terminal ND-110214 is 640 x 480, two planes (another terminal).
+- ND-830005.3 chapter 7, the GRAPHIC-TERM test program, names the commands but gives no bytes:
+  CLEAR-GRAPHIC, GRAPHIC-VIDEO, RECTANGLE-FILL, LINES, FONTS, PLOT-POINTS-LINES, GRAPHIC-MEMORY,
+  POLYGONS, COPY-WINDOW, CIRCLES, ARCS, INKING, GRAPHIC-HARDCOPY; modes VMODE, TDMODE, PPMODE, IPMODE;
+  and "Tektronix 4010 scaling" and "Tandberg scaling".
+
+So the real screen is most likely 720 x 336 with the Tek 1024-wide addresses scaled onto it
+("Tektronix 4010 scaling"), and a second "Tandberg scaling" exists whose numbers are unknown. Nothing
+is changed until Ronny decides.
+
+## B55 - TDV 1200 identity text holds "+NDGRAPHICS", which no ND source gives (open, asked)
+
+`TDV1200Emulator` builds its capabilities text with `+NDGRAPHICS` (TDV1200Emulator.cs, the
+`capabilities.Append("+NDGRAPHICS")` line). git log -S finds it already in `a876110` (fresh history,
+28 September 2026); where it came from before that is lost. No ND document held here or found in
+NDInsight names that string, or any TDV 1200 identity reply at all.
+
+The TDV 1200 graphic option is real: ND-12054-1 section 3.6, and NOTIS-DRAW lists "110143 NOTIS
+Terminal TDV 1200, with graphics". Its commands are not known, and RetroTerm draws no TDV 1200
+graphics, so the text claims something the emulator cannot do. Not changed; Ronny decides.

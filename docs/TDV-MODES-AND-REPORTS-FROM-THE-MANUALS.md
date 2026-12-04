@@ -540,3 +540,77 @@ rather than vanishing - that is what makes the printer and handshake rows harmle
 **The two worth doing next, when there is a reason to:** 62 GRM, because a real PED sends it, and
 61 CLL, because the message lamps now exist for it to act on. Both are three-position switches, so
 both need the stepping shape the decimal separator uses.
+
+## 10. Which TDV to choose for a SINTRAN terminal type, and how the 2200 and the 1200 differ
+
+Added 4 December 2026 for the C and TypeScript ports. Every C# claim below was read in the file
+named; "not verified" marks the rest.
+
+### 10.1 What RetroTerm emulates, and how SINTRAN knows the terminal
+
+RetroTerm has three TDV emulators: `TDV1200Emulator`, `TDV2200Emulator` and `TDV2215Emulator`
+(`src\RetroTerm.Core\Terminal\Emulators\TDV`). There is no TDV 2115 emulator; each of the three has a
+2115 compatible mode, entered with `CSI 66 l` and left with `ESC Q` (mode table row 66,
+`TDVEmulatorBase.ModeTable.cs`).
+
+SINTRAN never asks the terminal what it is. The operator (or user SYSTEM) sets the type with
+`@SET-TERMINAL-TYPE <terminal> <type>`; type 0 makes VTM programs ask the user (ND-30.003.7
+section 6.4.1; see `docs\spec\SINTRAN-TERMINAL-TYPES\README.md`). So the emulator must be chosen to
+match the type set on the SINTRAN side.
+
+### 10.2 SINTRAN type to emulator
+
+The start and end texts are the bytes of `DDBTABLES-C11.VTM`; which is start and which is end is
+inferred (README in `docs\spec\SINTRAN-TERMINAL-TYPES`). The test replays them on the emulator named
+and fails on anything unhandled except the named unknowns:
+`src\tests\RetroTerm.Tests\TDV\SintranTerminalTextsTests.cs`, theory
+`OnlyTheDocumentedUnknownsAreLeftUnhandled(type)`; the bytes are in
+`src\tests\RetroTerm.TestServer\App\SintranTerminalTextsSuite.cs` and checked against the JSON by
+`EveryTextMatchesTheDecodedTableFile`.
+
+| SINTRAN type | Name | Emulator | Left unhandled, and why |
+|---|---|---|---|
+| 3 | Tandberg TDV 2115 | TDV 2200 after `CSI 66 l` | nothing |
+| 53 | TDV 2200/9 ND-NOTIS | TDV 2200 | mode 30 (BUGS.md B44) |
+| 80 | TDV 2200/9 ND-NET | TDV 2200 | mode 30 (B44) |
+| 83 | TDV 2200/9 V2 ND-NOTIS | TDV 2200 | mode 30 (B44) |
+| 90 | TDV 2200/9S ND-NET | TDV 2200 | mode 30 (B44) |
+| 93 | TDV 2200/9S ND-NOTIS | TDV 2200 | mode 30 (B44) |
+| 100 | TDV 2200/9S 25 ND-NET | TDV 2200 | mode 30 (B44); `CSI > BS h`, counted as `CSI > mode (none) set` (B45) |
+| 103 | TDV 2200/9S 25 ND-NOTIS | TDV 2200 | modes 30 and 78 (B44) |
+| 110 | TDV 1200/1 ND-NET | TDV 1200 | `CSI > 8;9 l`: '>' modes 8 and 9 are undefined (ND-12054-1 5.64) |
+| 113 | TDV 1200/1 ND-NOTIS | TDV 1200 | the same |
+
+No SINTRAN type in these files names the TDV 2215.
+
+### 10.3 The TDV 2200 against the TDV 1200
+
+| Thing | TDV 2200 | TDV 1200 | Where |
+|---|---|---|---|
+| Lines x columns | 25 x 80 | 25 x 80 | SINTRAN types 53-113, header word 6 (README) |
+| Mode numbers | plain modes; mode 80 numeric pad | plain modes 7 and 66, and '>' modes 1-7 | `TDVEmulatorBase.ModeTable.cs` rows; ND-12054-1 5.64; 2200/9 S User's Guide 11.2. Every model still obeys every row except 61 (2215 only) |
+| Lamps | `CSI n;.. S` light, `T` blink, `R` clear; `DCS L nm ST` | `CSI ? n A/B/C` (NDCLED/NDSLED/NDBLED) | `TDV2200Emulator.HandleTDV2200Sequence` and `HandleDCSSequence`; `TDVEmulatorBase.HandleNDSpecificSequence` (the '?' lamps are decoded for every model). ND-12054-1 lists DCS L ("included for historical reasons") but the 1200 does not decode it here |
+| Soft keys, NDSSKL `CSI s w` | not decoded | decoded, level kept, nothing drawn by level | `TDV1200Emulator`; BUGS.md B51 |
+| SEE `CSI s Q` / `CSI > s Q` | not decoded as SEE | decoded; ICH, DCH and insert mode follow the extent | `TDV1200Emulator`; ND-12054-1 5.65 |
+| Rectangle finals | NDSAR, NDSREC, NDRREC, NDDWA, NDVIDEO, NDAAR, NDRAR, NDFC | NDSAR, NDSREC, NDRREC, NDDWA, NDVIDEO | `ExtraRectangleFinals` in each emulator |
+| Work-area lines and extent: `CSI p`, `q`, `s`, `t` (NDLIWA, NDDLWA, NDICHE, NDDCHE) | decoded | not decoded here | `TDV2200Emulator.HandleTDV2200Sequence` |
+| Status line | not described | messages "above the soft key labels"; not built | BUGS.md B52 |
+| 2115 mode | `CSI 66 l` / `ESC Q`; sequences still obeyed | the same | mode table row 66; only the 2215 shows sequences as text (`ShowsSequencesAsTextIn2115Mode`) |
+| DA reply | `CSI ? 220 ; 0 c`, in 2115 mode `CSI ? 115 ; 0 c` | `CSI ? 1 ; 1 c`, in 2115 mode `CSI ? 1 ; 0 c` | `HandleTerminalIdentification` in each emulator. Not checked against a real terminal |
+| Keyboard | `TDV2200KeyRegistry` (ND keyboard, key codes and legends) | not verified: no 1200-specific key table was found in the emulator | `TDV2200KeyRegistry.cs` |
+
+### 10.4 Known disagreements
+
+- **DCS L.** On the TDV 2200, RetroTerm reads `DCS L n m ST` as lamp control, from the 2200/9 S
+  firmware (comments on `TDV2200Emulator.HandleDCSSequence`). On the TDV 2215 every DCS goes to
+  PUSH-key loading (`TDV2215Emulator.HandleDCSSequence`). No manual held here settles which is
+  right for the 2200, and the C library in RetroTermWeb treats DCS L as PUSH-key loading on the
+  2200 (as reported; not checked here). SINTRAN types 83-103 send `ESC P L10 ESC \` to `L40`.
+- **Mode 80** is the numeric pad switch: SET is "Function", RESET is "Numeric" (TDV 2200/9 S User's
+  Guide 11.2; mode table row 80, `NumericPadFunctionMode`). It is not DEC's application keypad.
+
+### 10.5 Related files
+
+- `docs\spec\SINTRAN-TERMINAL-TYPES\README.md` - the VTM terminal tables, decoded.
+- `docs\TDV-EMULATION-CHANGES.md` - every TDV behaviour change since 4 December 2026, for the ports.
+- This file, sections 1-9 - the mode numbers and reports from the manuals.

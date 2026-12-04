@@ -59,13 +59,12 @@ costs to find out, and by who or what each one needs.
 
 ## TDV emulation faults (Ronny, 4 December 2026: fix all, tests first, every behaviour from a manual)
 
-Done so far: CSI > list, 2215 2115-mode text, VEM mode 7, 2215 SGR gated by GRM (docs\TDV-EMULATION-CHANGES.md 1 to 5).
+Done so far: CSI > list, 2215 2115-mode text, VEM mode 7, 2215 SGR gated by GRM, NDSSKL and SEE, mode 61 (2215 only), PM privacy message (docs\TDV-EMULATION-CHANGES.md 1 to 9); the rectangle finals in one place; the SINTRAN start/end texts replayed in the TestServer (SintranTerminalTextsTests); the 1200 status line written up as BUGS.md B52.
 
-- [ ] TDV 1200 status line above the soft keys (ND-12045-2 page 56), only if the manual defines it well enough; render dark and light and look
-- [ ] TDV 2215 PM privacy message on the last line (TDV2215.md about line 2411)
-- [ ] TestServer scenario replaying the SINTRAN start and end texts for types 3, 53, 80, 83, 90, 93, 100, 103, 110, 113 (docs\spec\SINTRAN-TERMINAL-TYPES	erminal-types.json), with tests that only modes 30 and 78 (B44) stay unhandled
 - [ ] Clean-up asked for 4 December 2026: one declared mode table per family (number, name, models, manual section, handler) instead of the long switches in TDVEmulatorBase.HandleNDPrivateSequence; shared model code into TDVEmulatorBase; each step its own commit with the suite green
-- [ ] Answers needed from Ronny: BUGS.md B45, B47, B48, B49, B50
+- [ ] Answers needed from Ronny: BUGS.md B45, B47, B48, B49, B50, B51, B52, B53
+- [ ] Mode table: every row except 61 is still obeyed by all three models although its manual lists fewer; decide per row, from the manuals
+- [ ] A keyboard key that calls the CLEAR key (TDVEmulatorBase.PressClearKey) on the TDV 2215, and the rest of what CLEAR does (BUGS.md B53)
 
 ## Settings folders (after the TDV work)
 
