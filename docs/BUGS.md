@@ -838,3 +838,34 @@ NDInsight names that string, or any TDV 1200 identity reply at all.
 The TDV 1200 graphic option is real: ND-12054-1 section 3.6, and NOTIS-DRAW lists "110143 NOTIS
 Terminal TDV 1200, with graphics". Its commands are not known, and RetroTerm draws no TDV 1200
 graphics, so the text claims something the emulator cannot do. Not changed; Ronny decides.
+
+## B56 - RetroCore terminal port passes telnet NOPs to SINTRAN as typed characters (RetroCore defect, open)
+
+**Not a RetroTerm fault; written here because no RetroCore session was running (Ronny, 4 December
+2026). RetroCore's own files were not touched.**
+
+Seen on D102 (localhost:9102), served by `RetroCore.exe` from Ronny's test folder `HDLC2-TDV`
+(exe dated 23 November 2026). Every 240 seconds an idle, logged-in SINTRAN line prints `??` after
+the `@` prompt (`@????????` after 16 minutes).
+
+Measured, 4 December 2026, one RetroTerm tab logged in as SYSTEM and left idle with the protocol
+trace on:
+- RX `3F 3F` at 11:12:00 and 11:16:00 on the tab that connected at 11:07:59, exactly 240 s apart
+  and 240 s after the connect; a second tab showed the same at 11:09:23 and 11:13:23.
+- 240 s is RetroTerm's default telnet keepalive (`TelnetKeepalive.DefaultSeconds`), which writes
+  `IAC NOP` = FF F1 (RFC 854). Two bytes out, two `?` back: SINTRAN echoes each byte it cannot show
+  as `?`.
+- So the RetroCore telnet port hands FF F1 to the terminal as data. A telnet server must take IAC
+  followed by a command byte (NOP is 241) as a command and drop it.
+
+RetroCore has a filter that does this, `TelnetIacFilter` in the
+`HackerCorpLabs.Emulation.Transports.Tcp` package (its AfterIac state returns to Pass on any other
+command byte, dropping it). Either the 9102 terminal port does not go through that filter, or the
+exe in that folder predates it. Not checked which.
+
+nd100x is not affected: its telnet server (`src/ndlib/telnetserver.c`) drops IAC NOP the same way.
+
+RetroTerm keeps the keepalive on by default, as Ronny decided on 30 November 2026 and again on
+4 December. Since 7971c45 each NOP shows in the protocol trace as a TX `IAC NOP` line, so the cause
+of a host's answer to it is visible. To close: fix the RetroCore terminal port, rebuild that exe,
+and see an idle line stay clean for 10 minutes.
