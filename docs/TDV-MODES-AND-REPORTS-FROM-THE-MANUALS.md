@@ -614,3 +614,81 @@ No SINTRAN type in these files names the TDV 2215.
 - `docs\spec\SINTRAN-TERMINAL-TYPES\README.md` - the VTM terminal tables, decoded.
 - `docs\TDV-EMULATION-CHANGES.md` - every TDV behaviour change since 4 December 2026, for the ports.
 - This file, sections 1-9 - the mode numbers and reports from the manuals.
+
+## 11. Graphics on the TDV terminals - what the ND sources say, 5 December 2026
+
+Found by a search of the NDInsight repository (OCR'd ND manuals, product sheets, installation
+descriptions) and of 612 ND disk images. "Quote" means copied from the source; "inferred" means
+read from it; "not found" means searched for and not there.
+
+### 11.1 The graphic options
+
+- **TDV 2200 family, ND 103211 Graphic Option** (also 110072 Tracer Graphics Option, 110073 Mouse
+  Option, kits 103210, 110075, 110076). Quote, ND-103200-A1 page 3: "turned into a Tektronix
+  4010/4014 compatible graphic terminal, with extensions for enhanced text manipulation. The
+  resolution is 720 x 336 dots", refresh 70 Hz.
+- **NET terminal ND-322/325/327** (TDV 2200 based), ND-322-A1: "Bit map raster scan", "Resolution
+  720 x 336 pixels", "1 font down-loadable", "Transparent mode: Logical disconnection of Graphic
+  Option to permit normal use of the NET", Epson/Okidata printer interface. Used as a soft
+  typesetter proof for NORTEXT-100.
+- **Tempest terminal ND 110214** (TDV 2200/9 NOTIS emulator): "Tektronix 4010 compatible. Two
+  superimposed planes of 640 by 480 points". So the resolution is per terminal model.
+- **TDV 1200.** The option is real: ND-12054-1 is written for "alpha emulator version 3.03, and
+  graphic emulator version 3.01", its section 3.6 graphics menu "will be functional only if the
+  graphic option is installed", and NOTIS-DRAW lists "110143 NOTIS Terminal TDV 1200, with
+  graphics". Its command set, resolution and the sequence that enters graphics: not found.
+  `docs\spec\TDV1200\nd_1200_graphics_protocol.md` has no source behind its claims (a
+  "1024x1024 typical" framebuffer, a list that is really the text rectangle functions); do not
+  build from it.
+
+### 11.2 Software that used the options
+
+| Package | ND number | Terminals | Notes |
+|---|---|---|---|
+| NOTIS-DRAW | 211019B; manuals ND-63.045 | TDV 2200/S graphic option V1.5 or later, TDV 2200 B&W graphics, TDV 1200 with graphics, Nokia 110215 | the only package named for the 1200 |
+| NOTIS-BG (business graphics) | 10724B, 10758B (ND-100), 210793C (ND-500); manual ND-63.033.2 | NOTIS terminal with graphic option (321/103211), Tektronix 4105 | built on GPGS 8200; the Tek 4105 needs VTM table DDB078:VTM (SINTRAN type 78) |
+| GKS 2D for ND-500 | 210753; manuals ND-65.019, ND-65.020 | Tektronix 4014 and 4105, ND 103240 (103200 with the 103210 option) | FORTRAN 77, ISO 7942 level 2B; no 1200 driver |
+| MON 155 GRAPHIC | ND-60.050.06 section 9.6 | old Tektronix storage display | not a terminal |
+
+Not found: GINO, DI-3000, PLOT-10 as ND products; any graphics library besides GKS and GPGS.
+
+### 11.3 The test program, GRAPHIC-TERM
+
+- `GRAPHIC-TERM-B00:TEST` (58368 bytes) and `GRAPHIC-TERM-B00:FONT` (3082 bytes), user
+  FLOPPY-USER, on the TPE test floppy 01D of product 210523 (versions G02, H00 and I01 all hold the
+  same bytes: TEST md5 02954ccc4a3b5ad2d48b071b442ee0f2, FONT md5 df86b2474cab11ca331fe668648911eb).
+  Manual: ND-830005.3 chapter 7.
+- Banner (quote): "GRAPHIC-TERM - Version: B00 - 1986-10-17. Test and verification program for
+  graphic terminals. This version supports the following terminals: 1. ND-324 (Notis) and ND-325
+  (Net) 2. ND-246, ND-285, ND-320 and ND-322 w/ graphic option." It tests the TDV 2200S graphic
+  option, not the 1200.
+- Commands (names only in the manual): CLEAR-GRAPHIC, GRAPHIC-VIDEO, MOVE-CURSOR, RECTANGLE-FILL,
+  CHESS-BOARD, COORDINATES, LINES, FONTS, FLASHING-CROSSHAIR, PLOT-POINTS-LINES, GRAPHIC-MEMORY,
+  POLYGONS, COPY-WINDOW, CIRCLES, ARCS, INKING (graphic input), GRAPHIC-HARDCOPY. Modes named:
+  VMODE, TDMODE, PPMODE, IPMODE; scalings "Tektronix 4010" and "Tandberg".
+- The escape sequences are not text constants in the program (it is ND-100 machine code). They are
+  read by running it and recording what it sends.
+- **First bytes recorded, 5 December 2026**, nd100x booted from a copy of the 210523I01 floppy,
+  `TPE> LOAD GRAPH-TERM` with the console as device: on start it sends
+  `<US><ESC>"13;10l<ESC>"5d<ESC><ENQ>`, waits for the terminal's answer, then
+  `**********\\\\\` and `<CAN>`, and with no answer prints "WARNING Selected device IS NOT found
+  to be a graphic terminal." So `ESC "` sequences ARE what the ND graphic option speaks (this
+  confirms RetroTerm's `ESC "` mode exists; the 1024 x 780 surface is still unconfirmed against the
+  720 x 336 of the product sheets), and `ESC ENQ` is the identification request whose reply the
+  program checks. The full run against RetroTerm's TDV 2200 is the next step.
+
+### 11.4 How to run it again
+
+1. In WSL: nd100x (`~/repos/nd100x/build/bin/nd100x`) with `--boot=floppy`, the image a COPY of
+   `Nd-210523I01-XX-01D.img`, and `--telnet=PORT`; drive the console with
+   `tools/nd100x_expect.py`. TPE prints `TPE Monitor, ND-100 series - Version: B01 - 1988-10-07`.
+2. Open RetroTerm on `localhost:PORT` as TDV2200 (the retroterm MCP `terminal_open`), choose a
+   terminal in the telnet menu, and start the protocol trace.
+3. `TPE> LOAD GRAPH-TERM`, then SELECT-DEVICE to that terminal, then RUN-ALL-TESTS or one command
+   at a time; read the trace and `terminal_unhandled` after each.
+
+### 11.5 Still unknown
+
+- The TDV 1200 graphic emulator's commands: no source found.
+- Any terminal's real reply to DA or ESC ENQ: not found in the ND documents. "+NDGRAPHICS" in the
+  TDV 1200 reply appears in no ND source (BUGS.md).
