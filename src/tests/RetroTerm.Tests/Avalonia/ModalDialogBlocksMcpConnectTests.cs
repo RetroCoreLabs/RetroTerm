@@ -57,7 +57,7 @@ public class ModalDialogBlocksMcpConnectTests
         main.Show();
 
         var dialog = new Window { Title = "Manage Connections" };
-        dialog.Show(main);
+        _ = dialog.ShowDialog(main);
 
         try
         {
@@ -79,7 +79,7 @@ public class ModalDialogBlocksMcpConnectTests
         main.Show();
 
         var dialog = new Window { Title = "Manage Connections" };
-        dialog.Show(main);
+        _ = dialog.ShowDialog(main);
         Assert.NotNull(main.OpenModalDialogTitle());
 
         dialog.Close();
@@ -106,7 +106,7 @@ public class ModalDialogBlocksMcpConnectTests
         other.Show();
 
         var dialog = new Window { Title = "Somebody Else's Dialog" };
-        dialog.Show(other);
+        _ = dialog.ShowDialog(other);
 
         try
         {
@@ -130,7 +130,7 @@ public class ModalDialogBlocksMcpConnectTests
         main.Show();
 
         var dialog = new Window();
-        dialog.Show(main);
+        _ = dialog.ShowDialog(main);
 
         try
         {
@@ -140,6 +140,30 @@ public class ModalDialogBlocksMcpConnectTests
         finally
         {
             dialog.Close();
+            main.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void AToolWindowIsNotADialog()
+    {
+        // The Protocol Monitor, the Log and the other tool windows are owned by the main window
+        // but shown with Show(this), not ShowDialog: the main window stays usable, so a tab opened
+        // under them breaks nothing. Counting them refused every MCP open while the Protocol
+        // Monitor was up (4 December 2026).
+        var main = new MainWindow();
+        main.Show();
+
+        var tool = new Window { Title = "Protocol Monitor" };
+        tool.Show(main);
+
+        try
+        {
+            Assert.Null(main.OpenModalDialogTitle());
+        }
+        finally
+        {
+            tool.Close();
             main.Close();
         }
     }

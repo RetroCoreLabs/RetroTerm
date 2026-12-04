@@ -787,6 +787,14 @@ public partial class MainWindow
             var window = owned[i];
             if (window == null) continue;
 
+            // Only a real modal dialog (opened with ShowDialog, which disables this window) is in the
+            // way. Tool windows - Protocol Monitor, Log, the keyboard, a popped-out tab - are owned
+            // windows shown with Show(this): the main window stays usable, so a new tab under them
+            // breaks nothing. Counting them as dialogs refused every MCP open while the Protocol
+            // Monitor was up (Ronny, 4 December 2026). Window.IsDialog is Avalonia's own record of
+            // how the window was opened, so no call site has to remember anything.
+            if (!window.IsDialog) continue;
+
             // RetroFrame's pop-ups all carry the app's name as their title; their question says
             // which one is in the way.
             if (window is RetroFrame.Avalonia.Controls.DialogWindow pop) return pop.Heading;
