@@ -703,7 +703,11 @@ here; "inferred" and "not known" say so.
 ### 12.1 Is there a graphic-option flag in the VTM entry? (types 78, 80, 90, 100, 103)
 
 - **Type 78 (Tektronix 4105) is not in any of the four VTM files held here** (C11, D11, E11, G06).
-  Nothing about it can be read from the tables. Verified (the type lists in the JSON).
+  Nothing about it can be read from them. Verified (the type lists in the JSON). It is in the
+  DDBTABLES-G06:VTM on the K-102 disk image, because the NDInsight session added it on 4 December
+  2026 with VTM-COMPOUND-G03 (the list there shows "78:Tektronix 4105"; reported by NDInsight, not
+  checked here). The NOTIS-BG for ND-100 install sheet (10758B) says the same: types 80 and 90 are
+  allowed, and type 78 is added with VTM-COMPOUND for a Tektronix 4105.
 - **Types 80, 90, 100 and 103 have the same flag bits.** Their type words are EC50, EC5A, EC64 and
   EC67 hex: the low byte is the type number and the high byte EC is the same for all of them, and
   for the ND-NOTIS types 53, 83 and 93 as well. Verified. The bits the manual defines (ESC input,
@@ -722,9 +726,15 @@ The sequence traced at NOTIS-BG start-up,
 `ESC Q  CSI 30;7;80 l  CSI 62;62 h  ESC P L10 ESC \ .. ESC P L40 ESC \  CSI 78 l`, is byte for byte
 the 53-byte string in the type 103 entry of DDBTABLES-C11 (hex `1B51 1B5B33303B373B38306C ...
 1B5B37386C`). Verified. Type 100's string is the same except that it has `CSI > BS h` in place of
-the final `CSI 78 l`, so **the line traced behaved as a type 103 terminal at that moment**, whatever
-type the test meant to set (inferred from the bytes; how K-102's terminal type was set is not known
-here). What each part does on the TDV 2200/9 S:
+the final `CSI 78 l`, so **the line traced behaved as a type 103 terminal at that moment.**
+
+But the terminal was type 100 before and after: NDInsight ran GET-TERMINAL-TYPE before NOTIS-BG
+and again after it exited, and both times it printed -5020 (EC64 hex, low byte 100). It could not
+be read while BG ran (the machine refused a second connection, "Server full"). Two explanations
+fit, and neither is proved: BG sets the terminal type to 103 while it runs (SINTRAN then sends
+type 103's text), or BG sends that string itself. Comparing against K-102's own G06 table
+(which differs from the C11 table read here) is also still to do. What each part does on the
+TDV 2200/9 S:
 
 - `ESC Q`: leave 2115 mode (User's Guide; section 3 of this file). Verified.
 - `CSI 30;7;80 l`: reset mode 7 (vertical editing: FOLLOWING), mode 80 (numeric pad: Numeric,
@@ -757,11 +767,16 @@ Not known. What can be said:
   GRAPHIC-TERM decides from the 7-byte `ESC ENQ` reply (section 11.3); BG did not ask that.
 - So BG decides from something it already knows: its own set-up file or terminal table, the
   terminal type number, or VTM word 18 or another word not decoded yet. Which one is not known.
-  The NOTIS-BG manual ND-63.033.2 is where to look next.
+- The NOTIS-BG user manual ND-63.033.2 is not in the NDInsight repository either (checked by
+  NDInsight, 4 December 2026). What exists are the install sheets 10758B (32-bit floating point)
+  and 10724B (48-bit), under Reference-Manuals/Notis in NDInsight: they list the allowed terminal
+  types (80, 90, and 78 for the Tektronix 4105) and the GPGS driver numbers (driver 62 =
+  Tektronix 4105). ND-63.045.1, the NOTIS-DRAW handbook, is the draw product, not BG.
 
 ### 12.4 Type 78: Tektronix 4105 commands
 
-- No Tektronix 4100-series manual is held in this repository; `docs/spec/Tektronix/` holds the 4014
+- No Tektronix 4100-series manual is held in this repository, nor in NDInsight (checked there,
+  4 December 2026); `docs/spec/Tektronix/` holds the 4014
   manual (`4014-um.pdf`). RetroTerm implements the 4010/4014 command set (`Tek4014Emulator`) and has
   no 4105 emulator. Verified.
 - The traced families: `ESC % ! 0` / `ESC % ! 1` around bursts, `ESC L I`, `ESC L B`, `ESC L L`,
@@ -776,7 +791,8 @@ Not known. What can be said:
 
 ### 12.5 Open
 
-- Which type K-102's terminal really had during the trace, and whether that matches 12.2.
+- Whether NOTIS-BG changes the terminal type to 103 while it runs, or sends type 103's string
+  itself (12.2). Reading GET-TERMINAL-TYPE from a second line during a BG run would settle it.
 - What VTM header word 18 means.
 - The NOTIS-BG manual's terminal set-up section, for 12.3.
 - A Tektronix 4100-series manual, for 12.4.
