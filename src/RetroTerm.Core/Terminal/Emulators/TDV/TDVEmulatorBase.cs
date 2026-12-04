@@ -1045,6 +1045,115 @@ public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.
     }
 
     /// <summary>
+    /// The rectangle finals that are not given by every TDV model here.
+    /// </summary>
+    /// <remarks>
+    /// NDSAR (z), NDSREC (u), NDRREC (v), NDDWA (~) and NDVIDEO (&lt;) are decoded by every model.
+    /// The three below are decoded only by a model that names them in
+    /// <see cref="ExtraRectangleFinals"/>.
+    /// </remarks>
+    [Flags]
+    protected enum TdvRectangleFinals
+    {
+        /// <summary>
+        /// Only the five shared finals.
+        /// </summary>
+        None = 0,
+
+        /// <summary>
+        /// NDAAR, Add Attribute in Rectangle, final '{' (hex 7B).
+        /// </summary>
+        AddAttribute = 1,
+
+        /// <summary>
+        /// NDRAR, Remove Attribute in Rectangle, final '|' (hex 7C).
+        /// </summary>
+        RemoveAttribute = 2,
+
+        /// <summary>
+        /// NDFC, Fill Character(s) in Rectangle, final '}' (hex 7D).
+        /// </summary>
+        FillCharacter = 4,
+    }
+
+    /// <summary>
+    /// Which of NDAAR, NDRAR and NDFC this model decodes, on top of the five shared finals.
+    /// </summary>
+    /// <remarks>
+    /// Until 4 December 2026 each model had its own copy of the same switch, and these three
+    /// finals were the only difference between the copies: the TDV 1200 decoded none of them, the
+    /// TDV 2215 NDRAR and NDFC, the TDV 2200 all three. That is kept exactly as it was. Whether
+    /// the 1200 and the 2215 should decode the others is not decided here: ND Display Terminal 1200
+    /// section 2.8 lists all three for the family (see HandleAddAttributeInRectangle).
+    /// </remarks>
+    protected virtual TdvRectangleFinals ExtraRectangleFinals => TdvRectangleFinals.None;
+
+    /// <summary>
+    /// Decodes the rectangle and work-area finals: NDSAR, NDSREC, NDRREC, NDDWA, NDVIDEO, and the
+    /// ones in <see cref="ExtraRectangleFinals"/>.
+    /// </summary>
+    /// <param name="final">
+    /// The sequence's final byte.
+    /// </param>
+    /// <param name="parameters">
+    /// The sequence's parameters.
+    /// </param>
+    /// <returns>
+    /// True when the final is one of them and was acted on.
+    /// </returns>
+    /// <remarks>
+    /// The private marker is not looked at, as in the three copies this replaces. Whether an
+    /// intermediate byte stops the decode is the caller's choice: the TDV 2200 calls this only for
+    /// a sequence without one, the TDV 1200 and the TDV 2215 always.
+    /// </remarks>
+    protected bool HandleRectangleSequence(char final, ReadOnlySpan<int> parameters)
+    {
+        TdvRectangleFinals extra = ExtraRectangleFinals;
+        switch (final)
+        {
+            case 'z': // NDSAR - Set Attribute in Rectangle
+                HandleSetAttributeInRectangle(parameters);
+                return true;
+
+            case 'u': // NDSREC - Save Rectangle
+                HandleSaveRectangle(parameters);
+                return true;
+
+            case 'v': // NDRREC - Restore Rectangle
+                HandleRestoreRectangle(parameters);
+                return true;
+
+            case '~': // NDDWA - Define Work Area
+                HandleDefineWorkArea(parameters);
+                return true;
+
+            case '<': // NDVIDEO - Alpha/Graphics toggle
+                HandleVideoToggle(parameters);
+                return true;
+
+            case '{' when (extra & TdvRectangleFinals.AddAttribute) != 0: // NDAAR, hex 7B
+                HandleAddAttributeInRectangle(parameters);
+                return true;
+
+            case '|' when (extra & TdvRectangleFinals.RemoveAttribute) != 0: // NDRAR, hex 7C
+                // NDRAR and NDFC were SWAPPED until 11 September 2026: NDRAR sat on '}' and NDFC
+                // on '|'. ND Display Terminal 1200 section 2.8 and the TDV 2200 CSI table at
+                // spec\TDV2200\Testing2200_9S\nd_csi_sequences.md both give 7C NDRAR, 7D NDFC.
+                // The 2215 copy of this case used to hold an invented "extended mode specific"
+                // handler that swallowed the sequence instead.
+                HandleRemoveAttributeInRectangle(parameters);
+                return true;
+
+            case '}' when (extra & TdvRectangleFinals.FillCharacter) != 0: // NDFC, hex 7D
+                HandleFillCharacter(parameters);
+                return true;
+
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>
     /// Handles NDAAR - Add Attribute in Rectangle, <c>CSI l1 ; c1 ; l2 ; c2 ; a1 ; ... an {</c>.
     /// </summary>
     /// <param name="parameters">

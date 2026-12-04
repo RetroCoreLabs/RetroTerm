@@ -36,6 +36,13 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         /// <inheritdoc/>
         public override TdvModels Model => TdvModels.Tdv2200;
 
+        /// <summary>
+        /// The TDV 2200 decodes NDAAR ('{'), NDRAR ('|') and NDFC ('}') on top of the shared
+        /// rectangle finals. See <see cref="TDVEmulatorBase.ExtraRectangleFinals"/>.
+        /// </summary>
+        protected override TdvRectangleFinals ExtraRectangleFinals =>
+            TdvRectangleFinals.AddAttribute | TdvRectangleFinals.RemoveAttribute | TdvRectangleFinals.FillCharacter;
+
         /// <inheritdoc/>
         public override Profiles.TerminalProfile Profile => TdvProfile;
 
@@ -565,43 +572,15 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         /// </summary>
         private bool HandleTDV2200Sequence(char final, ReadOnlySpan<int> parameters, byte privateMarker)
         {
+            // The rectangle and work-area finals, shared with the other models (TDVEmulatorBase);
+            // the 2200 also decodes NDAAR, NDRAR and NDFC (ExtraRectangleFinals).
+            if (HandleRectangleSequence(final, parameters))
+            {
+                return true;
+            }
+
             switch (final)
             {
-                case 'z': // NDSAR - Set Attribute in Rectangle
-                    HandleSetAttributeInRectangle(parameters);
-                    return true;
-
-                case '{': // NDAAR - Add Attribute in Rectangle
-                    HandleAddAttributeInRectangle(parameters);
-                    return true;
-
-                case '|': // NDRAR - Remove Attribute in Rectangle, hex 7C
-                    // These two were SWAPPED until 11 September 2026: NDRAR sat on '}' and NDFC on
-                    // '|'. ND Display Terminal 1200 section 2.8 and the TDV 2200 CSI table at
-                    // spec\TDV2200\Testing2200_9S\nd_csi_sequences.md both give 7C NDRAR, 7D NDFC.
-                    HandleRemoveAttributeInRectangle(parameters);
-                    return true;
-
-                case 'u': // NDSREC - Save Rectangle
-                    HandleSaveRectangle(parameters);
-                    return true;
-
-                case 'v': // NDRREC - Restore Rectangle
-                    HandleRestoreRectangle(parameters);
-                    return true;
-
-                case '~': // NDDWA - Define Work Area
-                    HandleDefineWorkArea(parameters);
-                    return true;
-
-                case '<': // NDVIDEO - Alpha/Graphics toggle
-                    HandleVideoToggle(parameters);
-                    return true;
-
-                case '}': // NDFC - Fill Character(s) in Rectangle, hex 7D
-                    HandleFillCharacter(parameters);
-                    return true;
-
                 case '>': // TDV2200 mode control
                     HandleModeControl(parameters);
                     return true;

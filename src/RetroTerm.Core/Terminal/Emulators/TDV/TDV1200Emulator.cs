@@ -133,8 +133,9 @@ public class TDV1200Emulator : TDVEmulatorBase
             return;
         }
 
-        // Handle TDV1200-specific sequences
-        if (HandleTDV1200Sequence(final, parameters, privateMarker))
+        // The rectangle and work-area finals, shared with the other models (TDVEmulatorBase).
+        // The 1200 decodes only the five every model decodes: ExtraRectangleFinals stays None.
+        if (HandleRectangleSequence(final, parameters))
         {
             return;
         }
@@ -432,39 +433,6 @@ public class TDV1200Emulator : TDVEmulatorBase
             {
                 Buffer[p / width, p % width].Clear();
             }
-        }
-    }
-
-    /// <summary>
-    /// Handles TDV1200-specific sequences
-    /// </summary>
-    private bool HandleTDV1200Sequence(char final, ReadOnlySpan<int> parameters, byte privateMarker)
-    {
-        // Handle ND-specific sequences from ND-12054-1-EN spec
-        switch (final)
-        {
-            case 'z': // NDSAR - Set Attribute in Rectangle
-                HandleSetAttributeInRectangle(parameters);
-                return true;
-
-            case 'u': // NDSREC - Save Rectangle
-                HandleSaveRectangle(parameters);
-                return true;
-
-            case 'v': // NDRREC - Restore Rectangle
-                HandleRestoreRectangle(parameters);
-                return true;
-
-            case '~': // NDDWA - Define Work Area
-                HandleDefineWorkArea(parameters);
-                return true;
-
-            case '<': // NDVIDEO - Alpha/Graphics toggle
-                HandleVideoToggle(parameters);
-                return true;
-
-            default:
-                return false;
         }
     }
 

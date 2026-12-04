@@ -180,8 +180,8 @@ public class TDV2215Emulator : TDVEmulatorBase
             return;
         }
 
-        // Handle TDV2215-specific sequences
-        if (HandleTDV2215Sequence(final, parameters, privateMarker))
+        // The rectangle and work-area finals, shared with the other models (TDVEmulatorBase).
+        if (HandleRectangleSequence(final, parameters))
         {
             return;
         }
@@ -193,48 +193,15 @@ public class TDV2215Emulator : TDVEmulatorBase
     // Note: Extended mode and transparent mode sequences are now handled by TDV2215Features components
 
     /// <summary>
-    /// Handles TDV2215-specific sequences
+    /// The TDV 2215 decodes NDRAR ('|') and NDFC ('}') but not NDAAR ('{'), as its own copy of the
+    /// rectangle switch did until 4 December 2026. See
+    /// <see cref="TDVEmulatorBase.ExtraRectangleFinals"/>.
     /// </summary>
-    private bool HandleTDV2215Sequence(char final, ReadOnlySpan<int> parameters, byte privateMarker)
-    {
-        switch (final)
-        {
-            case 'z': // NDSAR - Set Attribute in Rectangle
-                HandleSetAttributeInRectangle(parameters);
-                return true;
-
-            case 'u': // NDSREC - Save Rectangle
-                HandleSaveRectangle(parameters);
-                return true;
-
-            case 'v': // NDRREC - Restore Rectangle
-                HandleRestoreRectangle(parameters);
-                return true;
-
-            case '~': // NDDWA - Define Work Area
-                HandleDefineWorkArea(parameters);
-                return true;
-
-            case '<': // NDVIDEO - Alpha/Graphics toggle
-                HandleVideoToggle(parameters);
-                return true;
-
-            case '|': // NDRAR - Remove Attribute in Rectangle
-                // <7C> is NDRAR. ND Display Terminal 1200 section 2.8 and the TDV 2200 CSI table
-                // both give it, and this case used to hold an invented "extended mode specific"
-                // handler that swallowed the sequence instead.
-                HandleRemoveAttributeInRectangle(parameters);
-                return true;
-
-            case '}': // NDFC - Fill Character(s) in Rectangle
-                // <7D> is NDFC, not NDRAR. The two were swapped here and in TDVSequenceBuilder.
-                HandleFillCharacter(parameters);
-                return true;
-
-            default:
-                return false;
-        }
-    }
+    /// <remarks>
+    /// &lt;7D&gt; is NDFC, not NDRAR. The two were swapped here and in TDVSequenceBuilder.
+    /// </remarks>
+    protected override TdvRectangleFinals ExtraRectangleFinals =>
+        TdvRectangleFinals.RemoveAttribute | TdvRectangleFinals.FillCharacter;
 
 
     /// <summary>
