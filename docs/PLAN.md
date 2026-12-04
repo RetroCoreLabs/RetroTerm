@@ -1,7 +1,7 @@
 # RetroTerm — what is left to do
 
 **Full path:** `docs\PLAN.md`
-**Updated:** 1 December 2026
+**Updated:** 4 December 2026
 **Next:** Phase C (a builder is running the TK5 tests against the TK5 test container on 127.0.0.1:23270), Phase B is Ronny looking at the new build.
 
 ## Priority order (1 December 2026)
@@ -56,6 +56,22 @@ costs to find out, and by who or what each one needs.
 - [ ] RetroTerm against s3270, screen for screen (Ronny's idea, 29 November 2026): play the 31 TK5 film key sequences from the video session (`film.psd1` files beside its `record.ps1`, on Ronny's PC, outside this repository; format: `type`, `key`, `waitfor`, `waitlong`, `enteruntil`, `cursorto`, `pause`, plus an `Expect` regex per beat) through RetroTerm and through s3270, and diff the screen text after every step. Covers Clear then typing (needs WAITUNLOCK now), an 8.5 MB IND$FILE binary upload, ISPF/RFE editing and KICKS forms. Against the TK5 test container, never Ronny's TK5 (needs a machine)
 - [ ] The retroterm MCP refused connections from about 15:50 on 29 November 2026 while the published RetroTerm.exe was running (reported by the video session); find why the MCP server stopped listening, likely the same cause as B29 (needs a machine)
 - [ ] BUGS.md B29, the part still open: the 120 s terminal_send and the closed MCP connection. SEND on a locked 3270 keyboard now fails at once in words (fixed 29 November 2026); what held the MCP call is not known. Needs the steps (SENDKEY IBM.CLEAR on the ISPF menu, then SEND) on the published app against the TK5 test container with the MCP log open (needs a machine)
+
+## TDV emulation faults (Ronny, 4 December 2026: fix all, tests first, every behaviour from a manual)
+
+Done so far: CSI > list, 2215 2115-mode text, VEM mode 7, 2215 SGR gated by GRM (docs\TDV-EMULATION-CHANGES.md 1 to 5).
+
+- [ ] TDV 1200 NDSSKL CSI n w (ND-12054 5.55, ND-12045 2.8) and SEE CSI n Q (ND-12054 5.65)
+- [ ] TDV 1200 status line above the soft keys (ND-12045-2 page 56), only if the manual defines it well enough; render dark and light and look
+- [ ] TDV 2215 PM privacy message on the last line (TDV2215.md about line 2411)
+- [ ] Mode 61 Clear Lamps switch controlling SYN (2215 4.2.10)
+- [ ] TestServer scenario replaying the SINTRAN start and end texts for types 3, 53, 80, 83, 90, 93, 100, 103, 110, 113 (docs\spec\SINTRAN-TERMINAL-TYPES	erminal-types.json), with tests that only modes 30 and 78 (B44) stay unhandled
+- [ ] Clean-up asked for 4 December 2026: one declared mode table per family (number, name, models, manual section, handler) instead of the long switches in TDVEmulatorBase.HandleNDPrivateSequence; shared model code into TDVEmulatorBase; each step its own commit with the suite green
+- [ ] Answers needed from Ronny: BUGS.md B45, B47, B48, B49, B50
+
+## Settings folders (after the TDV work)
+
+- [ ] Move settings, connections, scripts, key bindings, colour schemes, fonts and SSH known hosts to Documents\RetroTerm, logs and crash.log to the local data folder, through RetroFrame's AppFolders only (package from RetroFrame main 165e3c4; always use the copy result's UsePath, and show Needed and Free on screen when there is not enough space). Load user themes from the themes folder before the first window. Where data lives may still change (Ronny is asking about big data on C:)
 
 ## TDV character sets
 
