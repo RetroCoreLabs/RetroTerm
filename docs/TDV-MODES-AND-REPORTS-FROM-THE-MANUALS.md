@@ -720,20 +720,29 @@ here; "inferred" and "not known" say so.
   is word 18: 2500 (53), 3100 (80), 5800 (90 and 100), 5100 (103) hex. What it means is not known,
   and nothing shows that NOTIS-BG reads it.
 
-### 12.2 The start-up bytes are SINTRAN's start text for type 103, not NOTIS-BG's
+### 12.2 The start-up bytes are SINTRAN's own start text, not NOTIS-BG's
 
 The sequence traced at NOTIS-BG start-up,
 `ESC Q  CSI 30;7;80 l  CSI 62;62 h  ESC P L10 ESC \ .. ESC P L40 ESC \  CSI 78 l`, is byte for byte
 the 53-byte string in the type 103 entry of DDBTABLES-C11 (hex `1B51 1B5B33303B373B38306C ...
 1B5B37386C`). Verified. Type 100's string is the same except that it has `CSI > BS h` in place of
-the final `CSI 78 l`, so **the line traced behaved as a type 103 terminal at that moment.**
+the final `CSI 78 l`. Read against C11 alone, the line looked like a type 103 terminal; it was not
+(below).
 
-But the terminal was type 100 before and after: NDInsight ran GET-TERMINAL-TYPE before NOTIS-BG
-and again after it exited, and both times it printed -5020 (EC64 hex, low byte 100). It could not
-be read while BG ran (the machine refused a second connection, "Server full"). Two explanations
-fit, and neither is proved: BG sets the terminal type to 103 while it runs (SINTRAN then sends
-type 103's text), or BG sends that string itself. Comparing against K-102's own G06 table
-(which differs from the C11 table read here) is also still to do. What each part does on the
+**The terminal really was type 100**, before, during and after NOTIS-BG: NDInsight read
+GET-TERMINAL-TYPE as -5020 (EC64 hex, low byte 100) before BG, while BG ran (from BG's own
+Services, Sintran command, on the same line) and after it exited (K-102, user NOTIS, terminal 9,
+4 December 2026; reported by NDInsight). So BG does not switch the line to 103.
+
+**The explanation is the table revision.** In DDBTABLES-G06 (the G06 file held here, SHA-256
+2f866c59...), type 100's start text is NOT the C11 one: in block 0 and block 1 it is exactly the
+traced string, ending in `CSI 78 l`, with no `CSI > BS h`; blocks 2 and 3 use 8-bit CSI (9B hex)
+and end in `CSI 78 h` instead. Verified from the JSON. So a K-102 running a G06 table sends the
+traced string to a type 100 terminal by itself, and BG need not send it. Not yet checked: that
+K-102's own G06 file (changed on 4 December with VTM-COMPOUND-G03 to add type 78) still holds the
+same type 100 entry as the copy here, and which of the four blocks SINTRAN uses for this line.
+
+What each part does on the
 TDV 2200/9 S:
 
 - `ESC Q`: leave 2115 mode (User's Guide; section 3 of this file). Verified.
@@ -791,8 +800,8 @@ Not known. What can be said:
 
 ### 12.5 Open
 
-- Whether NOTIS-BG changes the terminal type to 103 while it runs, or sends type 103's string
-  itself (12.2). Reading GET-TERMINAL-TYPE from a second line during a BG run would settle it.
+- Whether K-102's own G06 file holds the same type 100 entry as the G06 copy here, and which of
+  type 100's four blocks SINTRAN uses (12.2).
 - What VTM header word 18 means.
 - The NOTIS-BG manual's terminal set-up section, for 12.3.
 - A Tektronix 4100-series manual, for 12.4.
