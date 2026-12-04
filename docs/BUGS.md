@@ -676,13 +676,20 @@ User's Guide, the TDV 2215 Functional Specifications nor ND-12054-1 lists mode 3
 invented: both are counted as unhandled (`mode 30 reset`, `mode 78 set/reset`) and do nothing.
 Needs a manual or the firmware bytes.
 
-## B45 - TDV: a control character inside a control sequence (open, asked)
+## B45 - TDV: a control character inside a control sequence (kept as is 4 December 2026; to measure on hardware)
 
 SINTRAN types 100 and 103 (one table file) send `ESC [ > BS h` (`1B 5B 3E 08 68`). The shared
 parser carries out the BS (the cursor moves one column left) and then ends the sequence as
 `CSI > h`, an empty ND private mode list, which is counted as `CSI > mode (none) set`. No TDV manual
 or firmware note held here says what a TDV does with a C0 control inside a sequence, so this is not
 changed. Asked.
+
+**Decided by Ronny, 4 December 2026:** keep it as it is (the BS is carried out, as ECMA-48 and the
+VT terminals do), and measure it on a real terminal when one is connected: send
+`1B 5B 3E 08 68` (`ESC [ > BS h`) after writing `ABC` at column 1 and see whether the cursor ends at
+column 3 (BS obeyed) or column 4 (BS ignored), and whether anything is shown. The same probe can be
+run against RetroCore's TDV 2215 emulator, which runs the real 2215 firmware (B58). A probe script
+for this belongs in the TestServer's TDV menu so it can be pointed at any terminal.
 
 ## B46 - TDV: CSI parameter errors are counted, not latched (open)
 
@@ -720,7 +727,7 @@ taken to be a misprint; that is not proven. Also not stated anywhere: whether PR
 bounded by the top of a scrolling region (it is, mirroring FOLLOWING), and the TDV 2200/9 S
 User's Guide lists the switch but not its number (the 2215's number 7 is used for the 2200 too).
 
-## B50 - TDV 1200 and TDV 2200: does the Graphic Rendition Mode switch block SGR? (open, asked)
+## B50 - TDV 1200 and TDV 2200: does the Graphic Rendition Mode switch block SGR? (decided 4 December 2026; start position open)
 
 The TDV 2215 Functional Specifications say SGR has effect only in the switch's SGR position (4.2.3
 "In the ATTR. state the terminal will not react to the SGR code"; 8.7 SGR "effect only if the GRM
@@ -732,6 +739,12 @@ its SGR section 5.67 does not mention the switch. So the TDV 1200 and TDV 2200 s
 every position, and the TDV 1200 still walks three positions (ATTR, UNDERLINE, SGR) like the 2215.
 Also not done on any model, though 4.2.3 states it: "When the GRM switch is changed, the screen
 will be erased", and the ATTR and UNDERLINE meanings of SO and SI.
+
+**Decided by Ronny, 4 December 2026:** SGR stays on in every position on the TDV 1200 and TDV 2200.
+The TDV 1200 no longer walks to an SGR position: SM stops at UNDERLINE, as ND-12054-1 5.64 gives
+it (TDV-EMULATION-CHANGES.md entry 10). Still open: the 1200's position after a reset, which its
+manual does not give, and the screen erase and SO/SI meanings from 2215 4.2.3. Ronny wants these
+checked against real firmware where it exists (see B58).
 
 ## B51 - TDV 1200 NDSSKL and SEE: what the manual leaves out (open, asked)
 
@@ -908,3 +921,31 @@ and reading, the test fails every time with exactly the failure seen in the full
 #ff1e8eff, the accent; actual #ff555555, the dim colour), and passes with the timer stopped. The
 test now stops the window's light timer first (MainWindow.StopStatusLightTimerForTesting). The app
 is unchanged: in the app that tick is the point.
+
+## B58 - The TDV questions B45, B47, B48 can be settled from real firmware: what exists (open)
+
+Ronny, 4 December 2026: settle the open TDV behaviours against real ROMs where possible, and find
+and reverse-engineer the ROMs that RetroCore does not emulate yet. Checked the same day:
+
+- **RetroCore emulates the TDV 2215 only**, with its real 8085 firmware
+  (`Nuget/HackerCorpLabs.Emulation.Machines.TDV2215` in the RetroCore repository, ROMs embedded in
+  `src/Roms/Tdv2215Roms.cs`). There is no TDV 1200 and no TDV 2200/9 S machine there.
+- **Its ROMs come from the public GitHub repository Supermagnum/Tandberg**, folder
+  `TDV-2200/ROM-Files/TDV-2200 Base Unit TDV-2215` (U31 and U32 8 KB firmware, U33 2 KB, U63 4 KB
+  character generator, U27 82S129 mapper, U55 82S131, U67 74S471).
+- **The same repository holds a TDV 2200/9 S ROM set**, `TDV-2200S Base Unit TDV-2200-9S`: two
+  2764 (U61 067141, U53 067142), 27128 U93 965090-24, 2764 U32 965094-24, 27128 U63 965115 (the
+  character generator), 82S129 U27 965190, 82S131 U55 961127, 74S471 U67 961126. U55 and U67 are
+  the same part numbers as in the 2215 set; the firmware and the mapper differ. The 2200/9 S is
+  the terminal that SINTRAN types 90, 93, 100 and 103 name. Not yet looked at: whether it runs on
+  the same board design as the 2215 (CPU, memory map), which decides how much of RetroCore's 2215
+  machine it can reuse.
+- **No TDV 1200 ROM was found.** That repository's TDV-5000 folder is PC keyboards (8051 keyboard
+  controllers), not the 1200. Where a 1200 dump could come from is not known.
+- **B47** (TDV 1200 mixed '>' list) needs the 1200 firmware, so it stays open. **B48** (2115 mode
+  shows codes as text?) can be checked on the 2200/9 S firmware once it runs, and **B45** on both
+  the 2215 and the 2200/9 S.
+
+Next steps, in order: look at the 2200/9 S ROMs (load them into Ghidra as 8085, compare the memory
+map with the 2215 machine's), then decide with Ronny whether RetroCore gets a TDV 2200/9 S machine;
+ask NDInsight and Ronny for any TDV 1200 firmware dump.

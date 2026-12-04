@@ -23,6 +23,12 @@ public class TDV1200Emulator : TDVEmulatorBase
     /// <inheritdoc/>
     public override TdvModels Model => TdvModels.Tdv1200;
 
+    /// <summary>
+    /// The TDV 1200's mode 62 has two positions only, RESET ATTRIBUTE and SET UNDERLINE
+    /// (ND-12054-1 5.64); SGR is obeyed in both (BUGS.md B50, Ronny 4 December 2026).
+    /// </summary>
+    public override bool GraphicRenditionHasSgrPosition => false;
+
     /// <inheritdoc/>
     public override Profiles.TerminalProfile Profile => TdvProfile;
 

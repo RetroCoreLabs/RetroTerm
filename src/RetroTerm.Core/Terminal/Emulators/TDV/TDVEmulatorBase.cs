@@ -864,6 +864,18 @@ public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.
     public virtual bool ObeysSgrOnlyInSgrPosition => false;
 
     /// <summary>
+    /// Whether the Graphic Rendition Mode switch has an SGR position, so that SM walks ATTR,
+    /// UNDERLINE, SGR. True for the TDV 2215 (Functional Specifications 8.7.1) and the TDV 2200
+    /// (the 2200/9 S User's Guide lists the same three positions).
+    /// </summary>
+    /// <remarks>
+    /// The TDV 1200 overrides it with false: ND-12054-1 5.64 gives mode 62 only RESET ATTRIBUTE and
+    /// SET UNDERLINE. Ronny's decision, 4 December 2026 (BUGS.md B50). Where the 1200's switch
+    /// starts after a reset is not given by its manual and is not changed here.
+    /// </remarks>
+    public virtual bool GraphicRenditionHasSgrPosition => true;
+
+    /// <summary>
     /// SGR, with the Graphic Rendition Mode switch obeyed where the model's manual says so.
     /// </summary>
     /// <param name="parameters">
@@ -903,8 +915,9 @@ public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.
             return;
         }
 
-        if (GraphicRenditionMode == TDVGraphicRenditionMode.Attribute)
+        if (GraphicRenditionMode == TDVGraphicRenditionMode.Attribute || !GraphicRenditionHasSgrPosition)
         {
+            // A model with no SGR position (the TDV 1200) stops at UNDERLINE, its SET position.
             GraphicRenditionMode = TDVGraphicRenditionMode.Underline;
         }
         else

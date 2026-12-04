@@ -443,3 +443,26 @@ byte first; ESC ^ with the parser in Escape state resets the parser and begins t
 renderer and writes `tdv2215-privacy-message-*.png`.
 
 **Open questions.** BUGS.md B53.
+
+## 10. TDV 1200: mode 62 has two positions, and SGR is obeyed in both
+
+**What changed (4 December 2026).** On the TDV 1200, SM of mode 62 (Graphic Rendition Mode) walks
+ATTRIBUTE, then UNDERLINE, and stays at UNDERLINE; there is no SGR position. RM still returns to
+ATTRIBUTE. SGR (`CSI ... m`) is obeyed in every position, as before. The TDV 2200 and TDV 2215
+are unchanged: SM walks ATTR, UNDERLINE, SGR; the 2215 alone ignores SGR outside the SGR position
+(entry 4).
+
+**Why.** ND-12054-1 5.64 gives the 1200's mode 62 only RESET ATTRIBUTE and SET UNDERLINE, and its
+SGR section 5.67 does not mention the switch. Ronny decided to keep SGR always on for the 1200 and
+2200 and to drop the 1200's third position (BUGS.md B50).
+
+**Not decided.** Where the 1200's switch starts after a reset: the manual does not say, and
+RetroTerm still starts every model at SGR.
+
+**Code.** `TDVEmulatorBase.cs`: virtual `GraphicRenditionHasSgrPosition` (true), used by
+`StepGraphicRenditionMode`. `TDV1200Emulator.cs`: overrides it with false.
+
+**Tests.** `src/tests/RetroTerm.Tests/TDV/GraphicRenditionModeSgrTests.cs`:
+- `Tdv1200GrmStopsAtUnderlineAndStillObeysSgr`: TDV 1200, `<ESC>[62l<ESC>[62h<ESC>[62h<ESC>[7mX`;
+  the switch is UNDERLINE and the X is reverse. Failed with the override set to true.
+- `Tdv2200GrmStillWalksToSgr`: TDV 2200, `<ESC>[62l<ESC>[62h<ESC>[62h`; the switch is SGR.

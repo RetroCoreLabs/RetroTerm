@@ -82,4 +82,27 @@ public class GraphicRenditionModeSgrTests
 
         Assert.Equal(CharacterAttributes.Reverse, AttributesOfFirstCell(emulator) & CharacterAttributes.Reverse);
     }
+
+    [Fact]
+    public void Tdv1200GrmStopsAtUnderlineAndStillObeysSgr()
+    {
+        // ND-12054-1 5.64: mode 62 has RESET ATTRIBUTE and SET UNDERLINE only, no SGR position;
+        // SGR is obeyed in both (BUGS.md B50, Ronny 4 December 2026).
+        var emulator = EmulatorFactory.CreateEmulator("TDV1200", 80, 25, 100);
+
+        Send(emulator, Escape + "[62l" + Escape + "[62h" + Escape + "[62h" + Escape + "[7mX");
+
+        Assert.Equal(TDVEmulatorBase.TDVGraphicRenditionMode.Underline, ((TDVEmulatorBase)emulator).GraphicRenditionMode);
+        Assert.Equal(CharacterAttributes.Reverse, AttributesOfFirstCell(emulator) & CharacterAttributes.Reverse);
+    }
+
+    [Fact]
+    public void Tdv2200GrmStillWalksToSgr()
+    {
+        var emulator = EmulatorFactory.CreateEmulator("TDV2200", 80, 25, 100);
+
+        Send(emulator, Escape + "[62l" + Escape + "[62h" + Escape + "[62h");
+
+        Assert.Equal(TDVEmulatorBase.TDVGraphicRenditionMode.Sgr, ((TDVEmulatorBase)emulator).GraphicRenditionMode);
+    }
 }
