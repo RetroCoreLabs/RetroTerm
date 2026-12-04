@@ -20,6 +20,7 @@ and methods changed, the tests with their exact expected results, and any open q
 | 6. NDSSKL `CSI s w` and SEE `CSI s Q` / `CSI > s Q` | no | yes: TDV 1200 only |
 | 7. Mode 61, the Clear Lamps switch, decides whether SYN clears the lamps | no | yes: TDV 2215 only (every TDV until change 8) |
 | 8. Mode 61 is a TDV mode on the TDV 2215 only | no | yes: TDV 1200 and TDV 2200 lose it |
+| 9. PM, the privacy message, on the last line until CLEAR | no (done in the TDV input loop, before the shared parser) | yes: TDV 2215 only |
 
 ## Left unfixed on purpose
 
@@ -392,3 +393,53 @@ Seen failing (4 of 5) with the row's `onlyWhereDocumented` set to false.
 
 **Open questions.** None. Every other row also lists fewer models than obey it; changing those
 is a decision per row, not done here.
+
+## 9. TDV 2215: PM, the privacy message, replaces the last line until CLEAR
+
+**Input.** `ESC ^ text ESC \` (`1B 5E ... 1B 5C`).
+
+**Applies to.** TDV 2215 only (`SupportsPrivacyMessage`). The TDV 1200 and TDV 2200 manuals do not
+list PM. Not in 2115 compatible mode: there the ESC is dropped and `^text` is shown, as for every
+sequence but ESC Q (change 2).
+
+**Old behaviour.** ESC ^ went to the shared parser, which does not know it, and the text was shown
+at the cursor.
+
+**New behaviour.** On ESC ^ the last line (row 25 of 25) is saved and blanked. Bytes 20-7E hex are
+written along it from column 1; past column 80 each new character overwrites column 80. Every other
+byte is ignored, except ESC followed by `\` (ST), which ends the message. From ST on, every received
+byte is held, not processed. `PressClearKey()` puts the saved line back and then processes the held
+bytes in order (a PM among them starts a new message). Reset drops the message without restoring.
+The cursor does not move.
+
+**Source.** TDV 2215 Functional Specifications 8.5 (C1 table, PM: "The string will be displayed on
+the last line of the screen. The last line will be restored and normal operation will resume when
+the operator pushes the CLEAR key ... Only characters in the range <20>-<7E> are accepted"), 7.9.2
+("PM Privacy Message": characters outside 20-7E ignored; past the last position the character there
+is overwritten; characters after termination "will be stored ... and not be processed until after
+the message has been cleared by the CLEAR key"), 6.3.6 and 6.3.9 (CLEAR "will remove the message
+from the screen and normal operation will resume").
+
+**C# changed.** `Components/TDVPrivacyMessageFeature.cs` (new): Begin, TryConsume, Clear, Reset;
+held bytes in an `ArrayPool<byte>` buffer. `Components/TDVInputProcessor.cs`: the feature gets every
+byte first; ESC ^ with the parser in Escape state resets the parser and begins the message.
+`TDVEmulatorBase.cs`: `PrivacyMessage`, virtual `SupportsPrivacyMessage` (false), `PressClearKey`,
+`ReplayHeldInput`, `InvalidateScreen`, reset. `TDV2215Emulator.cs`: `SupportsPrivacyMessage` true.
+
+**Tests.** `src/tests/RetroTerm.Tests/TDV/Tdv2215PrivacyMessageTests.cs`, TDV 2215, 80 x 25:
+
+- `TheMessageReplacesTheLastLine`: `<ESC>[25;1HBOTTOM LINE<ESC>^PRIVATE<ESC>\`; row 25 reads
+  `PRIVATE`, input held, nothing counted.
+- `ClearRestoresTheLastLine`: then CLEAR; row 25 reads `BOTTOM LINE`.
+- `TextAfterStIsHeldUntilClear`: `<ESC>[1;1H<ESC>^MSG<ESC>\HELD`; row 1 empty, 4 bytes held; after
+  CLEAR row 1 reads `HELD`.
+- `ControlCodesInTheMessageAreIgnored`: `<ESC>^A<CR><LF>B<BEL>C<ESC>\`; row 25 `ABC`.
+- `PastTheLastPositionEachCharacterOverwritesIt`: 79 x `x` then `YZ`; row 25 is 79 x `x` then `Z`.
+- `AMessageSplitAcrossReadsStillWorks`: `<ESC>` / `^PR` / `IV<ESC>` / `\after` in four reads; row 25
+  `PRIV`, 5 bytes held.
+- `ClearWithNoMessageDoesNothing`, `TheTdv1200DoesNotStartAPrivacyMessage`.
+
+`src/tests/RetroTerm.Tests/Avalonia/Tdv2215PrivacyMessageRenderTests.cs` draws it through the real
+renderer and writes `tdv2215-privacy-message-*.png`.
+
+**Open questions.** BUGS.md B53.

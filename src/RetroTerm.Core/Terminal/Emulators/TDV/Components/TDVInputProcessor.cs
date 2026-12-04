@@ -45,6 +45,15 @@ public class TDVInputProcessor
     {
         for (int i = 0; i < data.Length; i++)
         {
+            // PRIVACY MESSAGE (TDV 2215 sections 8.5 and 7.9.2). Between PM and ST the bytes are
+            // the message; from ST until the CLEAR key every byte is held unprocessed - "not be
+            // processed until after the message has been cleared" - so this comes before
+            // everything, relay printing included.
+            if (_emulator.PrivacyMessage.TryConsume(data[i]))
+            {
+                continue;
+            }
+
             // RELAY PRINTING (MC 5, TDV 2215 Functional Specifications section 7.4.2, ND-12054-1
             // section 5.35): "all data received from the line will be transferred directly to the
             // printer without affecting the screen contents. The only exception is MC(4)". So it
@@ -125,6 +134,20 @@ public class TDVInputProcessor
             // displayed ... The only exception from this rule is ESC Q" (TDV 2215 Functional
             // Specifications 3.1, again 7.9.2). The ESC is held until the next byte shows
             // whether it is ESC Q; held across chunks, since a read can end between the two.
+            // PM, ESC ^, starts a privacy message on a model that has one. The ESC is already in
+            // the parser (it is in Escape state with nothing else collected), so the parser is put
+            // back to Ground and the message takes over. In 2115 compatible mode the ESC never
+            // reached the parser (see below), so there PM is shown as text, as 3.1 says of every
+            // sequence but ESC Q.
+            if (c == '^'
+                && _emulator.SupportsPrivacyMessage
+                && _emulator.GetParser().State == Parsing.ParserState.Escape)
+            {
+                _emulator.GetParser().Reset();
+                _emulator.PrivacyMessage.Begin();
+                continue;
+            }
+
             if (_escHeldIn2115)
             {
                 _escHeldIn2115 = false;

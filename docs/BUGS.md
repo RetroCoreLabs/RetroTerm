@@ -779,3 +779,25 @@ What is missing, so nothing is built:
 - How it looks (inverse, highlighted, framed) and whether it blinks.
 
 Needs a TDV 1200 firmware dump, another manual, or a photograph of a real terminal showing it.
+
+## B53 - TDV 2215 privacy message: what the manual leaves out (open, asked)
+
+PM (ESC ^ text ESC \) is built since 4 December 2026 (docs/TDV-EMULATION-CHANGES.md entry 9),
+from TDV 2215 Functional Specifications 8.5 and 7.9.2. Not stated there, so chosen and written down:
+
+- **The size of the receiver buffer.** 7.9.2: characters after ST are "stored up to the capacity
+  of the receiver buffer". No capacity is given, so nothing is dropped; the held bytes grow
+  without a limit until CLEAR.
+- **The last line is blanked first.** The manual says the message is "displayed on the last line"
+  and the line is "restored" afterwards; whether the rest of the old line stays visible beside a
+  short message is not said. It is blanked.
+- **ESC inside the string that is not ESC \\.** ESC is below 20 hex, so it is ignored like any
+  other control code and the byte after it is taken as text.
+- **The characters are drawn as plain ASCII**, not through the national ISO 646 variant or the
+  character set in use, and with no attributes. Not stated.
+- **CLEAR before ST.** Not described; it removes the message all the same.
+- **No keyboard key calls CLEAR yet.** `TDVEmulatorBase.PressClearKey()` does the work; the TDV
+  2215 keyboard and its key bindings do not reach it. The other things CLEAR does (6.3.6: the ERROR
+  indicator, the printer routines, the lamps under the CLL switch) are not done either.
+- **The TDV 1200 and TDV 2200** do not list PM; there ESC ^ goes on to the parser as before.
+- **8-bit PM (9E hex)** is not recognised; only ESC ^.

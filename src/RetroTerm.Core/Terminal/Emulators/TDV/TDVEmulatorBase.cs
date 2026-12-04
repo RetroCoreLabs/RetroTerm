@@ -225,6 +225,7 @@ public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.
         Iso646Handler = new Components.TDVISO646VariantHandler(this);
         CharacterSetManager = new Components.TDVCharacterSetManager(this);
         CompatibilityHandler = new Components.TDV2115CompatibilityHandler(this);
+        PrivacyMessage = new Components.TDVPrivacyMessageFeature(this);
         InputProcessor = new Components.TDVInputProcessor(this, Iso646Handler, CharacterSetManager, CompatibilityHandler);
 
         // Initialize TDV-specific modes
@@ -258,6 +259,59 @@ public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.
     /// The pre-parser byte filter (DLE coordinates, ESC % variants, 2115 C0 codes).
     /// </summary>
     protected readonly Components.TDVInputProcessor InputProcessor;
+
+    /// <summary>
+    /// PM, the privacy message on the last line (TDV 2215 Functional Specifications 8.5 and
+    /// 7.9.2). Only a model whose <see cref="SupportsPrivacyMessage"/> is true ever starts one.
+    /// </summary>
+    public readonly Components.TDVPrivacyMessageFeature PrivacyMessage;
+
+    /// <summary>
+    /// Whether ESC ^ starts a privacy message on this model.
+    /// </summary>
+    /// <remarks>
+    /// False here: only the TDV 2215 Functional Specifications describe PM (8.5, 7.9.2). Neither
+    /// ND-12054-1 nor the TDV 2200/9 S User's Guide lists it, so on the 1200 and 2200 ESC ^ goes
+    /// on to the parser as before.
+    /// </remarks>
+    public virtual bool SupportsPrivacyMessage => false;
+
+    /// <summary>
+    /// The CLEAR key, as far as it is built: removes a privacy message and replays the input
+    /// held since its ST.
+    /// </summary>
+    /// <returns>
+    /// True when a privacy message was removed.
+    /// </returns>
+    /// <remarks>
+    /// TDV 2215 sections 6.3.6 and 6.3.9, CLEAR: "When a privacy message has been received, the CLEAR key
+    /// will remove the message from the screen and normal operation will resume." The other
+    /// things the same key does (the ERROR indicator, the printer routines, the lamps under the
+    /// CLL switch) are not done, and no keyboard key calls this yet (BUGS.md B53).
+    /// </remarks>
+    public bool PressClearKey()
+    {
+        return PrivacyMessage.Clear();
+    }
+
+    /// <summary>
+    /// Feeds input held by the privacy message back through the TDV input loop.
+    /// </summary>
+    /// <param name="data">
+    /// The held bytes, in the order they arrived.
+    /// </param>
+    internal void ReplayHeldInput(ReadOnlySpan<byte> data)
+    {
+        InputProcessor.ProcessInput(data);
+    }
+
+    /// <summary>
+    /// Tells the renderer the screen changed, for the components that write cells directly.
+    /// </summary>
+    internal void InvalidateScreen()
+    {
+        OnInvalidated();
+    }
 
     /// <summary>
     /// Whether TDV2115 compatibility mode is active.
@@ -295,6 +349,7 @@ public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.
         MessageLEDs?.Clear();
         RectangleOperations?.Clear();
         PushKeys?.Clear();
+        PrivacyMessage?.Reset();
     }
 
 

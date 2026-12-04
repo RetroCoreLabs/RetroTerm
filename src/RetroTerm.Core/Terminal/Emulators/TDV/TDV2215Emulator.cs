@@ -584,6 +584,12 @@ public class TDV2215Emulator : TDVEmulatorBase
     /// </summary>
     public override bool ObeysSgrOnlyInSgrPosition => true;
 
+    /// <summary>
+    /// The TDV 2215 has PM, the privacy message: Functional Specifications 8.5 and 7.9.2.
+    /// See <see cref="TDVEmulatorBase.SupportsPrivacyMessage"/>.
+    /// </summary>
+    public override bool SupportsPrivacyMessage => true;
+
     // GetModeState used to sit here, answering DECRQM about "mode 1 = extended mode" and
     // "mode 2 = transparent mode". It is gone, 11 September 2026.
     //
