@@ -433,6 +433,11 @@ public partial class TestServerApp : ITelnetApp
                     await WriteMenuAsync(session);
                 }
                 break;
+            case 'S':
+            case 's':
+                await RunSintranTerminalTextsAsync(session);
+                await WriteMenuAsync(session);
+                break;
             case 'A':
                 await RunTDV_ComprehensiveDemoAsync(session);
                 await WriteMenuAsync(session); // Return to menu after test
@@ -1119,6 +1124,7 @@ public partial class TestServerApp : ITelnetApp
         }
 
         writer.AppendLine("A. Comprehensive Demo - Full TDV feature demo");
+        writer.AppendLine("S. SINTRAN start/end texts - the VTM table bytes for this model");
         writer.AppendLine("0/B. Back to Main Menu");
     }
 
