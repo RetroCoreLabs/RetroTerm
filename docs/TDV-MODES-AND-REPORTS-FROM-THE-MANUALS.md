@@ -738,9 +738,15 @@ Services, Sintran command, on the same line) and after it exited (K-102, user NO
 2f866c59...), type 100's start text is NOT the C11 one: in block 0 and block 1 it is exactly the
 traced string, ending in `CSI 78 l`, with no `CSI > BS h`; blocks 2 and 3 use 8-bit CSI (9B hex)
 and end in `CSI 78 h` instead. Verified from the JSON. So a K-102 running a G06 table sends the
-traced string to a type 100 terminal by itself, and BG need not send it. Not yet checked: that
-K-102's own G06 file (changed on 4 December with VTM-COMPOUND-G03 to add type 78) still holds the
-same type 100 entry as the copy here, and which of the four blocks SINTRAN uses for this line.
+traced string to a type 100 terminal by itself, and BG need not send it.
+
+K-102 holds the same entry (checked read-only by NDInsight, 4 December 2026): its saved copy of the
+G06 file from before type 78 was added, SYSTEM/SAVE-DDBTAB-G06:VTM, is 72186 bytes with SHA-256
+2f866c5978601562de303e2c3bb1fc3c6410341364f6d647b94014c677aab32c, the same as the G06 file here;
+the current SYSTEM/DDBTABLES-G06:VTM (72712 bytes) has 20 directory entries instead of 19, the new
+one being type 78, and every block of types 53, 80, 90, 93, 100 and 103 is byte for byte the same in
+both. Still not checked: which of type 100's four blocks SINTRAN uses for a given line (0 and 1, or
+2 and 3).
 
 What each part does on the
 TDV 2200/9 S:
@@ -800,8 +806,7 @@ Not known. What can be said:
 
 ### 12.5 Open
 
-- Whether K-102's own G06 file holds the same type 100 entry as the G06 copy here, and which of
-  type 100's four blocks SINTRAN uses (12.2).
+- Which of type 100's four blocks SINTRAN uses for a given line (12.2).
 - What VTM header word 18 means.
 - The NOTIS-BG manual's terminal set-up section, for 12.3.
 - A Tektronix 4100-series manual, for 12.4.
