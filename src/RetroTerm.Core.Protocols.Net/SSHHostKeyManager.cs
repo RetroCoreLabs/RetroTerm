@@ -41,10 +41,7 @@ public class SSHHostKeyManager
     {
         // Default to user's config directory
         _knownHostsPath = knownHostsPath ??
-            Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                "RetroTerm",
-                "known_hosts.json");
+            RetroTerm.Core.Storage.DataFolders.InSettings("known_hosts.json");
 
         _knownHosts = new Dictionary<string, HostKeyEntry>();
         Load();

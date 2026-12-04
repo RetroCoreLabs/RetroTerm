@@ -63,11 +63,11 @@ public sealed class InstalledFonts : IInstalledFontCatalogue
     }
 
     /// <summary>
-    /// Gets the catalogue the application uses: the fonts folder under RetroTerm in the
-    /// application-data folder.
+    /// Gets the catalogue the application uses: the fonts folder in the settings folder
+    /// (RetroTerm.Core.Storage.DataFolders).
     /// </summary>
     public static InstalledFonts Default { get; } = new(
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RetroTerm", "fonts"));
+        RetroTerm.Core.Storage.DataFolders.InSettings("fonts"));
 
     /// <summary>
     /// Gets the catalogue in use: the one TerminalFontChoices.Catalogue holds (tests put their

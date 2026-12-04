@@ -361,7 +361,7 @@ public class HostConfiguration
     // Terminal language for character set selection
     public string Language { get; set; } = "Norwegian";
 
-    // Event hook scripts (names from the script library, %AppData%\RetroTerm\scripts).
+    // Event hook scripts (names from the script library, scripts in the settings folder, RetroTerm.Core.Storage.DataFolders).
     // OnConnectScript runs against the session right after this connection is
     // established (auto-login); OnDisconnectScript runs when the connection DROPS
     // (remote close/failure — not on a deliberate disconnect), e.g. to reconnect.

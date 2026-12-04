@@ -699,8 +699,7 @@ public sealed class ThemeManager
         get
         {
             if (PreferencesPathForTesting != null) return PreferencesPathForTesting;
-            string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-            return Path.Combine(appData, "RetroTerm", "preferences.txt");
+            return RetroTerm.Core.Storage.DataFolders.InSettings("preferences.txt");
         }
     }
 

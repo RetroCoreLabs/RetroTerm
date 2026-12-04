@@ -194,13 +194,10 @@ public sealed class UserTerminalColourStore
     public static UserTerminalColourStore Default { get; } = new(ColourSchemeStore.Default);
 
     /// <summary>
-    /// terminal-colours.json under RetroTerm in the platform's application-data folder: where the
+    /// terminal-colours.json in the settings folder (RetroTerm.Core.Storage.DataFolders): where the
     /// presets were kept before colour schemes, read once to move them in.
     /// </summary>
-    public static string DefaultPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "RetroTerm",
-        "terminal-colours.json");
+    public static string DefaultPath => RetroTerm.Core.Storage.DataFolders.InSettings("terminal-colours.json");
 
     /// <summary>
     /// The user's text schemes as presets (their background and text colour), in name order.

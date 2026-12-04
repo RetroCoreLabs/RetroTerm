@@ -549,14 +549,12 @@ namespace RetroTerm.Core.Terminal.Input
 
         private static string GetConfigFilePath()
         {
-            var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-            return Path.Combine(appData, "RetroTerm", "tdv-key-bindings.json");
+            return RetroTerm.Core.Storage.DataFolders.InSettings("tdv-key-bindings.json");
         }
 
         private static string GetOldConfigFilePath()
         {
-            var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-            return Path.Combine(appData, "RetroTerm", "alt-key-config.json");
+            return RetroTerm.Core.Storage.DataFolders.InSettings("alt-key-config.json");
         }
 
         // ─── Avalonia Key Conversion ─────────────────────────────────

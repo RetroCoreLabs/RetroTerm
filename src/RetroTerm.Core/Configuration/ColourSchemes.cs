@@ -724,11 +724,11 @@ public sealed class ColourSchemeStore
     }
 
     /// <summary>
-    /// The store the application uses: colour-schemes under RetroTerm in the application-data
-    /// folder, with terminal-colours.json there moved in once.
+    /// The store the application uses: colour-schemes in the settings folder
+    /// (RetroTerm.Core.Storage.DataFolders), with terminal-colours.json there moved in once.
     /// </summary>
     public static ColourSchemeStore Default { get; } = new(
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RetroTerm", "colour-schemes"),
+        RetroTerm.Core.Storage.DataFolders.InSettings("colour-schemes"),
         UserTerminalColourStore.DefaultPath);
 
     /// <summary>

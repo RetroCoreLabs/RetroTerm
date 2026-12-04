@@ -40,7 +40,7 @@ public class GatewayDiskImageEntry
 
 /// <summary>
 /// Configuration for gateway disk images.
-/// Persisted to %AppData%\RetroTerm\gateway-disk-settings.json.
+/// Persisted to gateway-disk-settings.json in the settings folder (RetroTerm.Core.Storage.DataFolders).
 /// </summary>
 public class GatewayDiskSettings
 {
@@ -57,8 +57,7 @@ public class GatewayDiskSettings
 
     private static string GetSettingsPath()
     {
-        var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-        return System.IO.Path.Combine(appData, "RetroTerm", "gateway-disk-settings.json");
+        return RetroTerm.Core.Storage.DataFolders.InSettings("gateway-disk-settings.json");
     }
 
     /// <summary>

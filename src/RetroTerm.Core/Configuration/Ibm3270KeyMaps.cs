@@ -1019,11 +1019,11 @@ public sealed class Ibm3270KeyMapStore
     }
 
     /// <summary>
-    /// Gets the store the application uses: 3270-key-maps under RetroTerm in the
-    /// application-data folder.
+    /// Gets the store the application uses: 3270-key-maps in the settings folder
+    /// (RetroTerm.Core.Storage.DataFolders).
     /// </summary>
     public static Ibm3270KeyMapStore Default { get; } = new(
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RetroTerm", "3270-key-maps"));
+        RetroTerm.Core.Storage.DataFolders.InSettings("3270-key-maps"));
 
     /// <summary>
     /// Raised after a map was created, changed, renamed or deleted, or the folder read again.

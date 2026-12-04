@@ -14,7 +14,7 @@ namespace RetroTerm.Core.Protocols.WebSocket.Gateway;
 
 /// <summary>
 /// Configuration for the ND-100 Gateway WebSocket listener.
-/// Persisted to %AppData%\RetroTerm\gateway-settings.json.
+/// Persisted to gateway-settings.json in the settings folder (RetroTerm.Core.Storage.DataFolders).
 /// </summary>
 public class GatewaySettings
 {
@@ -36,8 +36,7 @@ public class GatewaySettings
 
     private static string GetSettingsPath()
     {
-        var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-        return Path.Combine(appData, "RetroTerm", "gateway-settings.json");
+        return RetroTerm.Core.Storage.DataFolders.InSettings("gateway-settings.json");
     }
 
     /// <summary>

@@ -24,7 +24,7 @@ public static class Logger
     {
         try
         {
-            var logDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RetroTerm", "Logs");
+            var logDir = RetroTerm.Core.Storage.DataFolders.Logs;
             Directory.CreateDirectory(logDir);
             _logFilePath = Path.Combine(logDir, $"retroterm_{DateTime.Now:yyyyMMdd_HHmmss}.log");
 

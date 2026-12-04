@@ -15,7 +15,7 @@ namespace RetroTerm.Core.Terminal.Input
 {
     /// <summary>
     /// Persistent configuration for TDV PUSH keys (P1-P16).
-    /// Singleton with JSON storage at %AppData%\RetroTerm\push-keys.json.
+    /// Singleton with JSON storage at push-keys.json in the settings folder (RetroTerm.Core.Storage.DataFolders).
     /// P1-P8 (unshifted G1-G8), P9-P16 (shifted G1-G8).
     /// </summary>
     public class TDVPushKeyConfiguration
@@ -286,8 +286,7 @@ namespace RetroTerm.Core.Terminal.Input
 
         private static string GetConfigFilePath()
         {
-            var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-            return Path.Combine(appData, "RetroTerm", "push-keys.json");
+            return RetroTerm.Core.Storage.DataFolders.InSettings("push-keys.json");
         }
 
         /// <summary>

@@ -51,10 +51,11 @@ public static class CrashLog
     {
         try
         {
-            string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-            if (!string.IsNullOrEmpty(appData))
+            // The logs folder, RetroTerm.Core.Storage.DataFolders (chosen at start by AppStorage).
+            string logs = RetroTerm.Core.Storage.DataFolders.Logs;
+            if (!string.IsNullOrEmpty(logs))
             {
-                return Path.Combine(appData, "RetroTerm");
+                return logs;
             }
         }
         catch
@@ -73,7 +74,8 @@ public static class CrashLog
     /// </returns>
     public static string Path_()
     {
-        return Path.Combine(Folder(), "crash.log");
+        // DataFolders.InLogs gives the old place when crash.log could not be copied (AppStorage).
+        return RetroTerm.Core.Storage.DataFolders.InLogs("crash.log");
     }
 
     /// <summary>

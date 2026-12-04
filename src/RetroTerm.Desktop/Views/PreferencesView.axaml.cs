@@ -191,6 +191,7 @@ public partial class PreferencesView : UserControl
     public PreferencesView()
     {
         InitializeComponent();
+        AddStorageSection();
         var tm0 = ThemeManager.Instance;
         _pendingTerminalForeground = tm0.DefaultTerminalForeground;
         _pendingTerminalBackground = tm0.DefaultTerminalBackground;
@@ -1326,5 +1327,73 @@ public partial class PreferencesView : UserControl
         {
             tm.EthernetTarget = target?.Text?.Trim() ?? string.Empty;
         }
+    }
+
+    /// <summary>
+    /// The title of the Storage section.
+    /// </summary>
+    internal const string StorageTitle = "Storage";
+
+    /// <summary>
+    /// Gets the Storage page's RetroFrame part; null when the folders were never chosen (a test or
+    /// the designer that did not run AppStorage).
+    /// </summary>
+    internal StorageSettings? StorageSettingsForTesting { get; private set; }
+
+    /// <summary>
+    /// Gets the warning card above the Storage page, listing each file still used from the old place;
+    /// null when there is no Storage page.
+    /// </summary>
+    internal SelectableTextBlock? NotMovedTextForTesting { get; private set; }
+
+    /// <summary>
+    /// Adds the Storage section (UI style guide section 17): RetroFrame's StorageSettings, which shows
+    /// every folder with its size and an Open button and moves the data folder, and above it, in the
+    /// warning colour, each file still used from the old place because it did not fit, with the room
+    /// it needs and the room that is free (Storage/AppStorage.cs).
+    /// </summary>
+    private void AddStorageSection()
+    {
+        RetroFrame.Storage.AppFolders? folders = RetroTerm.Desktop.Storage.AppStorage.Folders;
+        if (folders == null)
+        {
+            return;
+        }
+
+        var page = new StackPanel { Spacing = 12 };
+        System.Collections.Generic.IReadOnlyList<string> notMoved = RetroTerm.Desktop.Storage.AppStorage.NotMoved;
+        if (notMoved.Count > 0)
+        {
+            var text = new System.Text.StringBuilder();
+            for (int i = 0; i < notMoved.Count; i++)
+            {
+                if (i > 0)
+                {
+                    text.AppendLine();
+                }
+
+                text.Append(notMoved[i]);
+            }
+
+            var heading = new TextBlock { Text = "Still used from the old place", FontSize = 13, FontWeight = FontWeight.SemiBold };
+            ThemeBrushes.Bind(heading, TextBlock.ForegroundProperty, "WarningBrush");
+            var lines = new SelectableTextBlock { Name = "NotMovedText", Text = text.ToString(), FontSize = 12, TextWrapping = TextWrapping.Wrap };
+            ThemeBrushes.Bind(lines, SelectableTextBlock.ForegroundProperty, "PrimaryTextBrush");
+            var card = new Border
+            {
+                BorderThickness = new Thickness(1, 1, 1, 1),
+                CornerRadius = new CornerRadius(4),
+                Padding = new Thickness(12, 10, 12, 10),
+                Child = new StackPanel { Spacing = 6, Children = { heading, lines } },
+            };
+            ThemeBrushes.Bind(card, Border.BackgroundProperty, "SectionBackgroundBrush");
+            ThemeBrushes.Bind(card, Border.BorderBrushProperty, "WarningBrush");
+            page.Children.Add(card);
+            NotMovedTextForTesting = lines;
+        }
+
+        StorageSettingsForTesting = new StorageSettings(folders);
+        page.Children.Add(StorageSettingsForTesting);
+        SettingsPage.Sections.Add(new SettingsSection { Title = StorageTitle, Content = page });
     }
 }

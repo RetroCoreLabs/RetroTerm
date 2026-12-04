@@ -27,6 +27,8 @@ namespace RetroTerm.Tests.Avalonia;
 /// inner exception chain that goes missing is the difference between a diagnosable crash and a
 /// mystery.
 /// </remarks>
+// Serialised with AppStorageTests, which changes the logs folder DataFolders names.
+[Collection("Avalonia")]
 public class CrashLogTests
 {
     /// <summary>
@@ -119,15 +121,11 @@ public class CrashLogTests
         // RetroTerm under Program Files cannot write there at all - so the handler would fail
         // silently in exactly the deployment where a crash report matters most.
         string folder = CrashLog.Folder();
-        string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        // Since December 2026 the crash log is kept with the other logs, in the logs folder
+        // RetroTerm.Core.Storage.DataFolders names (AppStorage decides where that is, at start).
 
         Assert.False(string.IsNullOrEmpty(folder));
-
-        if (!string.IsNullOrEmpty(appData))
-        {
-            Assert.StartsWith(appData, folder);
-            Assert.EndsWith("RetroTerm", folder);
-        }
+        Assert.Equal(RetroTerm.Core.Storage.DataFolders.Logs, folder);
     }
 
     [Fact]

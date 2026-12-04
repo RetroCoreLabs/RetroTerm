@@ -19,7 +19,7 @@ namespace RetroTerm.Core.Commands.Builtin;
 /// Keyboard configuration for scripts, the console and MCP — read and edit the TDV
 /// key bindings (which PC key combo maps to which TDV keyboard grid position), the
 /// same store the Virtual Keyboard binding UI uses. Persists to
-/// %AppData%\RetroTerm\tdv-key-bindings.json.
+/// tdv-key-bindings.json in the settings folder (RetroTerm.Core.Storage.DataFolders).
 ///
 /// One verb with action=: list, bind, unbind, defaults. A key combination is given
 /// as a Windows virtual-key code plus modifiers, because that is exactly what a

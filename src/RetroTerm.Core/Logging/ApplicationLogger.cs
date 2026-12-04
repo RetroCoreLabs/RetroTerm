@@ -221,14 +221,11 @@ public static class ApplicationLogger
     }
 
     /// <summary>
-    /// Where saved traces and session logs go: RetroTerm\logs under the platform's
-    /// application-data folder (<c>%AppData%</c> on Windows, <c>~/.config</c> on Linux).
+    /// Where saved traces and session logs go: the logs folder
+    /// (RetroTerm.Core.Storage.DataFolders.Logs: RetroTerm\Logs in the local application data folder).
     /// Tooltips and messages show this real path, not a Windows spelling.
     /// </summary>
-    public static string LogDirectory => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "RetroTerm",
-        "logs");
+    public static string LogDirectory => RetroTerm.Core.Storage.DataFolders.Logs;
 
     /// <summary>
     /// Starts writing every subsequent entry to a session log file. Any previously buffered
@@ -236,7 +233,7 @@ public static class ApplicationLogger
     /// </summary>
     /// <param name="path">
     /// Target file. When null, a timestamped file is created under
-    /// <c>%AppData%\RetroTerm\logs\</c>.
+    /// the logs folder (<see cref="LogDirectory"/>).
     /// </param>
     /// <returns>
     /// The full path of the file being written.

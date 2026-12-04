@@ -13,7 +13,7 @@ namespace RetroTerm.Core.Scripting;
 
 /// <summary>
 /// The on-disk script library: plain-text .rts files in one folder, addressed by name
-/// (the file name without extension). Default location is %AppData%\RetroTerm\scripts\,
+/// (the file name without extension). Default location is scripts in the settings folder (RetroTerm.Core.Storage.DataFolders),
 /// the same storage pattern as tdv-key-bindings.json. Constructor takes the directory
 /// so tests use a temp folder.
 ///
@@ -45,12 +45,11 @@ public sealed class ScriptLibrary
     }
 
     /// <summary>
-    /// The default library under %AppData%\RetroTerm\scripts\.
+    /// The default library: scripts in the settings folder (RetroTerm.Core.Storage.DataFolders).
     /// </summary>
     public static ScriptLibrary CreateDefault()
     {
-        var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-        return new ScriptLibrary(Path.Combine(appData, "RetroTerm", "scripts"));
+        return new ScriptLibrary(RetroTerm.Core.Storage.DataFolders.InSettings("scripts"));
     }
 
     /// <summary>

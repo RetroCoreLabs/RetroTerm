@@ -491,8 +491,6 @@ public class ConfigurationManager
 
     private static string GetDefaultConfigPath()
     {
-        var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-        var configDir = Path.Combine(appData, "RetroTerm");
-        return Path.Combine(configDir, "host-configurations.json");
+        return RetroTerm.Core.Storage.DataFolders.InSettings("host-configurations.json");
     }
 }

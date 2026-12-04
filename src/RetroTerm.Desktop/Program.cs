@@ -30,6 +30,11 @@ class Program
 
         try
         {
+            // Where RetroTerm keeps its files (Storage/AppStorage.cs, RetroFrame AppFolders, UI style
+            // guide section 17). Only the logs folder here; the data root is checked and the settings
+            // copied in App, after the missing-home question, which needs Avalonia running.
+            Storage.AppStorage.Begin(RetroFrame.Storage.AppFolders.For("RetroTerm"));
+
             BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         }
         catch (Exception ex)
