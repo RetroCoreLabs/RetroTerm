@@ -870,7 +870,7 @@ RetroTerm keeps the keepalive on by default, as Ronny decided on 30 November 202
 of a host's answer to it is visible. To close: fix the RetroCore terminal port, rebuild that exe,
 and see an idle line stay clean for 10 minutes.
 
-## B57 - GatewayLightsTests.TheLightsTakeTheThemesStatusColours failed once in a full run (test defect or theme timing, open)
+## B57 - GatewayLightsTests.TheLightsTakeTheThemesStatusColours failed in full runs (FIXED 4 December 2026: the window's light timer)
 
 `src/tests/RetroTerm.Tests/Avalonia/GatewayLightsTests.cs`. Failed once in the full suite of
 commit d35a9b4 (4 December 2026) with an expected colour of `#ff1e8eff`; it passed on its own, in
@@ -899,3 +899,12 @@ Seen again, 4 December 2026 afternoon: failed in a full run (9282 passed, 1 fail
 RetroFrame 132347 update that removed RetroTerm's own tab-scroll workaround. It has now failed in
 two of the last three full runs (the settings-folder run, d35a9b4, and this one) and passed in the
 tab run between them (6e4e1fd). It passes alone. Still open.
+
+**Cause found and fixed, 4 December 2026.** Not the theme. MainWindow runs a 100 ms DispatcherTimer
+(OnGatewayActivityTick) that sets the RX and TX lights from the real gateway counters: lit if a
+message moved since the last tick, otherwise off. The test lit RX ("Receiving") and read it back;
+when a tick fell in between, it turned RX off. Proved: with a 150 ms pause added between setting
+and reading, the test fails every time with exactly the failure seen in the full runs (expected
+#ff1e8eff, the accent; actual #ff555555, the dim colour), and passes with the timer stopped. The
+test now stops the window's light timer first (MainWindow.StopStatusLightTimerForTesting). The app
+is unchanged: in the app that tick is the point.

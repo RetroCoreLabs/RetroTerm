@@ -1892,6 +1892,17 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
+    /// Stops the 100 ms timer that drives the gateway and capture lights, so a test can set a
+    /// light and read it back without the next tick setting it again.
+    /// </summary>
+    /// <remarks>
+    /// Without this, GatewayLightsTests failed in two of three full runs (BUGS.md B57): on a busy
+    /// machine a tick landed between the test lighting RX and reading it, and the tick turned RX
+    /// back off because no gateway message had moved.
+    /// </remarks>
+    internal void StopStatusLightTimerForTesting() => _gatewayActivityTimer?.Stop();
+
+    /// <summary>
     /// Fills View, Font for the active tab, as opening the menu does, and returns the names it
     /// lists, in order. For the tests that check every surface shows the same font list.
     /// </summary>

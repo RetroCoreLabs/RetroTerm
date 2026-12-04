@@ -39,6 +39,9 @@ public sealed class GatewayLightsTests
                 window.Show();
                 try
                 {
+                    // The window's own 100 ms tick sets these lights from the real gateway; stop it,
+                    // or a tick between setting a light and reading it undoes it (B57).
+                    window.StopStatusLightTimerForTesting();
                     Dispatcher.UIThread.RunJobs();
                     window.FindControl<StackPanel>("GatewayStatus")!.IsVisible = true;
                     window.FindControl<StackPanel>("CaptureStatus")!.IsVisible = true;
