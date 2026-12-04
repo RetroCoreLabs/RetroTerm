@@ -35,6 +35,36 @@ public partial class PreferencesView : UserControl
     /// <summary>True once something on the tab has changed since it opened or was last saved.</summary>
     private bool _dirty;
 
+    /// <summary>
+    /// The unsaved-changes flag. Every change goes through here so the tab strip can show
+    /// "Unsaved changes" on the Settings tab the moment it becomes true, and drop it on Save or
+    /// Cancel (UnsavedChangesChanged).
+    /// </summary>
+    private bool Dirty
+    {
+        get => _dirty;
+        set
+        {
+            if (_dirty == value)
+            {
+                return;
+            }
+
+            _dirty = value;
+            UnsavedChangesChanged?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// Raised when <see cref="HasUnsavedChanges"/> changes, on the UI thread.
+    /// </summary>
+    public event Action? UnsavedChangesChanged;
+
+    /// <summary>
+    /// Marks the tab as changed, as editing any field does, for tests.
+    /// </summary>
+    internal void MarkChangedForTesting() => Dirty = true;
+
     // The terminal colour default as chosen on this tab and not yet saved. Null colours mean
     // "follow the window theme", as in ThemeManager.
     private string? _pendingTerminalForeground;
@@ -88,7 +118,7 @@ public partial class PreferencesView : UserControl
     private void MarkDirty()
     {
         if (_initializing) return;
-        _dirty = true;
+        Dirty = true;
     }
 
     /// <summary>
@@ -266,7 +296,7 @@ public partial class PreferencesView : UserControl
     /// </summary>
     public void Cancel()
     {
-        _dirty = false;
+        Dirty = false;
         Finished?.Invoke(false);
     }
 
@@ -285,6 +315,9 @@ public partial class PreferencesView : UserControl
         tm.AutoCloseTransferWindow = this.FindControl<CheckBox>("AutoCloseCheck")?.IsChecked == true;
         CollectKermitSettings(tm);
         CollectMcpSettings(tm);
+        var tabStyleCombo = this.FindControl<ComboBox>("TabStyleCombo");
+        if (tabStyleCombo != null && tabStyleCombo.SelectedIndex >= 0)
+            tm.OneLineTabs = tabStyleCombo.SelectedIndex == 1;
         var releaseCombo = this.FindControl<ComboBox>("ReleaseKeyCombo");
         if (releaseCombo != null && releaseCombo.SelectedIndex >= 0)
             tm.KeyboardReleaseKey = ReleaseKeys[releaseCombo.SelectedIndex];
@@ -350,7 +383,7 @@ public partial class PreferencesView : UserControl
         }
 
         UpdateMcpInfoText();
-        _dirty = false;
+        Dirty = false;
         _ethernetTouched = false;
         _gatewayTouched = false;
         Finished?.Invoke(true);
@@ -685,6 +718,7 @@ public partial class PreferencesView : UserControl
         if (mcpPort != null) mcpPort.Value = tm.McpPort;
 
         LoadReleaseKey();
+        LoadTabStyle();
 
         UpdateMcpInfoText();
 
@@ -880,6 +914,22 @@ public partial class PreferencesView : UserControl
     }
 
     private void OnReleaseKeyChanged(object? sender, SelectionChangedEventArgs e) => MarkDirty();
+
+    // Tab style: "Two lines" (the default) or "One line", in that order (index 1 is one line).
+    private void LoadTabStyle()
+    {
+        var combo = this.FindControl<ComboBox>("TabStyleCombo");
+        if (combo == null) return;
+        if (combo.ItemCount == 0)
+        {
+            combo.Items.Add("Two lines (name and connection state)");
+            combo.Items.Add("One line (name only)");
+        }
+
+        combo.SelectedIndex = ThemeManager.Instance.OneLineTabs ? 1 : 0;
+    }
+
+    private void OnTabStyleChanged(object? sender, SelectionChangedEventArgs e) => MarkDirty();
 
     private void OnMcpSettingChanged(object? sender, RoutedEventArgs e) => MarkDirty();
 
@@ -1215,7 +1265,7 @@ public partial class PreferencesView : UserControl
     {
         if (_initializing) return;
         _ethernetTouched = true;
-        _dirty = true;
+        Dirty = true;
     }
 
     /// <summary>True once the gateway's on/off box or port was changed.</summary>
@@ -1225,7 +1275,7 @@ public partial class PreferencesView : UserControl
     {
         if (_initializing) return;
         _gatewayTouched = true;
-        _dirty = true;
+        Dirty = true;
     }
 
     private void OnGatewaySettingChanged(object? sender, RoutedEventArgs e) => MarkGatewayTouched();

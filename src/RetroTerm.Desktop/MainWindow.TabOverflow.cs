@@ -164,6 +164,13 @@ public partial class MainWindow
         }
 
         Button? pick = FindPageTabsPart<Button>("TabTitle_" + PageTabKey(_tabs[index]));
+        // The title is the first line of the tab's text; a second line (the connection state) may
+        // sit under it.
+        if (pick?.Content is Panel lines && lines.Children.Count > 0)
+        {
+            return (lines.Children[0] as TextBlock)?.Text;
+        }
+
         return (pick?.Content as TextBlock)?.Text;
     }
 

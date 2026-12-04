@@ -71,6 +71,11 @@ public partial class MainWindow
             // (UI style guide section 1); closing it asks about unsaved changes (MayClose in
             // MainWindow.PageTabs.cs runs RequestCloseSettingsTabAsync).
             ShowInStrip(() => _pageTabs?.Open(SettingsTabKey, "Settings", _emptyTabPage));
+
+            // The gear, and "Unsaved changes" as the second line while there are some
+            // (MainWindow.PageTabs.cs, UpdateSettingsTabLook).
+            _settingsView.UnsavedChangesChanged += UpdateSettingsTabLook;
+            UpdateSettingsTabLook();
         }
 
         ShowSettingsTab();

@@ -73,6 +73,30 @@ public sealed class ThemeManager
     /// </summary>
     public int McpPort { get; set; } = 5715;
 
+    private bool _oneLineTabs;
+
+    /// <summary>
+    /// The tab strip's style (UI style guide section 1, Ronny 4 December 2026): false for the
+    /// default two-line tabs (icon, name, and the connection state under it), true for one-line
+    /// cards (icon and name only). Chosen under Tab style on the Appearance page; saved as
+    /// tab-style.
+    /// </summary>
+    public bool OneLineTabs
+    {
+        get => _oneLineTabs;
+        set
+        {
+            if (_oneLineTabs == value) return;
+            _oneLineTabs = value;
+            TabStyleChanged?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// Raised when <see cref="OneLineTabs"/> changes, so the main window's strip follows at once.
+    /// </summary>
+    public event Action? TabStyleChanged;
+
     private KeyboardReleaseKey _keyboardReleaseKey = KeyboardReleaseKey.RightCtrl;
 
     /// <summary>
@@ -749,6 +773,7 @@ public sealed class ThemeManager
             writer.WriteLine($"mcp-enabled={McpEnabled}");
             writer.WriteLine($"mcp-port={McpPort}");
             writer.WriteLine($"keyboard-release={KeyboardReleaseKey}");
+            writer.WriteLine($"tab-style={(OneLineTabs ? "one-line" : "two-lines")}");
             writer.WriteLine($"docked-tools={DockedTools}");
             writer.WriteLine($"ffmpeg-path={FfmpegPath}");
             writer.WriteLine($"print-folder={PrintFolder}");
@@ -867,6 +892,8 @@ public sealed class ThemeManager
                     McpPort = mp;
                 else if (key == "keyboard-release" && Enum.TryParse<KeyboardReleaseKey>(value, out var krk) && Enum.IsDefined(krk))
                     KeyboardReleaseKey = krk;
+                else if (key == "tab-style")
+                    OneLineTabs = string.Equals(value, "one-line", StringComparison.OrdinalIgnoreCase);
                 else if (key == "docked-tools")
                     DockedTools = value;
                 else if (key == "ffmpeg-path")

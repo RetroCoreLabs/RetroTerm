@@ -103,11 +103,11 @@
     <PackageReference Include="Dock.Model.Mvvm" Version="12.1.0.9" />
     <!-- The shared UI package of the Retro desktop apps: themes, the theme picker, the frame parts
          (UI style guide section 14). Comes from the local feed, see src/nuget.config. Pinned to
-         the build of RetroFrame commit 4f05956 (PageTabs from e8e429b, the standard tab strip, 4 December 2026); before that the build from RetroFrame branch avalonia-12, commit f065a59, the first local build that holds main's 165e3c4 (AppFolders and user themes, 4 December 2026); before that 6b6a322 (Avalonia 12.1.3; the six
+         the build of RetroFrame commit 581ab8d (PageTabs.Look: two-line tabs or one-line cards, 4 December 2026); before that d6c6171 (PageTabs SetTitle, SetIcon, SetDetail and TabMenuOpening); before that 4f05956 (PageTabs from e8e429b, the standard tab strip); before that the build from RetroFrame branch avalonia-12, commit f065a59, the first local build that holds main's 165e3c4 (AppFolders and user themes, 4 December 2026); before that 6b6a322 (Avalonia 12.1.3; the six
          terminal connection kinds, SideMenu, SettingsTab, the theme picker and Coloured icons hooks, the side panel
          rows' StartCommand and keyboard menu, Dialogs with EnterButton and Code, TabCloseButton, PopOutButton, the row menu's StartAnotherText and EditSettingsCommand, LineIcons.Keyboard and IconToggleButton); that commit is local only and NOT on GitHub yet, so the GitHub
          workflows cannot restore it until it is published. -->
-    <PackageReference Include="RetroFrame.Avalonia" Version="0.1.0-local.20261204112703" />
+    <PackageReference Include="RetroFrame.Avalonia" Version="0.1.0-local.20261204125947" />
     <!--Condition below is needed to remove Avalonia.Diagnostics package from build output in Release configuration.-->
     <PackageReference Include="Avalonia.Diagnostics" Version="11.3.22">
       <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>

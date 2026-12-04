@@ -869,3 +869,28 @@ RetroTerm keeps the keepalive on by default, as Ronny decided on 30 November 202
 4 December. Since 7971c45 each NOP shows in the protocol trace as a TX `IAC NOP` line, so the cause
 of a host's answer to it is visible. To close: fix the RetroCore terminal port, rebuild that exe,
 and see an idle line stay clean for 10 minutes.
+
+## B57 - GatewayLightsTests.TheLightsTakeTheThemesStatusColours failed once in a full run (test defect or theme timing, open)
+
+`src/tests/RetroTerm.Tests/Avalonia/GatewayLightsTests.cs`. Failed once in the full suite of
+commit d35a9b4 (4 December 2026) with an expected colour of `#ff1e8eff`; it passed on its own, in
+a run of all 1384 UI tests, and in the next full suite (9283 passed, 1 skipped, 4 December 2026).
+The actual value from the failed run was not kept, so the failing line is not known for sure.
+
+What is known:
+- `#1E8EFF` is the Accent of RetroFrame's neutral "Dark" theme, which RetroTerm's Dark uses. The
+  expected value is the first argument of each assert, `Colour(window, key)`, the window's resource
+  at that moment. So the window's `UiAccentBrush` (or another brush with that colour) was the Dark
+  one, and the light's Foreground was something else: the light had not followed the theme yet,
+  or was resolved in another theme variant.
+- The test class is in the `Avalonia` collection, so no other UI test of that collection runs
+  beside it. The only other test class outside that collection that touches a window is
+  `ProtocolMonitor3270Tests` (collection `ProtocolTracer`); it applies no theme. The
+  non-collection `ThemeManagerTests` only read the theme list.
+- Not checked: whether a job posted by the test before (a theme or mode change through RetroFrame's
+  `Applied` event, or a window placement save) runs inside this test's `RunJobs` after
+  `ApplyTheme`, and leaves the light's style on the previous theme's brush.
+
+To close: keep the actual value when it fails again (xUnit prints both colours; save the run's output),
+run the test after each test that changes the theme in turn to find the one it fails after, then
+fix the shared state at its root. Not to be retried until green or marked flaky.

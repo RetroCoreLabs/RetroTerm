@@ -6,9 +6,11 @@
 //
 
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using RetroFrame.Avalonia.Controls;
@@ -88,7 +90,7 @@ public sealed class PageTabsWiringTests
 
             string key = MainWindow.PageTabKey(tab);
             Button pick = window.FindPageTabsPart<Button>("TabTitle_" + key)!;
-            Assert.Equal(tab.Title, ((TextBlock)pick.Content!).Text);
+            Assert.Equal(tab.Title, window.TabHeaderTextForTesting(window.TabCountForTesting - 1));
             Assert.Equal(tab.Title, ToolTip.GetTip(pick));
             Assert.EndsWith(tab.Title, window.TabCloseButtonForTesting(tab)!.Title);
         }
@@ -217,13 +219,16 @@ public sealed class PageTabsWiringTests
             TabSession tab = window.AddTabForTesting("alpha:23");
             Dispatcher.UIThread.RunJobs();
 
-            Border frame = window.TabHeaderForTesting(tab)!;
-            Assert.NotNull(frame.ContextMenu);
-            var items = frame.ContextMenu!.Items;
+            // Filled through PageTabs' TabMenuOpening when the tab is right-clicked.
+            window.TabHeaderForTesting(tab)!.RaiseEvent(new ContextRequestedEventArgs());
+            ContextMenu menu = window.PageTabsForTesting!.LastMenu!;
+            Assert.NotNull(menu);
+            var items = menu.Items;
             Assert.Equal("Pop Out", ((MenuItem)items[0]!).Header);
             Assert.Equal("Terminal Color", ((MenuItem)items[1]!).Header);
             Assert.Equal("Close", ((MenuItem)items[3]!).Header);
             Assert.Equal("Close All Tabs", ((MenuItem)items[4]!).Header);
+            menu.Close();
 
             // The all-sessions list (popped-out windows too) is the framed button in Tools.
             Button list = window.FindControlForTesting<Button>("TabListButton")!;
@@ -273,15 +278,42 @@ public sealed class PageTabsWiringTests
         window.Show();
         try
         {
-            for (int i = 0; i < 10; i++)
+            // Every kind of tab, so the pictures show each icon and a second line on each.
+            ConnectionFactory.ProtocolType[] kinds =
             {
-                window.AddTabForTesting("host-" + i + ".example:23");
+                ConnectionFactory.ProtocolType.Telnet, ConnectionFactory.ProtocolType.SSH,
+                ConnectionFactory.ProtocolType.TN3270, ConnectionFactory.ProtocolType.TN3270,
+                ConnectionFactory.ProtocolType.Serial, ConnectionFactory.ProtocolType.Gateway,
+                ConnectionFactory.ProtocolType.OpcomSimulator, ConnectionFactory.ProtocolType.LinePrinter,
+                ConnectionFactory.ProtocolType.Telnet, ConnectionFactory.ProtocolType.SSH,
+            };
+            TabSession? last = null;
+            for (int i = 0; i < kinds.Length; i++)
+            {
+                string emulator = i == 3 ? ConnectionFactory.Ibm3287 : (kinds[i] == ConnectionFactory.ProtocolType.TN3270 ? "IBM-3278-2" : "VT100");
+                last = window.AddTabForTesting("host-" + i, emulator);
+                last.LastConnectionParameters = new ConnectionFactory.ConnectionParameters
+                {
+                    Protocol = kinds[i],
+                    Host = "host-" + i,
+                    Port = 23,
+                    PortName = "COM11",
+                    BaudRate = 9600,
+                    EmulatorType = emulator,
+                };
+                last.NotifyTitleChanged();
             }
 
-            string[] themes = { "Dark", "Light" };
-            string[] pictures = { "page-tabs-overflow-dark", "page-tabs-overflow-light" };
+            // RetroFrame scrolls the chosen tab into view once laid out (a posted job).
+            Dispatcher.UIThread.RunJobs();
+
+            // Both tab styles (Preferences, Appearance, Tab style) in both themes.
+            string[] themes = { "Dark", "Light", "Dark", "Light" };
+            bool[] oneLine = { false, false, true, true };
+            string[] pictures = { "page-tabs-overflow-dark", "page-tabs-overflow-light", "page-tabs-overflow-oneline-dark", "page-tabs-overflow-oneline-light" };
             for (int i = 0; i < themes.Length; i++)
             {
+                RetroTerm.Desktop.Themes.ThemeManager.Instance.OneLineTabs = oneLine[i];
                 CommandResult set = await window.RunUiCommandAsync("ui.theme.set", "theme", themes[i]);
                 Assert.True(set.Success, set.Error);
                 Dispatcher.UIThread.RunJobs();
@@ -290,6 +322,14 @@ public sealed class PageTabsWiringTests
 
                 Assert.True(window.FindControlForTesting<Button>("TabScrollBack")!.IsVisible, "ten tabs in 900 do not overflow");
                 Assert.True(window.FindControlForTesting<Button>("TabScrollOn")!.IsVisible, "ten tabs in 900 do not overflow");
+
+                // The tab in front (the last one added) is scrolled into view.
+                ScrollViewer scroll = window.FindPageTabsPart<ScrollViewer>("TabScroll")!;
+                Border chosen = window.TabHeaderForTesting(last!)!;
+                global::Avalonia.Point? at = chosen.TranslatePoint(new global::Avalonia.Point(0, 0), scroll);
+                Assert.NotNull(at);
+                Assert.True(at!.Value.X >= -0.5 && at.Value.X + chosen.Bounds.Width <= scroll.Bounds.Width + 0.5,
+                    "the tab in front is outside the strip's view: x " + at.Value.X + ", width " + chosen.Bounds.Width + ", view " + scroll.Bounds.Width);
 
                 // The first capture only forces a fresh frame.
                 RenderedScreenshot.CaptureWindow(window)?.Dispose();
@@ -300,6 +340,7 @@ public sealed class PageTabsWiringTests
         }
         finally
         {
+            RetroTerm.Desktop.Themes.ThemeManager.Instance.OneLineTabs = false;
             window.Close();
             RetroTerm.Desktop.Themes.ThemeManager.Instance.ApplyTheme(RetroTerm.Desktop.Themes.BuiltInThemes.Dark, persist: false);
         }

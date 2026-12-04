@@ -14,6 +14,7 @@ using Avalonia.Threading;
 using RetroFrame.Avalonia.Controls;
 using RetroTerm.Core.Protocols;
 using RetroTerm.Desktop.Models;
+using RetroTerm.Desktop.Themes;
 
 namespace RetroTerm.Desktop;
 
@@ -42,15 +43,21 @@ namespace RetroTerm.Desktop;
 /// - the scroll buttons: the strip's own, shown only while the tabs do not fit;
 /// - Pop Out from the right-click menu: still there, and dragging a tab down out of the strip
 ///   does the same through <see cref="PageTabs.PopOutRequested"/>;
-/// - each tab's right-click menu (Pop Out, Terminal Color, Close, Close All Tabs): put on the
-///   strip's own tab frame;
-/// - a title that changes (connect, disconnect, host name): written into the strip's tab.
+/// - each tab's right-click menu (Pop Out, Terminal Color, Close, Close All Tabs): filled when it
+///   opens, through <see cref="PageTabs.TabMenuOpening"/>;
+/// - a title that changes (connect, disconnect, host name): <see cref="PageTabs.SetTitle"/>.
 ///
-/// <para><b>Two things PageTabs does not offer, done here by reaching into its parts</b></para>
-/// PageTabs has no call to change a tab's title after it is opened and no hook for a tab's
-/// right-click menu. Both are reached through the parts it names itself (<c>TabTitle_key</c>,
-/// <c>TabClose_key</c>, <c>Tab_key</c>, <c>TabRow</c>), found in its logical tree. When RetroFrame
-/// gains a SetTitle and a menu hook these should move to them.
+/// <para><b>Two-line tabs with an icon</b></para>
+/// Ronny, 4 December 2026 (UI style guide section 1): two-line tabs are the default and every tab
+/// has an icon. The icon says what kind of connection the tab is (<see cref="TabIconFor"/>, the
+/// same icons the side panel's connection list uses), and the second line says its state in plain
+/// words, kept live from the status changes (<see cref="TabDetailFor"/>). The Settings tab has the
+/// gear, and its second line is "Unsaved changes" while it has some. The one-line card (icon and
+/// name only) is the other style, chosen under Tab style on the Appearance page of Preferences
+/// (<see cref="ThemeManager.OneLineTabs"/>, applied by ApplyTabStyle).
+///
+/// The tab row (<c>TabRow</c>) is still reached by name, to follow a tab dragged to a new place;
+/// PageTabs has no event for that.
 /// </remarks>
 public partial class MainWindow
 {
@@ -91,6 +98,11 @@ public partial class MainWindow
     internal PageTabs? PageTabsForTesting => _pageTabs;
 
     /// <summary>
+    /// Marks the open Settings tab as changed, as a user editing a field does, for tests.
+    /// </summary>
+    internal void MarkSettingsChangedForTesting() => _settingsView?.MarkChangedForTesting();
+
+    /// <summary>
     /// The key a terminal tab has in the strip.
     /// </summary>
     /// <param name="tab">
@@ -111,6 +123,12 @@ public partial class MainWindow
 
         // The strip runs edge to edge; the terminal below has no margin round it.
         _pageTabs.PageMargin = new Thickness(0);
+
+        // Two-line tabs or one-line cards, from Preferences (Appearance, Tab style); follows a
+        // change at once.
+        ApplyTabStyle();
+        ThemeManager.Instance.TabStyleChanged += ApplyTabStyle;
+        Closed += (_, _) => ThemeManager.Instance.TabStyleChanged -= ApplyTabStyle;
         _pageTabs.Selected += OnPageTabSelected;
         _pageTabs.MayClose = OnPageTabMayClose;
 
@@ -128,6 +146,10 @@ public partial class MainWindow
         // Dragging a tab down out of the strip: the same as Pop Out on its menu, through
         // ui.tab.popout. The Settings tab is not a terminal and is not popped out.
         _pageTabs.PopOutRequested += OnPageTabPopOutRequested;
+
+        // Each tab's right-click menu, filled fresh every time it opens, so the Terminal Color
+        // submenu already holds a preset saved a moment ago from the picker.
+        _pageTabs.TabMenuOpening += OnPageTabMenuOpening;
 
         // Every open session, docked tabs AND popped-out windows, in one list. The strip's own
         // all-tabs list knows only the docked tabs, so this one stays: it is the only way to
@@ -150,6 +172,18 @@ public partial class MainWindow
         {
             row.Children.CollectionChanged += OnPageTabRowChanged;
         }
+    }
+
+    // The strip's look from the saved Tab style.
+    private void ApplyTabStyle()
+    {
+        if (_pageTabs != null)
+        {
+            _pageTabs.Look = ThemeManager.Instance.OneLineTabs ? TabLook.Card : TabLook.TwoLines;
+        }
+
+        // The look changes every tab's width; keep the tab in front in view.
+        Dispatcher.UIThread.Post(ScrollActiveTabIntoView, DispatcherPriority.Loaded);
     }
 
     /// <summary>
@@ -209,37 +243,14 @@ public partial class MainWindow
         string key = PageTabKey(tab);
         ShowInStrip(() => _pageTabs.Open(key, tab.Title, _emptyTabPage));
 
-        // Context menu
-        var popOutItem = new MenuItem { Header = "Pop Out" };
-        popOutItem.Click += (_, _) => RunUiCommand("ui.tab.popout", "tab", (_tabs.IndexOf(tab) + 1).ToString(System.Globalization.CultureInfo.InvariantCulture));
-
-        // Terminal Color submenu, rebuilt each time the menu opens so a preset saved a moment ago
-        // from the picker is already in it.
-        var colorMenu = new MenuItem { Header = "Terminal Color" };
-        PopulateTerminalColourMenu(tab, colorMenu);
-
-        var closeMenuItem = new MenuItem { Header = "Close" };
-        closeMenuItem.Click += (_, _) => CloseTab(tab);
-        var closeAllMenuItem = new MenuItem { Header = "Close All Tabs" };
-        closeAllMenuItem.Click += (_, _) => CloseAllTabs();
-        var headerMenu = new ContextMenu
-        {
-            Items = { popOutItem, colorMenu, new Separator(), closeMenuItem, closeAllMenuItem }
-        };
-        headerMenu.Opening += (_, _) => PopulateTerminalColourMenu(tab, colorMenu);
-        Border? frame = FindPageTabsPart<Border>("Tab_" + key);
-        if (frame != null)
-        {
-            frame.ContextMenu = headerMenu;
-        }
-
         // Wire title changes. A tab put back after a pop-out comes through here again; the
         // handler only writes into the strip's tab while there is one with this key.
         tab.TitleChanged += () =>
         {
             Dispatcher.UIThread.Post(() =>
             {
-                SetPageTabTitle(PageTabKey(tab), tab.Title);
+                _pageTabs?.SetTitle(PageTabKey(tab), tab.Title);
+                UpdateTabIconAndDetail(tab);
                 RefreshSidePanel();
             });
         };
@@ -247,35 +258,208 @@ public partial class MainWindow
         UpdateTabStatusDot(tab);
     }
 
-    /// <summary>
-    /// Writes a new title into a tab of the strip: the text, its tooltip (which is also what the
-    /// strip's own all-tabs list shows) and the close button's spoken name.
-    /// </summary>
-    /// <param name="key">
-    /// The tab's key.
-    /// </param>
-    /// <param name="title">
-    /// The new title.
-    /// </param>
-    private void SetPageTabTitle(string key, string title)
+    // Fills a terminal tab's right-click menu: Pop Out, Terminal Color, Close, Close All Tabs.
+    // The Settings tab has no menu (a menu left empty is not shown).
+    private void OnPageTabMenuOpening(string key, ItemCollection items)
     {
-        Button? pick = FindPageTabsPart<Button>("TabTitle_" + key);
-        if (pick == null)
+        TabSession? tab = FindTabByPageKey(key);
+        if (tab == null)
         {
             return;
         }
 
-        if (pick.Content is TextBlock text)
+        var popOutItem = new MenuItem { Header = "Pop Out" };
+        popOutItem.Click += (_, _) => RunUiCommand("ui.tab.popout", "tab", (_tabs.IndexOf(tab) + 1).ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+        var colorMenu = new MenuItem { Header = "Terminal Color" };
+        PopulateTerminalColourMenu(tab, colorMenu);
+
+        var closeMenuItem = new MenuItem { Header = "Close" };
+        closeMenuItem.Click += (_, _) => CloseTab(tab);
+        var closeAllMenuItem = new MenuItem { Header = "Close All Tabs" };
+        closeAllMenuItem.Click += (_, _) => CloseAllTabs();
+
+        items.Add(popOutItem);
+        items.Add(colorMenu);
+        items.Add(new Separator());
+        items.Add(closeMenuItem);
+        items.Add(closeAllMenuItem);
+    }
+
+    /// <summary>
+    /// The line icon a terminal tab shows for its kind of connection: the same icon the side
+    /// panel's connection list shows for that connection, so the two always agree. A connection
+    /// type with a RetroFrame kind (Telnet, SSH, TN3270, serial, gateway) gets that kind's icon,
+    /// as the side panel's tinted tile does; the others get the side panel's plain icon
+    /// (<c>IconFor</c> in MainWindow.SidePanel.cs).
+    /// </summary>
+    /// <remarks>
+    /// Two tabs differ from the side panel on purpose: a 3287 printer on TN3270 shows the printed
+    /// page rather than the 3270 display, and the welcome tab (never connected, so no connection
+    /// type) shows a home computer.
+    /// </remarks>
+    /// <param name="protocol">
+    /// The connection's protocol, or null for a tab that has never connected (the welcome tab).
+    /// </param>
+    /// <param name="emulatorType">
+    /// The terminal type, which tells a 3287 printer from a 3270 display on TN3270.
+    /// </param>
+    /// <returns>
+    /// The path data of one of RetroFrame's <see cref="LineIcons"/>.
+    /// </returns>
+    internal static string TabIconFor(ConnectionFactory.ProtocolType? protocol, string? emulatorType)
+    {
+        if (protocol is not ConnectionFactory.ProtocolType known)
         {
-            text.Text = title;
+            return LineIcons.HomeComputer;
         }
 
-        ToolTip.SetTip(pick, title);
-        TabCloseButton? close = FindPageTabsPart<TabCloseButton>("TabClose_" + key);
-        if (close != null)
+        if (known == ConnectionFactory.ProtocolType.TN3270
+            && string.Equals(emulatorType, ConnectionFactory.Ibm3287, StringComparison.OrdinalIgnoreCase))
         {
-            close.Title = title;
+            return LineIcons.Page;
         }
+
+        RetroFrame.Avalonia.Themes.ItemKind kind = Helpers.ConnectionDisplayHelper.KindOf(known);
+        return kind == RetroFrame.Avalonia.Themes.ItemKind.None
+            ? IconFor(known)
+            : RetroFrame.Avalonia.Themes.ItemKinds.Icon(kind);
+    }
+
+    /// <summary>
+    /// The second line of a terminal tab: its state in plain words, and where it goes when that
+    /// is short to say.
+    /// </summary>
+    /// <param name="status">
+    /// The connection's state.
+    /// </param>
+    /// <param name="connected">
+    /// True when the session calls itself connected, whatever its last status said.
+    /// </param>
+    /// <param name="parameters">
+    /// The tab's last connection, or null for the welcome tab.
+    /// </param>
+    /// <returns>
+    /// For example "Connected, nd100:9010" or "Disconnected, COM11 9600"; null for a tab that
+    /// has never connected, which then has one line only.
+    /// </returns>
+    internal static string? TabDetailFor(ConnectionStatus status, bool connected, ConnectionFactory.ConnectionParameters? parameters)
+    {
+        if (parameters == null && !connected && status == ConnectionStatus.Disconnected)
+        {
+            return null;
+        }
+
+        string state;
+        if (connected)
+        {
+            state = "Connected";
+        }
+        else
+        {
+            switch (status)
+            {
+                case ConnectionStatus.Connecting:
+                    state = "Connecting...";
+                    break;
+                case ConnectionStatus.Disconnecting:
+                    state = "Disconnecting...";
+                    break;
+                case ConnectionStatus.Error:
+                    state = "Connection failed";
+                    break;
+                case ConnectionStatus.Connected:
+                    state = "Connected";
+                    break;
+                default:
+                    state = "Disconnected";
+                    break;
+            }
+        }
+
+        string? where = null;
+        if (parameters != null)
+        {
+            if (parameters.Protocol == ConnectionFactory.ProtocolType.Serial)
+            {
+                if (!string.IsNullOrEmpty(parameters.PortName))
+                {
+                    where = parameters.PortName + " " + parameters.BaudRate.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                }
+            }
+            else if (!string.IsNullOrEmpty(parameters.Host))
+            {
+                where = parameters.Port > 0
+                    ? parameters.Host + ":" + parameters.Port.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    : parameters.Host;
+            }
+        }
+
+        return where == null ? state : state + ", " + where;
+    }
+
+    /// <summary>
+    /// Puts a terminal tab's icon and second line in the strip, from its connection now.
+    /// </summary>
+    /// <param name="tab">
+    /// The tab.
+    /// </param>
+    private void UpdateTabIconAndDetail(TabSession tab)
+    {
+        if (_pageTabs == null)
+        {
+            return;
+        }
+
+        string key = PageTabKey(tab);
+        ConnectionFactory.ConnectionParameters? parameters = tab.LastConnectionParameters;
+        ConnectionFactory.ProtocolType? protocol = parameters?.Protocol;
+        string data = TabIconFor(protocol, parameters?.EmulatorType ?? tab.EmulatorType);
+        string? detail = TabDetailFor(tab.Session.Status, tab.IsConnected, parameters);
+
+        // Nothing new: leave the strip alone (this runs on every status and title change).
+        string look = data + "|" + detail;
+        if (_tabLooks.TryGetValue(key, out string? had) && had == look)
+        {
+            return;
+        }
+
+        _tabLooks[key] = look;
+
+        // The icon's path data rides in its Tag, so a test (or the MCP state) can tell which it is.
+        var icon = LineIcons.Make(data);
+        icon.Tag = data;
+        _pageTabs.SetIcon(key, icon);
+        _pageTabs.SetDetail(key, detail);
+
+        // A new icon or second line changes the tab's width, and so the place of every tab after
+        // it. PageTabs brings the tab in front into view only when it is shown, so with more tabs
+        // than fit the tab in front could end up outside the strip's view; bring it back once the
+        // strip is laid out again.
+        Dispatcher.UIThread.Post(ScrollActiveTabIntoView, DispatcherPriority.Loaded);
+    }
+
+    /// <summary>
+    /// The icon and second line last put on each terminal tab, by key, so an unchanged look is
+    /// not written again.
+    /// </summary>
+    private readonly System.Collections.Generic.Dictionary<string, string> _tabLooks = new System.Collections.Generic.Dictionary<string, string>();
+
+    /// <summary>
+    /// Puts the Settings tab's gear and second line in the strip: "Unsaved changes" while it has
+    /// some, otherwise nothing.
+    /// </summary>
+    private void UpdateSettingsTabLook()
+    {
+        if (_pageTabs == null)
+        {
+            return;
+        }
+
+        var gear = LineIcons.Make(LineIcons.Gear);
+        gear.Tag = LineIcons.Gear;
+        _pageTabs.SetIcon(SettingsTabKey, gear);
+        _pageTabs.SetDetail(SettingsTabKey, _settingsView != null && _settingsView.HasUnsavedChanges ? "Unsaved changes" : null);
     }
 
     /// <summary>
@@ -504,6 +688,7 @@ public partial class MainWindow
         // A connection the session calls connected always shows on, whatever its last status.
         ItemStatus dot = tab.IsConnected ? ItemStatus.On : TabDotFor(tab.Session.Status);
         _pageTabs?.SetStatus(PageTabKey(tab), dot);
+        UpdateTabIconAndDetail(tab);
         RefreshSidePanel();
     }
 }
