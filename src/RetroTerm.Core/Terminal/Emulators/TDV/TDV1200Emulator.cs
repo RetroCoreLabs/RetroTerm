@@ -75,19 +75,6 @@ public class TDV1200Emulator : TDVEmulatorBase
         InputProcessor?.Reset();
     }
 
-    protected override void Handle2115CompatibilityMode(bool enable)
-    {
-        CompatibilityHandler.Set2115CompatibilityMode(enable);
-    }
-
-    /// <summary>
-    /// Gets 2115 compatibility mode state
-    /// </summary>
-    protected override bool Get2115CompatibilityMode()
-    {
-        return CompatibilityHandler.Is2115CompatibilityMode;
-    }
-
     /// <summary>
     /// MC - Media Copy on the ND Display Terminal 1200: the TDV values (0, 4, 5), and the 1200's
     /// own LOG print mode.

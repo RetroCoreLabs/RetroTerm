@@ -1188,11 +1188,20 @@ public abstract class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.Core.Ter
     public virtual bool ShowsSequencesAsTextIn2115Mode => false;
 
     /// <summary>
-    /// Handles 2115 compatibility mode
+    /// Enters or leaves 2115 compatible mode (the Extended Control switch OFF or ON).
     /// </summary>
+    /// <param name="enable">
+    /// True to enter 2115 compatible mode, false to leave it.
+    /// </param>
+    /// <remarks>
+    /// Every model keeps this state in the one <see cref="CompatibilityHandler"/> the base
+    /// constructor makes. Until 4 December 2026 the base did nothing here and the TDV 1200, TDV 2200
+    /// and TDV 2215 each overrode it with the same one line; the line now lives here once. Still
+    /// virtual so a model with a different rule can say so.
+    /// </remarks>
     protected virtual void Handle2115CompatibilityMode(bool enable)
     {
-        // Override in derived classes for specific 2115 compatibility behavior
+        CompatibilityHandler.Set2115CompatibilityMode(enable);
     }
 
     /// <summary>
@@ -2007,11 +2016,18 @@ public abstract class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.Core.Ter
     // See docs\TDV-MODES-AND-REPORTS-FROM-THE-MANUALS.md.
 
     /// <summary>
-    /// Gets whether 2115 compatibility mode is active (override in derived classes)
+    /// Whether 2115 compatible mode is active.
     /// </summary>
+    /// <returns>
+    /// The state kept by <see cref="CompatibilityHandler"/>.
+    /// </returns>
+    /// <remarks>
+    /// The same move as <see cref="Handle2115CompatibilityMode"/>: three identical overrides became
+    /// this one body on 4 December 2026.
+    /// </remarks>
     protected virtual bool Get2115CompatibilityMode()
     {
-        return false; // Base implementation - override in TDV1200
+        return CompatibilityHandler.Is2115CompatibilityMode;
     }
 
     // HandleWorkAreaQuery was deleted on 8 October 2026 (BUGS.md B2), like the two helpers named

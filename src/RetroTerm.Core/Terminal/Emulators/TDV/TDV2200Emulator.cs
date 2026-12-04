@@ -989,22 +989,6 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         /// </summary>
 
         /// <summary>
-        /// Handles 2115 compatibility mode for TDV2200
-        /// </summary>
-        protected override void Handle2115CompatibilityMode(bool enable)
-        {
-            CompatibilityHandler.Set2115CompatibilityMode(enable);
-        }
-
-        /// <summary>
-        /// Gets TDV 2115 compatibility mode state (override from base)
-        /// </summary>
-        protected override bool Get2115CompatibilityMode()
-        {
-            return CompatibilityHandler.Is2115CompatibilityMode;
-        }
-
-        /// <summary>
         /// Video display state
         /// </summary>
         public bool VideoOn => CompatibilityHandler.VideoOn;

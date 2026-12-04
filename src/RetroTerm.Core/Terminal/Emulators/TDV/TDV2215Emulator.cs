@@ -614,22 +614,6 @@ public class TDV2215Emulator : TDVEmulatorBase
     /// </summary>
     public override bool ObeysSgrOnlyInSgrPosition => true;
 
-    /// <summary>
-    /// Handles 2115 compatibility mode for TDV2215
-    /// </summary>
-    protected override void Handle2115CompatibilityMode(bool enable)
-    {
-        CompatibilityHandler.Set2115CompatibilityMode(enable);
-    }
-
-    /// <summary>
-    /// Gets 2115 compatibility mode state
-    /// </summary>
-    protected override bool Get2115CompatibilityMode()
-    {
-        return CompatibilityHandler.Is2115CompatibilityMode;
-    }
-
     // GetModeState used to sit here, answering DECRQM about "mode 1 = extended mode" and
     // "mode 2 = transparent mode". It is gone, 11 September 2026.
     //
