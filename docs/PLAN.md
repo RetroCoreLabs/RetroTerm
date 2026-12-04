@@ -63,7 +63,6 @@ Done so far: CSI > list, 2215 2115-mode text, VEM mode 7, 2215 SGR gated by GRM 
 
 - [ ] TDV 1200 status line above the soft keys (ND-12045-2 page 56), only if the manual defines it well enough; render dark and light and look
 - [ ] TDV 2215 PM privacy message on the last line (TDV2215.md about line 2411)
-- [ ] Mode 61 Clear Lamps switch controlling SYN (2215 4.2.10)
 - [ ] TestServer scenario replaying the SINTRAN start and end texts for types 3, 53, 80, 83, 90, 93, 100, 103, 110, 113 (docs\spec\SINTRAN-TERMINAL-TYPES	erminal-types.json), with tests that only modes 30 and 78 (B44) stay unhandled
 - [ ] Clean-up asked for 4 December 2026: one declared mode table per family (number, name, models, manual section, handler) instead of the long switches in TDVEmulatorBase.HandleNDPrivateSequence; shared model code into TDVEmulatorBase; each step its own commit with the suite green
 - [ ] Answers needed from Ronny: BUGS.md B45, B47, B48, B49, B50

@@ -18,6 +18,7 @@ and methods changed, the tests with their exact expected results, and any open q
 | 4. A '?' sequence that is not SM/RM never reaches the mode tables | no | yes: every TDV |
 | 5. SGR obeyed only in the GRM switch's SGR position | no | yes: TDV 2215 only |
 | 6. NDSSKL `CSI s w` and SEE `CSI s Q` / `CSI > s Q` | no | yes: TDV 1200 only |
+| 7. Mode 61, the Clear Lamps switch, decides whether SYN clears the lamps | no | yes: every TDV (documented for the TDV 2215) |
 
 ## Left unfixed on purpose
 
@@ -318,3 +319,39 @@ protected instead of private.
   (10,4)-(20,15), `<ESC>[>0Q<ESC>[6;12H<ESC>[2@`; row 5 is 11 x `x`, two blanks, 27 x `x`.
 
 **Open questions.** BUGS.md B51.
+
+## 7. Mode 61, the Clear Lamps switch: SYN does not clear the lamps in KEY
+
+**Input.** `CSI 61 l` (`1B 5B 36 31 6C`) and `CSI 61 h` (`1B 5B 36 31 68`), then SYN (`16`).
+
+**Applies to.** Every TDV model, because the mode table does not gate by model (see the remarks on
+`ModeEntry`). Only the TDV 2215 manual documents mode 61.
+
+**Old behaviour.** Mode 61 was counted as `mode 61 set` / `mode 61 reset` and did nothing. SYN
+always cleared lamps L1, L2 and L3.
+
+**New behaviour.** `ClearLampsSwitch` starts at Both (power on and reset). RM sets Both; each SM
+steps Both, Key, Syn and stays at Syn. SYN clears the three lamps in Both and Syn; in Key it is
+taken and does nothing. Not done: the CLEAR key clearing the lamps (no key does that yet, in any
+position).
+
+**Source.** TDV 2215 Functional Specifications 4.2.10 ("When the switch is in the SYN position,
+the lamps are cleared by the SYN code <16>. When the switch is in the KEY position, the lamps are
+cleared by the CLEAR key. The BOTH position combines the two above cases."), 8.7.1 (61: RM BOTH,
+1.SM KEY, 2.SM SYN; "each SM increments the setting until it reaches its highest value"), the
+chapter 4 power-on list ("Clear Lamps Both"), 8.4 SYN ("Affected by CLL switch (4.2.10)").
+
+**C# changed.** `TDVEmulatorBase.ModeTable.cs`: row 61. `TDVEmulatorBase.cs`: enum
+`TDVClearLampsSwitch`, `ClearLampsSwitch`, `SynClearsLamps`, `StepClearLampsSwitch`, reset to Both.
+`TDV2115CompatibilityHandler.cs`: SYN clears only when `SynClearsLamps`.
+
+**Tests.** `src/tests/RetroTerm.Tests/TDV/ClearLampsSwitchTests.cs`, TDV 2215, 80 x 25:
+
+- `AtPowerOnTheSwitchIsBoth`.
+- `Mode61WalksBothKeySyn`: `<ESC>[61l` Both; `<ESC>[61l<ESC>[61h` Key; `<ESC>[61l<ESC>[61;61h` Syn;
+  `<ESC>[61;61h<ESC>[61l` Both; nothing counted.
+- `SynClearsTheLampsUnlessTheSwitchIsKey`: switch set, then ENQ ACK NAK (`05 06 15`) light all
+  three, then SYN (`16`): all off in Both (`<ESC>[61l`) and Syn (`<ESC>[61;61h`), all still on in
+  Key (`<ESC>[61h`).
+
+**Open questions.** None for SYN. The CLEAR key is a separate piece of work.

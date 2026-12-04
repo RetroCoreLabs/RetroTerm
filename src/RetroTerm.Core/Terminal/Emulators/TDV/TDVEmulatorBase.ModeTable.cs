@@ -219,6 +219,10 @@ public abstract partial class TDVEmulatorBase
         new(NoMarker, 60, "RT Roll Type", TdvModels.Tdv2215, "2215 8.7.1",
             // RESET is STEP, SET is SMOOTH.
             static (t, set) => t.SmoothScrollMode = set),
+        new(NoMarker, 61, "CLL Clear Lamps", TdvModels.Tdv2215, "2215 4.2.10 and 8.7.1",
+            // RESET is BOTH, 1.SM is KEY, 2.SM is SYN: which of the CLEAR key and SYN clear the
+            // keyboard lamps L1 to L3.
+            static (t, set) => t.StepClearLampsSwitch(set)),
         new(NoMarker, 62, "GRM Graphic Rendition Mode", TdvModels.Tdv2215, "2215 8.7.1",
             // RESET is ATTR, 1.SM is UNDERLINE, 2.SM is SGR. THREE positions, and a real PED
             // initialisation string sends it: ESC [ 62;36;66 l.

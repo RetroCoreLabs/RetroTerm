@@ -218,8 +218,14 @@ public class TDV2115CompatibilityHandler
             case 0x15: // NAK - Light 3 on
                 SetLamp(2, true);
                 return true;
-            case 0x16: // SYN - Keyboard lights off
-                ClearLamps();
+            case 0x16: // SYN - Keyboard lights off, unless the Clear Lamps switch (mode 61) is in
+                       // KEY, where only the CLEAR key clears them (TDV 2215 section 4.2.10). SYN is
+                       // still this terminal's code in KEY: it is taken and does nothing.
+                if (_emulator.SynClearsLamps)
+                {
+                    ClearLamps();
+                }
+
                 return true;
 
             // Attributes

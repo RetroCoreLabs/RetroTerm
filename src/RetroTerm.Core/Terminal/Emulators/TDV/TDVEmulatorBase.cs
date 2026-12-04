@@ -274,6 +274,7 @@ public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.
         NumericPadFunctionMode = false;
         DecimalSeparatorMode = TDVDecimalSeparator.Period;   // ND private mode 7, RM position
         GraphicRenditionMode = TDVGraphicRenditionMode.Sgr;  // what this program actually does
+        ClearLampsSwitch = TDVClearLampsSwitch.Both;          // mode 61 RESET, 2215 chapter 4 "Clear Lamps Both"
         PageMode = false;                                    // ND private 3 / ANSI 47: ROLL
         KeyClickEnabled = false;                             // ND private 4 RESET: DISABLE
         PushKeyLabelsHidden = false;                         // ND private 5 RESET: labels ON
@@ -855,6 +856,60 @@ public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.
         {
             GraphicRenditionMode = TDVGraphicRenditionMode.Sgr;
         }
+    }
+
+    /// <summary>
+    /// The three positions of the Clear Lamps switch, CLL (TDV 2215 section 4.2.10, mode 61).
+    /// </summary>
+    public enum TDVClearLampsSwitch
+    {
+        /// <summary>
+        /// RM: both the CLEAR key and SYN clear the lamps. The power-on position.
+        /// </summary>
+        Both,
+
+        /// <summary>
+        /// 1.SM: only the CLEAR key clears the lamps.
+        /// </summary>
+        Key,
+
+        /// <summary>
+        /// 2.SM: only SYN clears the lamps.
+        /// </summary>
+        Syn,
+    }
+
+    /// <summary>
+    /// Which of the CLEAR key and SYN clear keyboard lamps L1, L2 and L3.
+    /// </summary>
+    /// <remarks>
+    /// TDV 2215 section 4.2.10: "The three lamps L1, L2, L3 on the keyboard can either be cleared by
+    /// the CLEAR key, the SYN code or both." Section 8.7.1 mode 61: RM BOTH, 1.SM KEY, 2.SM SYN.
+    /// The power-on list in chapter 4 gives "Clear Lamps Both". Only the SYN half is done: no
+    /// CLEAR key clears the lamps yet, in any position.
+    /// </remarks>
+    public TDVClearLampsSwitch ClearLampsSwitch { get; protected set; }
+
+    /// <summary>
+    /// True when SYN clears the keyboard lamps: the Clear Lamps switch is in BOTH or SYN.
+    /// </summary>
+    public bool SynClearsLamps => ClearLampsSwitch != TDVClearLampsSwitch.Key;
+
+    /// <summary>
+    /// One SM or RM of mode 61: RM goes to BOTH, each SM steps BOTH, KEY, SYN and stays at SYN.
+    /// </summary>
+    /// <param name="set">
+    /// True for SM, false for RM.
+    /// </param>
+    /// <remarks>
+    /// Section 8.7.1: "for switches with more than two settings, each SM increments the setting
+    /// until it reaches its highest value, where it stays until RM". The same walk as GRM above.
+    /// </remarks>
+    private void StepClearLampsSwitch(bool set)
+    {
+        ClearLampsSwitch = !set
+            ? TDVClearLampsSwitch.Both
+            : ClearLampsSwitch == TDVClearLampsSwitch.Both ? TDVClearLampsSwitch.Key : TDVClearLampsSwitch.Syn;
     }
 
     /// <summary>
