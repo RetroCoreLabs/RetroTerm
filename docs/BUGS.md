@@ -896,6 +896,6 @@ run the test after each test that changes the theme in turn to find the one it f
 fix the shared state at its root. Not to be retried until green or marked flaky.
 
 Seen again, 4 December 2026 afternoon: failed in a full run (9282 passed, 1 failed) after the
-RetroFrame 132347 update that removed RetroTerm's own tab-scroll workaround, passed in the runs
-before and after. So it fails in about one full run in three here, unrelated to the change in that
-run. Still open.
+RetroFrame 132347 update that removed RetroTerm's own tab-scroll workaround. It has now failed in
+two of the last three full runs (the settings-folder run, d35a9b4, and this one) and passed in the
+tab run between them (6e4e1fd). It passes alone. Still open.
