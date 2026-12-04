@@ -946,6 +946,23 @@ and reverse-engineer the ROMs that RetroCore does not emulate yet. Checked the s
   shows codes as text?) can be checked on the 2200/9 S firmware once it runs, and **B45** on both
   the 2215 and the 2200/9 S.
 
+**First look at the ROM bytes, 4 December 2026** (downloaded and read, not disassembled yet):
+- **The 2200/9 S main firmware is a close relative of the 2215's.** U93 (965090-24, 16 KB) starts
+  `F3 C3 E8 01` (DI; JMP 01E8) where the 2215's U31 starts `F3 C3 E9 01` (DI; JMP 01E9), and both
+  hold the text "ERROR NO.:". U32 (965094-24) holds the set-up menu texts ("Selection: Cursor up and
+  down keys", "Error in EAROM, call System Operator."), so the same EAROM set-up design. The mapper
+  PROM U27 differs from the 2215's in 214 of 256 bytes, so the memory map is not the same.
+- **U61 and U53 are the graphic option.** U61 holds the text "TD720 FW067 V1.4 (C) Copyright Digital
+  Engineering, Inc. 1984" and starts `C3 8C 0E` (JMP 0E8C). "TD720" fits the 720 x 336 dots of the
+  ND 103211 graphic option (section 11 of TDV-MODES-AND-REPORTS-FROM-THE-MANUALS.md, B54). From
+  memory only, not checked: Digital Engineering made the "Retro-Graphics" Tektronix 4010/4014
+  add-on boards for other makers' terminals. If that holds, this is the firmware behind the `ESC "`
+  graphics, and reverse-engineering it would settle B54 (the real resolution and scaling) and the
+  graphics modes RetroTerm only counts today.
+- No TDV 1200 firmware: NDInsight has none either (checked by NDInsight on 4 December 2026: no file
+  named for tdv, 1200, 2200, 2215, 12054, 12045, rom, eprom or firmware; the ND disk images were not
+  opened).
+
 Next steps, in order: look at the 2200/9 S ROMs (load them into Ghidra as 8085, compare the memory
 map with the 2215 machine's), then decide with Ronny whether RetroCore gets a TDV 2200/9 S machine;
 ask NDInsight and Ronny for any TDV 1200 firmware dump.
