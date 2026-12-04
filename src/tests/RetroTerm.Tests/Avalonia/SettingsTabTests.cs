@@ -220,6 +220,10 @@ public sealed class SettingsTabTests : IDisposable
         var (window, view) = SettingsTabHost.Open();
         try
         {
+            // The picker shows one list at a time, light or dark (RetroFrame 58c54f2); the app starts
+            // dark, so open the light list before choosing a light theme.
+            Click(view.PartForTesting<Button>("LightThemes")!);
+            Dispatcher.UIThread.RunJobs();
             Click(view.PartForTesting<Button>("Theme_" + BuiltInThemes.Light.FrameId)!);
             Assert.Equal(BuiltInThemes.Light.Id, ThemeManager.Instance.CurrentTheme.Id);
             Assert.Contains("theme=" + BuiltInThemes.Light.Id, File.ReadAllText(_prefsFile), StringComparison.Ordinal);
@@ -255,6 +259,8 @@ public sealed class SettingsTabTests : IDisposable
         {
             lone.Show();
             var loneView = (PreferencesView)lone.Content!;
+            Click(loneView.PartForTesting<Button>("LightThemes")!);
+            Dispatcher.UIThread.RunJobs();
             Click(loneView.PartForTesting<Button>("Theme_" + BuiltInThemes.Light.FrameId)!);
             Assert.Equal(BuiltInThemes.Dark.Id, ThemeManager.Instance.CurrentTheme.Id);
             Assert.True(loneView.PartForTesting<Border>("SettingsError")!.IsVisible);

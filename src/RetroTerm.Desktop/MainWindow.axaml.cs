@@ -4161,6 +4161,7 @@ public partial class MainWindow : Window
             _virtualKeyboardWindow.Show();
             // Under the main window when it is snapped (MainWindow.KeyboardSnap.cs).
             if (_keyboardSnapped) PlaceKeyboard();
+            SyncKeyboardAttach();
             if (menuItem != null) menuItem.Header = "\u2713 Virtual Keyboard";
         }
 

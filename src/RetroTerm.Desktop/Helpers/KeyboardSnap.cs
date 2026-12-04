@@ -37,6 +37,35 @@ public static class KeyboardSnap
     public const int SnapDistance = 24;
 
     /// <summary>
+    /// How near (in screen pixels, up or down) the keyboard's top edge must be dropped to the
+    /// snapped height, anywhere along the main window's bottom edge, to hook on again (Ronny,
+    /// 4 December 2026: hitting the exact spot within 24 pixels was too hard).
+    /// </summary>
+    public const int EdgeDistance = 60;
+
+    /// <summary>
+    /// Whether a keyboard window dropped here hooks back on: its top edge within
+    /// <see cref="EdgeDistance"/> of the snapped height, and some of it under the main window.
+    /// </summary>
+    /// <param name="dropped">
+    /// The keyboard window's outer edges where it was dropped, in screen pixels.
+    /// </param>
+    /// <param name="snapped">
+    /// Where it would be when snapped (<see cref="Place"/>).
+    /// </param>
+    /// <param name="main">
+    /// The main window's outer edges, in screen pixels.
+    /// </param>
+    /// <returns>
+    /// True when it should hook on; it is then put in the snapped spot, centred.
+    /// </returns>
+    public static bool IsNearEdge(PixelRect dropped, PixelPoint snapped, PixelRect main)
+    {
+        bool overlaps = dropped.X < main.Right && dropped.Right > main.X;
+        return overlaps && Math.Abs(dropped.Y - snapped.Y) <= EdgeDistance;
+    }
+
+    /// <summary>
     /// The keyboard window's top-left corner when snapped.
     /// </summary>
     /// <param name="main">

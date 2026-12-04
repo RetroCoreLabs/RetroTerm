@@ -41,6 +41,8 @@ internal sealed class UnusedUiHost : IUiHost
 
     public Task<CommandResult> SetKeyboardCaptureAsync(bool capture) => throw new InvalidOperationException("never asked");
 
+    public Task<CommandResult> AttachVirtualKeyboardAsync() => throw new InvalidOperationException("never asked");
+
     public Task<CommandResult> SettingsAsync(string action) => throw new InvalidOperationException("never asked");
 
     public Task<CommandResult> OpenSettingsSectionAsync(string section) => throw new InvalidOperationException("never asked");

@@ -103,6 +103,67 @@ public class KeyboardSnapTests
     }
 
     /// <summary>
+    /// Hooking back on (Ronny, 4 December 2026: "it can get hooked again"): dropped anywhere along
+    /// the main window's bottom edge, its top edge within 60 pixels of it, the keyboard hooks on
+    /// and is centred; dropped farther off it stays where it is, and the window's Attach to main
+    /// window button, which runs ui.keyboard.attach, hooks it on from anywhere.
+    /// </summary>
+    [AvaloniaFact]
+    public async System.Threading.Tasks.Task ItHooksOnWhenDroppedAlongTheBottomEdgeOrByItsAttachButton()
+    {
+        var window = new MainWindow { Width = 800, Height = 500, WorkingAreaForTesting = Screen };
+        window.Show();
+        window.Position = new PixelPoint(100, 100);
+        try
+        {
+            VirtualKeyboardWindow keyboard = window.ToggleVirtualKeyboardForTesting();
+            Dispatcher.UIThread.RunJobs();
+            Button attach = keyboard.AttachButton;
+            Assert.True(attach.IsVisible && TopLevel.GetTopLevel(attach) == keyboard, "the attach button is in the keyboard window's top bar");
+            Assert.False(attach.IsEnabled);
+
+            // Dragged away: unhooked, and the button can be used.
+            keyboard.Position = new PixelPoint(1200, 50);
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(window.KeyboardSnappedForTesting);
+            Assert.True(attach.IsEnabled);
+            using (RenderedScreenshot.CaptureWindow(keyboard, "keyboard-attach-button-dark")) { }
+            ThemeManager.Instance.ApplyTheme(BuiltInThemes.Light, persist: false);
+            Dispatcher.UIThread.RunJobs();
+            using (RenderedScreenshot.CaptureWindow(keyboard, "keyboard-attach-button-light")) { }
+            ThemeManager.Instance.ApplyTheme(BuiltInThemes.Dark, persist: false);
+            Dispatcher.UIThread.RunJobs();
+
+            // Dropped near the bottom edge but far to the side of the centred spot (the old
+            // 24-pixel rule missed this): hooked on, and centred.
+            PixelPoint spot = Expected(window, keyboard);
+            keyboard.Position = new PixelPoint(window.Position.X + 20, spot.Y + 50);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(window.KeyboardSnappedForTesting);
+            Assert.Equal(spot, keyboard.Position);
+            Assert.False(attach.IsEnabled);
+
+            // Dropped 80 pixels below the edge: stays where it was put.
+            keyboard.Position = new PixelPoint(spot.X, spot.Y + 80);
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(window.KeyboardSnappedForTesting);
+            Assert.Equal(new PixelPoint(spot.X, spot.Y + 80), keyboard.Position);
+
+            // The button (ui.keyboard.attach) hooks it on from anywhere.
+            keyboard.Position = new PixelPoint(1200, 50);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True((await window.RunUiCommandAsync("ui.keyboard.attach")).Success);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(window.KeyboardSnappedForTesting);
+            Assert.Equal(spot, keyboard.Position);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    /// <summary>
     /// The keyboard icon button just right of the bottom theme picker (Ronny, 3 December 2026):
     /// RetroFrame's keyboard icon, the tooltip "Virtual keyboard", a click opens and closes the
     /// keyboard, and it is drawn pressed exactly while the keyboard is open, also when it is

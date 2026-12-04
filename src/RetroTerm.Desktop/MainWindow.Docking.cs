@@ -86,7 +86,9 @@ public partial class MainWindow
         if (window.Content is not Control content) return;
 
         window.Content = null;
-        var frame = new ToolFrame(content, () => RunUiCommand("ui.tool.dock", "tool", tool), () => RunUiCommand("ui.tool.undock", "tool", tool));
+        // The keyboard window adds its Attach to main window button to the same top bar.
+        Control? extra = window is Views.VirtualKeyboardWindow keyboard ? keyboard.AttachButton : null;
+        var frame = new ToolFrame(content, () => RunUiCommand("ui.tool.dock", "tool", tool), () => RunUiCommand("ui.tool.undock", "tool", tool), extra);
         _toolFrames[tool] = frame;
         window.Content = frame;
         window.Closed += (_, _) =>
@@ -304,7 +306,10 @@ internal sealed class ToolFrame : DockPanel
 {
     private readonly RetroFrame.Avalonia.Controls.PopOutButton _button;
 
-    public ToolFrame(Control content, Action dock, Action undock)
+    // The tool's own button in the bar, if it has one; shown only while it is in its own window.
+    private readonly Control? _extra;
+
+    public ToolFrame(Control content, Action dock, Action undock, Control? extra = null)
     {
         Content = content;
         // Starts in its own window, as a tool opens; IsDocked turns it round.
@@ -321,8 +326,23 @@ internal sealed class ToolFrame : DockPanel
             else undock();
         };
         _button = button;
-        SetDock(_button, global::Avalonia.Controls.Dock.Top);
-        Children.Add(_button);
+        if (extra == null)
+        {
+            SetDock(_button, global::Avalonia.Controls.Dock.Top);
+            Children.Add(_button);
+        }
+        else
+        {
+            // One bar: the tool's own button on the left, the pop-out button on the right.
+            _extra = extra;
+            var bar = new DockPanel();
+            SetDock(_button, global::Avalonia.Controls.Dock.Right);
+            bar.Children.Add(_button);
+            bar.Children.Add(extra);
+            SetDock(bar, global::Avalonia.Controls.Dock.Top);
+            Children.Add(bar);
+        }
+
         Children.Add(content);
     }
 
@@ -336,7 +356,11 @@ internal sealed class ToolFrame : DockPanel
     public bool IsDocked
     {
         get => !_button.IsInOwnWindow;
-        set => _button.IsInOwnWindow = !value;
+        set
+        {
+            _button.IsInOwnWindow = !value;
+            if (_extra != null) _extra.IsVisible = !value;
+        }
     }
 
     /// <summary>

@@ -8,6 +8,7 @@
 using System;
 using Avalonia;
 using Avalonia.Controls;
+using RetroTerm.Core.Commands;
 using RetroTerm.Desktop.Helpers;
 
 namespace RetroTerm.Desktop;
@@ -62,6 +63,8 @@ public partial class MainWindow
         Resized += (_, _) => FollowWithKeyboard();
         keyboard.PositionChanged += (_, _) => OnKeyboardMoved(keyboard);
         keyboard.Resized += (_, _) => FollowWithKeyboard();
+        if (keyboard is Views.VirtualKeyboardWindow vk)
+            vk.AttachRequested += () => RunUiCommand("ui.keyboard.attach");
     }
 
     // The main window moved or changed size: the snapped keyboard comes along.
@@ -94,9 +97,35 @@ public partial class MainWindow
     private void OnKeyboardMoved(Window keyboard)
     {
         if (_placingKeyboard || !keyboard.IsVisible || IsToolDocked("virtual-keyboard")) return;
-        bool near = KeyboardSnap.IsNear(keyboard.Position, KeyboardSpot(keyboard));
+        bool near = KeyboardSnap.IsNearEdge(OuterPixels(keyboard), KeyboardSpot(keyboard), OuterPixels(this));
         _keyboardSnapped = near;
         if (near) PlaceKeyboard();
+        SyncKeyboardAttach();
+    }
+
+    /// <summary>
+    /// What ui.keyboard.attach does, and the keyboard window's attach button: hooks the keyboard
+    /// back on under the main window.
+    /// </summary>
+    /// <returns>
+    /// Ok when it is hooked on; a failure when it is not open or is docked inside the main window.
+    /// </returns>
+    internal CommandResult AttachKeyboard()
+    {
+        if (_virtualKeyboardWindow == null || !_virtualKeyboardWindow.IsVisible)
+            return CommandResult.Fail("the virtual keyboard is not open (ui.tool.open tool=virtual-keyboard)");
+        if (IsToolDocked("virtual-keyboard"))
+            return CommandResult.Fail("the virtual keyboard is docked inside the main window");
+        _keyboardSnapped = true;
+        PlaceKeyboard();
+        SyncKeyboardAttach();
+        return CommandResult.Ok("virtual keyboard: hooked on under the main window");
+    }
+
+    // The keyboard window's attach button is usable only while it is unhooked.
+    private void SyncKeyboardAttach()
+    {
+        _virtualKeyboardWindow?.SetAttached(_keyboardSnapped);
     }
 
     private PixelPoint KeyboardSpot(Window keyboard)

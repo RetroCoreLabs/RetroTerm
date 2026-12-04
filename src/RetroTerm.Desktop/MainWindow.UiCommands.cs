@@ -482,6 +482,8 @@ public partial class MainWindow
             return CommandResult.Ok("keyboard: RetroTerm");
         });
 
+        public Task<CommandResult> AttachVirtualKeyboardAsync() => OnUiThread(() => _window.AttachKeyboard());
+
         public Task<CommandResult> SettingsAsync(string action) => OnUiThread(() => _window.RunSettings(action));
 
         public Task<CommandResult> OpenSettingsSectionAsync(string section) => OnUiThread(() => _window.OpenSettingsSection(section));

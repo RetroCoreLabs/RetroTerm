@@ -334,6 +334,61 @@ namespace RetroTerm.Desktop.Views
         }
 
         /// <summary>
+        /// Says the user pressed Attach to main window.
+        /// </summary>
+        public delegate void AttachRequestedHandler();
+
+        /// <summary>
+        /// Raised when the Attach to main window button is pressed; the main window runs
+        /// ui.keyboard.attach, so MCP and the button do the same thing.
+        /// </summary>
+        public event AttachRequestedHandler? AttachRequested;
+
+        /// <summary>
+        /// Shows whether the window is hooked on under the main window: the attach button is
+        /// usable only while it is not.
+        /// </summary>
+        /// <param name="attached">
+        /// True while the window follows the main window.
+        /// </param>
+        public void SetAttached(bool attached)
+        {
+            AttachButton.IsEnabled = !attached;
+        }
+
+        /// <summary>
+        /// Gets the Attach to main window button. It is shown in the tool frame's top bar, beside
+        /// the dock button, rather than inside this window's own content (MainWindow.Docking.cs).
+        /// </summary>
+        public Button AttachButton => _attachButton ??= MakeAttachButton();
+
+        private Button? _attachButton;
+
+        private Button MakeAttachButton()
+        {
+            var row = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 6 };
+            // A plug, not the dock button's arrow: hooking on under the main window and docking
+            // inside it are different things, and two look-alike icons side by side invite the
+            // wrong click.
+            row.Children.Add(RetroFrame.Avalonia.Controls.LineIcons.Make(RetroFrame.Avalonia.Controls.LineIcons.Plug));
+            row.Children.Add(new TextBlock { Text = "Attach to main window", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
+            var button = new Button
+            {
+                Name = "AttachButton",
+                Content = row,
+                Padding = new Thickness(8, 2),
+                Margin = new Thickness(4, 2, 0, 2),
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+                IsEnabled = false,
+            };
+            ToolTip.SetTip(button, "Hook the keyboard back on under the main window, so it moves with it");
+            button.Click += OnAttachClick;
+            return button;
+        }
+
+        private void OnAttachClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => AttachRequested?.Invoke();
+
+        /// <summary>
         /// Handle physical keyboard input - routes ALL keys through the mapper
         /// and supports key capture mode for binding assignment.
         /// </summary>

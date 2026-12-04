@@ -178,6 +178,14 @@ public interface IUiHost
     Task<CommandResult> SetKeyboardCaptureAsync(bool capture);
 
     /// <summary>
+    /// Hooks the virtual keyboard's own window back on under the main window, so it moves with it.
+    /// </summary>
+    /// <returns>
+    /// Whether it is hooked on now, or why it could not be.
+    /// </returns>
+    Task<CommandResult> AttachVirtualKeyboardAsync();
+
+    /// <summary>
     /// Opens the Settings tab, or presses its Save or Cancel button.
     /// </summary>
     /// <param name="action">
@@ -583,6 +591,10 @@ public static class UiCommands
         registry.Register(new UiCommand(host, "ui.keyboard.capture",
             "Give the keyboard to the active terminal, as clicking it does: every key then goes to the host",
             "ui.keyboard.capture", none, (h, a) => h.SetKeyboardCaptureAsync(true)));
+
+        registry.Register(new UiCommand(host, "ui.keyboard.attach",
+            "Hook the virtual keyboard window back on under the main window, so it moves with it, as its attach button does",
+            "ui.keyboard.attach", none, (h, a) => h.AttachVirtualKeyboardAsync()));
 
         registry.Register(new UiCommand(host, "ui.keyboard.release",
             "Give the keyboard back to RetroTerm, as the release key does: menus and shortcuts work again",
