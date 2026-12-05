@@ -156,14 +156,6 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         /// </summary>
         public override bool TextCutsGraphics => false;
 
-        /// <summary>
-        /// True: while anything is drawn on the graphics picture the text screen is hidden, and it
-        /// shows again when the picture is erased (ESC FF). Ronny's choice, 5 December 2026: showing
-        /// both overlaid was wrong, and neither firmware hides the text (NOTIS-BG leaves its form on
-        /// the text screen under every chart), so the real mixing is in hardware nobody here has a
-        /// drawing of. NOT read from hardware (BUGS.md B59).
-        /// </summary>
-        public override bool HidesTextWhileGraphicsShown => true;
 
         /// <summary>
         /// The <c>ESC "</c> number that asks the graphics board to identify itself.
@@ -421,11 +413,19 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
                     // ESC FF is the TD720 board's erase (board ROM 02DB, read in Ghidra: it sends
                     // 84h to the main board, then 07A6 erases the picture through 0A5E, then 0273 =
                     // alpha mode, as US does). NOTIS-BG sends US ESC FF CAN before and after every
-                    // chart. With the text hidden while a picture is shown, this is what brings the
-                    // text back. The rest of 07A6 (07E8, 061F, F07A, F099/F09A) is not modelled.
+                    // chart. The rest of 07A6 (07E8, 061F, F07A, F099/F09A) is not modelled.
                     if (Parser.State == Parsing.ParserState.Escape && GraphicsBoardFitted && _graphicsModule != null)
                     {
                         _graphicsModule.ErasePicture();
+
+                        // The 84h the board sends also ERASES THE TEXT SCREEN. The main board's
+                        // routine for board code 84h (U32 9754, read and run with both real
+                        // firmwares by the RetroCore session, 5 December 2026) homes the cursor
+                        // (124B, HL=0101) and erases to row 25, column 80 with spaces (153E). So
+                        // NOTIS-BG's form is gone while its chart is up, and text and graphics are
+                        // shown overlaid (Ronny's decision, 5 December 2026).
+                        ErasePage();
+                        CursorHome();
                         Graphics?.Composite();
                         OnInvalidated();
                         return;

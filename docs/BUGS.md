@@ -974,7 +974,13 @@ ask NDInsight and Ronny for any TDV 1200 firmware dump.
 
 - ESC "5;n h (do-not-scale flag F09F) is now done: coordinates are then board dots, and the ESC ENQ position is sent as dots too (0741/0752 test F09F; checked in Ghidra). F09F starts at 0 because the reset clears E000-FFFF (emu-tdv2200-9, 0E98-0EA3, not checked here).
 - ESC / is parsed. Its commands (user line patterns, writing mode, cross-hair) are counted in the unhandled list but not drawn yet.
-- Showing text and graphics overlaid was wrong (Ronny). Now, on the TDV 2200, the whole text screen is hidden while anything is drawn, and shows again after the picture is erased with ESC FF (Ronny's choice, not read from hardware). ESC FF now erases the picture, as the board's ROM does (02DB -> 07A6 -> 0A5E, read in Ghidra). Neither firmware hides the text (emu-tdv2200-9), so the real mixing is in hardware; there is no 9 S or TD720 schematic, board photo or graphics manual (Tandberg 401616). NOT FOUND.
+- Text and graphics are shown OVERLAID again (Ronny, 5 December 2026), replacing the earlier "hide the text while anything is drawn". The reason: ESC FF in graphics mode also erases the whole text screen. The board sends 84h, and the main board's routine at U32 9754 homes the cursor (124B) and erases to row 25, column 80 (153E); read and run with both real firmwares by the RetroCore session (Tdv2200GraphicsLinkTests.EscFfInGraphicsMode_ErasesTheTextScreenToo), not checked here. So NOTIS-BG's form is gone while the chart is up. RetroTerm now erases the text, homes the cursor and erases the picture on ESC FF (EscFfErasesTheTextScreenAndThePicture, fails with the text erase removed).
+- Still not done, each named so it stays open:
+  - ESC x, ESC y, ESC z draw with the host's own line patterns 5, 6, 7 (board ROM 03BC, table 0F3C -> RAM F2BF, F2C9, F2D3, filled by ESC /a, /b, /c at 0318-0343; read in Ghidra). RetroTerm counts ESC / and ignores ESC x, so NOTIS-BG's line-chart grid is solid here and dotted on the firmware (RetroCore run).
+  - The board draws a 9-dot graphics cursor inverted into the picture at the current point (RetroCore run). RetroTerm has none.
+  - Text sent while in graphics mode (between US and CAN) goes to the board on the real terminal (emu-tdv2200-9); RetroTerm does not draw it into the picture.
+  - The board's start-up banner on text row 0 at power-on is not shown.
+  - ESC "7;0h / 7;1h set and clear board latch bit 5; that this blanks the picture is a GUESS, NOT VALIDATED. Not acted on.
 - Still open: after the last vector, BG waited 81 s before going back to its menu. The cause is not known.
 
 Ronny, 5 December 2026: a "graphics board fitted" setting, on by default, so NOTIS-BG finds the

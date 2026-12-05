@@ -129,10 +129,10 @@ public class TektronixVectorRenderingTests
     }
 
     [AvaloniaFact]
-    public void ACaptionIsHiddenWhileThePlotIsShown()
+    public void ACaptionShowsWithThePlot()
     {
-        // On the TDV 2200 the text screen is hidden while a picture is shown (Ronny, 5 December
-        // 2026); the caption stays in the buffer and shows again after the erase.
+        // On the TDV 2200 text and graphics are overlaid (Ronny, 5 December 2026), so the caption
+        // printed before the plot stays on screen with it.
         var emulator = new TDV2200Emulator(40, 12);
         Feed(emulator, "PLOT OF SOMETHING");
         ShowPlane(emulator);
@@ -146,7 +146,7 @@ public class TektronixVectorRenderingTests
 
         using var shot = RenderedScreenshot.Capture(emulator, "tek-vector-with-caption");
 
-        Assert.False(shot.CellHasInk(0, 0), "the caption must be hidden while the plot is shown");
+        Assert.True(shot.CellHasInk(0, 0), "the caption must show with the plot");
         Assert.True(emulator.Graphics!.HasAnythingToDraw());
     }
 }

@@ -836,20 +836,7 @@ public class TerminalRenderer
         // has NOT scaled, so these coordinates are already device pixels.
         var whole = new Rect(0, 0, pixelWidth, pixelHeight);
 
-        // A terminal that hides its text while a picture is shown (the TDV 2200, Ronny's choice of
-        // 5 December 2026) gets the bare background instead of the text. Not drawing the text at
-        // all, rather than painting over it: the blit can land on a fractional pixel, and a cover
-        // painted over it left a one-pixel column of the text's anti-aliased left edges showing
-        // (seen in the live window, 5 December 2026).
-        var graphicsForHiding = _emulator.Graphics;
-        if (_emulator.HidesTextWhileGraphicsShown && graphicsForHiding != null && graphicsForHiding.HasAnythingToDraw())
-        {
-            context.FillRectangle(_defaultBackground, whole);
-        }
-        else
-        {
-            context.DrawImage(_cache!, whole, whole);
-        }
+        context.DrawImage(_cache!, whole, whole);
 
         DrawGraphicsPlanes(context, whole, frame);
 
