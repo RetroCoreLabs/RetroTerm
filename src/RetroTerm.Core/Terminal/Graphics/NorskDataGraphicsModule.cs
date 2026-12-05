@@ -313,6 +313,18 @@ public sealed class NorskDataGraphicsModule
                 // nothing on screen (ROM 04F3).
                 return;
 
+            case 5:
+                // ESC "5;n h: the board's do-not-scale flag F09F (table 0430 entry 5, stored by
+                // 1BC6 only when n is 0 or 1). With it set, coordinates are the board's own dots,
+                // 0-719 across and 0-335 up, instead of Tektronix units. NOTIS-BG sends 5;1 before
+                // a chart and 5;0 after it (ndinsight's test, 5 December 2026).
+                if (parameters.Length > 1 && (parameters[1] == 0 || parameters[1] == 1))
+                {
+                    _plotter.CoordinatesAreDots = parameters[1] == 1;
+                }
+
+                return;
+
             default:
                 Count(mode, 'h');
                 return;
@@ -348,6 +360,9 @@ public sealed class NorskDataGraphicsModule
     /// </summary>
     private void FillRectangle(int x1, int y1, int x2, int y2)
     {
+        // With scaling off the corners are board dots too (ROM: ESC "8 h scales p2-p5 unless F09F).
+        _plotter.ToTektronixUnits(ref x1, ref y1);
+        _plotter.ToTektronixUnits(ref x2, ref y2);
         _viewport.ToSurface(x1, y1, out int sx1, out int sy1);
         _viewport.ToSurface(x2, y2, out int sx2, out int sy2);
 
@@ -390,6 +405,29 @@ public sealed class NorskDataGraphicsModule
         if (surfaceRadius < 0) surfaceRadius = -surfaceRadius;
 
         _drawing.Surface.DrawCircle(surfaceX, surfaceY, surfaceRadius, DrawColour);
+    }
+
+    /// <summary>
+    /// Handles an <c>ESC /</c> sequence, the TD720 board's second command group.
+    /// </summary>
+    /// <remarks>
+    /// Board ROM <c>02FC</c>: a, b and c build user line patterns, d sets the writing mode (0 set,
+    /// 1 erase, 2 invert), f puts the cross-hair at the current point. None of these is drawn by
+    /// RetroTerm yet, so each is counted in <see cref="UnhandledSequences"/> under a "/" key
+    /// rather than swallowed, and nothing reaches the screen as text (BUGS.md B59).
+    /// </remarks>
+    /// <param name="parameters">
+    /// The numbers, as parsed.
+    /// </param>
+    /// <param name="final">
+    /// The final letter.
+    /// </param>
+    public void HandleSlashSequence(ReadOnlySpan<int> parameters, char final)
+    {
+        int first = parameters.Length > 0 ? parameters[0] : 0;
+        string key = "/" + first.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + final;
+        _unhandled.TryGetValue(key, out int seen);
+        _unhandled[key] = seen + 1;
     }
 
     private void Count(int mode, char final)

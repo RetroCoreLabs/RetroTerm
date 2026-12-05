@@ -84,6 +84,12 @@ public class EscapeSequenceParser
     /// </summary>
     public bool NorskDataGraphicsSequences { get; set; }
 
+    /// <summary>
+    /// Which Norsk Data group the last dispatched sequence was: the double quote of
+    /// <c>ESC "</c> or the slash of <c>ESC /</c>.
+    /// </summary>
+    public byte NorskDataIntroducer { get; private set; } = (byte)'"';
+
     private const int MaxParams = 32;
     private const int MaxIntermediates = 2;
     private const int InitialStringBufferSize = 256;
@@ -661,6 +667,18 @@ public class EscapeSequenceParser
             // it is talking to an ND graphic terminal may switch this on. See section C.1 of
             // docs\ARCHITECTURE-REVIEW-TERMINAL-EMULATION-2026-08-08.md: the parser recognises
             // structure, it never interprets.
+            NorskDataIntroducer = (byte)'"';
+            _state = ParserState.NorskDataParam;
+            ClearParams();
+        }
+        else if (b == '/' && NorskDataGraphicsSequences)
+        {
+            // The TD720 graphics board's second command group: ESC / params final (line
+            // patterns, writing mode, cross-hair position; board ROM 02FC). Same shape as ESC ",
+            // gated the same way. NOTIS-BG sends ESC /0d, ESC /1;4a and ESC /1;4;4;4b before
+            // every chart; without this the tail printed as text ("d;4a;4;4;4b"), found in
+            // ndinsight's NOTIS-BG test of 5 December 2026.
+            NorskDataIntroducer = (byte)'/';
             _state = ParserState.NorskDataParam;
             ClearParams();
         }

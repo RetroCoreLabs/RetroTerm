@@ -269,6 +269,14 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
 
         private void OnNorskDataSequence(Parsing.EscapeSequenceParser parser)
         {
+            // ESC / ... is the board's other command group (ROM 02FC); nothing of ESC " below
+            // applies to it.
+            if (parser.NorskDataIntroducer == (byte)'/')
+            {
+                _graphicsModule?.HandleSlashSequence(parser.Parameters, (char)parser.FinalByte);
+                return;
+            }
+
             // ESC " 17 h is the graphics board's identify request. Answered here, before the
             // module sees it, because the reply goes out through this emulator's response path.
             // The module still gets the sequence and does nothing with 17 (BUGS.md B59).

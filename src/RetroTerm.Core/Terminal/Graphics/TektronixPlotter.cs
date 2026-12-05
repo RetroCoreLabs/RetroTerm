@@ -113,6 +113,10 @@ public sealed class TektronixPlotter
     {
         Vectors.Reset();
         _anyVectorDrawn = false;
+
+        // Back to Tektronix units. The board's own reset value for F09F has not been read in its
+        // ROM; scaling on is what NOTIS-BG puts back after every chart (ESC "5;0h).
+        CoordinatesAreDots = false;
         _lastSurfaceX = 0;
         _lastSurfaceY = 0;
 
@@ -120,6 +124,33 @@ public sealed class TektronixPlotter
         // pattern back to solid along with everything else.
         Pattern = LinePattern.Solid;
         _patternPhase = 0;
+    }
+
+    /// <summary>
+    /// True when incoming coordinates are the TD720 board's own dots (0-719 across, 0-335 up)
+    /// rather than Tektronix units, as after <c>ESC "5;1h</c>.
+    /// </summary>
+    public bool CoordinatesAreDots { get; set; }
+
+    /// <summary>
+    /// Turns a coordinate into Tektronix units when it arrived as board dots.
+    /// </summary>
+    /// <remarks>
+    /// RetroTerm draws on a 1024 x 780 plane (Ronny, 5 December 2026), so a dot is taken back to
+    /// the Tektronix unit the board would have scaled to it: the inverse of the board's
+    /// 0BB6 scaling, x times 1023/719 and y times 779/335, rounded the same way.
+    /// </remarks>
+    /// <param name="x">
+    /// The x coordinate, changed in place.
+    /// </param>
+    /// <param name="y">
+    /// The y coordinate, changed in place.
+    /// </param>
+    public void ToTektronixUnits(ref int x, ref int y)
+    {
+        if (!CoordinatesAreDots) return;
+        x = ((x * 1023) + (719 / 2)) / 719;
+        y = ((y * 779) + (335 / 2)) / 335;
     }
 
     private void OnVectorPoint(int logicalX, int logicalY)
@@ -130,6 +161,7 @@ public sealed class TektronixPlotter
             FirstVectorDrawn?.Invoke();
         }
 
+        ToTektronixUnits(ref logicalX, ref logicalY);
         _viewport.ToSurface(logicalX, logicalY, out int surfaceX, out int surfaceY);
 
         if (Vectors.NextPointStartsAFigure || Vectors.Mode == TektronixMode.PointPlot)
