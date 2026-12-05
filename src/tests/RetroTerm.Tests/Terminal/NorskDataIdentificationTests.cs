@@ -8,26 +8,28 @@
 using System.Collections.Generic;
 using System.Text;
 using RetroTerm.Core.Terminal.Emulators.TDV;
-using RetroTerm.Core.Terminal.Graphics;
 using Xunit;
 
 namespace RetroTerm.Tests.Terminal;
 
 /// <summary>
-/// Answering the detection probe — without which a real ND program never sends any graphics.
-///
-/// The ND test program's detection sends <c>US</c>, <c>ESC "13;10l</c>, <c>ESC "5d</c>,
-/// <c>ESC ENQ</c> and then reads bytes back. Its validator FAILS if fewer than seven arrive
-/// (<c>spec\Tektronix\nd-graphic-terminal-analysis.md</c>, ram:c6c3-c701). A real 4014 sends five —
-/// a status byte and the crosshair position — and an ND sends seven, the same five plus two 7-bit
-/// bytes naming the model. So the length is the whole detection, and a terminal that stays silent
-/// is simply not a graphics terminal as far as the host is concerned.
-///
-/// This is also the first thing that could not have been written before the parser stopped
-/// abandoning an escape sequence on a C0: <c>ESC ENQ</c> and a bare <c>ENQ</c> were the same byte
-/// with no context, and answering both would have sent a screen report to a host that asked for
-/// nothing.
+/// Answering <c>ESC ENQ</c> the way the TDV 2200/9 S graphics board (TD720) does.
 /// </summary>
+/// <remarks>
+/// Read from the board's ROM in Ghidra (TDV2200-graphics; Ronny, 5 December 2026: do what the ROM
+/// does). <c>07BA</c>: status byte <c>31h</c> (+4 in text mode, +2 with a margin), then x and y
+/// (<c>0741</c>/<c>0775</c>: bits 5-9 + 20h, bits 0-4 + 20h, x first), scaled from dots back to
+/// Tektronix units with rounding (<c>0BB6</c>), then the end bytes at <c>F0A7</c>/<c>F0A8</c>
+/// unless <c>FF</c> (<c>0764</c>). Reset: CR and none. <c>ESC " p1;p2 l</c> sets them
+/// (<c>03EB</c>), a missing number counting as 0 (<c>04FF</c> clears them first).
+///
+/// The ND test program GRAPHIC-TERM sends <c>ESC "13;10l</c> before <c>ESC ENQ</c>, so it gets
+/// 5 + CR + LF = 7 bytes, which is the seven its validator needs. Until 5 December 2026 RetroTerm
+/// read the last two as fixed "model bytes" 40h 40h (BUGS.md B54, B59).
+///
+/// A C0 arriving inside an escape sequence executes without abandoning it, which is what lets
+/// <c>ESC ENQ</c> be told from a bare <c>ENQ</c>.
+/// </remarks>
 public class NorskDataIdentificationTests
 {
     private static (TDV2200Emulator Emulator, List<byte[]> Sent) Build()
@@ -47,23 +49,28 @@ public class NorskDataIdentificationTests
     private const byte Esc = 0x1B;
     private const byte Enq = 0x05;
 
-    [Fact]
-    public void EscEnqIsAnsweredWithSevenBytes()
+    private static (int X, int Y) DecodeXy(byte[] reply)
     {
-        // THE test. Seven, not five: that is what says "this is a Norsk Data terminal".
+        int x = ((reply[1] - 0x20) << 5) | (reply[2] - 0x20);
+        int y = ((reply[3] - 0x20) << 5) | (reply[4] - 0x20);
+        return (x, y);
+    }
+
+    [Fact]
+    public void AfterResetTheReplyIsFiveBytesAndCr()
+    {
         var (emulator, sent) = Build();
 
         Feed(emulator, Esc, Enq);
 
         Assert.Single(sent);
-        Assert.Equal(7, sent[0].Length);
+        Assert.Equal(6, sent[0].Length);
+        Assert.Equal(0x0D, sent[0][5]);
     }
 
     [Fact]
     public void ABareEnqIsNotAnswered()
     {
-        // A lone ENQ is not an identification request, and replying to it would push a screen
-        // report at a host that asked for nothing - in the middle of whatever it was reading.
         var (emulator, sent) = Build();
 
         Feed(emulator, Enq);
@@ -72,55 +79,38 @@ public class NorskDataIdentificationTests
     }
 
     [Fact]
-    public void TheReplyIsAWellFormedTektronixReport()
+    public void TheStatusByteSaysTextModeOrGraphicsMode()
     {
-        // The first five bytes are exactly what a real 4014 sends, because an ND is 4014
-        // compatible. A host that only knows Tektronix must be able to read them.
+        // 31h, plus 4 in text (alpha) mode (07CB).
         var (emulator, sent) = Build();
 
         Feed(emulator, Esc, Enq);
+        Feed(emulator, 0x1D, 0x2C, 0x66, 0x30, 0x40);   // GS, then a point: graphics mode
+        Feed(emulator, Esc, Enq);
 
-        var reply = sent[0];
-        Assert.Equal(0x68, reply[0]);                       // status: bit 7 clear, bit 6 set
-        Assert.True(TektronixGinEncoder.TryDecode(reply, out int x, out int y));
-        Assert.InRange(x, 0, 1023);
-        Assert.InRange(y, 0, 779);
+        Assert.Equal(0x35, sent[0][0]);
+        Assert.Equal(0x31, sent[1][0]);
     }
 
     [Fact]
-    public void TheLastTwoBytesAreSevenBitModelBytes()
+    public void TheReplyCarriesTheDrawingPositionAfterTheBoardsRoundTrip()
     {
-        // The receiving end ANDs each with 0x7F, so anything with the top bit set is lost in
-        // transit. What we send has to survive that.
+        // GS to x 512, y 390. The board keeps dots: x 512 -> 360 -> 512, y 390 -> 168 -> 391
+        // (0BB6 rounding both ways, 719/1023 and 335/779).
         var (emulator, sent) = Build();
 
+        Feed(emulator, 0x1D, 0x2C, 0x66, 0x30, 0x40);
         Feed(emulator, Esc, Enq);
 
-        var reply = sent[0];
-        Assert.Equal(0, reply[5] & 0x80);
-        Assert.Equal(0, reply[6] & 0x80);
-    }
-
-    [Fact]
-    public void TheReplyCarriesWhereTheCrosshairIs()
-    {
-        // The identification reply doubles as a position report, so it has to say where the
-        // crosshair actually is rather than a fixed corner.
-        var (emulator, sent) = Build();
-        emulator.GraphicsModule!.MoveCrosshair(512, 389);
-
-        Feed(emulator, Esc, Enq);
-
-        Assert.True(TektronixGinEncoder.TryDecode(sent[0], out int x, out int y));
+        (int x, int y) = DecodeXy(sent[0]);
         Assert.Equal(512, x);
-        Assert.Equal(390, y);                               // 779 - 389: Y runs upward for the host
+        Assert.Equal(391, y);
     }
 
     [Fact]
-    public void TheWholeDetectionBurstProducesExactlyOneReply()
+    public void TheDetectionBurstGetsSevenBytesEndingCrLf()
     {
-        // The real sequence a host sends. Seven bytes come back, once - the ND commands ahead of
-        // ENQ must not each answer as well, or the host would read a reply it could not parse.
+        // GRAPHIC-TERM's burst: ESC "13;10l sets the end bytes to CR LF, then ESC ENQ asks.
         var (emulator, sent) = Build();
 
         Feed(emulator, "\u001b\"13;10l");
@@ -129,13 +119,38 @@ public class NorskDataIdentificationTests
 
         Assert.Single(sent);
         Assert.Equal(7, sent[0].Length);
+        Assert.Equal(0x0D, sent[0][5]);
+        Assert.Equal(0x0A, sent[0][6]);
+    }
+
+    [Fact]
+    public void AMissingSecondEndByteIsZero()
+    {
+        var (emulator, sent) = Build();
+
+        Feed(emulator, "\u001b\"13l");
+        Feed(emulator, Esc, Enq);
+
+        Assert.Equal(7, sent[0].Length);
+        Assert.Equal(0x0D, sent[0][5]);
+        Assert.Equal(0x00, sent[0][6]);
+    }
+
+    [Fact]
+    public void WithoutTheGraphicsBoardEscEnqIsNotAnswered()
+    {
+        var (emulator, sent) = Build();
+        emulator.GraphicsBoardFitted = false;
+
+        Feed(emulator, Esc, Enq);
+
+        Assert.Empty(sent);
     }
 
     [Fact]
     public void TheDetectionBurstDrawsNothingOnScreen()
     {
         // Before the ground mode existed, ESC "5d printed a 'd' and ESC "13;10l printed "3;10l".
-        // A host probing for graphics would have littered the screen with fragments.
         var (emulator, _) = Build();
 
         Feed(emulator, "\u001b\"13;10l");
@@ -152,15 +167,13 @@ public class NorskDataIdentificationTests
     [Fact]
     public void AskingTwiceAnswersTwice()
     {
-        // A host may probe more than once - on reconnect, or after a reset. Arming GIN internally
-        // to build the report must not leave the terminal unable to answer again.
         var (emulator, sent) = Build();
 
         Feed(emulator, Esc, Enq);
         Feed(emulator, Esc, Enq);
 
         Assert.Equal(2, sent.Count);
-        Assert.Equal(7, sent[0].Length);
-        Assert.Equal(7, sent[1].Length);
+        Assert.Equal(6, sent[0].Length);
+        Assert.Equal(6, sent[1].Length);
     }
 }

@@ -1007,4 +1007,4 @@ Tektronix units), then `0764`: the byte at `F0A7` and the byte at `F0A8`, each u
 was built from sends `ESC "13;10l` before `ESC ENQ`, so on this board the reply is 5 bytes + CR +
 LF = 7 bytes. RetroTerm's TDV 2200 sends 5 bytes + `40h 40h` ("model bytes", B54) and ignores
 `ESC " l`. On the TD720 that is wrong: the last two bytes are whatever `l` set (CR and nothing
-after a reset). Not changed yet - Ronny decides.
+after a reset). **Changed 5 December 2026 (Ronny: do what the ROM does):** TDV2200Emulator now sends the ROM's reply - status 31h (+4 in text mode), x then y as (bits 5-9)+20h, (bits 0-4)+20h after the board's rounded round trip through dots, then the end bytes; ESC " p1;p2 l sets them (a missing number is 0); no reply without the board. NorskDataIdentificationTests rewritten to the ROM. Still not modelled: the margin bit (RetroTerm has no left margin) and ESC " 5;1 h (scaling off). The GRAPHIC-TERM analysis said a host checks status bit 6 set; the board sends 31h, bit 6 clear - not checked against that program yet. The cross-hair key report still uses the old 7-byte form.

@@ -282,6 +282,15 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
                 SendResponse(GraphicsBoardIdentity);
             }
 
+            // ESC " p1;p2 l sets the two report end bytes (board 03EB: F0A7 = low byte of p1,
+            // F0A8 = low byte of p2). The board's parser (04FF) clears all ten numbers to 0 first,
+            // so a missing number is 0. Like 17 h above, the module still sees the sequence.
+            if (parser.FinalByte == (byte)'l' && parser.Parameters.Length > 0)
+            {
+                _reportEnd1 = (byte)parser.Parameters[0];
+                _reportEnd2 = parser.Parameters.Length > 1 ? (byte)parser.Parameters[1] : (byte)0;
+            }
+
             _graphicsModule?.HandleSequence(parser.Parameters, (char)parser.FinalByte);
 
             // Flatten immediately, on the pump thread, so the renderer only ever reads a finished
@@ -390,46 +399,83 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
             }
             base.HandleExecute(control);
         }
-
         /// <summary>
-        /// Answers <c>ESC ENQ</c> with the Norsk Data form of the Tektronix identification reply.
-        ///
-        /// A REAL Tektronix 4014 sends five bytes: a status byte and the crosshair position. An ND
-        /// graphic terminal sends SEVEN - the same five, plus two 7-bit bytes that say which ND
-        /// model it is. That length difference is how a host tells the two apart, and the ND test
-        /// program's detection fails outright if it reads back fewer than seven
-        /// (<c>spec\Tektronix\nd-graphic-terminal-analysis.md</c>, validation at ram:c6c3-c701).
-        /// Without this reply a real ND program concludes there is no graphics terminal and never
-        /// sends any graphics at all.
+        /// Answers <c>ESC ENQ</c> the way the TD720 graphics board does: a status byte, the
+        /// current drawing position as four bytes, then the two report end bytes.
         /// </summary>
+        /// <remarks>
+        /// Read from the board's ROM (Ghidra program TDV2200-graphics), Ronny's choice of
+        /// 5 December 2026 to do what the ROM does:
+        ///  - <c>07BA</c> calls <c>07CB</c> for the status byte: <c>31h</c>, plus 2 when a left
+        ///    margin is set, plus 4 in text (alpha) mode.
+        ///  - <c>0741</c>/<c>0775</c> send x, then y, each as (bits 5-9) + 20h then (bits 0-4) + 20h,
+        ///    after scaling the position from dots back to Tektronix units.
+        ///  - <c>0764</c> sends the byte at <c>F0A7</c>, then the one at <c>F0A8</c>, each unless it
+        ///    is <c>FF</c>. Reset sets CR and none; <c>ESC " p1;p2 l</c> sets them.
+        /// <para><b>Replaced</b></para>
+        /// Until 5 December 2026 this sent five bytes plus two fixed "model bytes" 40h 40h, read
+        /// from the GRAPHIC-TERM analysis. On the board those two are the end bytes, and that
+        /// program sets them to CR LF with <c>ESC "13;10l</c> before it asks (BUGS.md B59).
+        /// <para><b>Not modelled</b></para>
+        /// RetroTerm has no left-margin state, so the margin bit is never set, and the board's
+        /// scaling-off switch (<c>ESC " 5;1 h</c>) is not emulated.
+        /// </remarks>
         private void SendIdentificationReply()
         {
             var module = _graphicsModule;
-            if (module == null) return;
+            if (module == null || !GraphicsBoardFitted) return;
 
-            // Fully qualified: this class has a Graphics PROPERTY, which shadows the namespace.
-            Span<byte> reply = stackalloc byte[
-                RetroTerm.Core.Terminal.Graphics.TektronixGinEncoder.NorskDataReportLength];
+            // The board keeps the position in dots and scales back on the way out, rounding both
+            // ways, so the reported value is the round trip, not the stored Tektronix value.
+            int dotX = ScaleRounded(module.Vectors.LastX, BoardMaxDotX, TekMaxX);
+            int dotY = ScaleRounded(module.Vectors.LastY, BoardMaxDotY, TekMaxY);
+            int x = ScaleRounded(dotX, TekMaxX, BoardMaxDotX);
+            int y = ScaleRounded(dotY, TekMaxY, BoardMaxDotY);
 
-            // The reply carries the crosshair position whether or not a crosshair is up, so the
-            // router is asked for one report regardless of whether the host armed GIN.
-            module.Gin.Arm();
-            if (!module.Gin.TryBuildReport(IdentificationStatusByte, reply, out int length))
-            {
-                return;
-            }
+            Span<byte> reply = stackalloc byte[7];
+            int n = 0;
+            byte status = 0x31;
+            if (!module.InGraphicsMode) status |= 0x04;
+            reply[n++] = status;
+            reply[n++] = (byte)(((x >> 5) & 0x1F) + 0x20);
+            reply[n++] = (byte)((x & 0x1F) + 0x20);
+            reply[n++] = (byte)(((y >> 5) & 0x1F) + 0x20);
+            reply[n++] = (byte)((y & 0x1F) + 0x20);
+            if (_reportEnd1 != 0xFF) reply[n++] = _reportEnd1;
+            if (_reportEnd2 != 0xFF) reply[n++] = _reportEnd2;
 
-            SendResponse(reply.Slice(0, length));
+            SendResponse(reply.Slice(0, n));
         }
 
         /// <summary>
-        /// The status byte that leads an identification reply.
-        ///
-        /// 0x68 is the example the spec works through, and it satisfies the two bits a host
-        /// actually checks: bit 7 clear and bit 6 set. The rest describe a hard-copy unit and an
-        /// auxiliary device this emulator does not have.
+        /// The board's rounded scaling, routine <c>0BB6</c>: (v x num + den / 2) / den.
         /// </summary>
-        private const byte IdentificationStatusByte = 0x68;
+        /// <param name="value">
+        /// The value to scale.
+        /// </param>
+        /// <param name="numerator">
+        /// The multiplier.
+        /// </param>
+        /// <param name="denominator">
+        /// The divisor.
+        /// </param>
+        /// <returns>
+        /// The scaled value.
+        /// </returns>
+        private static int ScaleRounded(int value, int numerator, int denominator)
+            => (value * numerator + denominator / 2) / denominator;
+
+        // Constants from the TD720 ROM: 0B4A/0B65 use 719 and 1023 (2CFh, 3FFh), 0B80/0B9B use
+        // 335 and 779 (14Fh, 30Bh).
+        private const int BoardMaxDotX = 719;
+        private const int BoardMaxDotY = 335;
+        private const int TekMaxX = 1023;
+        private const int TekMaxY = 779;
+
+        // The report end bytes, F0A7 and F0A8 on the board. FF means "send nothing". Reset values
+        // from 00A2-00AB.
+        private byte _reportEnd1 = 0x0D;
+        private byte _reportEnd2 = 0xFF;
 
         /// <summary>
         /// Reset TDV 2200 to initial state
@@ -469,7 +515,10 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
             Iso646Handler?.Reset();
             InputProcessor?.Reset();
 
-            // Reset graphics and Tektronix modes
+            // Reset graphics and Tektronix modes. The report end bytes go back to the board's reset
+            // values, CR and none (00A2-00AB).
+            _reportEnd1 = 0x0D;
+            _reportEnd2 = 0xFF;
 
             // ISO646 variant reset is handled by component
         }
