@@ -185,8 +185,7 @@ public sealed class Tek4014Emulator : TerminalEmulatorBase
         // in thousands.
         if (_plotter.InGraphicsMode)
         {
-            Graphics?.Composite();
-            OnInvalidated();
+            RequestGraphicsComposite();
         }
 
         return true;

@@ -564,7 +564,9 @@ public partial class TestServerApp
         await session.WriteAsync("\x1bY&$");                   // row 7, column 5
         await session.WriteAsync("Row 7, column 5");
         await session.WriteAsync("\x1bY*$");                   // row 11, column 5
-        await session.WriteAsync("\x1bFaaaaa\x1bG");           // graphics mode on, five characters, off
+        // \u001b, not \x1b: "\x1bFa" is read as the one character U+1BFA (the hex escape is greedy),
+        // which sent that character and four a's instead of ESC F and five a's.
+        await session.WriteAsync("\u001bFaaaaa\u001bG");       // graphics mode on, five characters, off
         await session.WriteAsync("  <- five graphic characters between ESC F and ESC G");
 
         var identity = await AskVt52IdentityAsync(session);

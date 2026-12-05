@@ -56,6 +56,25 @@ public sealed class GraphicsCompositor
     private InMemoryGraphicsSurface _back;
 
     /// <summary>
+    /// Held by <see cref="Composite"/> for the whole rebuild, and by the renderer while it copies
+    /// <see cref="Output"/>.
+    /// </summary>
+    /// <remarks>
+    /// Two buffers alone were not enough. The renderer's copy of the picture takes milliseconds on
+    /// the UI thread; if the pump composited TWICE in that time, the second Composite cleared and
+    /// rebuilt the very surface the renderer was still reading, and a half-drawn picture reached
+    /// the screen. With vectors arriving in bursts (NOTIS-BG: 100 to 500 bytes every 150 ms) and a
+    /// Composite per byte, that happened all the time: the flicker Ronny saw on 5 December 2026.
+    /// </remarks>
+    public object SyncRoot { get; } = new object();
+
+    /// <summary>
+    /// How many times <see cref="Composite"/> has run. For tests that check the picture is rebuilt
+    /// once per chunk of host data, not once per byte.
+    /// </summary>
+    public int CompositeCount { get; private set; }
+
+    /// <summary>
     /// How many planes exist, visible or not.
     /// </summary>
     public int PlaneCount => _planes.Count;
@@ -178,6 +197,16 @@ public sealed class GraphicsCompositor
     /// </summary>
     public void Composite()
     {
+        lock (SyncRoot)
+        {
+            CompositeLocked();
+        }
+    }
+
+    private void CompositeLocked()
+    {
+        CompositeCount++;
+
         // Build into the back surface, never the one the renderer may be reading.
         _target = _back;
         _target.Clear(GraphicsColor.Transparent);

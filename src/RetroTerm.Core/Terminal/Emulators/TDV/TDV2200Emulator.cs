@@ -251,8 +251,7 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
             // arrives in thousands.
             if (module.InGraphicsMode)
             {
-                Graphics?.Composite();
-                OnInvalidated();
+                RequestGraphicsComposite();
             }
 
             return true;

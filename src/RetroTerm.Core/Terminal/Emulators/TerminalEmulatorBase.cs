@@ -604,6 +604,35 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
     private bool _invalidatePending;
 
     /// <summary>
+    /// Whether vectors were drawn while a batch was open, so the graphics picture needs one
+    /// Composite when the batch ends.
+    /// </summary>
+    private bool _compositePending;
+
+    /// <summary>
+    /// Asks for the graphics picture to be rebuilt and the screen repainted. Inside a batch (one
+    /// chunk of host data) the rebuild happens once, when the batch ends; outside one, at once.
+    /// </summary>
+    /// <remarks>
+    /// Vector drawing used to Composite the whole 1024 x 780 picture for EVERY byte in graphics
+    /// mode. A 500-byte burst was 500 full rebuilds, and the renderer, reading the picture on the
+    /// UI thread, could be handed a surface in the middle of one: the flicker while NOTIS-BG drew
+    /// its charts (5 December 2026). See GraphicsCompositor.SyncRoot for the other half.
+    /// </remarks>
+    protected void RequestGraphicsComposite()
+    {
+        if (_invalidateBatchDepth > 0)
+        {
+            _compositePending = true;
+            _invalidatePending = true;
+            return;
+        }
+
+        Graphics?.Composite();
+        OnInvalidated();
+    }
+
+    /// <summary>
     /// Triggers the Invalidated event (for use by derived classes)
     /// </summary>
     protected void OnInvalidated()
@@ -648,6 +677,12 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
         if (_invalidateBatchDepth > 0)
         {
             _invalidateBatchDepth--;
+        }
+
+        if (_invalidateBatchDepth == 0 && _compositePending)
+        {
+            _compositePending = false;
+            Graphics?.Composite();
         }
 
         if (_invalidateBatchDepth == 0 && _invalidatePending)
@@ -762,8 +797,7 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
         // per byte on a stream that arrives in thousands would cost a frame each.
         if (_tektronixPlotter.InGraphicsMode)
         {
-            Graphics?.Composite();
-            OnInvalidated();
+            RequestGraphicsComposite();
         }
 
         return true;

@@ -835,7 +835,21 @@ public class TerminalRenderer
         // Blit at device resolution, one to one. The caller has translated for letterboxing and
         // has NOT scaled, so these coordinates are already device pixels.
         var whole = new Rect(0, 0, pixelWidth, pixelHeight);
-        context.DrawImage(_cache!, whole, whole);
+
+        // A terminal that hides its text while a picture is shown (the TDV 2200, Ronny's choice of
+        // 5 December 2026) gets the bare background instead of the text. Not drawing the text at
+        // all, rather than painting over it: the blit can land on a fractional pixel, and a cover
+        // painted over it left a one-pixel column of the text's anti-aliased left edges showing
+        // (seen in the live window, 5 December 2026).
+        var graphicsForHiding = _emulator.Graphics;
+        if (_emulator.HidesTextWhileGraphicsShown && graphicsForHiding != null && graphicsForHiding.HasAnythingToDraw())
+        {
+            context.FillRectangle(_defaultBackground, whole);
+        }
+        else
+        {
+            context.DrawImage(_cache!, whole, whole);
+        }
 
         DrawGraphicsPlanes(context, whole, frame);
 
@@ -902,13 +916,6 @@ public class TerminalRenderer
             return;
         }
 
-        // A terminal that hides its text while a picture is shown (the TDV 2200, Ronny's choice of
-        // 5 December 2026): cover the whole text screen with the background, then draw the picture.
-        if (_emulator.HidesTextWhileGraphicsShown)
-        {
-            context.FillRectangle(_defaultBackground, destination);
-        }
-
         // When the picture is shown SMALLER than it is (a 1024 x 780 ND picture in a window about
         // 700 pixels high), the draw would sample it and drop whole rows and columns of dots, so a
         // line one dot thick vanished: the box's bottom edge in the published build's live test,
@@ -928,7 +935,14 @@ public class TerminalRenderer
         }
 
         var bitmap = EnsureGraphicsBitmap(targetWidth, targetHeight);
-        WritePixels(bitmap, composite, frame, targetWidth, targetHeight);
+
+        // Hold the compositor while copying, so the pump cannot clear and rebuild this surface
+        // halfway through the copy (GraphicsCompositor.SyncRoot explains the flicker that caused).
+        // Output is read again inside the lock: the reference taken above may already be stale.
+        lock (graphics.SyncRoot)
+        {
+            WritePixels(bitmap, graphics.Output, frame, targetWidth, targetHeight);
+        }
 
         context.DrawImage(bitmap, new Rect(0, 0, targetWidth, targetHeight), destination);
     }
