@@ -101,9 +101,14 @@ public sealed class NorskDataGraphicsModule
         _drawing = compositor.FindPlane(DrawingPlaneId) ?? compositor.AddPlane(DrawingPlaneId);
         _crosshair = compositor.FindPlane(CrosshairPlaneId) ?? compositor.AddPlane(CrosshairPlaneId);
 
-        // The graphics plane starts HIDDEN. A terminal shows text until a host asks for graphics
-        // (mode 17), and a plane that started visible would put an empty layer over every session.
-        _drawing.IsVisible = false;
+        // The graphics plane is ALWAYS shown, as on the TDV 2200's TD720 board, whose picture is on
+        // screen all the time: its ROM has no command that hides it (read in Ghidra, program
+        // TDV2200-graphics; Ronny, 5 December 2026: ESC "17h only answers). An empty plane is
+        // transparent, so text shows through until something is drawn. Until 5 December 2026 the
+        // plane started hidden and ESC "17h / 17l showed and hid it, read from
+        // spec\Tektronix\nd-graphic-terminal-analysis.md; on the board 17h is the identify request
+        // and any l sets the report end bytes (BUGS.md B59).
+        _drawing.IsVisible = true;
         _crosshair.IsVisible = false;
 
         Gin = new GinRouter(_viewport) { ReportAsNorskData = true };
@@ -115,7 +120,7 @@ public sealed class NorskDataGraphicsModule
     }
 
     /// <summary>
-    /// Whether the graphics plane is being shown. Mode 17 sets it, ESC "17l clears it.
+    /// Whether the graphics plane is being shown. Always true: the TD720 board has no hide command.
     /// </summary>
     public bool GraphicsDisplayed => _drawing.IsVisible;
 
@@ -228,7 +233,8 @@ public sealed class NorskDataGraphicsModule
     {
         _drawing.Clear();
         _crosshair.Clear();
-        _drawing.IsVisible = false;
+        // Cleared but still shown: the board's picture is always on screen (see the constructor).
+        _drawing.IsVisible = true;
         _crosshair.IsVisible = false;
 
         _plotter.Reset();
@@ -303,8 +309,8 @@ public sealed class NorskDataGraphicsModule
                 return;
 
             case 17:
-                // Enable graphic display: show the graphics plane.
-                _drawing.IsVisible = true;
+                // The identify request. TDV2200Emulator answers it; on the board it changes
+                // nothing on screen (ROM 04F3).
                 return;
 
             default:
@@ -324,10 +330,8 @@ public sealed class NorskDataGraphicsModule
                 return;
 
             case 17:
-                // Hide the graphics plane. NOT the same as clearing it: an ND host hides a drawing
-                // and shows it again unchanged, which is exactly why planes have a visible flag
-                // rather than being erased.
-                _drawing.IsVisible = false;
+                // On the board every ESC " ... l sets the report end bytes (ROM 03EB), which
+                // TDV2200Emulator does. Nothing to do here.
                 return;
 
             default:

@@ -969,6 +969,8 @@ ask NDInsight and Ronny for any TDV 1200 firmware dump.
 
 ## B59 - TDV 2200 graphics board (TD720): what its ROM says, and what is still not validated (open)
 
+**Mode 17 settled, 5 December 2026 (Ronny: ESC "17h only answers).** The graphics plane is now always shown, as the TD720 board's picture is (its ROM has no hide command). ESC "17h only sends the identify text, and ESC "17l leaves the picture alone. NorskDataGraphicsModuleTests and NorskDataGraphicsRenderingTests are rewritten to match. The picture stays 1024 x 780 (Ronny), not the board's 720 x 336.
+
 Ronny, 5 December 2026: a "graphics board fitted" setting, on by default, so NOTIS-BG finds the
 graphics option; the picture size and scaling only after the ROM has been read. The ROMs are the
 TDV 2200/9 S set (Supermagnum/Tandberg on GitHub), loaded in Ghidra as TDV2200-terminal (8085)

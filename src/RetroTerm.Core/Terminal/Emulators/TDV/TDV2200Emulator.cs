@@ -271,9 +271,7 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         {
             // ESC " 17 h is the graphics board's identify request. Answered here, before the
             // module sees it, because the reply goes out through this emulator's response path.
-            // The module still gets the sequence: its older reading of 17 (show the graphics
-            // plane, from spec\Tektronix\nd-graphic-terminal-analysis.md) is kept, because the
-            // TD720 ROM path read so far neither confirms nor rules it out (BUGS.md B59).
+            // The module still gets the sequence and does nothing with 17 (BUGS.md B59).
             if (parser.FinalByte == (byte)'h'
                 && parser.Parameters.Length > 0
                 && parser.Parameters[0] == GraphicsBoardIdentifyMode

@@ -46,36 +46,34 @@ public class NorskDataGraphicsModuleTests
     // ─────────────────────────────────────────────────────────────
 
     [Fact]
-    public void TheGraphicsPlaneStartsHidden()
+    public void TheGraphicsPlaneIsAlwaysShownAndStartsEmpty()
     {
-        // A terminal shows text until a host asks for graphics. A plane that started visible would
-        // put an empty layer over every session that never wanted one.
+        // The TD720 board's picture is on screen all the time; its ROM has no hide command
+        // (Ronny, 5 December 2026: ESC "17h only answers). Empty means transparent, so nothing
+        // covers the text until something is drawn.
         var (module, compositor) = Build();
 
-        Assert.False(module.GraphicsDisplayed);
+        Assert.True(module.GraphicsDisplayed);
         Assert.False(module.CrosshairVisible);
         Assert.False(compositor.HasAnythingToDraw());
     }
 
     [Fact]
-    public void ModeSeventeenShowsTheGraphicsPlane()
+    public void ModeSeventeenNeitherShowsNorHidesTheDrawing()
     {
-        var (module, _) = Build();
-
-        Send(module, 'h', 17);
-
-        Assert.True(module.GraphicsDisplayed);
-    }
-
-    [Fact]
-    public void ResettingModeSeventeenHidesItAgain()
-    {
-        var (module, _) = Build();
-        Send(module, 'h', 17);
+        // On the board 17h is the identify request (ROM 04F3) and every l sets the report end
+        // bytes (03EB). Neither touches the picture.
+        var (module, compositor) = Build();
+        Send(module, 'h', 8, 100, 0, 200, 50);
 
         Send(module, 'l', 17);
+        compositor.Composite();
+        Assert.True(compositor.HasAnythingToDraw());
 
-        Assert.False(module.GraphicsDisplayed);
+        Send(module, 'h', 17);
+        compositor.Composite();
+        Assert.True(compositor.HasAnythingToDraw());
+        Assert.True(module.GraphicsDisplayed);
     }
 
     // ─────────────────────────────────────────────────────────────
@@ -153,23 +151,6 @@ public class NorskDataGraphicsModuleTests
         Assert.False(compositor.HasAnythingToDraw());
     }
 
-    [Fact]
-    public void HidingThePlaneKeepsTheDrawing()
-    {
-        // Hiding is not clearing. An ND host hides a drawing and shows it again unchanged, which
-        // is exactly why planes carry a visible flag instead of being erased.
-        var (module, compositor) = Build();
-        Send(module, 'h', 17);
-        Send(module, 'h', 8, 100, 0, 200, 50);
-
-        Send(module, 'l', 17);
-        compositor.Composite();
-        Assert.False(compositor.HasAnythingToDraw());
-
-        Send(module, 'h', 17);
-        compositor.Composite();
-        Assert.True(compositor.HasAnythingToDraw());
-    }
 
     // ─────────────────────────────────────────────────────────────
     // The crosshair, and GIN

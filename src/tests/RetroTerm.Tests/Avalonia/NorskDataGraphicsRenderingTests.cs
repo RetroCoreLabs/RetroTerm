@@ -95,19 +95,27 @@ public class NorskDataGraphicsRenderingTests
     }
 
     [AvaloniaFact]
-    public void HidingThePlaneTakesTheDrawingOffTheScreen()
+    public void ADrawingShowsWithoutModeSeventeenAndStaysAfter17l()
     {
-        var emulator = new TDV2200Emulator(20, 4);
-        Feed(emulator, "\u001b\"17h");
-        Feed(emulator, "\u001b\"8;0;0;511;389h");
+        // The TD720 board's picture is always on screen; ESC "17l only sets the report end bytes
+        // (ROM 03EB). Ronny, 5 December 2026: ESC "17h only answers.
+        // One emulator per picture: a capture shows the last published frame, so taking several
+        // from one emulator can show a stale picture.
+        var drawnEmulator = new TDV2200Emulator(20, 4);
+        Feed(drawnEmulator, "\u001b\"8;0;0;511;389h");
+        using var drawn = RenderedScreenshot.Capture(drawnEmulator, "nd-graphics-always-shown");
 
-        using var visible = RenderedScreenshot.Capture(emulator, null);
+        // Inside the rectangle (bottom-left) and outside it (top-right), as in the rectangle test.
+        Assert.False(drawn.PixelAt(drawn.Width / 4, drawn.Height * 3 / 4)
+                == drawn.PixelAt(drawn.Width * 3 / 4, drawn.Height / 4),
+            "a drawing must show without any mode 17");
 
-        Feed(emulator, "\u001b\"17l");
-        using var hidden = RenderedScreenshot.Capture(emulator, "nd-graphics-hidden");
+        var afterEmulator = new TDV2200Emulator(20, 4);
+        Feed(afterEmulator, "\u001b\"8;0;0;511;389h");
+        Feed(afterEmulator, "\u001b\"17l");
+        using var after = RenderedScreenshot.Capture(afterEmulator, null);
 
-        Assert.True(hidden.FractionDifferentFrom(visible) > 0.0,
-            "hiding the graphics plane must change what is on screen");
+        Assert.Equal(0.0, after.FractionDifferentFrom(drawn));
     }
 
     [AvaloniaFact]
