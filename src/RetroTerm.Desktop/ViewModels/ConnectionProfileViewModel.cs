@@ -111,6 +111,8 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     // TN3270 display: true keeps keys typed while the keyboard is locked; null throws them away.
     private bool? _snapshotKeepKeysTypedWhileLocked;
     private bool? _keepKeysTypedWhileLocked;
+    private bool? _snapshotTdv2200GraphicsBoardFitted;
+    private bool? _tdv2200GraphicsBoardFitted;
     private int? _snapshotTransferBufferSize;
     private int? _transferBufferSize;
     // TN3270 display: the IND$FILE host type, "cms" or "cics"; null is TSO.
@@ -625,6 +627,16 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
+    /// TDV 2200 only: false behaves as a terminal without the graphics board
+    /// (HostConfiguration.Tdv2200GraphicsBoardFitted); null is fitted.
+    /// </summary>
+    public bool? Tdv2200GraphicsBoardFitted
+    {
+        get => _tdv2200GraphicsBoardFitted;
+        set { if (_tdv2200GraphicsBoardFitted != value) { _tdv2200GraphicsBoardFitted = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsDirty)); } }
+    }
+
+    /// <summary>
     /// TN3270 display only: the IND$FILE transfer buffer size in bytes
     /// (HostConfiguration.Ibm3270TransferBufferSize); null is the default, 16384.
     /// </summary>
@@ -848,6 +860,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
                 || _mvsMfUser != _snapshotMvsMfUser
                 || _underlineEmptyInputFields != _snapshotUnderlineEmptyInputFields
                 || _keepKeysTypedWhileLocked != _snapshotKeepKeysTypedWhileLocked
+                || _tdv2200GraphicsBoardFitted != _snapshotTdv2200GraphicsBoardFitted
                 || _transferBufferSize != _snapshotTransferBufferSize
                 || _fileTransferHost != _snapshotFileTransferHost
                 || _deleteSendsDel != _snapshotDeleteSendsDel
@@ -934,6 +947,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _mvsMfUser = config.MvsMfUser;
         _underlineEmptyInputFields = config.Ibm3270UnderlineEmptyInputFields;
         _keepKeysTypedWhileLocked = config.Ibm3270KeepKeysTypedWhileLocked;
+        _tdv2200GraphicsBoardFitted = config.Tdv2200GraphicsBoardFitted;
         _transferBufferSize = config.Ibm3270TransferBufferSize;
         _fileTransferHost = config.Ibm3270FileTransferHost;
         _deleteSendsDel = config.DeleteSendsDel;
@@ -1046,6 +1060,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             MvsMfUser = _mvsMfUser,
             Ibm3270UnderlineEmptyInputFields = _underlineEmptyInputFields,
             Ibm3270KeepKeysTypedWhileLocked = _keepKeysTypedWhileLocked,
+            Tdv2200GraphicsBoardFitted = _tdv2200GraphicsBoardFitted,
             Ibm3270TransferBufferSize = _transferBufferSize,
             Ibm3270FileTransferHost = _fileTransferHost,
             DeleteSendsDel = _deleteSendsDel,
@@ -1117,6 +1132,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             KeepaliveSeconds = _keepaliveSeconds ?? RetroTerm.Core.Protocols.TelnetKeepalive.DefaultSeconds,
             Ibm3270UnderlineEmptyInputFields = _underlineEmptyInputFields == true,
             Ibm3270KeepKeysTypedWhileLocked = _keepKeysTypedWhileLocked == true,
+            Tdv2200GraphicsBoardFitted = _tdv2200GraphicsBoardFitted != false,
             Ibm3270TransferBufferSize = _transferBufferSize ?? RetroTerm.Core.Transfer.HostFileTransferSettings.DefaultBufferSize,
             Ibm3270FileTransferHost = RetroTerm.Core.Transfer.HostFileTransferHosts.Name(RetroTerm.Core.Transfer.HostFileTransferHosts.FromStored(_fileTransferHost)),
             DeleteSendsDel = _deleteSendsDel,
@@ -1200,6 +1216,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _snapshotMvsMfUser = _mvsMfUser;
         _snapshotUnderlineEmptyInputFields = _underlineEmptyInputFields;
         _snapshotKeepKeysTypedWhileLocked = _keepKeysTypedWhileLocked;
+        _snapshotTdv2200GraphicsBoardFitted = _tdv2200GraphicsBoardFitted;
         _snapshotTransferBufferSize = _transferBufferSize;
         _snapshotFileTransferHost = _fileTransferHost;
         _snapshotPrinterTractorPaper = _printerTractorPaper;

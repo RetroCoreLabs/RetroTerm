@@ -279,6 +279,13 @@ public class HostConfiguration
     public bool? Ibm3270KeepKeysTypedWhileLocked { get; set; }
 
     /// <summary>
+    /// TDV 2200 only: false makes the terminal behave as one without the graphics board (the TD720
+    /// option), so it does not answer the board's identify request ESC " 17 h. Null, the default,
+    /// means fitted (Ronny, 5 December 2026; TDV2200Emulator.GraphicsBoardFitted).
+    /// </summary>
+    public bool? Tdv2200GraphicsBoardFitted { get; set; }
+
+    /// <summary>
     /// IBM 3287 printer connections, PDF only: a new sheet after this many lines as well as on a
     /// Form Feed; null for a new sheet only on a Form Feed. TK5 needs 56 (Ronny, 23 November 2026).
     /// </summary>
@@ -543,6 +550,7 @@ public class HostConfiguration
             Ibm3270TransferBufferSize = Ibm3270TransferBufferSize,
             Ibm3270FileTransferHost = Ibm3270FileTransferHost,
             Ibm3270KeepKeysTypedWhileLocked = Ibm3270KeepKeysTypedWhileLocked,
+            Tdv2200GraphicsBoardFitted = Tdv2200GraphicsBoardFitted,
             NewLineReceive = NewLineReceive,
             NewLineTransmit = NewLineTransmit,
             LocalEcho = LocalEcho,
@@ -623,6 +631,7 @@ public class HostConfiguration
             Ibm3270TransferBufferSize = Ibm3270TransferBufferSize ?? RetroTerm.Core.Transfer.HostFileTransferSettings.DefaultBufferSize,
             Ibm3270FileTransferHost = RetroTerm.Core.Transfer.HostFileTransferHosts.Name(RetroTerm.Core.Transfer.HostFileTransferHosts.FromStored(Ibm3270FileTransferHost)),
             Ibm3270KeepKeysTypedWhileLocked = Ibm3270KeepKeysTypedWhileLocked == true,
+            Tdv2200GraphicsBoardFitted = Tdv2200GraphicsBoardFitted != false,
             NewLineReceive = string.IsNullOrWhiteSpace(NewLineReceive) ? "AUTO" : NewLineReceive,
             NewLineTransmit = string.IsNullOrWhiteSpace(NewLineTransmit) ? "CR" : NewLineTransmit,
             LocalEcho = LocalEcho,

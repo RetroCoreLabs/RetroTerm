@@ -140,6 +140,47 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         private Graphics.NorskDataGraphicsModule? _graphicsModule;
 
         /// <summary>
+        /// Whether the graphics board (the TD720 option of the TDV 2200/9 S) is fitted, so the
+        /// terminal answers its identify request. On by default (Ronny, 5 December 2026).
+        /// </summary>
+        /// <remarks>
+        /// NOTIS-BG sends <c>ESC " 17 h</c> at start-up and prints "This terminal has no graphic
+        /// option" when nothing answers. Switched off, this terminal behaves like one without the
+        /// board, so that path can be tested too.
+        /// </remarks>
+        public bool GraphicsBoardFitted { get; set; } = true;
+
+        /// <summary>
+        /// The <c>ESC "</c> number that asks the graphics board to identify itself.
+        /// </summary>
+        /// <remarks>
+        /// Read from the TD720 ROM (U61, 067141), in the Ghidra program TDV2200-graphics:
+        /// the <c>ESC " n h</c> handler at <c>0421</c> takes n from 1 to 18 and jumps through the
+        /// word at <c>0430 + 2n</c>; n = 17 reads <c>0452</c>, which holds <c>04F3</c>.
+        /// </remarks>
+        internal const int GraphicsBoardIdentifyMode = 17;
+
+        /// <summary>
+        /// What the graphics board sends back for <c>ESC " 17 h</c> after a reset: its ROM text
+        /// followed by CR.
+        /// </summary>
+        /// <remarks>
+        /// Read from the TD720 ROM: routine <c>04F3</c> sends the text at <c>0EFE</c>, then the
+        /// byte at <c>F0A7</c> unless it is <c>FF</c>, then the byte at <c>F0A8</c> the same way
+        /// (<c>0764</c>-<c>0770</c>). The reset code sets <c>F0A7</c> to <c>0D</c> and
+        /// <c>F0A8</c> to <c>FF</c> (<c>00A2</c>-<c>00AB</c>), so after a reset the reply is the
+        /// text and one CR. The host can change those two bytes with another <c>ESC "</c>
+        /// command; that is not emulated, because its decoding has not been checked.
+        /// <para><b>How it reaches the host</b></para>
+        /// Every byte leaves the board through routine <c>0C6A</c> (port <c>40h</c> on the board).
+        /// The terminal's processor reads it from port <c>80h</c> (U32 <c>96D0</c>-<c>971D</c>):
+        /// a byte below <c>80h</c> goes unchanged through <c>00C4</c> to <c>0C3E</c>, which sends
+        /// it to the host line. Read in the TDV2200-terminal Ghidra program (BUGS.md B59).
+        /// </remarks>
+        internal static readonly byte[] GraphicsBoardIdentity =
+            System.Text.Encoding.ASCII.GetBytes("TD720 FW067 V1.4 (C) Copyright Digital Engineering, Inc. 1984\r");
+
+        /// <summary>
         /// The ND graphics protocol handler. Never null on a 2200.
         /// </summary>
         public Graphics.NorskDataGraphicsModule? GraphicsModule => _graphicsModule;
@@ -228,6 +269,19 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
 
         private void OnNorskDataSequence(Parsing.EscapeSequenceParser parser)
         {
+            // ESC " 17 h is the graphics board's identify request. Answered here, before the
+            // module sees it, because the reply goes out through this emulator's response path.
+            // The module still gets the sequence: its older reading of 17 (show the graphics
+            // plane, from spec\Tektronix\nd-graphic-terminal-analysis.md) is kept, because the
+            // TD720 ROM path read so far neither confirms nor rules it out (BUGS.md B59).
+            if (parser.FinalByte == (byte)'h'
+                && parser.Parameters.Length > 0
+                && parser.Parameters[0] == GraphicsBoardIdentifyMode
+                && GraphicsBoardFitted)
+            {
+                SendResponse(GraphicsBoardIdentity);
+            }
+
             _graphicsModule?.HandleSequence(parser.Parameters, (char)parser.FinalByte);
 
             // Flatten immediately, on the pump thread, so the renderer only ever reads a finished

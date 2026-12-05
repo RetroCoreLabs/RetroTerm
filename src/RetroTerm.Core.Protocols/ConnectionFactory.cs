@@ -363,6 +363,12 @@ public static class ConnectionFactory
         public bool Ibm3270KeepKeysTypedWhileLocked { get; set; }
 
         /// <summary>
+        /// TDV 2200 only: whether the graphics board (TD720) is fitted, so the terminal answers
+        /// its identify request (HostConfiguration.Tdv2200GraphicsBoardFitted). On by default.
+        /// </summary>
+        public bool Tdv2200GraphicsBoardFitted { get; set; } = true;
+
+        /// <summary>
         /// Whether the Delete key sends DEL (0x7F) rather than its terminal's own sequence.
         /// </summary>
         public bool DeleteSendsDel { get; set; }

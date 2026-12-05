@@ -103,6 +103,7 @@ public partial class ManageConnectionsWindow : Window
     /// </summary>
     private CheckBox? _autoResizeCheck;
     private ComboBox? _languageCombo;
+    private CheckBox? _graphicsBoardCheck;
     private ComboBox? _colorPresetCombo;
     private CheckBox? _singlePhosphorCheck;
     private Border? _colourSwatch;
@@ -334,7 +335,10 @@ public partial class ManageConnectionsWindow : Window
         {
             if (args.PropertyName == nameof(ConnectionProfileViewModel.Protocol) ||
                 args.PropertyName == nameof(ConnectionProfileViewModel.EmulatorType))
+            {
                 UpdatePrinterAssociateVisible();
+                UpdateGraphicsBoardCheck();
+            }
             if (args.PropertyName == nameof(ConnectionProfileViewModel.CanSave) ||
                 args.PropertyName == nameof(ConnectionProfileViewModel.IsDirty))
             {
@@ -503,6 +507,25 @@ public partial class ManageConnectionsWindow : Window
 
         _terminalPanel.Children.Add(CreateLabeledComboBox("Language", out _languageCombo,
             RetroTerm.Core.Terminal.Emulators.TDV.TDVLanguageOptions.DisplayNames()));
+
+        // TDV 2200 graphics board fitted (Ronny, 5 December 2026): on by default, so NOTIS-BG gets
+        // the board's answer; unticked, the terminal behaves as one without it. Shown only for a
+        // TDV 2200. Stored as null when ticked, so older saved connections count as fitted.
+        _graphicsBoardCheck = new CheckBox
+        {
+            Name = "GraphicsBoardCheck",
+            Content = "Graphics board fitted (answers NOTIS-BG's graphics question)",
+            Foreground = TextPrimary,
+            FontSize = 13,
+            IsChecked = true,
+            IsVisible = false,
+        };
+        _graphicsBoardCheck.IsCheckedChanged += (_, _) =>
+        {
+            if (_suppressSelectionChange) return;
+            _viewModel.CurrentProfile.Tdv2200GraphicsBoardFitted = _graphicsBoardCheck.IsChecked == true ? null : false;
+        };
+        _terminalPanel.Children.Add(_graphicsBoardCheck);
 
         // Terminal colours: a list (Default, the built-in presets, the user's saved presets, Custom...),
         // a swatch showing the result, and the single-phosphor switch, which applies to any colours.
@@ -1351,6 +1374,22 @@ public partial class ManageConnectionsWindow : Window
         extended[items.Length] = scriptName;
         combo.ItemsSource = extended;
         combo.SelectedIndex = extended.Length - 1;
+    }
+
+    /// <summary>
+    /// Shows the graphics-board tick for a TDV 2200 connection only, and sets it from the profile
+    /// without writing anything back.
+    /// </summary>
+    private void UpdateGraphicsBoardCheck()
+    {
+        if (_graphicsBoardCheck == null) return;
+        var profile = _viewModel.CurrentProfile;
+        _graphicsBoardCheck.IsVisible = string.Equals(profile.EmulatorType, "TDV2200", StringComparison.OrdinalIgnoreCase);
+
+        bool previous = _suppressSelectionChange;
+        _suppressSelectionChange = true;
+        _graphicsBoardCheck.IsChecked = profile.Tdv2200GraphicsBoardFitted != false;
+        _suppressSelectionChange = previous;
     }
 
     private void BuildProtocolSubPanels()
@@ -2640,6 +2679,7 @@ public partial class ManageConnectionsWindow : Window
 
         RefreshSizeBox();
         if (_languageCombo != null) _languageCombo.SelectedItem = profile.Language;
+        UpdateGraphicsBoardCheck();
         // Terminal colours: select the matching list entry without writing anything back.
         LoadColourControls(profile);
         if (_gatewaySelectFirstFreeCheck != null) _gatewaySelectFirstFreeCheck.IsChecked = profile.GatewaySelectFirstFree;

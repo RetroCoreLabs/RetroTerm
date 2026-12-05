@@ -966,3 +966,45 @@ and reverse-engineer the ROMs that RetroCore does not emulate yet. Checked the s
 Next steps, in order: look at the 2200/9 S ROMs (load them into Ghidra as 8085, compare the memory
 map with the 2215 machine's), then decide with Ronny whether RetroCore gets a TDV 2200/9 S machine;
 ask NDInsight and Ronny for any TDV 1200 firmware dump.
+
+## B59 - TDV 2200 graphics board (TD720): what its ROM says, and what is still not validated (open)
+
+Ronny, 5 December 2026: a "graphics board fitted" setting, on by default, so NOTIS-BG finds the
+graphics option; the picture size and scaling only after the ROM has been read. The ROMs are the
+TDV 2200/9 S set (Supermagnum/Tandberg on GitHub), loaded in Ghidra as TDV2200-terminal (8085)
+and TDV2200-graphics (Z80).
+
+Validated in the graphics ROM (U61) and built:
+
+- `ESC " n h` goes to `0421`, which takes n from 1 to 18 and jumps through the word at
+  `0430 + 2n` (routine `1BA6`). n = 17 reads `0452` = `04F3`.
+- `04F3` sets the flag at `F059` to 1 (`080B`), sends the zero-ended text at `0EFE`
+  ("TD720 FW067 V1.4 (C) Copyright Digital Engineering, Inc. 1984") through `0C6A`, then the
+  byte at `F0A7` unless it is `FF`, then `F0A8` the same way. Reset sets `F0A7` = `0D`,
+  `F0A8` = `FF`. So the reply is the text and one CR.
+- RetroTerm: `TDV2200Emulator.GraphicsBoardFitted` (on by default) and the reply;
+  `Tdv2200GraphicsBoardIdentifyTests` (two of four fail with the number check broken).
+
+Not validated, so not built:
+
+- (Settled 5 December 2026: the terminal reads the board on port 80h and sends bytes below 80h unchanged to the host, U32 96D0-971D -> 00C4 -> 0C3E.)
+- What the flag at `F059` does.
+- Which command changes `F0A7`/`F0A8` (reported by the NDInsight session as `ESC " a;b l`; the
+  `l` handler at `03EB` is not read).
+- **A conflict with RetroTerm's older reading of 17.** RetroTerm's graphics module treats
+  `ESC " 17 h` as "show the graphics plane", taken from the GRAPHIC-TERM analysis (B54). The TD720
+  path for 17 read so far only identifies. Both stay in until it is settled: the reply is added,
+  nothing is removed.
+- The connection setting in Manage Connections and the commands is not wired yet: the emulator
+  property exists, the saved-connection field does not.
+- How the board scales Tektronix addresses onto 720 x 336 (B54).
+
+**ESC ENQ: RetroTerm's "two model bytes" are the board's report end bytes (checked in the TD720
+ROM, 5 December 2026).** `07BA` sends a status byte (`07CB`: `31h`, +2 with a margin, +4 in text
+mode), x and y as two bytes each (`0741`/`0775`: bits 5-9 + 20h, bits 0-4 + 20h, scaled back to
+Tektronix units), then `0764`: the byte at `F0A7` and the byte at `F0A8`, each unless it is `FF`.
+`ESC " p1;p2 l` (`03EB`) sets `F0A7` = p1 and `F0A8` = p2. The GRAPHIC-TERM detection RetroTerm
+was built from sends `ESC "13;10l` before `ESC ENQ`, so on this board the reply is 5 bytes + CR +
+LF = 7 bytes. RetroTerm's TDV 2200 sends 5 bytes + `40h 40h` ("model bytes", B54) and ignores
+`ESC " l`. On the TD720 that is wrong: the last two bytes are whatever `l` set (CR and nothing
+after a reset). Not changed yet - Ronny decides.

@@ -457,6 +457,12 @@ namespace RetroTerm.Core.Configuration
         public const string KeepLockedKeysArgument = "keep_locked_keys";
 
         /// <summary>
+        /// The name of the argument that says whether a TDV 2200 has its graphics board fitted
+        /// (HostConfiguration.Tdv2200GraphicsBoardFitted).
+        /// </summary>
+        public const string GraphicsBoardArgument = "graphics_board";
+
+        /// <summary>
         /// The name of the argument setting the IND$FILE transfer buffer size
         /// (HostConfiguration.Ibm3270TransferBufferSize).
         /// </summary>
@@ -641,6 +647,12 @@ namespace RetroTerm.Core.Configuration
                 new CommandParameter(KeepLockedKeysArgument, CommandParameterType.Bool, required: false, defaultValue: null,
                     "TN3270 display only: true keeps the keys typed while the keyboard waits on the host (X and the clock) and types them, "
                     + "in order, when the host unlocks it; Reset throws the kept keys away. False throws such keys away, as a real 3278 does (the default)"),
+
+                // TDV 2200 graphics board fitted (Ronny, 5 December 2026): declared here with the
+                // others so CONNECT, CONNSAVE and terminal_open take it from one place.
+                new CommandParameter(GraphicsBoardArgument, CommandParameterType.Bool, required: false, defaultValue: null,
+                    "TDV 2200 only: true (the default) has the graphics board (TD720) fitted, so the terminal answers its identify "
+                    + "request ESC \" 17 h as NOTIS-BG expects; false behaves as a terminal without the board"),
 
                 // IND$FILE transfer buffer size (Ronny, 30 November 2026): declared here with the
                 // others so CONNECT, CONNSAVE and terminal_open take it from one place.
@@ -1157,6 +1169,18 @@ namespace RetroTerm.Core.Configuration
                 choices.KeepLockedKeys = args.GetBool(KeepLockedKeysArgument, false) ? true : null;
             }
 
+            if (args.Contains(GraphicsBoardArgument))
+            {
+                if (!string.Equals(terminal, "TDV2200", StringComparison.OrdinalIgnoreCase))
+                {
+                    return "'" + GraphicsBoardArgument + "' only applies with terminal=TDV2200";
+                }
+
+                // Stored the way the window's tick stores it: fitted is null.
+                choices.GraphicsBoardGiven = true;
+                choices.GraphicsBoard = args.GetBool(GraphicsBoardArgument, true) ? null : false;
+            }
+
             if (args.Contains(TransferBufferSizeArgument))
             {
                 if (!isTn3270)
@@ -1443,6 +1467,14 @@ namespace RetroTerm.Core.Configuration
             if (session.Emulator is RetroTerm.Core.Terminal.Emulators.ITypeAheadTerminal typeAhead)
             {
                 typeAhead.KeepKeysTypedWhileLocked = parameters?.Ibm3270KeepKeysTypedWhileLocked ?? false;
+            }
+
+            // TDV 2200 graphics board fitted, always set for the same reason: a connection that does
+            // not say has the board (Ronny, 5 December 2026). A plain flag the session thread reads
+            // when the host asks, so it is set directly.
+            if (session.Emulator is RetroTerm.Core.Terminal.Emulators.TDV.TDV2200Emulator tdv2200)
+            {
+                tdv2200.GraphicsBoardFitted = parameters?.Tdv2200GraphicsBoardFitted ?? true;
             }
 
             // The IND$FILE transfer buffer size, always set, so a connection that does not ask
@@ -1925,6 +1957,16 @@ namespace RetroTerm.Core.Configuration
         public bool? KeepLockedKeys { get; set; }
 
         /// <summary>
+        /// Whether graphics_board was given.
+        /// </summary>
+        public bool GraphicsBoardGiven { get; set; }
+
+        /// <summary>
+        /// False when the TDV 2200 has no graphics board, null when it is fitted.
+        /// </summary>
+        public bool? GraphicsBoard { get; set; }
+
+        /// <summary>
         /// Whether transfer_buffer_size was given.
         /// </summary>
         public bool TransferBufferSizeGiven { get; set; }
@@ -1992,6 +2034,7 @@ namespace RetroTerm.Core.Configuration
             if (MvsMfUserGiven) config.MvsMfUser = MvsMfUser;
             if (UnderlineEmptyFieldsGiven) config.Ibm3270UnderlineEmptyInputFields = UnderlineEmptyFields;
             if (KeepLockedKeysGiven) config.Ibm3270KeepKeysTypedWhileLocked = KeepLockedKeys;
+            if (GraphicsBoardGiven) config.Tdv2200GraphicsBoardFitted = GraphicsBoard;
             if (TransferBufferSizeGiven) config.Ibm3270TransferBufferSize = TransferBufferSize;
             if (TransferHostGiven) config.Ibm3270FileTransferHost = TransferHost;
         }
@@ -2041,6 +2084,7 @@ namespace RetroTerm.Core.Configuration
             parameters.MvsMfUser = MvsMfUser;
             parameters.Ibm3270UnderlineEmptyInputFields = UnderlineEmptyFields == true;
             parameters.Ibm3270KeepKeysTypedWhileLocked = KeepLockedKeys == true;
+            parameters.Tdv2200GraphicsBoardFitted = GraphicsBoard != false;
             parameters.Ibm3270TransferBufferSize = TransferBufferSize ?? RetroTerm.Core.Transfer.HostFileTransferSettings.DefaultBufferSize;
             parameters.Ibm3270FileTransferHost = TransferHost ?? "tso";
         }
