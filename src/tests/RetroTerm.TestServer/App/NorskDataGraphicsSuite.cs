@@ -42,19 +42,25 @@ public partial class TestServerApp
     {
         await BeginTestAsync(session, "TDV 2200 graphic option - what does the terminal have?");
 
-        await AskAndShowAsync(session, "Identify the graphics board (what NOTIS-BG asks at start-up)",
+        await AskBoardAndShowAsync(session, "Identify the graphics board (what NOTIS-BG asks at start-up)",
             "\x1f\x1b\"17h",
             "TD720 FW067 V1.4 (C) Copyright Digital Engineering, Inc. 1984 then CR. Nothing = no graphic option");
 
-        await AskAndShowAsync(session, "Graphics cursor and status (ESC ENQ)",
+        await AskBoardAndShowAsync(session, "Graphics cursor and status (ESC ENQ)",
             "\x1b\x05",
             "status 35h (text mode) or 31h, x as 2 bytes, y as 2 bytes, then CR");
 
         // A point first, so the position in the reply is a known one: Tektronix (512, 390), the
         // middle of the 1024 x 780 picture. The board's rounded round trip through dots gives
         // back (512, 391): 390 -> dot 168 -> 391.
-        await session.WriteAsync("\x1d\x2c\x66\x30\x40\x1f");
-        await AskAndShowAsync(session, "Graphics cursor after a move to the middle (512, 390)",
+        // A page of its own: US leaves the text cursor at the plotted point (the middle of the
+        // screen), so anything printed after it would land on top of the replies above. And the
+        // dot hides the text on a TDV 2200 until the erase at the end.
+        await session.WriteAsync("\x1b[32mPress Enter for the cursor test...\x1b[0m");
+        await session.WaitForEnterAsync();
+        await BeginTestAsync(session, "TDV 2200 graphic option - graphics cursor");
+        await session.WriteAsync("\x1d\x2c\x66\x30\x40\x1f\x1b[3;1H");
+        await AskBoardAndShowAsync(session, "Graphics cursor after a move to the middle (512, 390)",
             "\x1b\x05",
             "35 30 20 2C 27 0D: x = 512 (30 20), y = 391 (2C 27) after the board's rounding");
 
@@ -97,6 +103,60 @@ public partial class TestServerApp
 
         // Back to text, byte for byte what NOTIS-BG sends after the key.
         await session.WriteAsync("\x1f\x1b\x0c\x18\x1f\x1b\"5;0h\x18");
+
+        // The text cursor is left at the chart's last point; NOTIS-BG repaints its whole screen
+        // here, so the menu starts on a clean screen too.
+        await session.WriteAsync("\x1b[2J\x1b[H");
+    }
+
+    /// <summary>
+    /// Sends a query to the graphics board and shows every byte that comes back.
+    /// </summary>
+    /// <remarks>
+    /// The board answers in plain characters ending in CR, not in an escape sequence, so the DEC
+    /// suite's reader (which keeps only escape sequences) would throw the whole reply away. This one
+    /// keeps every byte until the line has been quiet for 300 ms, or 2 seconds have passed: NOTIS-BG
+    /// itself waits about 2 seconds for the identify reply.
+    /// </remarks>
+    private static async Task AskBoardAndShowAsync(TelnetSession session, string label, string query, string expected)
+    {
+        await session.WriteAsync($"\x1b[1;37m{label}\x1b[0m\r\n");
+        await session.WriteAsync($"  sent    : {ToVisible(query)}\r\n");
+        await session.DrainInputAsync();
+        await session.WriteAsync(query);
+
+        var reply = new StringBuilder();
+        var deadline = System.DateTime.UtcNow.AddMilliseconds(2000);
+        while (System.DateTime.UtcNow < deadline)
+        {
+            int wait = reply.Length == 0 ? (int)(deadline - System.DateTime.UtcNow).TotalMilliseconds : 300;
+            if (wait <= 0) break;
+            var input = await session.TryReadInputAsync(wait);
+            if (input == null)
+            {
+                if (reply.Length > 0) break;
+                continue;
+            }
+
+            // The input reader reports a CR (or an LF) as an Enter with the text CR LF; the board
+            // sends a bare CR, so an Enter is recorded as CR to show the reply as it came.
+            reply.Append(input.Value.Type == RetroTerm.Core.Protocols.TelnetServer.Parsing.InputType.Enter
+                ? "\r"
+                : input.Value.Value);
+        }
+
+        if (reply.Length == 0)
+        {
+            await session.WriteAsync("  reply   : \x1b[33m(nothing came back)\x1b[0m\r\n");
+        }
+        else
+        {
+            string text = reply.ToString();
+            await session.WriteAsync($"  reply   : {ToVisible(text)}\r\n");
+            await session.WriteAsync($"  hex     : {ToHex(text)}\r\n");
+        }
+
+        await session.WriteAsync($"  expected: {expected}\r\n\r\n");
     }
 
     /// <summary>
