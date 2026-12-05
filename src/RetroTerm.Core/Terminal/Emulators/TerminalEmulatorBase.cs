@@ -7725,6 +7725,15 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
     public virtual bool TextCutsGraphics => true;
 
     /// <summary>
+    /// Whether the whole text screen is hidden while the graphics plane has anything drawn on it.
+    /// </summary>
+    /// <remarks>
+    /// False by default. The text is not lost: it stays in the buffer and shows again as soon as
+    /// the picture is erased.
+    /// </remarks>
+    public virtual bool HidesTextWhileGraphicsShown => false;
+
+    /// <summary>
     /// How many plane pixels one character cell is wide.
     /// </summary>
     /// <remarks>

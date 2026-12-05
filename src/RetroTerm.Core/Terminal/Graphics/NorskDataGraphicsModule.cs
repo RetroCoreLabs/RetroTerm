@@ -435,6 +435,19 @@ public sealed class NorskDataGraphicsModule
         _unhandled[key] = seen + 1;
     }
 
+    /// <summary>
+    /// The TD720 board's ESC FF: erases the picture and returns to alpha mode.
+    /// </summary>
+    /// <remarks>
+    /// Board ROM 02DB: 07A6 erases all four memory banks through 0A5E, then 0273 enters alpha mode
+    /// as US does. The text screen is a separate board and is not touched.
+    /// </remarks>
+    public void ErasePicture()
+    {
+        _drawing.Clear();
+        _plotter.Vectors.Consume(0x1F);
+    }
+
     private void Count(int mode, char final)
     {
         string key = mode.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + final;

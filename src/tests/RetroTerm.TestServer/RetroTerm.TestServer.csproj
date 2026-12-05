@@ -19,6 +19,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The NOTIS-BG chart bytes for graphics menu entry N (captured 5 December 2026). -->
+    <EmbeddedResource Include="App/Data/notis-bg-car-sales.bin" LogicalName="RetroTerm.TestServer.App.Data.notis-bg-car-sales.bin" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\RetroTerm.Core.Protocols.TelnetServer\RetroTerm.Core.Protocols.TelnetServer.csproj" />
   </ItemGroup>
 

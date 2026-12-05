@@ -119,23 +119,34 @@ public class NorskDataGraphicsRenderingTests
     }
 
     [AvaloniaFact]
-    public void TextUnderTheGraphicsStillShowsThrough()
+    public void TheTextIsHiddenWhileAPictureIsShownAndBackAfterTheErase()
     {
-        // The transparent pixels earning their keep. A graphics plane overlays the character
-        // display; it does not replace it, and a plane that blacked out the text would make every
-        // ND session unusable the moment a host drew one line.
-        var emulator = new TDV2200Emulator(20, 4);
-        Feed(emulator, "TEXT");
-        Feed(emulator, "\u001b\"17h");
+        // Ronny, 5 December 2026: on the TDV 2200 the whole text screen is hidden while anything
+        // is drawn, and comes back when the picture is erased. NOTIS-BG leaves its form text under
+        // every chart and erases the chart with ESC FF on the way back.
+        var drawnEmulator = new TDV2200Emulator(20, 4);
+        Feed(drawnEmulator, "TEXT");
 
-        // A rectangle in the TOP-RIGHT of the ND space, which is the top right of the screen -
-        // nowhere near the text in the top-left cell.
-        Feed(emulator, "\u001b\"8;600;500;1023;779h");
+        // A rectangle in the TOP-RIGHT of the ND space - nowhere near the text in the top-left cell,
+        // so only the hiding can take that text away.
+        Feed(drawnEmulator, "\u001b\"8;600;500;1023;779h");
+        using var drawn = RenderedScreenshot.Capture(drawnEmulator, "nd-graphics-hides-text");
+        Assert.False(drawn.CellHasInk(0, 0), "the text must be hidden while a picture is shown");
 
-        using var shot = RenderedScreenshot.Capture(emulator, "nd-graphics-over-text");
+        var erasedEmulator = new TDV2200Emulator(20, 4);
+        Feed(erasedEmulator, "TEXT");
+        Feed(erasedEmulator, "\u001b\"8;600;500;1023;779h");
+        Feed(erasedEmulator, "\u001f\u001b\u000c\u0018");
+        using var erased = RenderedScreenshot.Capture(erasedEmulator, "nd-graphics-text-back-after-erase");
+        Assert.True(erased.CellHasInk(0, 0), "the text must come back once the picture is erased");
+    }
 
-        Assert.True(shot.CellHasInk(0, 0),
-            "the text must still be readable with a graphics plane shown over it");
+    [AvaloniaFact]
+    public void OnlyTheTdv2200HidesItsText()
+    {
+        // The hiding is the TDV 2200's alone: an emulator that does not ask for it keeps its text.
+        var emulator = new RetroTerm.Core.Terminal.Emulators.VT100Emulator(20, 4);
+        Assert.False(emulator.HidesTextWhileGraphicsShown);
     }
 
     [AvaloniaFact]

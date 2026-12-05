@@ -974,7 +974,7 @@ ask NDInsight and Ronny for any TDV 1200 firmware dump.
 
 - ESC "5;n h (do-not-scale flag F09F) is now done: coordinates are then board dots, and the ESC ENQ position is sent as dots too (0741/0752 test F09F; checked in Ghidra). F09F starts at 0 because the reset clears E000-FFFF (emu-tdv2200-9, 0E98-0EA3, not checked here).
 - ESC / is parsed. Its commands (user line patterns, writing mode, cross-hair) are counted in the unhandled list but not drawn yet.
-- Text and graphics are shown overlaid on the TDV 2200 (Ronny's choice). How the real terminal mixes the two pictures is NOT FOUND: there is no 9 S or TD720 schematic. On the 2215 board, port 60 bit 3 is "video off"; whether the 9 S wires it the same way is not checked.
+- Showing text and graphics overlaid was wrong (Ronny). Now, on the TDV 2200, the whole text screen is hidden while anything is drawn, and shows again after the picture is erased with ESC FF (Ronny's choice, not read from hardware). ESC FF now erases the picture, as the board's ROM does (02DB -> 07A6 -> 0A5E, read in Ghidra). Neither firmware hides the text (emu-tdv2200-9), so the real mixing is in hardware; there is no 9 S or TD720 schematic, board photo or graphics manual (Tandberg 401616). NOT FOUND.
 - Still open: after the last vector, BG waited 81 s before going back to its menu. The cause is not known.
 
 Ronny, 5 December 2026: a "graphics board fitted" setting, on by default, so NOTIS-BG finds the

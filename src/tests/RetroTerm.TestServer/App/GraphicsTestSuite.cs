@@ -70,6 +70,14 @@ public partial class TestServerApp
                 await RunGfx_RegisGraphicsInputAsync(session);
                 await WriteMenuAsync(session);
                 break;
+            case '9':
+                await RunGfx_TdvGraphicsQueryAsync(session);
+                await WriteMenuAsync(session);
+                break;
+            case 'N':
+                await RunGfx_NotisChartAsync(session);
+                await WriteMenuAsync(session);
+                break;
         }
     }
 
@@ -87,6 +95,8 @@ public partial class TestServerApp
         writer.AppendLine("6. Tektronix - axes with labels AT their ticks");
         writer.AppendLine("7. Phosphor - text and vectors together, for a theme change");
         writer.AppendLine("8. ReGIS - graphics input mode, all four cursor shapes (you drive)");
+        writer.AppendLine("9. TDV 2200 graphic option - ask what the terminal has, show the replies");
+        writer.AppendLine("N. TDV 2200 - a NOTIS-BG chart, as captured from a SINTRAN machine");
         writer.AppendLine("0/B. Back to Main Menu");
     }
 

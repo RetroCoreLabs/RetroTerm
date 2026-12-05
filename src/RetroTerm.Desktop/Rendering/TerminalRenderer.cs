@@ -902,6 +902,13 @@ public class TerminalRenderer
             return;
         }
 
+        // A terminal that hides its text while a picture is shown (the TDV 2200, Ronny's choice of
+        // 5 December 2026): cover the whole text screen with the background, then draw the picture.
+        if (_emulator.HidesTextWhileGraphicsShown)
+        {
+            context.FillRectangle(_defaultBackground, destination);
+        }
+
         // When the picture is shown SMALLER than it is (a 1024 x 780 ND picture in a window about
         // 700 pixels high), the draw would sample it and drop whole rows and columns of dots, so a
         // line one dot thick vanished: the box's bottom edge in the published build's live test,

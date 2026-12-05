@@ -129,9 +129,10 @@ public class TektronixVectorRenderingTests
     }
 
     [AvaloniaFact]
-    public void AShapeAndTextShareTheScreen()
+    public void ACaptionIsHiddenWhileThePlotIsShown()
     {
-        // The whole point of a plane model: a plot with a caption under it.
+        // On the TDV 2200 the text screen is hidden while a picture is shown (Ronny, 5 December
+        // 2026); the caption stays in the buffer and shows again after the erase.
         var emulator = new TDV2200Emulator(40, 12);
         Feed(emulator, "PLOT OF SOMETHING");
         ShowPlane(emulator);
@@ -145,7 +146,7 @@ public class TektronixVectorRenderingTests
 
         using var shot = RenderedScreenshot.Capture(emulator, "tek-vector-with-caption");
 
-        Assert.True(shot.CellHasInk(0, 0), "the caption must still be readable under the plot");
+        Assert.False(shot.CellHasInk(0, 0), "the caption must be hidden while the plot is shown");
         Assert.True(emulator.Graphics!.HasAnythingToDraw());
     }
 }
