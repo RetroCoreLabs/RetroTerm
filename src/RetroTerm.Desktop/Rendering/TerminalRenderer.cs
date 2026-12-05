@@ -928,7 +928,25 @@ public class TerminalRenderer
         // Output is read again inside the lock: the reference taken above may already be stale.
         lock (graphics.SyncRoot)
         {
-            WritePixels(bitmap, graphics.Output, frame, targetWidth, targetHeight);
+            // SKIP THE COPY WHEN NOTHING IN IT CAN HAVE CHANGED. Converting and shrinking the
+            // 1024 x 780 picture cost 25 ms per repaint at a 1346 x 698 window (measured
+            // 5 December 2026), and most repaints change no picture dot: a cursor blink, a line of
+            // text. The bitmap is still right when the picture has not been rebuilt since, the size
+            // and theme are the same, and (for a terminal whose text cuts holes in the picture) the
+            // text frame is the same one.
+            int compositeCount = graphics.CompositeCount;
+            bool unchanged = ReferenceEquals(bitmap, _graphicsBitmapFilledFor)
+                && compositeCount == _graphicsCompositeCountShown
+                && ReferenceEquals(_theme, _graphicsThemeShown)
+                && (!_emulator.TextCutsGraphics || ReferenceEquals(frame, _graphicsFrameShown));
+            if (!unchanged)
+            {
+                WritePixels(bitmap, graphics.Output, frame, targetWidth, targetHeight);
+                _graphicsBitmapFilledFor = bitmap;
+                _graphicsCompositeCountShown = compositeCount;
+                _graphicsThemeShown = _theme;
+                _graphicsFrameShown = frame;
+            }
         }
 
         context.DrawImage(bitmap, new Rect(0, 0, targetWidth, targetHeight), destination);
@@ -938,6 +956,19 @@ public class TerminalRenderer
     /// The composite, as an Avalonia bitmap. Kept between frames rather than rebuilt.
     /// </summary>
     private WriteableBitmap? _graphicsBitmap;
+
+    /// <summary>
+    /// What the graphics bitmap was last filled from, so a repaint that changes nothing in the
+    /// picture can skip the copy. The bitmap object itself is part of the key: a new one (after a
+    /// resize) is empty.
+    /// </summary>
+    private WriteableBitmap? _graphicsBitmapFilledFor;
+
+    private int _graphicsCompositeCountShown = -1;
+
+    private TerminalTheme? _graphicsThemeShown;
+
+    private RetroTerm.Core.Terminal.Rendering.ScreenFrame? _graphicsFrameShown;
 
     private WriteableBitmap EnsureGraphicsBitmap(int width, int height)
     {

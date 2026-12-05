@@ -78,6 +78,14 @@ public partial class TestServerApp
                 await RunGfx_NotisChartAsync(session);
                 await WriteMenuAsync(session);
                 break;
+            case 'P':
+                await RunGfx_NotisPieAsync(session);
+                await WriteMenuAsync(session);
+                break;
+            case 'L':
+                await RunGfx_NotisLineAsync(session);
+                await WriteMenuAsync(session);
+                break;
             case 'D':
                 await RunGfx_TdvDrawingDemoAsync(session);
                 await WriteMenuAsync(session);
@@ -100,7 +108,9 @@ public partial class TestServerApp
         writer.AppendLine("7. Phosphor - text and vectors together, for a theme change");
         writer.AppendLine("8. ReGIS - graphics input mode, all four cursor shapes (you drive)");
         writer.AppendLine("9. TDV 2200 graphic option - ask what the terminal has, show the replies");
-        writer.AppendLine("N. TDV 2200 - a NOTIS-BG chart, as captured from a SINTRAN machine");
+        writer.AppendLine("N. TDV 2200 - NOTIS-BG column chart, as captured from a SINTRAN machine");
+        writer.AppendLine("P. TDV 2200 - NOTIS-BG pie chart, as captured");
+        writer.AppendLine("L. TDV 2200 - NOTIS-BG line chart, as captured (NOTIS-BG sent no curve)");
         writer.AppendLine("D. TDV 2200 - drawing demo: line styles, filled boxes, board dots, a curve");
         writer.AppendLine("0/B. Back to Main Menu");
     }

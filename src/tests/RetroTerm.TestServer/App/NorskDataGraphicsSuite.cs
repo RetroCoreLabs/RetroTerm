@@ -25,9 +25,19 @@ namespace RetroTerm.TestServer.App;
 public partial class TestServerApp
 {
     /// <summary>
-    /// The embedded resource holding the captured NOTIS-BG chart.
+    /// The embedded resource holding the captured NOTIS-BG column chart (BG-EX01/EX02).
     /// </summary>
-    private const string NotisChartResource = "RetroTerm.TestServer.App.Data.notis-bg-car-sales.bin";
+    internal const string NotisChartResource = "RetroTerm.TestServer.App.Data.notis-bg-car-sales.bin";
+
+    /// <summary>
+    /// The embedded resource holding the captured NOTIS-BG pie chart (BG-EX03/EX04).
+    /// </summary>
+    internal const string NotisPieResource = "RetroTerm.TestServer.App.Data.notis-bg-animal-farm-pie.bin";
+
+    /// <summary>
+    /// The embedded resource holding the captured NOTIS-BG line chart (BG-EX05/EX06).
+    /// </summary>
+    internal const string NotisLineResource = "RetroTerm.TestServer.App.Data.notis-bg-smoothed-curve-line.bin";
 
     /// <summary>
     /// Asks the terminal for its graphics board and its graphics cursor, and shows the replies.
@@ -79,18 +89,47 @@ public partial class TestServerApp
     /// patterns, ESC FF, CAN, then about 8,800 bytes of vectors ending US CAN. Back to text after a
     /// key: US ESC FF CAN (erase the picture), US ESC "5;0h CAN (scaling on again).
     /// </remarks>
-    private async Task RunGfx_NotisChartAsync(TelnetSession session)
-    {
-        await BeginTestAsync(session, "NOTIS-BG chart, as captured from a SINTRAN machine");
+    private Task RunGfx_NotisChartAsync(TelnetSession session)
+        => PlayNotisChartAsync(session, NotisChartResource, "NOTIS-BG column chart, as captured from a SINTRAN machine",
+            "The bytes NOTIS-BG C04 sent for its example chart BG-EX01 (Car sales overview),\r\n" +
+            "on a TDV 2200 with the graphic option. A title, an axis from 4 to 24, three\r\n" +
+            "groups of bars (open, hatched, vertical lines) and a legend.");
 
-        await session.WriteAsync("The bytes NOTIS-BG C04 sent for its example chart BG-EX01, on a\r\n");
-        await session.WriteAsync("TDV 2200 with the graphic option. A title, an axis from 4 to 24,\r\n");
-        await session.WriteAsync("three groups of bars (open, hatched, vertical lines) and a legend.\r\n");
-        await session.WriteAsync("On a TDV 2200 the text is hidden while the chart is shown.\r\n\r\n");
+    /// <summary>
+    /// Plays the NOTIS-BG pie chart "Animal farm" exactly as NOTIS-BG sent it.
+    /// </summary>
+    private Task RunGfx_NotisPieAsync(TelnetSession session)
+        => PlayNotisChartAsync(session, NotisPieResource, "NOTIS-BG pie chart, as captured from a SINTRAN machine",
+            "The bytes NOTIS-BG C04 sent for BG-EX03 with data BG-EX04 (Animal farm, Not from\r\n" +
+            "Orwell): five slices, Cows 1234, Horses 432, Sheep 1100, Pigs 983, Goats 124.");
+
+    /// <summary>
+    /// Plays the NOTIS-BG line chart "Smoothed curve" exactly as NOTIS-BG sent it.
+    /// </summary>
+    private Task RunGfx_NotisLineAsync(TelnetSession session)
+        => PlayNotisChartAsync(session, NotisLineResource, "NOTIS-BG line chart, as captured from a SINTRAN machine",
+            "The bytes NOTIS-BG C04 sent for BG-EX05 with data BG-EX06 (Smoothed curve).\r\n" +
+            "Title, axis titles, y axis 32 to 48 and the grid. NOTIS-BG sent NO curve and an\r\n" +
+            "x axis of -1 to 1 (checked with xterm and the real firmware too), so none shows.");
+
+    /// <summary>
+    /// Explains a captured chart, plays its bytes, then returns to text as NOTIS-BG does.
+    /// </summary>
+    /// <remarks>
+    /// Into a chart: US, ESC "5;1h (board dots), ESC "7;1h, ESC /0d, ESC "1d, ESC / line patterns,
+    /// ESC FF, CAN, then the vectors ending US CAN. Back to text after a key: US ESC FF CAN (erase
+    /// the picture and the text screen), US ESC "5;0h CAN (scaling on again).
+    /// </remarks>
+    private static async Task PlayNotisChartAsync(TelnetSession session, string resource, string title, string explanation)
+    {
+        await BeginTestAsync(session, title);
+
+        await session.WriteAsync(explanation);
+        await session.WriteAsync("\r\n\r\nESC FF in the chart's start erases this text, as on the real terminal.\r\n\r\n");
         await session.WriteAsync("Press Enter to draw, then Enter again to go back...");
         await session.WaitForEnterAsync();
 
-        byte[]? chart = LoadNotisChart();
+        byte[]? chart = LoadNotisChart(resource);
         if (chart == null)
         {
             await session.WriteAsync("\r\n\x1b[31mThe chart is missing from this build.\x1b[0m\r\n");
@@ -165,9 +204,9 @@ public partial class TestServerApp
     /// <returns>
     /// The chart bytes, or null when the resource is not in the build.
     /// </returns>
-    internal static byte[]? LoadNotisChart()
+    internal static byte[]? LoadNotisChart(string resource = NotisChartResource)
     {
-        using Stream? stream = typeof(TestServerApp).Assembly.GetManifestResourceStream(NotisChartResource);
+        using Stream? stream = typeof(TestServerApp).Assembly.GetManifestResourceStream(resource);
         if (stream == null) return null;
         var bytes = new byte[stream.Length];
         int read = 0;

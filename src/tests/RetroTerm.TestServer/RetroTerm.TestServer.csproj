@@ -21,6 +21,8 @@
   <ItemGroup>
     <!-- The NOTIS-BG chart bytes for graphics menu entry N (captured 5 December 2026). -->
     <EmbeddedResource Include="App/Data/notis-bg-car-sales.bin" LogicalName="RetroTerm.TestServer.App.Data.notis-bg-car-sales.bin" />
+    <EmbeddedResource Include="App/Data/notis-bg-animal-farm-pie.bin" LogicalName="RetroTerm.TestServer.App.Data.notis-bg-animal-farm-pie.bin" />
+    <EmbeddedResource Include="App/Data/notis-bg-smoothed-curve-line.bin" LogicalName="RetroTerm.TestServer.App.Data.notis-bg-smoothed-curve-line.bin" />
   </ItemGroup>
 
   <ItemGroup>
