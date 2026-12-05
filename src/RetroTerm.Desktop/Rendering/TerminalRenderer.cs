@@ -902,10 +902,28 @@ public class TerminalRenderer
             return;
         }
 
-        var bitmap = EnsureGraphicsBitmap(composite.Width, composite.Height);
-        WritePixels(bitmap, composite, frame);
+        // When the picture is shown SMALLER than it is (a 1024 x 780 ND picture in a window about
+        // 700 pixels high), the draw would sample it and drop whole rows and columns of dots, so a
+        // line one dot thick vanished: the box's bottom edge in the published build's live test,
+        // 5 December 2026. Instead the bitmap is made at the shown size here, each of its pixels
+        // taking any drawn dot from the block of picture dots it covers (ReduceKeepingInk), so no
+        // line is lost. Shown at full size or larger, nothing changes.
+        int targetWidth = composite.Width;
+        int targetHeight = composite.Height;
+        if (destination.Width > 0 && destination.Width < composite.Width)
+        {
+            targetWidth = Math.Max(1, (int)Math.Ceiling(destination.Width));
+        }
 
-        context.DrawImage(bitmap, new Rect(0, 0, composite.Width, composite.Height), destination);
+        if (destination.Height > 0 && destination.Height < composite.Height)
+        {
+            targetHeight = Math.Max(1, (int)Math.Ceiling(destination.Height));
+        }
+
+        var bitmap = EnsureGraphicsBitmap(targetWidth, targetHeight);
+        WritePixels(bitmap, composite, frame, targetWidth, targetHeight);
+
+        context.DrawImage(bitmap, new Rect(0, 0, targetWidth, targetHeight), destination);
     }
 
     /// <summary>
@@ -941,7 +959,8 @@ public class TerminalRenderer
     /// </summary>
     private void WritePixels(WriteableBitmap bitmap,
         RetroTerm.Core.Terminal.Graphics.InMemoryGraphicsSurface composite,
-        RetroTerm.Core.Terminal.Rendering.ScreenFrame frame)
+        RetroTerm.Core.Terminal.Rendering.ScreenFrame frame,
+        int targetWidth, int targetHeight)
     {
         int width = composite.Width;
         int height = composite.Height;
@@ -1003,15 +1022,94 @@ public class TerminalRenderer
 
         PunchOutCellsWhoseTextIsOnTop(scratch, width, height, frame);
 
+        int[] output = scratch;
+        if (targetWidth != width || targetHeight != height)
+        {
+            int reducedNeeded = targetWidth * targetHeight;
+            if (_graphicsReduced == null || _graphicsReduced.Length < reducedNeeded)
+            {
+                _graphicsReduced = new int[reducedNeeded];
+            }
+
+            ReduceKeepingInk(scratch, width, height, _graphicsReduced, targetWidth, targetHeight);
+            output = _graphicsReduced;
+        }
+
         using var locked = bitmap.Lock();
 
         // Row by row rather than one copy: a locked bitmap's rows can be padded, and assuming they
         // are not is the kind of thing that works on one machine and skews the picture on another.
-        int rowInts = width;
-        for (int y = 0; y < height; y++)
+        int rowInts = targetWidth;
+        for (int y = 0; y < targetHeight; y++)
         {
             var rowStart = locked.Address + y * locked.RowBytes;
-            System.Runtime.InteropServices.Marshal.Copy(scratch, y * rowInts, rowStart, rowInts);
+            System.Runtime.InteropServices.Marshal.Copy(output, y * rowInts, rowStart, rowInts);
+        }
+    }
+
+    private int[]? _graphicsReduced;
+
+    /// <summary>
+    /// Shrinks the picture so that no drawn dot is lost.
+    /// </summary>
+    /// <remarks>
+    /// Each target pixel covers a block of source dots and takes the most opaque of them, so a
+    /// line one dot thick still shows, at its own colour, however far the picture is shrunk.
+    /// A fully transparent block stays transparent, and a hole cut for text stays a hole only if
+    /// the whole block is a hole.
+    /// </remarks>
+    /// <param name="source">
+    /// The picture, ARGB, width by height.
+    /// </param>
+    /// <param name="width">
+    /// The picture's width.
+    /// </param>
+    /// <param name="height">
+    /// The picture's height.
+    /// </param>
+    /// <param name="target">
+    /// Where the shrunk picture goes, targetWidth by targetHeight.
+    /// </param>
+    /// <param name="targetWidth">
+    /// The shrunk width, at most the picture's width.
+    /// </param>
+    /// <param name="targetHeight">
+    /// The shrunk height, at most the picture's height.
+    /// </param>
+    internal static void ReduceKeepingInk(int[] source, int width, int height,
+        int[] target, int targetWidth, int targetHeight)
+    {
+        for (int ty = 0; ty < targetHeight; ty++)
+        {
+            int y0 = ty * height / targetHeight;
+            int y1 = (ty + 1) * height / targetHeight;
+            if (y1 <= y0) y1 = y0 + 1;
+
+            for (int tx = 0; tx < targetWidth; tx++)
+            {
+                int x0 = tx * width / targetWidth;
+                int x1 = (tx + 1) * width / targetWidth;
+                if (x1 <= x0) x1 = x0 + 1;
+
+                int best = 0;
+                uint bestAlpha = 0;
+                for (int y = y0; y < y1; y++)
+                {
+                    int rowStart = y * width;
+                    for (int x = x0; x < x1; x++)
+                    {
+                        int value = source[rowStart + x];
+                        uint alpha = (uint)value >> 24;
+                        if (alpha > bestAlpha)
+                        {
+                            bestAlpha = alpha;
+                            best = value;
+                        }
+                    }
+                }
+
+                target[ty * targetWidth + tx] = best;
+            }
         }
     }
 
@@ -1053,16 +1151,20 @@ public class TerminalRenderer
     private void PunchOutCellsWhoseTextIsOnTop(int[] scratch, int width, int height,
         RetroTerm.Core.Terminal.Rendering.ScreenFrame frame)
     {
-        int cellWidth = _emulator.GraphicsCellWidth;
-        int cellHeight = _emulator.GraphicsCellHeight;
-        if (cellWidth <= 0 || cellHeight <= 0) return;
+        // Cell edges come from THIS picture's size and the screen's rows and columns, worked out
+        // in proportion. Until 5 December 2026 this used GraphicsCellWidth/Height, which are
+        // computed from the fixed 800 x 480 ReGIS/Sixel plane - right for the VT340, wrong for any
+        // terminal with its own picture size. On the TDV 2200 (1024 x 780) that cut the hole for
+        // text in row 21 at 10 x 19 dots per cell, so it landed in row 12's part of the picture:
+        // a dark stripe across a drawing, found in the published build's live test.
+        if (frame.Width <= 0 || frame.Height <= 0) return;
 
         for (int row = 0; row < frame.Height; row++)
         {
-            int top = row * cellHeight;
+            int top = row * height / frame.Height;
             if (top >= height) break;
 
-            int bottom = top + cellHeight;
+            int bottom = (row + 1) * height / frame.Height;
             if (bottom > height) bottom = height;
 
             for (int column = 0; column < frame.Width; column++)
@@ -1074,10 +1176,10 @@ public class TerminalRenderer
                 // see the remarks above.
                 if (cell.Codepoint == 0) continue;
 
-                int left = column * cellWidth;
+                int left = column * width / frame.Width;
                 if (left >= width) break;
 
-                int right = left + cellWidth;
+                int right = (column + 1) * width / frame.Width;
                 if (right > width) right = width;
 
                 for (int y = top; y < bottom; y++)

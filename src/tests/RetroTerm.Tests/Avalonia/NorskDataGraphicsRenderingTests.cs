@@ -152,4 +152,87 @@ public class NorskDataGraphicsRenderingTests
         using var shot = RenderedScreenshot.Capture(emulator, "nd-graphics-cleared");
         Assert.True(shot.CellHasInk(0, 0), "clearing graphic memory must not erase the text");
     }
+
+    [AvaloniaFact]
+    public void TheLiveDrawingFromTheReleaseTestHasNoDarkStripe()
+    {
+        // The bytes a test host sent to the published build on 5 December 2026: a box outline,
+        // a filled square, ESC "17l, then text. The live window showed a dark stripe across the
+        // filled square and a gap in the box's left side.
+        var emulator = new TDV2200Emulator(80, 25);
+        Feed(emulator, "\u001b\"17h\u001b\u0005\u001b\"13;10l\u001b\u0005");
+        Feed(emulator, BoxOutline());
+        Feed(emulator, "\u001b\"8;200;200;400;400h\u001b\"17lTEXT UNDER GRAPHICS\u001b\u0005");
+
+        using var shot = RenderedScreenshot.Capture(emulator, "nd-graphics-live-drawing");
+
+        // The cause: the renderer cut the hole for the text in row 21 with the 800 x 480 plane's
+        // 10 x 19 cell, so on this 1024 x 780 picture it landed at x 70-260, y 361-380 (ND units).
+        // Both points below sit in that wrong hole and are drawn: one inside the filled square,
+        // one on the box's left side.
+        Assert.Equal(PixelAtNd(shot, 300, 300), PixelAtNd(shot, 220, 372));
+        Assert.Equal(PixelAtNd(shot, 100, 300), PixelAtNd(shot, 100, 372));
+        Assert.NotEqual(PixelAtNd(shot, 600, 372), PixelAtNd(shot, 220, 372));
+
+        // The second defect from the same live test: the picture (1024 x 780) is shown smaller
+        // than it is (640 x 350 here), and sampling dropped whole rows of dots, so the box's
+        // bottom edge (one dot thick at y 100) vanished. Every edge of the box must show.
+        Assert.True(RowHasInk(shot, 100, 500), "the box's bottom edge (y 100) must be on screen");
+        Assert.True(RowHasInk(shot, 600, 500), "the box's top edge (y 600) must be on screen");
+        Assert.True(ColumnHasInk(shot, 100, 450), "the box's left edge (x 100) must be on screen");
+        Assert.True(ColumnHasInk(shot, 900, 450), "the box's right edge (x 900) must be on screen");
+    }
+
+    // A point in the terminal's own space (1024 x 780, y up) as a pixel of the rendered picture.
+    private static SkiaSharp.SKColor PixelAtNd(RenderedScreenshot shot, int x, int y)
+        => shot.PixelAt(x * shot.Width / 1024, (779 - y) * shot.Height / 780);
+
+    // True when the rendered picture has the line's colour within two screen pixels of ND row y,
+    // at ND column x. A one-dot line lands on one screen row, which one depends on rounding.
+    private static bool RowHasInk(RenderedScreenshot shot, int y, int x)
+    {
+        var background = PixelAtNd(shot, 600, 700);
+        int px = x * shot.Width / 1024;
+        int py = (779 - y) * shot.Height / 780;
+        for (int dy = -2; dy <= 2; dy++)
+        {
+            int yy = py + dy;
+            if (yy < 0 || yy >= shot.Height) continue;
+            if (shot.PixelAt(px, yy) != background) return true;
+        }
+
+        return false;
+    }
+
+    private static bool ColumnHasInk(RenderedScreenshot shot, int x, int y)
+    {
+        var background = PixelAtNd(shot, 600, 700);
+        int px = x * shot.Width / 1024;
+        int py = (779 - y) * shot.Height / 780;
+        for (int dx = -2; dx <= 2; dx++)
+        {
+            int xx = px + dx;
+            if (xx < 0 || xx >= shot.Width) continue;
+            if (shot.PixelAt(xx, py) != background) return true;
+        }
+
+        return false;
+    }
+
+    private static string BoxOutline()
+    {
+        int[] xs = { 100, 900, 900, 100, 100 };
+        int[] ys = { 100, 100, 600, 600, 100 };
+        var sb = new StringBuilder();
+        sb.Append('\u001d');
+        for (int i = 0; i < xs.Length; i++)
+        {
+            sb.Append((char)(0x20 | (ys[i] >> 5)));
+            sb.Append((char)(0x60 | (ys[i] & 31)));
+            sb.Append((char)(0x20 | (xs[i] >> 5)));
+            sb.Append((char)(0x40 | (xs[i] & 31)));
+        }
+        sb.Append('\u001f');
+        return sb.ToString();
+    }
 }
