@@ -151,6 +151,14 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         public bool GraphicsBoardFitted { get; set; } = true;
 
         /// <summary>
+        /// False: the TDV 2200's text and the TD720 board's graphics are two pictures, shown
+        /// together, overlaid. Ronny's choice, 5 December 2026, after NOTIS-BG's form text cut its
+        /// chart to pieces; how the real terminal mixes the two has not been read from the
+        /// hardware yet (BUGS.md B59).
+        /// </summary>
+        public override bool TextCutsGraphics => false;
+
+        /// <summary>
         /// The <c>ESC "</c> number that asks the graphics board to identify itself.
         /// </summary>
         /// <remarks>
@@ -437,6 +445,15 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
             int dotY = ScaleRounded(module.Vectors.LastY, BoardMaxDotY, TekMaxY);
             int x = ScaleRounded(dotX, TekMaxX, BoardMaxDotX);
             int y = ScaleRounded(dotY, TekMaxY, BoardMaxDotY);
+
+            // With the do-not-scale flag set (ESC "5;1h) the board sends its dots unscaled: 0741
+            // and 0752 test F09F and jump past the scale-back calls (read in Ghidra). The decoder
+            // then holds the dots as they arrived.
+            if (module.CoordinatesAreDots)
+            {
+                x = module.Vectors.LastX;
+                y = module.Vectors.LastY;
+            }
 
             Span<byte> reply = stackalloc byte[7];
             int n = 0;

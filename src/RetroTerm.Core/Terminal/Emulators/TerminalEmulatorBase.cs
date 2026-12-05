@@ -7714,6 +7714,17 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
     public const int GraphicsPlaneHeight = RegisDecoder.DefaultHeight;
 
     /// <summary>
+    /// Whether text printed after a picture cuts the picture away under it.
+    /// </summary>
+    /// <remarks>
+    /// True for the VT340 family, where text and graphics share one bitmap and a printed
+    /// character (a space too) rubs the picture out. A terminal whose text and graphics are two
+    /// separate pictures mixed onto one screen overrides it to false, and the renderer then shows
+    /// both, overlaid.
+    /// </remarks>
+    public virtual bool TextCutsGraphics => true;
+
+    /// <summary>
     /// How many plane pixels one character cell is wide.
     /// </summary>
     /// <remarks>

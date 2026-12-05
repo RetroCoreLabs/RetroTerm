@@ -1020,7 +1020,11 @@ public class TerminalRenderer
             scratch[i] = unchecked((int)source[i]);
         }
 
-        PunchOutCellsWhoseTextIsOnTop(scratch, width, height, frame);
+        // A terminal with separate text and graphics pictures (the TDV 2200) shows both overlaid.
+        if (_emulator.TextCutsGraphics)
+        {
+            PunchOutCellsWhoseTextIsOnTop(scratch, width, height, frame);
+        }
 
         int[] output = scratch;
         if (targetWidth != width || targetHeight != height)

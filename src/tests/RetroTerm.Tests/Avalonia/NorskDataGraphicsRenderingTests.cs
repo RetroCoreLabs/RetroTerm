@@ -181,6 +181,10 @@ public class NorskDataGraphicsRenderingTests
         Assert.True(RowHasInk(shot, 600, 500), "the box's top edge (y 600) must be on screen");
         Assert.True(ColumnHasInk(shot, 100, 450), "the box's left edge (x 100) must be on screen");
         Assert.True(ColumnHasInk(shot, 900, 450), "the box's right edge (x 900) must be on screen");
+
+        // Text and graphics are two pictures overlaid on the TDV 2200 (Ronny, 5 December 2026):
+        // the text printed over the bottom edge must not cut it away. x 200 is under "TEXT".
+        Assert.True(RowHasInk(shot, 100, 200), "the bottom edge must show under the printed text");
     }
 
     // A point in the terminal's own space (1024 x 780, y up) as a pixel of the rendered picture.

@@ -119,4 +119,24 @@ public class Tdv2200NotisBgChartTests
         Assert.True(unhandled.ContainsKey("/1:b"));
         Assert.False(unhandled.ContainsKey("5:h"));
     }
+    [Fact]
+    public void WithScalingOffTheStatusReplyGivesDots()
+    {
+        // Board ROM 0741/0752: with F09F set the position is sent as dots, not scaled back.
+        // A point at dot (12, 10), then ESC ENQ. Those two do not survive the Tektronix round trip
+        // (12 -> 8 -> 11, 10 -> 4 -> 9), so a reply that scaled them would differ.
+        var emulator = Build();
+        var sent = new System.Collections.Generic.List<byte[]>();
+        emulator.DataToSend += bytes => sent.Add(bytes);
+        emulator.ProcessData(BgPrelude);
+        emulator.ProcessData(Line(12, 10, 12, 10));
+
+        emulator.ProcessData(new byte[] { 0x1B, 0x05 });
+
+        var reply = sent[sent.Count - 1];
+        int x = ((reply[1] - 0x20) << 5) | (reply[2] - 0x20);
+        int y = ((reply[3] - 0x20) << 5) | (reply[4] - 0x20);
+        Assert.Equal(12, x);
+        Assert.Equal(10, y);
+    }
 }

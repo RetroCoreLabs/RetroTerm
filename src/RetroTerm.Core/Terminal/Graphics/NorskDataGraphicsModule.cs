@@ -146,6 +146,11 @@ public sealed class NorskDataGraphicsModule
     public bool InGraphicsMode => _plotter.InGraphicsMode;
 
     /// <summary>
+    /// True after ESC "5;1h: coordinates are the TD720 board's dots, not Tektronix units.
+    /// </summary>
+    public bool CoordinatesAreDots => _plotter.CoordinatesAreDots;
+
+    /// <summary>
     /// The line type vectors are drawn with.
     /// </summary>
     /// <remarks>

@@ -970,6 +970,12 @@ ask NDInsight and Ronny for any TDV 1200 firmware dump.
 ## B59 - TDV 2200 graphics board (TD720): what its ROM says, and what is still not validated (open)
 
 **Mode 17 settled, 5 December 2026 (Ronny: ESC "17h only answers).** The graphics plane is now always shown, as the TD720 board's picture is (its ROM has no hide command). ESC "17h only sends the identify text, and ESC "17l leaves the picture alone. NorskDataGraphicsModuleTests and NorskDataGraphicsRenderingTests are rewritten to match. The picture stays 1024 x 780 (Ronny), not the board's 720 x 336.
+**NOTIS-BG chart, 5 December 2026** (ndinsight's test of build a9ca0b8):
+
+- ESC "5;n h (do-not-scale flag F09F) is now done: coordinates are then board dots, and the ESC ENQ position is sent as dots too (0741/0752 test F09F; checked in Ghidra). F09F starts at 0 because the reset clears E000-FFFF (emu-tdv2200-9, 0E98-0EA3, not checked here).
+- ESC / is parsed. Its commands (user line patterns, writing mode, cross-hair) are counted in the unhandled list but not drawn yet.
+- Text and graphics are shown overlaid on the TDV 2200 (Ronny's choice). How the real terminal mixes the two pictures is NOT FOUND: there is no 9 S or TD720 schematic. On the 2215 board, port 60 bit 3 is "video off"; whether the 9 S wires it the same way is not checked.
+- Still open: after the last vector, BG waited 81 s before going back to its menu. The cause is not known.
 
 Ronny, 5 December 2026: a "graphics board fitted" setting, on by default, so NOTIS-BG finds the
 graphics option; the picture size and scaling only after the ROM has been read. The ROMs are the
