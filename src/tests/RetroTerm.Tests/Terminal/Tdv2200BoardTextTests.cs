@@ -243,6 +243,27 @@ public class Tdv2200BoardTextTests
     }
 
     [Fact]
+    public void EscQuoteThreeSetsWidthAndHeightApart()
+    {
+        // Board ROM: ESC " 3 ; w ; h h goes through the table at 0430 to 048E, which stores w in
+        // F099 and h in F09A through 1BC6, each only when it is 1 to 10.
+        var emulator = Build();
+        emulator.ProcessData(System.Text.Encoding.ASCII.GetBytes("\u001b\"3;2;5h"));
+        emulator.ProcessData(MoveThenAlpha);
+        emulator.ProcessData(new byte[] { (byte)'A' });
+
+        var module = emulator.GraphicsModule!;
+        Assert.Equal(2, module.TextWidthMultiplier);
+        Assert.Equal(5, module.TextHeightMultiplier);
+        Assert.Equal((18, 165), module.TextPosition);
+
+        // Out of range (0 and 11) changes neither.
+        emulator.ProcessData(System.Text.Encoding.ASCII.GetBytes("\u001b\"3;0;11h"));
+        Assert.Equal(2, module.TextWidthMultiplier);
+        Assert.Equal(5, module.TextHeightMultiplier);
+    }
+
+    [Fact]
     public void AControlSequenceWhileTheBoardHasTheTextIsDrawnAsText()
     {
         // Board ROM: its escape handler (0284) has no entry for '[', so ESC [ is dropped and

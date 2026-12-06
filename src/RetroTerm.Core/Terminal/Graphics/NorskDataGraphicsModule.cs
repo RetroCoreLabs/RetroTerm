@@ -581,6 +581,22 @@ public sealed class NorskDataGraphicsModule
                 Count(mode, 'h');
                 return;
 
+            case 3:
+                // ESC "3;w;h h: the board's character width F099 and height F09A (table 0430
+                // entry 3, routine 048E). Each is stored by 1BC6 only when it is 1 to 10, so a value
+                // out of range, or one not sent, leaves that one as it was.
+                if (parameters.Length > 1 && parameters[1] >= 1 && parameters[1] <= 10)
+                {
+                    TextWidthMultiplier = parameters[1];
+                }
+
+                if (parameters.Length > 2 && parameters[2] >= 1 && parameters[2] <= 10)
+                {
+                    TextHeightMultiplier = parameters[2];
+                }
+
+                return;
+
             case 17:
                 // The identify request. TDV2200Emulator answers it; on the board it changes
                 // nothing on screen (ROM 04F3).
