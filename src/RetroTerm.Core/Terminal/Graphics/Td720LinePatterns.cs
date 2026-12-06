@@ -16,8 +16,10 @@ namespace RetroTerm.Core.Terminal.Graphics;
 /// <remarks>
 /// <para><b>Where every number here comes from</b></para>
 /// All read in the board's ROM (U61, 067141, Ghidra program TDV2200-graphics):
-///  - Pattern select, 03BC: ESC ` and ESC a to ESC d pick patterns 0 to 4 (final AND 7), ESC x,
-///    ESC y and ESC z pick 5 to 7 (final minus 73h); ESC e to ESC g are ignored. The number goes
+///  - Pattern select, 03BC: ESC ` and ESC a to ESC d pick patterns 0 to 4 (final AND 7), and so
+///    do ESC h-l and ESC p-t, since 0290-0296 send every final from 60h to 7Ah here; ESC x,
+///    ESC y and ESC z pick 5 to 7 (final minus 73h); finals whose low three bits are 5 to 7
+///    (e-g, m-o, u-w) are ignored. The number goes
 ///    to F071 and the pattern's address, from the table at 0F3C, to F057.
 ///  - The table at 0F3C: 0F4C, 0F4E, 0F50, 0F54, 0F56 in ROM, then F2BF, F2C9, F2D3 in RAM.
 ///  - The ROM patterns: 0F4C 7F FF, 0F4E 09 88, 0F50 09 08 11 88, 0F54 11 90, 0F56 19 98.
@@ -109,7 +111,9 @@ public sealed class Td720LinePatterns
             return true;
         }
 
-        if (final >= '`' && final <= 'd')
+        // The board sends every ESC 60h-7Ah here (0290-0296), so ESC h-l and ESC p-t pick 0-4
+        // as well; 03C7 keeps only finals whose low three bits are below 5.
+        if (final >= '`' && final < 'x' && (final & 7) < 5)
         {
             Selected = final & 7;
             return true;

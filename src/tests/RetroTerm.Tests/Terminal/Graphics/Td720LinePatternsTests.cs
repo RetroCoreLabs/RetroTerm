@@ -70,6 +70,19 @@ public class Td720LinePatternsTests
     }
 
     [Fact]
+    public void EscHThroughLAndPThroughTPickTheRomPatternsToo()
+    {
+        // 0290-0296 send every ESC 60h-7Ah to 03BC, which keeps final AND 7 when it is below 5.
+        var patterns = new Td720LinePatterns();
+        Assert.True(patterns.TrySelect('i'));
+        Assert.Equal(1, patterns.Selected);
+        Assert.True(patterns.TrySelect('t'));
+        Assert.Equal(4, patterns.Selected);
+        Assert.False(patterns.TrySelect('n'));
+        Assert.Equal(4, patterns.Selected);
+    }
+
+    [Fact]
     public void UserPatternsStartSolid()
     {
         var patterns = new Td720LinePatterns();
