@@ -650,6 +650,16 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
                 return;
             }
 
+            // ESC 0 to ESC 3: the TD720 board's character size. Its escape handler (ROM 0284,
+            // finals 30h-33h to 02F3) serves both its graphics loop and its text loop, so the
+            // size is taken while plotting and while the board has the text (after US).
+            if (intermediates.Length == 0 && GraphicsBoardFitted && _graphicsModule != null
+                && (IsPlottingVectors || _graphicsModule.BoardTakesText)
+                && _graphicsModule.TrySelectCharacterSize(final))
+            {
+                return;
+            }
+
             // Handle ESC Q - Exit 2115 compatibility mode / Enable extended mode
             if (intermediates.Length == 0 && final == 'Q')
             {

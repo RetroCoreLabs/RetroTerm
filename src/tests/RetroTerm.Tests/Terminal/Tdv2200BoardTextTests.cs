@@ -130,6 +130,53 @@ public class Tdv2200BoardTextTests
         Assert.Equal((0, 155), emulator.GraphicsModule!.TextPosition);
     }
 
+    [Theory]
+    [InlineData((byte)'0', 1)]
+    [InlineData((byte)'1', 2)]
+    [InlineData((byte)'2', 3)]
+    [InlineData((byte)'3', 4)]
+    public void EscZeroToThreeSetTheCharacterSize(byte final, int size)
+    {
+        // The RetroCore stream: US ESC FF, GS move to (0,384), ESC n, US "AB" CAN. The firmware
+        // set F099 = F09A = n + 1 and drew every font dot n + 1 square, B one advance of
+        // 9 x size on, the bottom row on the point's row (dot 165).
+        var emulator = Build();
+        emulator.ProcessData(new byte[] { 0x1D, 0x2C, 0x60, 0x20, 0x40, 0x1B, final, 0x1F, (byte)'A', (byte)'B' });
+
+        var module = emulator.GraphicsModule!;
+        Assert.Equal(size, module.TextWidthMultiplier);
+        Assert.Equal(size, module.TextHeightMultiplier);
+        Assert.Equal((2 * 9 * size, 165), module.TextPosition);
+
+        // A's bottom row: its left column (font x 0) covers dots 0 to size-1, and its right column
+        // (font x 6) starts at 6 x size; the middle of the row is dark.
+        Assert.True(DotLit(emulator, 0, 165));
+        Assert.True(DotLit(emulator, size - 1, 165));
+        Assert.True(DotLit(emulator, 6 * size, 165));
+        Assert.False(DotLit(emulator, 3 * size, 165));
+
+        // The tip (font row 5, x 3) is size rows tall, the top one 6 x size - 1 above the bottom.
+        Assert.True(DotLit(emulator, 3 * size, 165 + (6 * size) - 1));
+        Assert.False(DotLit(emulator, 3 * size, 165 + (6 * size)));
+
+        // B's left column starts one advance on.
+        Assert.True(DotLit(emulator, 9 * size, 165));
+        Assert.True(TextScreenEmpty(emulator));
+    }
+
+    [Fact]
+    public void TheSizeCanBeChosenWhileTheBoardHasTheText()
+    {
+        // The board's text loop uses the same escape handler (0284) as its graphics loop.
+        var emulator = Build();
+        emulator.ProcessData(MoveThenAlpha);
+        emulator.ProcessData(new byte[] { 0x1B, (byte)'2', (byte)'A' });
+
+        Assert.Equal(3, emulator.GraphicsModule!.TextWidthMultiplier);
+        Assert.Equal((27, 165), emulator.GraphicsModule.TextPosition);
+        Assert.True(TextScreenEmpty(emulator));
+    }
+
     [Fact]
     public void WithoutTheBoardTheTextGoesToTheScreen()
     {

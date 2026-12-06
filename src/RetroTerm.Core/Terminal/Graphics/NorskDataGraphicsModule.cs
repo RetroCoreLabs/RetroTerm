@@ -266,6 +266,10 @@ public sealed class NorskDataGraphicsModule
         _textX = 0;
         _textY = 0;
         _textMargin = 0;
+
+        // Size 1 across and up, as board RAM F099/F09A read after its start-up.
+        TextWidthMultiplier = 1;
+        TextHeightMultiplier = 1;
     }
 
     /// <summary>
@@ -283,13 +287,41 @@ public sealed class NorskDataGraphicsModule
 
     /// <summary>
     /// The board's character size multipliers across and up (F099, F09A). Both 1 after its
-    /// start-up (read from board RAM by the RetroCore session); nothing in RetroTerm changes them
-    /// yet (BUGS.md B59).
+    /// start-up (read from board RAM by the RetroCore session); ESC 0 to ESC 3 set both to 1 to 4
+    /// (<see cref="TrySelectCharacterSize"/>).
     /// </summary>
-    public int TextWidthMultiplier { get; } = 1;
+    public int TextWidthMultiplier { get; private set; } = 1;
 
     /// <inheritdoc cref="TextWidthMultiplier"/>
-    public int TextHeightMultiplier { get; } = 1;
+    public int TextHeightMultiplier { get; private set; } = 1;
+
+    /// <summary>
+    /// Takes ESC 0 to ESC 3, the board's character size, when the final byte is one of them.
+    /// </summary>
+    /// <param name="final">
+    /// The byte after ESC.
+    /// </param>
+    /// <returns>
+    /// True when the final was 0 to 3 and the size was set.
+    /// </returns>
+    /// <remarks>
+    /// Read in the board's ROM: its escape handler (0284) sends finals 30h-33h to 02F3, which
+    /// subtracts 2Fh and stores the result in both F099 and F09A, so ESC 0 gives size 1 and ESC 3
+    /// size 4. The size multiplies the character's dots (1000-102F: width = columns times F099,
+    /// height = rows times F09A, the drop times F09A), the advance (0669, 112F-1145: F2E1 times
+    /// F099) and the line (0674: F2E3 times F09A). Measured on RetroCore's emulated TDV 2200 with
+    /// both real firmwares, 6 December 2026: after ESC 1 every font dot is 2 x 2 and B starts 18
+    /// dots after A; ESC 2 gives 3 x 3 and 27; ESC 3 gives 4 x 4 and 36; the bottom row stays on
+    /// the point's row.
+    /// </remarks>
+    public bool TrySelectCharacterSize(char final)
+    {
+        if (final < '0' || final > '3') return false;
+
+        TextWidthMultiplier = final - 0x2F;
+        TextHeightMultiplier = final - 0x2F;
+        return true;
+    }
 
     /// <summary>
     /// Where the next character goes, in board dots: x from the left (0-719), y up from the bottom
@@ -414,7 +446,15 @@ public sealed class NorskDataGraphicsModule
             for (int column = 0; column < Td720TextFont.Columns; column++)
             {
                 if (!Td720TextFont.IsLit(code, column, row)) continue;
-                FillBoardDot(_textX + column, bottom + row);
+
+                // Each font dot is a block of F099 across by F09A up (measured on the firmware).
+                for (int dy = 0; dy < TextHeightMultiplier; dy++)
+                {
+                    for (int dx = 0; dx < TextWidthMultiplier; dx++)
+                    {
+                        FillBoardDot(_textX + (column * TextWidthMultiplier) + dx, bottom + (row * TextHeightMultiplier) + dy);
+                    }
+                }
             }
         }
     }
