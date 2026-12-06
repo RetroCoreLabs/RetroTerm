@@ -273,8 +273,9 @@ public sealed class NorskDataGraphicsModule
         TextHeightMultiplier = 1;
         SetWriteMode(false);
 
-        // Proportional spacing off, as board RAM F09D read after its start-up.
+        // Proportional spacing and slant off, as board RAM F09D and F09E read after its start-up.
         Proportional = false;
+        Slanted = false;
         AwaitingProportionalAdvance = false;
     }
 
@@ -392,6 +393,16 @@ public sealed class NorskDataGraphicsModule
     }
 
     /// <summary>
+    /// True while the board draws its text slanted (F09E), set by <c>ESC " 11 ; 1 h</c>.
+    /// </summary>
+    /// <remarks>
+    /// Read in the board's ROM: F09E is not a rotation. It sends every character down the general
+    /// drawing path (1088), where each picture row of the character starts one dot further right
+    /// than the row below it (1233-1246), the bottom row moved by the character's drop (1057).
+    /// </remarks>
+    public bool Slanted { get; private set; }
+
+    /// <summary>
     /// True while the board's proportional spacing (F09D) is on, set by <c>ESC " 2 ; 1 h</c>.
     /// </summary>
     public bool Proportional { get; private set; }
@@ -491,7 +502,13 @@ public sealed class NorskDataGraphicsModule
     private void DrawBoardCharacter(int code)
     {
         // 1036-104E: a flagged character's bottom row goes Drop times the height multiplier lower.
-        int bottom = _textY + (Td720TextFont.DrawsLower(code) ? Td720TextFont.Drop * TextHeightMultiplier : 0);
+        int drop = Td720TextFont.DrawsLower(code) ? Td720TextFont.Drop * TextHeightMultiplier : 0;
+        int bottom = _textY + drop;
+
+        // SLANT (F09E, ESC " 11 ; 1 h). The bottom picture row starts at the point plus the same
+        // drop (1057-1076: F014 + F0A2 times F09A), and every picture row after it starts one dot
+        // further right (1233-1246), so the rows on the base line start at the point itself.
+        int slantStart = Slanted ? drop : 0;
 
         for (int row = 0; row < Td720TextFont.Rows; row++)
         {
@@ -504,7 +521,9 @@ public sealed class NorskDataGraphicsModule
                 {
                     for (int dx = 0; dx < TextWidthMultiplier; dx++)
                     {
-                        FillBoardDot(_textX + (column * TextWidthMultiplier) + dx, bottom + (row * TextHeightMultiplier) + dy);
+                        int pictureRow = (row * TextHeightMultiplier) + dy;
+                        int slant = Slanted ? slantStart + pictureRow : 0;
+                        FillBoardDot(_textX + slant + (column * TextWidthMultiplier) + dx, bottom + pictureRow);
                     }
                 }
             }
@@ -631,6 +650,16 @@ public sealed class NorskDataGraphicsModule
                 if (parameters.Length > 1 && (parameters[1] == 0 || parameters[1] == 1))
                 {
                     Proportional = parameters[1] == 1;
+                }
+
+                return;
+
+            case 11:
+                // ESC "11;p h: the board's slant F09E (table 0430 entry 11, routine 04BC), stored by
+                // 1BC6 only when p is 0 or 1.
+                if (parameters.Length > 1 && (parameters[1] == 0 || parameters[1] == 1))
+                {
+                    Slanted = parameters[1] == 1;
                 }
 
                 return;

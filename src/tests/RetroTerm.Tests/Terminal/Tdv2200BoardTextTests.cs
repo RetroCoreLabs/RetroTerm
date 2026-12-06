@@ -291,6 +291,32 @@ public class Tdv2200BoardTextTests
     }
 
     [Fact]
+    public void EscQuoteElevenSlantsTheText()
+    {
+        // Board ROM: ESC " 11 ; 1 h stores 1 in F09E (04BC through 1BC6); every picture row of a
+        // character then starts one dot further right than the row below it (1233-1246). "A" has
+        // no drop, so its bottom row stays at x 0, its crossbar (two rows up, x 0-6) moves to
+        // x 2-8, the row above it (x 1 and 5) to x 4 and 8, and its tip (five rows up, x 3) to x 8.
+        var emulator = Build();
+        emulator.ProcessData(System.Text.Encoding.ASCII.GetBytes("\u001b\"11;1h"));
+        emulator.ProcessData(MoveThenAlpha);
+        emulator.ProcessData(new byte[] { (byte)'A' });
+
+        Assert.True(emulator.GraphicsModule!.Slanted);
+        Assert.True(DotLit(emulator, 0, 165));
+        Assert.True(DotLit(emulator, 6, 165));
+        Assert.False(DotLit(emulator, 0, 167));
+        Assert.True(DotLit(emulator, 8, 167));
+        Assert.False(DotLit(emulator, 1, 168));
+        Assert.True(DotLit(emulator, 4, 168));
+        Assert.True(DotLit(emulator, 8, 170));
+        Assert.False(DotLit(emulator, 3, 170));
+
+        // The advance is not changed by the slant.
+        Assert.Equal((9, 165), emulator.GraphicsModule.TextPosition);
+    }
+
+    [Fact]
     public void AControlSequenceWhileTheBoardHasTheTextIsDrawnAsText()
     {
         // Board ROM: its escape handler (0284) has no entry for '[', so ESC [ is dropped and
