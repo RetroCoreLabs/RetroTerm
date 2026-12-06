@@ -217,7 +217,20 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
 
             bool wasDrawing = module.InGraphicsMode;
 
-            if (!module.ConsumeVectorByte(b)) return false;
+            if (!module.ConsumeVectorByte(b))
+            {
+                // FROM A US UNTIL A CAN THE BOARD HAS THE TEXT. It draws each character into its
+                // picture with its own font and the text screen gets none of it (board ROM
+                // 00FA-0146 and 0257-0262; measured on RetroCore's emulated TDV 2200 with both
+                // real firmwares, 6 December 2026). See NorskDataGraphicsModule.BoardTakesText.
+                if (GraphicsBoardFitted && module.BoardTakesText && module.ConsumeBoardText(b))
+                {
+                    RequestGraphicsComposite();
+                    return true;
+                }
+
+                return false;
+            }
 
             // LEAVING GRAPH MODE PUTS THE TEXT CURSOR AT THE LAST PLOTTED POINT.
             //
@@ -233,7 +246,11 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
             //
             // DERIVED, not quoted: the ND spec does not mention it. It is standard Tek 4010/4014
             // behaviour, and gnuplot's output plainly depends on it.
-            if (wasDrawing && !module.InGraphicsMode)
+            //
+            // With the TD720 board fitted this does not apply: the text after US goes to the board,
+            // which draws it at the last point itself, and the text screen's cursor stays where
+            // it was (6 December 2026, see the board text note above).
+            if (wasDrawing && !module.InGraphicsMode && !GraphicsBoardFitted)
             {
                 PlaceCursorAtLastVector(module);
             }

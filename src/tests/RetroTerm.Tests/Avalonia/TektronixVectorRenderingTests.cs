@@ -81,6 +81,9 @@ public class TektronixVectorRenderingTests
         // Logical (100,100) over a 20x4 grid on a 1024x780 space: column 1, and row 3 because Y
         // runs up in Tek space and down the screen.
         var emulator = new TDV2200Emulator(20, 4);
+        // Without the TD720 board: with it fitted the text after US is drawn by the board into
+        // the picture instead (Tdv2200BoardTextTests, measured on the real firmware 6 December 2026).
+        emulator.GraphicsBoardFitted = false;
 
         Feed(emulator, Gs);
         Feed(emulator, Point(100, 100));

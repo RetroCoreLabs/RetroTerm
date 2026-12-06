@@ -133,6 +133,9 @@ public class TektronixCorpusTests
         // Derived rather than quoted - the ND spec does not mention it - but it is standard
         // Tek 4010/4014 behaviour and gnuplot's output plainly depends on it.
         var emulator = new TDV2200Emulator(80, 24);
+        // Without the TD720 board: with it fitted the text after US is drawn by the board into
+        // the picture instead (Tdv2200BoardTextTests, measured on the real firmware 6 December 2026).
+        emulator.GraphicsBoardFitted = false;
 
         // GS, move to the middle of the space, US, then a label.
         emulator.ProcessData(new byte[] { 0x1D, 0x30, 0x60, 0x30, 0x40, 0x1F });
@@ -165,6 +168,9 @@ public class TektronixCorpusTests
         // a decoder that stays in graph mode eats the labels, and one that never enters it prints
         // the curve as punctuation.
         var emulator = new TDV2200Emulator(80, 24);
+        // Without the TD720 board: with it fitted the text after US is drawn by the board into
+        // the picture instead (Tdv2200BoardTextTests, measured on the real firmware 6 December 2026).
+        emulator.GraphicsBoardFitted = false;
         emulator.ProcessData(Load("sin.tek40xx"));
 
         var screen = ScreenText(emulator);

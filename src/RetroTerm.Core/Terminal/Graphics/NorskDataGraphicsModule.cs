@@ -121,6 +121,7 @@ public sealed class NorskDataGraphicsModule
         // Lines are dashed the TD720 board's way: its five ROM patterns, the three a host defines
         // with ESC / a, b and c, and its own per-dot walk (Td720LinePatterns, read in its ROM).
         _plotter.BoardPatterns = BoardPatterns;
+        _plotter.Vectors.PointReady += OnPointForText;
     }
 
     /// <summary>
@@ -147,7 +148,13 @@ public sealed class NorskDataGraphicsModule
     /// <param name="b">
     /// The byte arriving from the host.
     /// </param>
-    public bool ConsumeVectorByte(byte b) => _plotter.ConsumeVectorByte(b);
+    public bool ConsumeVectorByte(byte b)
+    {
+        // US hands the text to the board, from its start-up wait (00C2) or from any drawing mode
+        // (024A -> 0273 -> 00FA, the alpha loop). It stays there until CAN (0260).
+        if (b == 0x1F) BoardTakesText = true;
+        return _plotter.ConsumeVectorByte(b);
+    }
 
     /// <summary>
     /// Whether incoming bytes are currently being drawn rather than printed.
@@ -253,7 +260,211 @@ public sealed class NorskDataGraphicsModule
 
         _plotter.Reset();
         Gin.Disarm();
+
+        // As after the board's start-up: waiting for US (00C2), the point at 0,0 dots, margin 0.
+        BoardTakesText = false;
+        _textX = 0;
+        _textY = 0;
+        _textMargin = 0;
     }
+
+    /// <summary>
+    /// True from a US until a CAN: the board draws text into its picture and the text screen gets
+    /// none of it.
+    /// </summary>
+    /// <remarks>
+    /// Read in the board's ROM: at start-up it waits for US (00C2-00C8); in its alpha loop
+    /// (00FA-0146) every byte from 20h to 7Eh is drawn with its font (0F7E), and CAN goes back to
+    /// the wait (0257-0262, 027D). Measured on RetroCore's emulated TDV 2200 with both real
+    /// firmwares (6 December 2026): after GS, US, "ABC", CAN the board's picture memory held ABC
+    /// and the text screen was empty; "HELLO" with no US before it went to the text screen only.
+    /// </remarks>
+    public bool BoardTakesText { get; private set; }
+
+    /// <summary>
+    /// The board's character size multipliers across and up (F099, F09A). Both 1 after its
+    /// start-up (read from board RAM by the RetroCore session); nothing in RetroTerm changes them
+    /// yet (BUGS.md B59).
+    /// </summary>
+    public int TextWidthMultiplier { get; } = 1;
+
+    /// <inheritdoc cref="TextWidthMultiplier"/>
+    public int TextHeightMultiplier { get; } = 1;
+
+    /// <summary>
+    /// Where the next character goes, in board dots: x from the left (0-719), y up from the bottom
+    /// (0-335), as the board's F014 and F016.
+    /// </summary>
+    public (int X, int Y) TextPosition => (_textX, _textY);
+
+    /// <summary>
+    /// Handles one byte while <see cref="BoardTakesText"/> is set and the board is not drawing.
+    /// </summary>
+    /// <param name="b">
+    /// The byte from the host.
+    /// </param>
+    /// <returns>
+    /// True when the board took the byte; false for BEL and ESC, which the terminal still handles.
+    /// </returns>
+    /// <remarks>
+    /// The board's own handling, read in its ROM: 20h-7Eh are drawn (0F7E); CR goes to the margin
+    /// (0662); LF (0647), VT (0656), BS (062C) and HT (063B) move by a line or an advance; CAN gives
+    /// the text back (027D); BEL goes on to the terminal (0EF9); ESC starts a sequence (0284);
+    /// every other byte is ignored. Whether the main board also acts on the escape sequences while
+    /// the board has the text is not known, so those keep going through the terminal as before.
+    /// </remarks>
+    public bool ConsumeBoardText(byte b)
+    {
+        switch (b)
+        {
+            case 0x18: BoardTakesText = false; return true;
+            case 0x0D: _textX = _textMargin; return true;
+            // Each control runs only the check its routine jumps to: LF 06EC (inside LineFeed),
+            // VT 06DD, BS 06CA, HT 06B1. Only a character runs all four (06A2).
+            case 0x0A: LineFeed(); return true;
+            case 0x0B: _textY += LineStep; FitTop(); return true;
+            case 0x08: _textX -= AdvanceStep; FitLeft(); return true;
+            case 0x09: _textX += AdvanceStep; FitRight(); return true;
+            case 0x07:
+            case 0x1B:
+                return false;
+        }
+
+        if (Td720TextFont.Has(b))
+        {
+            DrawBoardCharacter(b);
+            _textX += AdvanceStep;
+            FitTextPosition();
+        }
+
+        return true;
+    }
+
+    private int AdvanceStep => Td720TextFont.Advance * TextWidthMultiplier;
+
+    private int LineStep => Td720TextFont.LineHeight * TextHeightMultiplier;
+
+    // The board's limits: x 0-719 (2CFh, and 2D0h in the right-edge test), top line 326 (146h),
+    // the second margin 360 (168h).
+    private const int BoardRightEdge = 0x2D0;
+    private const int BoardTopLine = 0x146;
+    private const int BoardSecondMargin = 0x168;
+
+    /// <summary>
+    /// The board's 06A2: left edge (06CA), right edge (06B1), top (06DD) and bottom (06EC), in
+    /// that order.
+    /// </summary>
+    private void FitTextPosition()
+    {
+        FitLeft();
+        FitRight();
+        FitTop();
+
+        // 06EC, the bottom check, is inside LineFeed, the only way below the bottom.
+    }
+
+    // 06CA: past the left edge, to the last place a character fits on the right.
+    private void FitLeft()
+    {
+        if (_textX < 0) _textX = (BoardRightEdge - 1) - AdvanceStep;
+    }
+
+    // 06B1: no room for another character on the right, CR then LF.
+    private void FitRight()
+    {
+        if (BoardRightEdge - AdvanceStep - _textX < 0)
+        {
+            _textX = _textMargin;
+            LineFeed();
+        }
+    }
+
+    // 06DD: never above the top line.
+    private void FitTop()
+    {
+        if (_textY > BoardTopLine) _textY = BoardTopLine;
+    }
+
+    /// <summary>
+    /// The board's 0647 and 06EC: a line down; below the bottom, back to the top line with the
+    /// margin swapped between 0 and 360, the column kept relative to the margin (0717).
+    /// </summary>
+    private void LineFeed()
+    {
+        _textY -= LineStep;
+        if (_textY >= 0) return;
+
+        _textY = BoardTopLine;
+        int fromMargin = _textX - _textMargin;
+        if (fromMargin < 0) fromMargin = 0;
+        _textMargin = _textMargin == 0 ? BoardSecondMargin : 0;
+        _textX = fromMargin + _textMargin;
+    }
+
+    /// <summary>
+    /// Draws one character at the text position, set dots only, as the board's 125D does.
+    /// </summary>
+    private void DrawBoardCharacter(int code)
+    {
+        // 1036-104E: a flagged character's bottom row goes Drop times the height multiplier lower.
+        int bottom = _textY + (Td720TextFont.DrawsLower(code) ? Td720TextFont.Drop * TextHeightMultiplier : 0);
+
+        for (int row = 0; row < Td720TextFont.Rows; row++)
+        {
+            for (int column = 0; column < Td720TextFont.Columns; column++)
+            {
+                if (!Td720TextFont.IsLit(code, column, row)) continue;
+                FillBoardDot(_textX + column, bottom + row);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Lights the part of the 1024 x 780 plane that one board dot covers.
+    /// </summary>
+    /// <remarks>
+    /// A dot's edges are taken to Tektronix units by the board's own scaling (x times 1023/719, y
+    /// times 779/335, rounded) and then to the surface, so a dot is about 1.4 pixels wide and 2.3
+    /// high, and neighbouring dots meet without gaps or overlaps.
+    /// </remarks>
+    private void FillBoardDot(int dotX, int dotY)
+    {
+        if (dotX < 0 || dotX > 719 || dotY < 0 || dotY > 335) return;
+
+        _viewport.ToSurface(ToTekX(dotX), ToTekY(dotY + 1), out int left, out int top);
+        _viewport.ToSurface(ToTekX(dotX + 1), ToTekY(dotY), out int right, out int bottom);
+
+        int width = right - left;
+        int height = bottom - top;
+        if (width < 1) width = 1;
+        if (height < 1) height = 1;
+        _drawing.Surface.FillRectangle(left, top, width, height, DrawColour);
+    }
+
+    private static int ToTekX(int dot) => ((dot * 1023) + (719 / 2)) / 719;
+
+    private static int ToTekY(int dot) => ((dot * 779) + (335 / 2)) / 335;
+
+    /// <summary>
+    /// Every vector point is also the board's text position (F014/F016), and puts the margin
+    /// back to 0 (05AF).
+    /// </summary>
+    private void OnPointForText(int x, int y)
+    {
+        if (!_plotter.CoordinatesAreDots)
+        {
+            x = ((x * 719) + (1023 / 2)) / 1023;
+            y = ((y * 335) + (779 / 2)) / 779;
+        }
+
+        _textX = x;
+        _textY = y;
+        _textMargin = 0;
+    }
+
+    private int _textX;
+    private int _textY;
+    private int _textMargin;
 
     private void HandleSet(int mode, ReadOnlySpan<int> parameters)
     {

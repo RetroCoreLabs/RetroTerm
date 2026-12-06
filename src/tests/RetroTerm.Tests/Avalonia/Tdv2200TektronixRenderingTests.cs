@@ -249,6 +249,9 @@ public class Tdv2200TektronixRenderingTests
         // Leaving graph mode has to hand the terminal back. A label after a plot is how every
         // Tektronix program annotates its axes.
         var emulator = Terminal();
+        // Without the TD720 board: with it fitted the text after US is drawn by the board into
+        // the picture instead (Tdv2200BoardTextTests, measured on the real firmware 6 December 2026).
+        emulator.GraphicsBoardFitted = false;
 
         Feed(emulator, Gs);
         Feed(emulator, Point(300, 300));

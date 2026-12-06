@@ -1,0 +1,143 @@
+//
+// SPDX-License-Identifier: MIT
+// Copyright (c) 1985-2026 Ronny Hansen
+// RetroCore Labs — https://github.com/RetroCoreLabs/RetroTerm
+// RetroTerm — Connecting today's machines to yesterday's systems
+//
+
+using RetroTerm.Core.Terminal.Emulators.TDV;
+using RetroTerm.Core.Terminal.Graphics;
+using Xunit;
+
+namespace RetroTerm.Tests.Terminal;
+
+/// <summary>
+/// Text sent between US and CAN is drawn by the TD720 board into its picture, with its own font,
+/// and never reaches the text screen.
+/// </summary>
+/// <remarks>
+/// The cases are the ones RetroCore's emulated TDV 2200 ran with both real firmwares on
+/// 6 December 2026; the board's steps are in NorskDataGraphicsModule.ConsumeBoardText.
+/// </remarks>
+public class Tdv2200BoardTextTests
+{
+    // GS, move to Tektronix (0, 384), US: the board's point is dot (0, 165).
+    private static readonly byte[] MoveThenAlpha = { 0x1D, 0x2C, 0x60, 0x20, 0x40, 0x1F };
+
+    private static TDV2200Emulator Build()
+    {
+        var emulator = new TDV2200Emulator(80, 25);
+        emulator.ProcessData(new byte[] { 0x1F, 0x1B, 0x0C });   // US ESC FF, as NOTIS-BG starts
+        return emulator;
+    }
+
+    /// <summary>
+    /// Whether the plane is lit at the middle of one board dot (x from the left, y up).
+    /// </summary>
+    private static bool DotLit(TDV2200Emulator emulator, int dotX, int dotY)
+    {
+        int tekX = ((dotX * 1023) + 359) / 719;
+        int tekXNext = (((dotX + 1) * 1023) + 359) / 719;
+        int tekY = ((dotY * 779) + 167) / 335;
+        int tekYNext = (((dotY + 1) * 779) + 167) / 335;
+        int x = (tekX + tekXNext) / 2;
+        int row = 779 - ((tekY + tekYNext) / 2);
+        var surface = emulator.Graphics!.FindPlane(NorskDataGraphicsModule.DrawingPlaneId)!.Surface;
+        return !surface.GetPixel(x, row).IsTransparent;
+    }
+
+    private static bool TextScreenEmpty(TDV2200Emulator emulator)
+    {
+        for (int row = 0; row < 25; row++)
+        {
+            for (int col = 0; col < 80; col++)
+            {
+                if (!emulator.Buffer[row, col].IsEmpty && emulator.Buffer[row, col].Codepoint != ' ') return false;
+            }
+        }
+
+        return true;
+    }
+
+    [Fact]
+    public void TextAfterUsIsDrawnByTheBoardAndNotOnTheTextScreen()
+    {
+        var emulator = Build();
+        emulator.ProcessData(MoveThenAlpha);
+        emulator.ProcessData(new byte[] { (byte)'A', (byte)'B', (byte)'C', 0x18 });
+
+        // A, measured on the firmware: bottom row on the point's row, x 0 and 6; the crossbar
+        // three rows up, x 0 to 6; the tip five rows up at x 3.
+        Assert.True(DotLit(emulator, 0, 165));
+        Assert.True(DotLit(emulator, 6, 165));
+        Assert.False(DotLit(emulator, 3, 165));
+        Assert.True(DotLit(emulator, 1, 168));
+        Assert.True(DotLit(emulator, 3, 170));
+        Assert.False(DotLit(emulator, 3, 171));
+
+        // B starts one advance on, at x 9: its left column is lit from bottom to top.
+        Assert.True(DotLit(emulator, 9, 165));
+        Assert.True(DotLit(emulator, 9, 170));
+
+        Assert.True(TextScreenEmpty(emulator), "the board took the text; the text screen must stay empty");
+    }
+
+    [Fact]
+    public void TextAfterCanGoesToTheTextScreenAgain()
+    {
+        var emulator = Build();
+        emulator.ProcessData(MoveThenAlpha);
+        emulator.ProcessData(new byte[] { 0x18, (byte)'H', (byte)'I' });
+
+        Assert.False(emulator.GraphicsModule!.BoardTakesText);
+        Assert.False(TextScreenEmpty(emulator));
+        Assert.False(DotLit(emulator, 0, 165));
+    }
+
+    [Fact]
+    public void TextWithNoUsGoesToTheTextScreenOnly()
+    {
+        var emulator = new TDV2200Emulator(80, 25);
+        emulator.ProcessData(new byte[] { (byte)'H', (byte)'E', (byte)'L', (byte)'L', (byte)'O' });
+
+        Assert.Equal('H', (char)emulator.Buffer[0, 0].Codepoint);
+        Assert.False(emulator.Graphics!.HasAnythingToDraw());
+    }
+
+    [Fact]
+    public void CarriageReturnAndLineFeedMoveTheBoardsPoint()
+    {
+        // CR to the margin (0 after a vector), LF one line of 10 dots down (0662, 0647).
+        var emulator = Build();
+        emulator.ProcessData(MoveThenAlpha);
+        emulator.ProcessData(new byte[] { (byte)'A', (byte)'B', 0x0D, 0x0A });
+
+        Assert.Equal((0, 155), emulator.GraphicsModule!.TextPosition);
+    }
+
+    [Fact]
+    public void AtTheRightEdgeTheBoardStartsANewLine()
+    {
+        // 06B1: when another character no longer fits (x above 720 - 9), CR then LF.
+        var emulator = Build();
+        emulator.ProcessData(MoveThenAlpha);
+        var text = new byte[80];
+        for (int i = 0; i < text.Length; i++) text[i] = (byte)'X';
+        emulator.ProcessData(text);
+
+        // 80 characters of 9 dots: the 80th lands at 711 and would leave the next at 720, so the
+        // point wraps to the margin one line down.
+        Assert.Equal((0, 155), emulator.GraphicsModule!.TextPosition);
+    }
+
+    [Fact]
+    public void WithoutTheBoardTheTextGoesToTheScreen()
+    {
+        var emulator = Build();
+        emulator.GraphicsBoardFitted = false;
+        emulator.ProcessData(MoveThenAlpha);
+        emulator.ProcessData(new byte[] { (byte)'A' });
+
+        Assert.False(TextScreenEmpty(emulator));
+    }
+}
