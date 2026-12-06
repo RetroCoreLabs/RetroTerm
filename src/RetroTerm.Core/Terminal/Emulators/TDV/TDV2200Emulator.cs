@@ -475,33 +475,41 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         /// from the GRAPHIC-TERM analysis. On the board those two are the end bytes, and that
         /// program sets them to CR LF with <c>ESC "13;10l</c> before it asks (BUGS.md B59).
         /// <para><b>Not modelled</b></para>
-        /// RetroTerm has no left-margin state, so the margin bit is never set, and the board's
-        /// scaling-off switch (<c>ESC " 5;1 h</c>) is not emulated.
+        /// The board's scaling-off switch (<c>ESC " 5;1 h</c>) is honoured only as far as
+        /// CoordinatesAreDots goes. The margin bit comes from the board text's margin (F07A).
         /// </remarks>
         private void SendIdentificationReply()
         {
             var module = _graphicsModule;
             if (module == null || !GraphicsBoardFitted) return;
 
-            // The board keeps the position in dots and scales back on the way out, rounding both
-            // ways, so the reported value is the round trip, not the stored Tektronix value.
-            int dotX = ScaleRounded(module.Vectors.LastX, BoardMaxDotX, TekMaxX);
-            int dotY = ScaleRounded(module.Vectors.LastY, BoardMaxDotY, TekMaxY);
+            // The board has ONE point, F014/F016 in dots: every vector point sets it and its text
+            // moves it on (07BA sends F014/F016 after 07CB). So the reply after text includes the
+            // text's advance; measured on RetroCore's emulated TDV 2200 with both real firmwares,
+            // 6 December 2026: GS (0,384) US "ABC" ESC ENQ answered x 38, y 384 (dots 27, 165).
+            // It scales back on the way out, rounding, so the reply is the round trip, not the
+            // Tektronix value that was sent. Until 6 December 2026 this reported the last vector
+            // point and ignored the text.
+            (int dotX, int dotY) = module.TextPosition;
             int x = ScaleRounded(dotX, TekMaxX, BoardMaxDotX);
             int y = ScaleRounded(dotY, TekMaxY, BoardMaxDotY);
 
             // With the do-not-scale flag set (ESC "5;1h) the board sends its dots unscaled: 0741
-            // and 0752 test F09F and jump past the scale-back calls (read in Ghidra). The decoder
-            // then holds the dots as they arrived.
+            // and 0752 test F09F and jump past the scale-back calls (read in Ghidra). The point is
+            // then held as the dots that arrived.
             if (module.CoordinatesAreDots)
             {
-                x = module.Vectors.LastX;
-                y = module.Vectors.LastY;
+                x = dotX;
+                y = dotY;
             }
 
             Span<byte> reply = stackalloc byte[7];
             int n = 0;
             byte status = 0x31;
+
+            // 07CD: plus 2 when the margin F07A is not 0 (the board's text margin, 360 after its
+            // text wrapped below the bottom); 07D6: plus 4 when F072 is 3.
+            if (module.TextMargin != 0) status |= 0x02;
             if (!module.InGraphicsMode) status |= 0x04;
             reply[n++] = status;
             reply[n++] = (byte)(((x >> 5) & 0x1F) + 0x20);

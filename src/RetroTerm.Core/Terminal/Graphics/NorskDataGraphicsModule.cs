@@ -330,6 +330,12 @@ public sealed class NorskDataGraphicsModule
     public (int X, int Y) TextPosition => (_textX, _textY);
 
     /// <summary>
+    /// The board's left margin for text, in dots (F07A): 0, or 360 after the text wrapped below
+    /// the bottom (0717). ESC ENQ reports it in its status byte (07CD).
+    /// </summary>
+    public int TextMargin => _textMargin;
+
+    /// <summary>
     /// Handles one byte while <see cref="BoardTakesText"/> is set and the board is not drawing.
     /// </summary>
     /// <param name="b">

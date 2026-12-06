@@ -178,6 +178,22 @@ public class Tdv2200BoardTextTests
     }
 
     [Fact]
+    public void EscEnqAfterTextReportsThePointTheTextMovedTo()
+    {
+        // The RetroCore stream and reply, both real firmwares, 6 December 2026: US ESC FF,
+        // GS (0,384), US "ABC", ESC ENQ answered 35 21 26 2C 20 0D - status '5' (alpha), x 38
+        // (dot 27, three advances), y 384, then the CR the board's reset sets as end byte.
+        var emulator = Build();
+        byte[]? reply = null;
+        emulator.DataToSend += bytes => reply = bytes;
+
+        emulator.ProcessData(MoveThenAlpha);
+        emulator.ProcessData(new byte[] { (byte)'A', (byte)'B', (byte)'C', 0x1B, 0x05 });
+
+        Assert.Equal(new byte[] { 0x35, 0x21, 0x26, 0x2C, 0x20, 0x0D }, reply);
+    }
+
+    [Fact]
     public void WithoutTheBoardTheTextGoesToTheScreen()
     {
         var emulator = Build();
