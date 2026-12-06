@@ -297,6 +297,14 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
             // the vector decoder can take it as a coordinate.
             if (_boardEscapeHeld) return TakeBoardEscape(b);
 
+            // In proportional spacing the byte after a drawn character is its advance, whatever
+            // it is (board ROM 1108-112A); nothing else may look at it.
+            if (GraphicsBoardFitted && module.AwaitingProportionalAdvance)
+            {
+                module.TakeProportionalAdvance(b);
+                return true;
+            }
+
             bool wasDrawing = module.InGraphicsMode;
 
             if (!module.ConsumeVectorByte(b))

@@ -272,6 +272,10 @@ public sealed class NorskDataGraphicsModule
         TextWidthMultiplier = 1;
         TextHeightMultiplier = 1;
         SetWriteMode(false);
+
+        // Proportional spacing off, as board RAM F09D read after its start-up.
+        Proportional = false;
+        AwaitingProportionalAdvance = false;
     }
 
     /// <summary>
@@ -373,11 +377,51 @@ public sealed class NorskDataGraphicsModule
         if (Td720TextFont.Has(b))
         {
             DrawBoardCharacter(b);
+            if (Proportional)
+            {
+                // The advance comes in the host's next byte; see TakeProportionalAdvance.
+                AwaitingProportionalAdvance = true;
+                return true;
+            }
+
             _textX += AdvanceStep;
             FitTextPosition();
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// True while the board's proportional spacing (F09D) is on, set by <c>ESC " 2 ; 1 h</c>.
+    /// </summary>
+    public bool Proportional { get; private set; }
+
+    /// <summary>
+    /// True after a character was drawn with <see cref="Proportional"/> on, until the host's next
+    /// byte has given its advance.
+    /// </summary>
+    public bool AwaitingProportionalAdvance { get; private set; }
+
+    /// <summary>
+    /// Takes the byte that gives the advance of the character just drawn in proportional spacing.
+    /// </summary>
+    /// <param name="b">
+    /// The byte from the host, whatever it is.
+    /// </param>
+    /// <remarks>
+    /// Read in the board's ROM: after every character it draws (both drawing paths reach 1108)
+    /// the board reads F09D; when it is set it waits for the next byte from the host (0D08),
+    /// keeps its low six bits (AND 3Fh), multiplies them by the width F099 (23D9), adds that to
+    /// the point F014 and checks the edges (06A2). When F09D is 0 the advance is F2E1 times
+    /// F099 instead (112F). The byte is used up whatever it is, control bytes and ESC included.
+    /// Not modelled: 0D08 also skips bytes while its flow-control flag F059 is set; what sets
+    /// F059 has not been read.
+    /// </remarks>
+    public void TakeProportionalAdvance(byte b)
+    {
+        AwaitingProportionalAdvance = false;
+        _textX += (b & 0x3F) * TextWidthMultiplier;
+        FitTextPosition();
     }
 
     private int AdvanceStep => Td720TextFont.Advance * TextWidthMultiplier;
@@ -579,6 +623,16 @@ public sealed class NorskDataGraphicsModule
                 // host's use of it still shows up in UnhandledSequences rather than being silently
                 // swallowed by an empty implementation that looks finished.
                 Count(mode, 'h');
+                return;
+
+            case 2:
+                // ESC "2;p h: the board's proportional spacing F09D (table 0430 entry 2, routine
+                // 0483), stored by 1BC6 only when p is 0 or 1.
+                if (parameters.Length > 1 && (parameters[1] == 0 || parameters[1] == 1))
+                {
+                    Proportional = parameters[1] == 1;
+                }
+
                 return;
 
             case 3:

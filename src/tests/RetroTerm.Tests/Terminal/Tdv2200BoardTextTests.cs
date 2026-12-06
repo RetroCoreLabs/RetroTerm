@@ -264,6 +264,33 @@ public class Tdv2200BoardTextTests
     }
 
     [Fact]
+    public void InProportionalSpacingTheHostsNextByteIsTheAdvance()
+    {
+        // Board ROM: ESC " 2 ; 1 h stores 1 in F09D (0483 through 1BC6). After each character it
+        // draws, 1108 reads the next host byte (0D08), keeps its low six bits and multiplies them
+        // by the width F099: so "A" then 45h (low bits 5) moves 5 dots, "B" then 18h (CAN, low
+        // bits 24) moves 24, and neither of those bytes is drawn or acted on.
+        var emulator = Build();
+        emulator.ProcessData(System.Text.Encoding.ASCII.GetBytes("\u001b\"2;1h"));
+        emulator.ProcessData(MoveThenAlpha);
+        var module = emulator.GraphicsModule!;
+
+        emulator.ProcessData(new byte[] { (byte)'A', 0x45 });
+        Assert.Equal((5, 165), module.TextPosition);
+
+        emulator.ProcessData(new byte[] { (byte)'B', 0x18 });
+        Assert.Equal((29, 165), module.TextPosition);
+        Assert.True(module.BoardTakesText, "the CAN was the advance byte, not a CAN");
+
+        // With width 2 (ESC 1) the advance is doubled; ESC " 2 ; 0 h turns it off again.
+        emulator.ProcessData(new byte[] { 0x1B, (byte)'1', (byte)'C', 0x03 });
+        Assert.Equal((35, 165), module.TextPosition);
+        emulator.ProcessData(System.Text.Encoding.ASCII.GetBytes("\u001b\"2;0hD"));
+        Assert.Equal((35 + 18, 165), module.TextPosition);
+        Assert.True(TextScreenEmpty(emulator));
+    }
+
+    [Fact]
     public void AControlSequenceWhileTheBoardHasTheTextIsDrawnAsText()
     {
         // Board ROM: its escape handler (0284) has no entry for '[', so ESC [ is dropped and
