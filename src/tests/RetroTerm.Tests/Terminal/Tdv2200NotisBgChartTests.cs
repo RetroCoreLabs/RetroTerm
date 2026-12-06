@@ -107,16 +107,18 @@ public class Tdv2200NotisBgChartTests
     }
 
     [Fact]
-    public void TheSlashSequencesAreCountedNotPrinted()
+    public void TheSlashSequencesAreActedOnOrCountedNotPrinted()
     {
         var emulator = Build();
 
         emulator.ProcessData(BgPrelude);
 
+        // ESC /1;4a and ESC /1;4;4;4b define the board's user line patterns (6 December 2026),
+        // so they are no longer counted; ESC /0d, the writing mode, is still not drawn.
         var unhandled = emulator.GraphicsModule!.UnhandledSequences;
         Assert.True(unhandled.ContainsKey("/0:d"));
-        Assert.True(unhandled.ContainsKey("/1:a"));
-        Assert.True(unhandled.ContainsKey("/1:b"));
+        Assert.False(unhandled.ContainsKey("/1:a"));
+        Assert.False(unhandled.ContainsKey("/1:b"));
         Assert.False(unhandled.ContainsKey("5:h"));
     }
     [Fact]

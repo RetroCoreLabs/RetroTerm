@@ -117,7 +117,16 @@ public sealed class NorskDataGraphicsModule
         // 4014 with extensions, and the vector half is the part it did not change.
         _plotter = new TektronixPlotter(_drawing, _viewport);
         _plotter.FirstVectorDrawn += () => FirstVectorDrawn?.Invoke();
+
+        // Lines are dashed the TD720 board's way: its five ROM patterns, the three a host defines
+        // with ESC / a, b and c, and its own per-dot walk (Td720LinePatterns, read in its ROM).
+        _plotter.BoardPatterns = BoardPatterns;
     }
+
+    /// <summary>
+    /// The board's line patterns: which one is selected, and the three a host has defined.
+    /// </summary>
+    public Td720LinePatterns BoardPatterns { get; } = new Td720LinePatterns();
 
     /// <summary>
     /// Whether the graphics plane is being shown. Always true: the TD720 board has no hide command.
@@ -417,9 +426,10 @@ public sealed class NorskDataGraphicsModule
     /// </summary>
     /// <remarks>
     /// Board ROM <c>02FC</c>: a, b and c build user line patterns, d sets the writing mode (0 set,
-    /// 1 erase, 2 invert), f puts the cross-hair at the current point. None of these is drawn by
-    /// RetroTerm yet, so each is counted in <see cref="UnhandledSequences"/> under a "/" key
-    /// rather than swallowed, and nothing reaches the screen as text (BUGS.md B59).
+    /// 1 erase, 2 invert), f puts the cross-hair at the current point. The patterns are kept in
+    /// <see cref="BoardPatterns"/>. d and f are not drawn by RetroTerm yet, so each is counted in
+    /// <see cref="UnhandledSequences"/> under a "/" key rather than swallowed, and nothing
+    /// reaches the screen as text (BUGS.md B59).
     /// </remarks>
     /// <param name="parameters">
     /// The numbers, as parsed.
@@ -429,6 +439,8 @@ public sealed class NorskDataGraphicsModule
     /// </param>
     public void HandleSlashSequence(ReadOnlySpan<int> parameters, char final)
     {
+        if (BoardPatterns.TryDefine(final, parameters)) return;
+
         int first = parameters.Length > 0 ? parameters[0] : 0;
         string key = "/" + first.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + final;
         _unhandled.TryGetValue(key, out int seen);

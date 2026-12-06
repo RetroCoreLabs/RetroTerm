@@ -228,6 +228,36 @@ public interface IGraphicsSurface
         ref int phase);
 
     /// <summary>
+    /// Draws a line whose on and off dots were worked out in another resolution, such as the
+    /// TD720 board's 720 x 336 dots.
+    /// </summary>
+    /// <remarks>
+    /// Each step of the walk on this surface takes the entry that covers the same share of the
+    /// line, so a run of dots keeps its share of the line whatever the two resolutions are.
+    /// </remarks>
+    /// <param name="x0">
+    /// Start point, horizontal: the end the ink is counted from.
+    /// </param>
+    /// <param name="y0">
+    /// Start point, vertical.
+    /// </param>
+    /// <param name="x1">
+    /// End point, horizontal.
+    /// </param>
+    /// <param name="y1">
+    /// End point, vertical.
+    /// </param>
+    /// <param name="colour">
+    /// Colour to draw with.
+    /// </param>
+    /// <param name="inkFromStart">
+    /// One entry per dot of the line in the other resolution, from the start point; non-zero
+    /// lights it. Empty draws nothing.
+    /// </param>
+    void DrawLine(int x0, int y0, int x1, int y1, GraphicsColor colour,
+        ReadOnlySpan<byte> inkFromStart);
+
+    /// <summary>
     /// Draws a line through an arbitrary pattern memory, the way ReGIS does.
     /// </summary>
     /// <param name="x0">

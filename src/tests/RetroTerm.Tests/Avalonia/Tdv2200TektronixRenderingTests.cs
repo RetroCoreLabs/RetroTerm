@@ -152,7 +152,7 @@ public class Tdv2200TektronixRenderingTests
     [AvaloniaFact]
     public void EscapeADrawsADottedLine()
     {
-        // "Dotted (ESC a)". Half the pixels, because the mask alternates.
+        // "Dotted (ESC a)". The board's ROM pattern 1 (0F4E: 09 88), 4 dots on and 5 off.
         int lit = LitPixelsAlongAVector('a');
 
         Assert.True(lit < 801, $"a dotted line must be shorter than a solid one - got {lit}");
@@ -183,10 +183,10 @@ public class Tdv2200TektronixRenderingTests
         Feed(emulator, Gs);
         Feed(emulator, Point(100, 400));
         Feed(emulator, new byte[] { Esc, (byte)'a' });
-        Assert.Equal(LinePattern.Dotted, emulator.GraphicsModule!.Pattern);
+        Assert.Equal(1, emulator.GraphicsModule!.BoardPatterns.Selected);
 
         Feed(emulator, new byte[] { Esc, (byte)'`' });
-        Assert.Equal(LinePattern.Solid, emulator.GraphicsModule!.Pattern);
+        Assert.Equal(0, emulator.GraphicsModule!.BoardPatterns.Selected);
     }
 
     [AvaloniaFact]
@@ -217,7 +217,7 @@ public class Tdv2200TektronixRenderingTests
         Feed(emulator, Point(100, 400));
         Feed(emulator, new byte[] { Esc, (byte)'c' });
 
-        Assert.Equal(LinePattern.ShortDash, emulator.GraphicsModule!.Pattern);
+        Assert.Equal(3, emulator.GraphicsModule!.BoardPatterns.Selected);
         Assert.Equal('X', (char)emulator.GetBuffer()[0, 0].Codepoint);
     }
 
@@ -285,6 +285,6 @@ public class Tdv2200TektronixRenderingTests
         Feed(emulator, Us);
         Feed(emulator, Gs);
 
-        Assert.Equal(LinePattern.LongDash, emulator.GraphicsModule!.Pattern);
+        Assert.Equal(4, emulator.GraphicsModule!.BoardPatterns.Selected);
     }
 }

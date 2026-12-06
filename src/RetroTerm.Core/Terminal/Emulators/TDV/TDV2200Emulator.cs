@@ -584,24 +584,18 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         /// True when it named a line type and the plotter was set.
         /// </returns>
         /// <remarks>
-        /// The five the ND analysis names, and no others. Character size selection is NOT here: the
-        /// analysis lists what the ND terminal takes from the 4014 and character sizes are not on
-        /// that list, so adding them would be an invention rather than a reading.
+        /// The TD720 board's own selection (ROM 03BC): ESC ` and ESC a to ESC d pick its five ROM
+        /// patterns, ESC x, ESC y and ESC z the three a host defines with ESC / a, b and c. Until
+        /// 6 December 2026 this took the five from the ND analysis and drew them with the VT340's
+        /// masks, and ignored x, y and z, so NOTIS-BG's dotted grid came out solid. Character size
+        /// selection is NOT here: the board's 03BC does not take it.
         /// </remarks>
         private bool TrySelectVectorPattern(char final)
         {
             var module = _graphicsModule;
             if (module == null) return false;
 
-            switch (final)
-            {
-                case '`': module.Pattern = RetroTerm.Core.Terminal.Graphics.LinePattern.Solid; return true;
-                case 'a': module.Pattern = RetroTerm.Core.Terminal.Graphics.LinePattern.Dotted; return true;
-                case 'b': module.Pattern = RetroTerm.Core.Terminal.Graphics.LinePattern.DotDash; return true;
-                case 'c': module.Pattern = RetroTerm.Core.Terminal.Graphics.LinePattern.ShortDash; return true;
-                case 'd': module.Pattern = RetroTerm.Core.Terminal.Graphics.LinePattern.LongDash; return true;
-                default: return false;
-            }
+            return module.BoardPatterns.TrySelect(final);
         }
 
         /// <summary>

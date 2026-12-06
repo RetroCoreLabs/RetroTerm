@@ -832,6 +832,64 @@ public sealed class InMemoryGraphicsSurface : IGraphicsSurface
         phase = step & (LinePatternMask.Period - 1);
     }
 
+    /// <inheritdoc/>
+    public void DrawLine(int x0, int y0, int x1, int y1, GraphicsColor colour,
+        ReadOnlySpan<byte> inkFromStart)
+    {
+        if (inkFromStart.IsEmpty) return;
+
+        int dx = Math.Abs(x1 - x0);
+        int dyAbs = Math.Abs(y1 - y0);
+        int steps = (dx > dyAbs ? dx : dyAbs) + 1;
+
+        // The same canonical order as the other line walks, so this line sits on exactly the
+        // pixels a solid line between the same points does. The ink is counted from the caller's
+        // start, so a swapped walk reads it from the far end.
+        bool reversed = false;
+        if (x0 > x1 || (x0 == x1 && y0 > y1))
+        {
+            int swap = x0; x0 = x1; x1 = swap;
+            swap = y0; y0 = y1; y1 = swap;
+            reversed = true;
+        }
+
+        int dy = -dyAbs;
+        int stepX = x0 < x1 ? 1 : -1;
+        int stepY = y0 < y1 ? 1 : -1;
+        int error = dx + dy;
+        int x = x0;
+        int y = y0;
+        int length = inkFromStart.Length;
+
+        for (int s = 0; ; s++)
+        {
+            // Step s of this walk covers the same share of the line as entry s * length / steps
+            // of the ink, so a pattern given in another resolution's dots keeps its proportions.
+            int fromStart = reversed ? steps - 1 - s : s;
+            int entry = (int)((long)fromStart * length / steps);
+            if (inkFromStart[entry] != 0)
+            {
+                SetPixel(x, y, colour);
+            }
+
+            if (x == x1 && y == y1) break;
+
+            int e2 = 2 * error;
+            if (e2 >= dy)
+            {
+                if (x == x1) break;
+                error += dy;
+                x += stepX;
+            }
+            if (e2 <= dx)
+            {
+                if (y == y1) break;
+                error += dx;
+                y += stepY;
+            }
+        }
+    }
+
     /// <param name="x">
     /// Left edge in surface pixels.
     /// </param>

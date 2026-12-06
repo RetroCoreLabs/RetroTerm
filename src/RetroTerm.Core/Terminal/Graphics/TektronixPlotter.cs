@@ -119,6 +119,9 @@ public sealed class TektronixPlotter
         CoordinatesAreDots = false;
         _lastSurfaceX = 0;
         _lastSurfaceY = 0;
+        _lastLogicalX = 0;
+        _lastLogicalY = 0;
+        BoardPatterns?.Reset();
 
         // Selecting alpha mode "resets the pattern register and intensity", so an erase puts the
         // pattern back to solid along with everything else.
@@ -177,6 +180,10 @@ public sealed class TektronixPlotter
             // begins with a dash rather than wherever the last one happened to stop.
             _patternPhase = 0;
         }
+        else if (BoardPatterns != null)
+        {
+            DrawBoardPatternLine(logicalX, logicalY, surfaceX, surfaceY);
+        }
         else
         {
             _plane.Surface.DrawLine(_lastSurfaceX, _lastSurfaceY, surfaceX, surfaceY, DrawColour,
@@ -185,5 +192,63 @@ public sealed class TektronixPlotter
 
         _lastSurfaceX = surfaceX;
         _lastSurfaceY = surfaceY;
+        _lastLogicalX = logicalX;
+        _lastLogicalY = logicalY;
     }
+
+    /// <summary>
+    /// The TD720 board's line patterns. When set, lines are dashed the board's way (see
+    /// <see cref="Td720LinePatterns"/>) instead of by <see cref="Pattern"/>.
+    /// </summary>
+    public Td720LinePatterns? BoardPatterns { get; set; }
+
+    /// <summary>
+    /// Draws one vector dashed as the TD720 board dashes it.
+    /// </summary>
+    /// <remarks>
+    /// The on and off dots are worked out in the board's own 720 x 336 dots, from the board's
+    /// start end, and then spread over the 1024 x 780 plane RetroTerm draws on. The board's
+    /// steps (ROM 0811-0964): it scales both ends to dots (0BB6), swaps them when the new point's
+    /// x is smaller so the walk starts at the left end, and walks longer side plus one dots,
+    /// starting the pattern again for every vector.
+    /// </remarks>
+    private void DrawBoardPatternLine(int logicalX, int logicalY, int surfaceX, int surfaceY)
+    {
+        int fromDotX = ScaleRounded(_lastLogicalX, BoardMaxDotX, TekMaxX);
+        int fromDotY = ScaleRounded(_lastLogicalY, BoardMaxDotY, TekMaxY);
+        int toDotX = ScaleRounded(logicalX, BoardMaxDotX, TekMaxX);
+        int toDotY = ScaleRounded(logicalY, BoardMaxDotY, TekMaxY);
+
+        int dotsX = Math.Abs(toDotX - fromDotX);
+        int dotsY = Math.Abs(toDotY - fromDotY);
+        int dots = (dotsX > dotsY ? dotsX : dotsY) + 1;
+
+        // A coordinate past 1023 or 779 (a 12-bit address) would give more dots than the board
+        // has; the board stops drawing at x 719, so the walk is never longer than that.
+        Span<byte> ink = stackalloc byte[BoardMaxDotX + 1];
+        if (dots > ink.Length) dots = ink.Length;
+        ink = ink.Slice(0, dots);
+        BoardPatterns!.Walk(ink);
+
+        if (toDotX < fromDotX)
+        {
+            _plane.Surface.DrawLine(surfaceX, surfaceY, _lastSurfaceX, _lastSurfaceY, DrawColour, ink);
+        }
+        else
+        {
+            _plane.Surface.DrawLine(_lastSurfaceX, _lastSurfaceY, surfaceX, surfaceY, DrawColour, ink);
+        }
+    }
+
+    // The board's rounded scaling, routine 0BB6, and its limits (0B4A/0B65 and 0B80/0B9B).
+    private static int ScaleRounded(int value, int numerator, int denominator)
+        => (value * numerator + denominator / 2) / denominator;
+
+    private const int BoardMaxDotX = 719;
+    private const int BoardMaxDotY = 335;
+    private const int TekMaxX = 1023;
+    private const int TekMaxY = 779;
+
+    private int _lastLogicalX;
+    private int _lastLogicalY;
 }
