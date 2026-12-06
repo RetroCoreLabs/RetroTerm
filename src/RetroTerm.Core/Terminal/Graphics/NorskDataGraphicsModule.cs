@@ -591,11 +591,13 @@ public sealed class NorskDataGraphicsModule
             case 8:
                 // Rectangle fill: ESC "8;x1;y1;x2;y2h.
                 //
-                // ASSUMPTION, flagged rather than hidden: the coordinates are read as the
-                // terminal's own logical space, the same one GIN reports in. The spec names the
-                // parameters "4 coords" without saying which space, and every other coordinate in
-                // this protocol is logical, so that is the reading taken. It has NOT been confirmed
-                // against hardware.
+                // Read in the board's ROM (6 December 2026): table 0430 entry 8 goes to 0455, which
+                // calls 18EF and then 191F. 18EF scales x1 and x2 with 0B4A and y1 and y2 with 0B80,
+                // the same Tektronix-units-to-dots scaling vectors get, unless F09F (ESC "5;1h) says
+                // the coordinates are dots already. So they are the terminal's own logical space,
+                // as read here. 191F fills the rows through the current dot writer (F0B1), which
+                // follows the writing mode, so ESC /1d makes it erase - as Ink does here. Whether
+                // the board's corners are inclusive the way this fill's are has not been compared.
                 if (parameters.Length >= 5)
                 {
                     FillRectangle(parameters[1], parameters[2], parameters[3], parameters[4]);
