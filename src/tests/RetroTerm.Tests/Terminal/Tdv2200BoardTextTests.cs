@@ -193,6 +193,55 @@ public class Tdv2200BoardTextTests
         Assert.Equal(new byte[] { 0x35, 0x21, 0x26, 0x2C, 0x20, 0x0D }, reply);
     }
 
+    // GS, then a solid line from Tektronix (0,384) to (1023,384): board dot row 165.
+    private static readonly byte[] SolidLine = { 0x1D, 0x2C, 0x60, 0x20, 0x40, 0x2C, 0x60, 0x3F, 0x5F };
+
+    // Whether the vector at Tektronix y 384 (surface row 779 - 384) is lit at surface column x.
+    // Vectors are one surface pixel tall at their own row, so DotLit (a dot's middle) misses them.
+    private static bool LineLitAt(TDV2200Emulator emulator, int surfaceX)
+    {
+        var surface = emulator.Graphics!.FindPlane(NorskDataGraphicsModule.DrawingPlaneId)!.Surface;
+        return !surface.GetPixel(surfaceX, 779 - 384).IsTransparent;
+    }
+
+    [Fact]
+    public void EscSlashOneDErasesWhatIsDrawnAgain()
+    {
+        // The RetroCore case, both real firmwares, 6 December 2026: a solid line, ESC / 1 d, the
+        // same line again, US CAN: the line is gone (picture bytes 0).
+        var emulator = Build();
+        emulator.ProcessData(SolidLine);
+        Assert.True(LineLitAt(emulator, 512));
+
+        emulator.ProcessData(new byte[] { 0x1B, 0x2F, 0x31, 0x64 });
+        emulator.ProcessData(SolidLine);
+        emulator.ProcessData(new byte[] { 0x1F, 0x18 });
+
+        Assert.True(emulator.GraphicsModule!.Erasing);
+        Assert.False(LineLitAt(emulator, 0));
+        Assert.False(LineLitAt(emulator, 512));
+        Assert.False(LineLitAt(emulator, 1023));
+    }
+
+    [Fact]
+    public void EscSlashZeroDAndEscFfDrawAgain()
+    {
+        // ESC / 0 d sets the mode back to draw (07E9 with 0); so does ESC FF (07A6 -> 07E8),
+        // which also sets the size back to 1 (07B5 -> 02F3).
+        var emulator = Build();
+        emulator.ProcessData(new byte[] { 0x1B, 0x2F, 0x31, 0x64 });
+        Assert.True(emulator.GraphicsModule!.Erasing);
+        emulator.ProcessData(new byte[] { 0x1B, 0x2F, 0x30, 0x64 });
+        Assert.False(emulator.GraphicsModule.Erasing);
+
+        emulator.ProcessData(new byte[] { 0x1B, 0x2F, 0x31, 0x64, 0x1D, 0x1B, (byte)'3', 0x1F, 0x1B, 0x0C });
+        Assert.False(emulator.GraphicsModule.Erasing);
+        Assert.Equal(1, emulator.GraphicsModule.TextWidthMultiplier);
+
+        emulator.ProcessData(SolidLine);
+        Assert.True(LineLitAt(emulator, 512));
+    }
+
     [Fact]
     public void WithoutTheBoardTheTextGoesToTheScreen()
     {

@@ -267,9 +267,11 @@ public sealed class NorskDataGraphicsModule
         _textY = 0;
         _textMargin = 0;
 
-        // Size 1 across and up, as board RAM F099/F09A read after its start-up.
+        // Size 1 across and up, as board RAM F099/F09A read after its start-up, and writing mode
+        // draw (F04C 0).
         TextWidthMultiplier = 1;
         TextHeightMultiplier = 1;
+        SetWriteMode(false);
     }
 
     /// <summary>
@@ -484,7 +486,7 @@ public sealed class NorskDataGraphicsModule
         int height = bottom - top;
         if (width < 1) width = 1;
         if (height < 1) height = 1;
-        _drawing.Surface.FillRectangle(left, top, width, height, DrawColour);
+        _drawing.Surface.FillRectangle(left, top, width, height, Ink);
     }
 
     private static int ToTekX(int dot) => ((dot * 1023) + (719 / 2)) / 719;
@@ -644,7 +646,7 @@ public sealed class NorskDataGraphicsModule
 
         // Inclusive of both corners: a host asking for the rectangle from (0,0) to (0,0) means one
         // pixel, not none.
-        _drawing.Surface.FillRectangle(left, top, right - left + 1, bottom - top + 1, DrawColour);
+        _drawing.Surface.FillRectangle(left, top, right - left + 1, bottom - top + 1, Ink);
     }
 
     /// <summary>
@@ -675,7 +677,7 @@ public sealed class NorskDataGraphicsModule
         int surfaceRadius = edgeX - surfaceX;
         if (surfaceRadius < 0) surfaceRadius = -surfaceRadius;
 
-        _drawing.Surface.DrawCircle(surfaceX, surfaceY, surfaceRadius, DrawColour);
+        _drawing.Surface.DrawCircle(surfaceX, surfaceY, surfaceRadius, Ink);
     }
 
     /// <summary>
@@ -684,9 +686,9 @@ public sealed class NorskDataGraphicsModule
     /// <remarks>
     /// Board ROM <c>02FC</c>: a, b and c build user line patterns, d sets the writing mode (0 set,
     /// 1 erase, 2 invert), f puts the cross-hair at the current point. The patterns are kept in
-    /// <see cref="BoardPatterns"/>. d and f are not drawn by RetroTerm yet, so each is counted in
-    /// <see cref="UnhandledSequences"/> under a "/" key rather than swallowed, and nothing
-    /// reaches the screen as text (BUGS.md B59).
+    /// <see cref="BoardPatterns"/>; d 0 and d 1 set <see cref="Erasing"/>. d 2 (invert) and f are
+    /// not done by RetroTerm yet, so each is counted in <see cref="UnhandledSequences"/> under a
+    /// "/" key rather than swallowed, and nothing reaches the screen as text (BUGS.md B59).
     /// </remarks>
     /// <param name="parameters">
     /// The numbers, as parsed.
@@ -699,6 +701,21 @@ public sealed class NorskDataGraphicsModule
         if (BoardPatterns.TryDefine(final, parameters)) return;
 
         int first = parameters.Length > 0 ? parameters[0] : 0;
+
+        // ESC / n d, the writing mode (02FC -> 0351 -> 07E9): n of 3 or more is ignored (07E9
+        // CP 3, RET NC); otherwise F04C = n and the dot writers come from the tables at 0ABA and
+        // 08DD. Measured on RetroCore's emulated TDV 2200 with both real firmwares, 6 December
+        // 2026: /0d draws, /1d erases (a line drawn again is gone), /2d inverts. Invert needs the
+        // board's own 720 x 336 picture to toggle each dot, which RetroTerm does not keep, so /2d
+        // stays counted as unhandled and the mode is left as it was (BUGS.md B59).
+        if (final == 'd' && first < 2)
+        {
+            SetWriteMode(first == 1);
+            return;
+        }
+
+        if (final == 'd' && first > 2) return;
+
         string key = "/" + first.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + final;
         _unhandled.TryGetValue(key, out int seen);
         _unhandled[key] = seen + 1;
@@ -714,7 +731,33 @@ public sealed class NorskDataGraphicsModule
     public void ErasePicture()
     {
         _drawing.Clear();
+
+        // The rest of 07A6: 07E8 sets the writing mode back to draw, F07A (the text margin) to
+        // 0, and A = 30h through 02F3 sets the character size back to 1. 061F is not read yet.
+        SetWriteMode(false);
+        _textMargin = 0;
+        TextWidthMultiplier = 1;
+        TextHeightMultiplier = 1;
+
         _plotter.Vectors.Consume(0x1F);
+    }
+
+    /// <summary>
+    /// True after ESC / 1 d: lines, text and fills clear the dots they cover instead of setting
+    /// them (board F04C = 1).
+    /// </summary>
+    public bool Erasing { get; private set; }
+
+    /// <summary>
+    /// The colour the board's dots are written with: the drawing colour, or transparent while
+    /// erasing.
+    /// </summary>
+    private GraphicsColor Ink => Erasing ? GraphicsColor.Transparent : DrawColour;
+
+    private void SetWriteMode(bool erasing)
+    {
+        Erasing = erasing;
+        _plotter.Erasing = erasing;
     }
 
     private void Count(int mode, char final)

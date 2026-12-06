@@ -52,6 +52,18 @@ public sealed class TektronixPlotter
     public GraphicsColor DrawColour { get; set; } = new GraphicsColor(0, 255, 136);
 
     /// <summary>
+    /// True while the TD720 board's writing mode is erase (ESC / 1 d): vectors and points clear
+    /// the dots they cover instead of setting them.
+    /// </summary>
+    public bool Erasing { get; set; }
+
+    /// <summary>
+    /// The colour vectors are written with: <see cref="DrawColour"/>, or transparent while
+    /// <see cref="Erasing"/>.
+    /// </summary>
+    private GraphicsColor Ink => Erasing ? GraphicsColor.Transparent : DrawColour;
+
+    /// <summary>
     /// Builds a plotter that draws on the given plane.
     /// </summary>
     /// <param name="plane">
@@ -173,7 +185,7 @@ public sealed class TektronixPlotter
             // which is the whole difference between FS and GS.
             if (Vectors.Mode == TektronixMode.PointPlot)
             {
-                _plane.Surface.SetPixel(surfaceX, surfaceY, DrawColour);
+                _plane.Surface.SetPixel(surfaceX, surfaceY, Ink);
             }
 
             // A MOVE RESTARTS THE PATTERN. Lifting the beam ends the figure, so the next line
@@ -186,7 +198,7 @@ public sealed class TektronixPlotter
         }
         else
         {
-            _plane.Surface.DrawLine(_lastSurfaceX, _lastSurfaceY, surfaceX, surfaceY, DrawColour,
+            _plane.Surface.DrawLine(_lastSurfaceX, _lastSurfaceY, surfaceX, surfaceY, Ink,
                 Pattern, ref _patternPhase);
         }
 
@@ -232,11 +244,11 @@ public sealed class TektronixPlotter
 
         if (toDotX < fromDotX)
         {
-            _plane.Surface.DrawLine(surfaceX, surfaceY, _lastSurfaceX, _lastSurfaceY, DrawColour, ink);
+            _plane.Surface.DrawLine(surfaceX, surfaceY, _lastSurfaceX, _lastSurfaceY, Ink, ink);
         }
         else
         {
-            _plane.Surface.DrawLine(_lastSurfaceX, _lastSurfaceY, surfaceX, surfaceY, DrawColour, ink);
+            _plane.Surface.DrawLine(_lastSurfaceX, _lastSurfaceY, surfaceX, surfaceY, Ink, ink);
         }
     }
 
