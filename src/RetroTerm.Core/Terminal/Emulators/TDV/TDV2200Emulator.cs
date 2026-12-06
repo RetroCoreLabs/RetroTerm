@@ -59,7 +59,12 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         /// </summary>
         public static readonly Profiles.TerminalProfile TdvProfile =
             Profiles.TerminalProfile.ForTdv("TDV2200", "\x1b[?220;0c",
-                Profiles.TerminalFeatures.UserDefinedKeys);
+                Profiles.TerminalFeatures.UserDefinedKeys,
+                // PC Backspace sends BS (08) by default, as the TDV 2200's own left arrow and
+                // Ctrl+H do; DEL (7F) comes from the PC Delete key, which is the DEL key E14.
+                // Ronny's choice, 6 December 2026, replacing his 27 September one for this
+                // terminal. The per-connection "Backspace sends DEL" switch still gives 7F.
+                backspaceSendsDel: false);
 
         // Component-based handlers
 

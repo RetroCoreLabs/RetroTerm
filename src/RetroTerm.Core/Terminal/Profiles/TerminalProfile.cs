@@ -812,7 +812,8 @@ public sealed class TerminalProfile
     /// the terminal is, used for identification rather than for replying. They are kept in step
     /// with the TDV reply builders by TdvProfileMatchesEmulatorReplies in the test suite.
     /// </summary>
-    public static TerminalProfile ForTdv(string name, string primaryDa, TerminalFeatures extra = TerminalFeatures.None)
+    public static TerminalProfile ForTdv(string name, string primaryDa, TerminalFeatures extra = TerminalFeatures.None,
+        bool backspaceSendsDel = true)
     {
         return new TerminalProfile(
             name,
@@ -835,8 +836,9 @@ public sealed class TerminalProfile
             // factory said 24 for the TDV1200 with no citation at all.
             columns: 80,
             rows: 25,
-            // A SINTRAN line wants DEL for rubout. Asked for by Ronny, 27 September 2026.
-            backspaceSendsDel: true);
+            // A SINTRAN line wants DEL for rubout. Asked for by Ronny, 27 September 2026. The
+            // TDV2200 passes false: see its constructor.
+            backspaceSendsDel: backspaceSendsDel);
     }
 
     /// <summary>

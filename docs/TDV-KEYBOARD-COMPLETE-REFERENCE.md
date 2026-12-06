@@ -164,8 +164,8 @@ no PC key reaches it** - the key is available on the virtual keyboard and throug
 | C49 | FIELDRIGHT | 0 | `ESC[36_` / shift `ESC[37_` | `0x17` (ETB) | Name alias INSERT in the registry |
 | A47 | TABLEFT | 0 | `ESC[38_` / shift `ESC[39_` | `0x15` (NAK) | |
 | A49 | TABRIGHT | 0 | `ESC[40_` / shift `ESC[41_` | `0x09` (HT) | |
-| G47 | STRYK | 46 (VK_DELETE) | `ESC[10_` / shift `ESC[11_` | `0x04` (EOT) | 2115 byte added to the registry 27 September 2026 |
-| E14 | DEL | 0 | `0x7F` | `0x7F` | `AlwaysSameCode` |
+| G47 | STRYK | 0 | `ESC[10_` / shift `ESC[11_` | `0x04` (EOT) | 2115 byte added to the registry 27 September 2026; the PC Delete key moved to E14 on 6 December 2026 |
+| E14 | DEL | 46 (VK_DELETE) | `0x7F` | `0x7F` | `AlwaysSameCode`; 7F measured on the real 9 S firmware, 6 December 2026 |
 | C13 | RETURN | 13 (VK_RETURN) | `0x0D` | `0x0D` | `AlwaysSameCode` |
 | G54 | SLUTT | 35 (VK_END) | `ESC[48_` / shift `ESC[49_` | — | The PC End key reaches SLUTT (EXIT). There is no separate END key on a TDV |
 
@@ -297,7 +297,7 @@ Shifted is the number plus one.
 | G12 | SETN | SENT | 0 | `ESC[06_` | `ESC[07_` | `0x03` (ETX) |
 | G13 | ORD | WORD | 0 | `ESC[08_` | `ESC[09_` | — |
 | G14 | LOKAL | LOCAL | 0 | (local mode - not transmitted) | | |
-| G47 | STRYK | DELETE | 46 (VK_DELETE) | `ESC[10_` | `ESC[11_` | `0x04` (EOT) |
+| G47 | STRYK | - | 0 | `ESC[10_` | `ESC[11_` | `0x04` (EOT) |
 | G48 | KOPI | COPY | 0 | `ESC[12_` | `ESC[13_` | `0x10` (DLE) |
 | G49 | FLYTT | MOVE | 0 | `ESC[14_` | `ESC[15_` | `0x19` (EM) |
 | G51 | FUNK | FUNC | 0 | `ESC[42_` | `ESC[43_` | `0x16` (SYN) |
@@ -316,7 +316,7 @@ reads AVSN (short for "avsnitt", paragraph).
 |----------|----------|---------|----------|
 | G0 | ESC | 27 (VK_ESCAPE) | `0x1B` |
 | D13 | LF | 10 | `0x0A` (LF), `AlwaysSameCode` |
-| E14 | DEL | 0 | `0x7F` (DEL), `AlwaysSameCode` |
+| E14 | DEL | 46 | `0x7F` (DEL), `AlwaysSameCode` |
 | C13 | RETURN | 13 (VK_RETURN) | `0x0D` (CR) |
 | B54 | ENTER (numeric pad) | 13 (VK_RETURN) | `0x0D` (CR); `ESC[81_` in pad function mode |
 | A5 | SPACE | 32 (VK_SPACE) | the space character; the registry holds no sequence for it |
@@ -424,7 +424,7 @@ byte for the `AlwaysSameCode` keys, or the pad-function sequence for the numeric
 | G12 | 0 | Function | SETN | SENT | `ESC[06_` |
 | G13 | 0 | Function | ORD | WORD | `ESC[08_` |
 | G14 | 0 | Function | LOKAL | LOCAL | (local) |
-| G47 | 46 | Special | STRYK | DELETE | `ESC[10_` |
+| G47 | 0 | Special | STRYK | - | `ESC[10_` |
 | G48 | 0 | Special | KOPI | COPY | `ESC[12_` |
 | G49 | 0 | Special | FLYTT | MOVE | `ESC[14_` |
 | G51 | 0 | Special | FUNK | FUNC | `ESC[42_` |
@@ -462,7 +462,7 @@ byte for the `AlwaysSameCode` keys, or the pad-function sequence for the numeric
 | E11 | 189 | Normal | + | ? (-US) | `+` / `?` |
 | E12 | 187 | Normal | \| | ` (=US) | `\|` / `` ` `` |
 | E13 | 192 | Function | NEWPARA | - | `ESC[86_` |
-| E14 | 0 | Special | DEL | - | `0x7F` |
+| E14 | 46 | Special | DEL | DELETE | `0x7F` |
 | E47 | 0 | Function | GUILLEMETS | - | `ESC[22_` |
 | E48 | 0 | Function | JUST | - | `ESC[24_` |
 | E49 | 0 | Function | SINGLEGUILLEMETS | - | `ESC[26_` |

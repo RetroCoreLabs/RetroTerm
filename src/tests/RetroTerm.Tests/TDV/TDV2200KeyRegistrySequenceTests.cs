@@ -361,7 +361,7 @@ public class TDV2200KeyRegistrySequenceTests
     [InlineData(37, "B47")]   // VK_LEFT → LEFT
     [InlineData(39, "B49")]   // VK_RIGHT → RIGHT
     [InlineData(36, "B48")]   // VK_HOME → HOME
-    [InlineData(46, "G47")]   // VK_DELETE → STRYK
+    [InlineData(46, "E14")]   // VK_DELETE → DEL (6 December 2026; was STRYK)
     [InlineData(45, "D99")]   // VK_INSERT → INNS
     [InlineData(33, "D47")]   // VK_PRIOR (PageUp) → ROLLUP, keyboard-spec.md section 6.3
     [InlineData(34, "D49")]   // VK_NEXT (PageDown) → ROLLDN

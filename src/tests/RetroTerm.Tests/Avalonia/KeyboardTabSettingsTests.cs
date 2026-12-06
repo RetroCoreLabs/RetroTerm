@@ -100,10 +100,11 @@ public class KeyboardTabSettingsTests
     [AvaloniaFact]
     public void ByDefault_ATdvTabSendsDel()
     {
-        // The same connection, no choice made, on a TDV2200: the terminal's own default is DEL.
-        // Asked for by Ronny on 27 September 2026 - a SINTRAN line wants DEL for rubout, and
-        // every TDV connection used to send BS unless somebody found the checkbox.
-        var session = new TerminalSession(new RetroTerm.Core.Terminal.Emulators.TDV.TDV2200Emulator(80, 25), "KeyboardTabTest");
+        // The same connection, no choice made, on a TDV2215: the terminal's own default is DEL.
+        // Asked for by Ronny on 27 September 2026 - a SINTRAN line wants DEL for rubout. The
+        // TDV2200 alone sends BS since 6 December 2026 (its Delete key gives DEL), so this uses
+        // the TDV2215.
+        var session = new TerminalSession(new RetroTerm.Core.Terminal.Emulators.TDV.TDV2215Emulator(80, 25), "KeyboardTabTest");
         var tab = new TabSession(session, new TerminalControl());
         tab.Control.SetEmulator(session.Emulator);
         tab.LastConnectionParameters = new ConnectionFactory.ConnectionParameters

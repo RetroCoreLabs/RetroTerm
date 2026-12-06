@@ -98,8 +98,10 @@ public class TDVMapperNavigationTests
     {
         var seq = _mapper.MapKey(VK_DELETE, KeyModifiers.None, TerminalModes.None);
         Assert.NotNull(seq);
-        Assert.Equal("\x1B[10_", seq); // STRYK (G47)
-        Assert.NotEqual("\x1b[3~", seq);
+        // The PC Delete key is the TDV DEL key E14: 7F, measured on the real 9 S firmware in
+        // RetroCore on 6 December 2026 (Ronny's choice that day; it used to be STRYK, G47).
+        Assert.Equal("\u007F", seq);
+        Assert.NotEqual("\u001b[3~", seq);
         _output.WriteLine($"Delete → {ToVisible(seq)} (TDV STRYK)");
     }
 
@@ -135,7 +137,7 @@ public class TDVMapperNavigationTests
     {
         var seq = _mapper.MapKey(VK_DELETE, KeyModifiers.Shift, TerminalModes.None);
         Assert.NotNull(seq);
-        Assert.Equal("\x1B[11_", seq); // STRYK shifted (G47)
+        Assert.Equal("\u007F", seq); // E14 DEL sends 7F with Shift too (real firmware)
         _output.WriteLine($"Shift+Delete → {ToVisible(seq)}");
     }
 

@@ -354,7 +354,7 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
             Add(keys, "E14", 'E', 14, E_STD_START + 13 * (KW + KS), ROW_E_Y, KW, KH,
                 TDVKeyColor.Orange, KeyCategory.System, KeyRenderMode.TextWithOverlay,
                 hasLED: false, symbolId: "E14", symbolSizeFactor: 0.40, symbolFilled: false,
-                multiLineTexts: null, overlayText: "a", isBindable: true, vk: 0,
+                multiLineTexts: null, overlayText: "a", isBindable: true, vk: 46,
                 ctrlSequence: "\x7F");
 
             // E47 - chevrons >> / << (two-line bold text)
@@ -469,7 +469,7 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
             Add(keys, "G47", 'G', 47, NavX(0), ROW_G_Y, KW, KH,
                 TDVKeyColor.Orange, KeyCategory.ApplicationControl, KeyRenderMode.Text,
                 hasLED: false, symbolId: null, symbolSizeFactor: 0.40, symbolFilled: true,
-                multiLineTexts: null, overlayText: null, isBindable: true, vk: 46);
+                multiLineTexts: null, overlayText: null, isBindable: true, vk: 0);
             Add(keys, "G48", 'G', 48, NavX(1), ROW_G_Y, KW, KH,
                 TDVKeyColor.Orange, KeyCategory.ApplicationControl, KeyRenderMode.Text,
                 hasLED: false, symbolId: null, symbolSizeFactor: 0.40, symbolFilled: true,

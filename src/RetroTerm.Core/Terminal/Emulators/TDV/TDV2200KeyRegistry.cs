@@ -329,7 +329,7 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
             // in 2115 mode a physical Delete sent ESC[10_ instead of EOT. Values are the 6.8.3
             // table in spec\Keyboards\keyboard-spec.md, which cites the TDV-2200/9 User's Guide.
             Reg("G47", "STRYK", TDVKeyColor.Orange, TDVKeyFlags.None,
-                46, "\x1B[10_", "\x1B[11_", null, "\x04", null);
+                0, "\x1B[10_", "\x1B[11_", null, "\x04", null);
             Reg("G48", "KOPI", TDVKeyColor.Orange, TDVKeyFlags.None,
                 0, "\x1B[12_", "\x1B[13_", null, "\x10", null);
             Reg("G49", "FLYTT", TDVKeyColor.Orange, TDVKeyFlags.None,
@@ -391,8 +391,11 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
 
             Reg("E13", "NEWPARA", TDVKeyColor.Orange, TDVKeyFlags.None,
                 192, "\x1B[86_", "\x1B[87_", null, "\x08", null);
+            // The PC Delete key is E14 (DEL, 7F in both modes, measured on the real 9 S firmware in
+            // RetroCore on 6 December 2026). Until then it was bound to G47 STRYK; Ronny chose
+            // Delete = DEL on 6 December 2026.
             Reg("E14", "DEL", TDVKeyColor.Orange, TDVKeyFlags.AlwaysSameCode,
-                0, "\x7F", null, null, "\x7F", null);
+                46, "\x7F", null, null, "\x7F", null);
 
             // Navigation area
             // SimpleAscii bytes from spec section 6.8.3 (SUB, DC2, DC3), added 27 September 2026.

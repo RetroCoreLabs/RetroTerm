@@ -91,7 +91,7 @@ public class TerminalOwnSizeAndBackspaceDefaultTests
     [Theory]
     [InlineData("TDV1200", 80, 25, true)]
     [InlineData("TDV2215", 80, 25, true)]
-    [InlineData("TDV2200", 80, 25, true)]
+    [InlineData("TDV2200", 80, 25, false)]   // BS by default since 6 December 2026; Delete gives DEL
     [InlineData("VT100", 80, 24, false)]
     [InlineData("VT220", 80, 24, false)]
     [InlineData("VT340", 80, 24, false)]

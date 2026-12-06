@@ -475,7 +475,7 @@ public class TDVComprehensiveKeyVariantTests
     [InlineData(33, "PageUp/ROLLUP", "\x1B[28_", "\x1B[29_", "\x1B[28_")]   // spec section 6.3
     [InlineData(34, "PageDn/ROLLDN", "\x1B[32_", "\x1B[33_", "\x1B[32_")]
     [InlineData(45, "Insert/INNS", "\x1B[82_", "\x1B[83_", "\x1B[82_")]
-    [InlineData(46, "Delete/STRYK", "\x1B[10_", "\x1B[11_", "\x1B[10_")]
+    [InlineData(46, "Delete/DEL", "\u007F", "\u007F", "\u007F")]   // E14, 7F always (real 9 S firmware)
     public void Mapper_NavKeys_AllVariants(int vk, string name,
         string expectedNormal, string expectedShift, string expectedCtrl)
     {

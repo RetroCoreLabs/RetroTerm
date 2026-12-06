@@ -599,7 +599,7 @@ public class VirtualKeyboardKeyDetectionTests
     [InlineData(VK_HOME, "B48", "Home")]
     [InlineData(VK_TAB, "F47", "Tab")]
     [InlineData(VK_ESCAPE, "G0", "Escape")]
-    [InlineData(VK_DELETE, "G47", "Delete")]
+    [InlineData(VK_DELETE, "E14", "Delete")]   // the DEL key since 6 December 2026 (was STRYK)
     [InlineData(VK_INSERT, "D99", "Insert")]
     public void ViewModel_MirrorPhysicalKeyPress_ShouldMarkKeyAsPressed(int vkCode, string expectedGrid, string desc)
     {

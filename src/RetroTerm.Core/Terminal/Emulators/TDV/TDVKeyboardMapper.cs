@@ -80,7 +80,7 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
 
                 // Insert/Delete
                 case "INSERT": return "\x1B[2~";
-                case "DELETE": return "\x1B[3~";
+                case "DELETE": return "\x7F";   // E14 DEL: 7F always (real 9 S firmware, 6 December 2026); never the VT220 ESC [3~
 
                 default:
                     return null; // Not supported in 2115 mode
@@ -225,7 +225,7 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
 
                 // Insert/Delete
                 case "INSERT": return "\x1B[2~";
-                case "DELETE": return "\x1B[3~";
+                case "DELETE": return "\x7F";   // E14 DEL: 7F always (real 9 S firmware, 6 December 2026); never the VT220 ESC [3~
 
                 // Keypad keys - mapped to TDV special keys
                 case "KP_0": return "\x1B[M";       // COPY (KOPI)

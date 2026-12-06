@@ -327,7 +327,7 @@ public class TDV2200KeyboardAvaloniaTests : IDisposable
         var received = await SendKeyAndCaptureAsync("DELETE");
 
         Assert.NotNull(received);
-        Assert.Equal("\x1b[3~", received); // ESC [ 3 ~
+        Assert.Equal("\u007F", received); // E14 DEL: 7F, never the VT220 ESC [ 3 ~
         _output.WriteLine($"Delete: {TDVResponseValidator.ToVisibleString(received)}");
     }
 
