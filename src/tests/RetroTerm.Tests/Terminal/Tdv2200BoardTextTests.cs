@@ -243,6 +243,23 @@ public class Tdv2200BoardTextTests
     }
 
     [Fact]
+    public void AControlSequenceWhileTheBoardHasTheTextIsDrawnAsText()
+    {
+        // Board ROM: its escape handler (0284) has no entry for '[', so ESC [ is dropped and
+        // "5;10HZ" is drawn with the board's font, six advances of 9 dots. Measured by RetroCore's
+        // emulated TDV 2200 with both real firmwares from a fresh boot, 6 December 2026:
+        // US ESC FF then ESC [ 5 ; 1 0 H Z leaves the text screen empty and changes only picture
+        // bytes about six characters wide.
+        var emulator = Build();
+        emulator.ProcessData(MoveThenAlpha);
+        emulator.ProcessData(new byte[] { 0x1B, 0x5B, 0x35, 0x3B, 0x31, 0x30, 0x48, 0x5A });
+
+        Assert.True(TextScreenEmpty(emulator), "the board took the text; nothing may reach the text screen");
+        Assert.Equal((6 * 9, 165), emulator.GraphicsModule!.TextPosition);
+        Assert.True(emulator.GraphicsModule.BoardTakesText);
+    }
+
+    [Fact]
     public void WithoutTheBoardTheTextGoesToTheScreen()
     {
         var emulator = Build();

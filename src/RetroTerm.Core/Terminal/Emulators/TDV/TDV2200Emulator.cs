@@ -217,6 +217,72 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         }
 
         /// <summary>
+        /// True while an ESC that arrived when the board had the text is held back until the byte
+        /// after it shows whether the board acts on it.
+        /// </summary>
+        private bool _boardEscapeHeld;
+
+        /// <summary>
+        /// Handles ESC, and the byte after it, while the graphics board has the text.
+        /// </summary>
+        /// <param name="b">
+        /// The byte from the host.
+        /// </param>
+        /// <returns>
+        /// True when the byte is used up here; false when it goes on to the board's text handling
+        /// or to the terminal's parser.
+        /// </returns>
+        /// <remarks>
+        /// <para><b>What the board does</b></para>
+        /// Read in the board's ROM: its escape handler (0284) reads the one byte after ESC (0D08).
+        /// Of the bytes 20h-7Eh it acts only on 30h-33h (character size, 02F3), 60h-7Ah (line
+        /// patterns, 03BC), '/' (02FC), '"' (0357), the apostrophe (158A) and '*' (222E); for every
+        /// other one it returns at 02B6, so the ESC and that byte are dropped and the bytes after
+        /// them are drawn as text. Measured on RetroCore's emulated TDV 2200 with both real
+        /// firmwares from a fresh boot, 6 December 2026: US ESC FF then ESC [ 5 ; 1 0 H Z left the
+        /// text screen empty and changed picture bytes about six characters wide.
+        /// <para><b>What is not changed</b></para>
+        /// An ESC followed by a byte the board acts on, or by a control byte, goes to the terminal's
+        /// parser as before, where the existing board handlers take it. The control bytes have
+        /// their own board routines (US 0273, GS 026B, FF, SUB, ENQ 07BA, ETB 2737, CR 0662, the
+        /// rest 0202); 0202 has not been read.
+        /// </remarks>
+        private bool TakeBoardEscape(byte b)
+        {
+            if (!_boardEscapeHeld)
+            {
+                if (b != 0x1B) return false;
+                _boardEscapeHeld = true;
+                return true;
+            }
+
+            _boardEscapeHeld = false;
+            if (b >= 0x20 && b <= 0x7E && !BoardEscapeHandlerTakes(b))
+            {
+                return true;
+            }
+
+            // The board acts on it: hand the held ESC and this byte to the parser together. Given
+            // alone, a lone ESC at the end of a chunk is abandoned by the parser.
+            ReadOnlySpan<byte> sequence = stackalloc byte[] { 0x1B, b };
+            Parser.ProcessBytes(sequence);
+            return true;
+        }
+
+        /// <summary>
+        /// Whether the board's escape handler (ROM 0284-02B6) acts on a byte 20h-7Eh after ESC.
+        /// </summary>
+        /// <param name="b">
+        /// The byte after ESC.
+        /// </param>
+        /// <returns>
+        /// True for 30h-33h, 60h-7Ah, '/', '"', the apostrophe and '*'.
+        /// </returns>
+        private static bool BoardEscapeHandlerTakes(byte b)
+            => (b >= 0x30 && b <= 0x33) || (b >= 0x60 && b <= 0x7A)
+               || b == 0x2F || b == 0x22 || b == 0x27 || b == 0x2A;
+
+        /// <summary>
         /// A TDV2200 is a Tektronix 4014 as well as a text terminal, so bytes go to the vector
         /// decoder first. Most real drawing traffic arrives this way rather than as ESC "
         /// sequences: vectors are what a plotting program sends, and the ND sequences are what it
@@ -227,6 +293,10 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
             var module = _graphicsModule;
             if (module == null) return false;
 
+            // The byte after an ESC held while the board had the text belongs to that ESC, before
+            // the vector decoder can take it as a coordinate.
+            if (_boardEscapeHeld) return TakeBoardEscape(b);
+
             bool wasDrawing = module.InGraphicsMode;
 
             if (!module.ConsumeVectorByte(b))
@@ -235,6 +305,11 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
                 // picture with its own font and the text screen gets none of it (board ROM
                 // 00FA-0146 and 0257-0262; measured on RetroCore's emulated TDV 2200 with both
                 // real firmwares, 6 December 2026). See NorskDataGraphicsModule.BoardTakesText.
+                if (GraphicsBoardFitted && module.BoardTakesText && TakeBoardEscape(b))
+                {
+                    return true;
+                }
+
                 if (GraphicsBoardFitted && module.BoardTakesText && module.ConsumeBoardText(b))
                 {
                     RequestGraphicsComposite();
@@ -567,6 +642,7 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
             // The graphics side has its own state - a drawing, plane visibility, the vector
             // decoder's mode - and RIS clears all of it.
             _graphicsModule?.Reset();
+            _boardEscapeHeld = false;
             Graphics?.Composite();
 
             // Call base Reset() first to clear buffer and reset cursor
