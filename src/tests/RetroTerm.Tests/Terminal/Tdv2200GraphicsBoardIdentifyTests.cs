@@ -22,10 +22,12 @@ namespace RetroTerm.Tests.Terminal;
 /// <c>0EFE</c> up to its zero byte and then the CR set at reset. NOTIS-BG sends exactly the bytes
 /// fed below at start-up and prints "This terminal has no graphic option" when nothing answers
 /// (NDInsight session, from the BG-UI2 code and a capture).
+/// RetroTerm sends the ROM text only up to the version; the copyright line after it is left out
+/// (Ronny, 6 December 2026). NOTIS-BG C04 on D102 started with graphics on that shorter reply.
 /// </remarks>
 public class Tdv2200GraphicsBoardIdentifyTests
 {
-    private const string RomText = "TD720 FW067 V1.4 (C) Copyright Digital Engineering, Inc. 1984";
+    private const string RomText = "TD720 FW067 V1.4";
 
     // US ESC " 1 7 h, as NOTIS-BG sends it.
     private static readonly byte[] NotisBgProbe = { 0x1F, 0x1B, 0x22, 0x31, 0x37, 0x68 };

@@ -173,10 +173,17 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         internal const int GraphicsBoardIdentifyMode = 17;
 
         /// <summary>
-        /// What the graphics board sends back for <c>ESC " 17 h</c> after a reset: its ROM text
-        /// followed by CR.
+        /// What the graphics board sends back for <c>ESC " 17 h</c> after a reset: the board's
+        /// name, firmware number and version, followed by CR.
         /// </summary>
         /// <remarks>
+        /// <para><b>Shorter than the real board's text, on purpose</b></para>
+        /// The real ROM text goes on after the version with a copyright line, which is left out here
+        /// (Ronny's decision, 6 December 2026). Measured on the D102 machine that day: NOTIS-BG C04
+        /// started normally, with graphics, when the reply was only these words and CR. Code that
+        /// reads the reply has not been found in NOTIS-BG (BG-UI0 searched in Ghidra), so it is not
+        /// known what part of the text it looks at, only that this part is enough.
+        /// <para><b>Where the reply comes from</b></para>
         /// Read from the TD720 ROM: routine <c>04F3</c> sends the text at <c>0EFE</c>, then the
         /// byte at <c>F0A7</c> unless it is <c>FF</c>, then the byte at <c>F0A8</c> the same way
         /// (<c>0764</c>-<c>0770</c>). The reset code sets <c>F0A7</c> to <c>0D</c> and
@@ -190,7 +197,7 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         /// it to the host line. Read in the TDV2200-terminal Ghidra program (BUGS.md B59).
         /// </remarks>
         internal static readonly byte[] GraphicsBoardIdentity =
-            System.Text.Encoding.ASCII.GetBytes("TD720 FW067 V1.4 (C) Copyright Digital Engineering, Inc. 1984\r");
+            System.Text.Encoding.ASCII.GetBytes("TD720 FW067 V1.4\r");
 
         /// <summary>
         /// The ND graphics protocol handler. Never null on a 2200.

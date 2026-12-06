@@ -26,6 +26,10 @@ Nothing here was run on real hardware.
    real board answers with `TD720 FW067 V1.4 (C) Copyright Digital Engineering, Inc. 1984` and
    CR. No answer = "This terminal has no graphic option". This was the cause of that message on
    RetroTerm, on a 7-bit and an 8-bit line alike. (BG, WIRE, ROM)
+   RetroTerm answers only `TD720 FW067 V1.4` and CR, without the copyright line (Ronny,
+   6 December 2026). NOTIS-BG C04 on D102 started with graphics on that reply, and none of its
+   C04 files contains the words TD720, FW067 or Digital Engineering, so it does not compare the
+   text. (WIRE, BG)
 3. On an **8-bit SINTRAN line** the host talks differently (mode 78): `9B` for CSI, `AA x` for
    `ESC N x`, and function keys as one byte. (WIRE)
 4. **Still not seen:** NOTIS-BG drawing a chart. No drawing bytes are captured.

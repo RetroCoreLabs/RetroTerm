@@ -54,7 +54,7 @@ public partial class TestServerApp
 
         await AskBoardAndShowAsync(session, "Identify the graphics board (what NOTIS-BG asks at start-up)",
             "\x1f\x1b\"17h",
-            "TD720 FW067 V1.4 (C) Copyright Digital Engineering, Inc. 1984 then CR. Nothing = no graphic option");
+            "TD720 FW067 V1.4 then CR. Nothing = no graphic option");
 
         await AskBoardAndShowAsync(session, "Graphics cursor and status (ESC ENQ)",
             "\x1b\x05",
