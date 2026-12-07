@@ -293,6 +293,18 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
             var module = _graphicsModule;
             if (module == null) return false;
 
+            // AFTER A REPLY THE BOARD DROPS PRINTABLE BYTES until a control byte or one of 7Fh and
+            // up arrives (F059; see NorskDataGraphicsModule.SkipTextAfterReply). A control byte
+            // clears the flag in every state: the board's idle loop clears it at 014B before it
+            // looks at the byte, so the GS that starts a drawing ends the skip. Printable bytes
+            // are dropped only while the board is drawing or has the text; what the idle loop's
+            // 0F7E does with them otherwise is not read.
+            if (GraphicsBoardFitted && module.SkipTextAfterReply)
+            {
+                if (b < 0x20 || b >= 0x7F) module.EndSkipTextAfterReply();
+                else if (module.InGraphicsMode || module.BoardTakesText) return true;
+            }
+
             // The byte after an ESC held while the board had the text belongs to that ESC, before
             // the vector decoder can take it as a coordinate.
             if (_boardEscapeHeld) return TakeBoardEscape(b);
@@ -404,6 +416,7 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
                 && GraphicsBoardFitted)
             {
                 SendResponse(GraphicsBoardIdentity);
+                _graphicsModule?.ReplySent();
             }
 
             // ESC " p1;p2 l sets the two report end bytes (board 03EB: F0A7 = low byte of p1,
@@ -610,6 +623,7 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
             if (_reportEnd2 != 0xFF) reply[n++] = _reportEnd2;
 
             SendResponse(reply.Slice(0, n));
+            module.ReplySent();
         }
 
         /// <summary>

@@ -316,6 +316,47 @@ public class Tdv2200BoardTextTests
         Assert.Equal((9, 165), emulator.GraphicsModule.TextPosition);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void EscQuoteOneRMakesBackspaceEraseTheUnderlineDotsOfTheCell(bool destructive)
+    {
+        // Board ROM: ESC " p r stores p in F0A6 (039F); with it set BS runs 0683, which erases
+        // the underline (5Fh) and the grave accent (60h) in the cell it stepped back onto. An A
+        // there loses its bottom row (the underline's row) and keeps its crossbar (row 2).
+        var emulator = Build();
+        if (destructive) emulator.ProcessData(System.Text.Encoding.ASCII.GetBytes("\u001b\"1r"));
+        emulator.ProcessData(MoveThenAlpha);
+        emulator.ProcessData(new byte[] { (byte)'A', 0x08 });
+
+        Assert.Equal((0, 165), emulator.GraphicsModule!.TextPosition);
+        Assert.Equal(!destructive, DotLit(emulator, 0, 165));
+        Assert.Equal(!destructive, DotLit(emulator, 6, 165));
+        Assert.True(DotLit(emulator, 0, 167));
+        Assert.True(DotLit(emulator, 6, 167));
+        Assert.False(emulator.GraphicsModule!.Erasing);
+    }
+
+    [Fact]
+    public void AfterAReplyPrintableBytesAreDroppedUntilAControlByte()
+    {
+        // Board ROM: ESC ENQ's reply routine (07BA) calls 080B, which sets F059; the text loop
+        // then drops 20h-7Eh (0140-0144) until a byte below 20h clears it (014B). So "AB" after
+        // the reply is neither drawn nor moves the point; after CR, "C" is drawn again.
+        var emulator = Build();
+        emulator.ProcessData(MoveThenAlpha);
+        emulator.ProcessData(new byte[] { 0x1B, 0x05, (byte)'A', (byte)'B' });
+
+        var module = emulator.GraphicsModule!;
+        Assert.Equal((0, 165), module.TextPosition);
+        Assert.False(DotLit(emulator, 0, 165));
+        Assert.True(TextScreenEmpty(emulator));
+
+        emulator.ProcessData(new byte[] { 0x0D, (byte)'C' });
+        Assert.False(module.SkipTextAfterReply);
+        Assert.Equal((9, 165), module.TextPosition);
+    }
+
     [Fact]
     public void AControlSequenceWhileTheBoardHasTheTextIsDrawnAsText()
     {

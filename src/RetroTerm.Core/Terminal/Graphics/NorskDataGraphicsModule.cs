@@ -203,6 +203,14 @@ public sealed class NorskDataGraphicsModule
                 HandleReset(mode);
                 return;
 
+            case 'r':
+                // ESC " p r: board 039F stores p in F0A6 through 1BC6 when it is 0 or 1 (inline
+                // 00 01 A6 F0); anything else leaves it. A missing p is 0, the parser 04FF clears
+                // all ten numbers first. F0A6 is read at 022D only: BS erases the cell it steps
+                // back onto (see EraseOnBackspace).
+                if (mode == 0 || mode == 1) EraseOnBackspace = mode == 1;
+                return;
+
             default:
                 // 'd' query, 'n' report, 'a' address, 'C' cursor, '.' font parameters. Every one of
                 // these needs a reply or a state model the spec does not pin down; counted, not
@@ -276,6 +284,8 @@ public sealed class NorskDataGraphicsModule
         // Proportional spacing and slant off, as board RAM F09D and F09E read after its start-up.
         Proportional = false;
         Slanted = false;
+        EraseOnBackspace = false;
+        SkipTextAfterReply = false;
         AwaitingProportionalAdvance = false;
     }
 
@@ -368,7 +378,11 @@ public sealed class NorskDataGraphicsModule
             // VT 06DD, BS 06CA, HT 06B1. Only a character runs all four (06A2).
             case 0x0A: LineFeed(); return true;
             case 0x0B: _textY += LineStep; FitTop(); return true;
-            case 0x08: _textX -= AdvanceStep; FitLeft(); return true;
+            case 0x08:
+                _textX -= AdvanceStep;
+                FitLeft();
+                if (EraseOnBackspace) EraseBackspacedCell();
+                return true;
             case 0x09: _textX += AdvanceStep; FitRight(); return true;
             case 0x07:
             case 0x1B:
@@ -391,6 +405,37 @@ public sealed class NorskDataGraphicsModule
 
         return true;
     }
+
+    /// <summary>
+    /// True after ESC " 1 r: BS on the board's text also erases the underline and grave accent in
+    /// the cell it steps back onto (F0A6).
+    /// </summary>
+    public bool EraseOnBackspace { get; private set; }
+
+    /// <summary>
+    /// True after the board has sent a reply, until a control byte or a byte of 7Fh or higher
+    /// arrives; printable bytes are dropped meanwhile.
+    /// </summary>
+    /// <remarks>
+    /// Read in the board's ROM: every routine that sends a reply to the host (04F3 identify, 07BA
+    /// ESC ENQ, the cross-hair reports 1C1C and 1EF9, the pixel read 2117) calls 080B, which sets
+    /// F059 to 1. While it is set the board's text loop drops bytes 20h-7Eh without drawing or
+    /// moving (0140-0144), and its byte reader 0D08, which the graphics loop and the escape and
+    /// parameter readers use, skips them as well as XON and XOFF. A byte below 20h or of 7Fh and
+    /// up clears it (014B-014D, 0D24-0D25), and so does 1DA3. Why the board does this is not
+    /// written anywhere; GUESS, not checked: so that the host's echo of the reply is not drawn.
+    /// </remarks>
+    public bool SkipTextAfterReply { get; private set; }
+
+    /// <summary>
+    /// Marks that a reply has just been sent for the board; see <see cref="SkipTextAfterReply"/>.
+    /// </summary>
+    public void ReplySent() => SkipTextAfterReply = true;
+
+    /// <summary>
+    /// Clears <see cref="SkipTextAfterReply"/>, for a control byte or a byte of 7Fh or higher.
+    /// </summary>
+    public void EndSkipTextAfterReply() => SkipTextAfterReply = false;
 
     /// <summary>
     /// True while the board draws its text slanted (F09E), set by <c>ESC " 11 ; 1 h</c>.
@@ -745,8 +790,9 @@ public sealed class NorskDataGraphicsModule
         int right = sx1 < sx2 ? sx2 : sx1;
         int bottom = sy1 < sy2 ? sy2 : sy1;
 
-        // Inclusive of both corners: a host asking for the rectangle from (0,0) to (0,0) means one
-        // pixel, not none.
+        // Inclusive of both corners, as the board does: 17A9 sets the width count F303 to
+        // |x2 - x1| + 1 (1804-1807), the height count F305 to |y2 - y1| + 1 (183C-183F), and the fill 191F writes exactly that many dots a row, so the
+        // rectangle from (0,0) to (0,0) is one dot, not none (read in the board's ROM, 7 December 2026).
         _drawing.Surface.FillRectangle(left, top, right - left + 1, bottom - top + 1, Ink);
     }
 
@@ -854,6 +900,39 @@ public sealed class NorskDataGraphicsModule
     /// erasing.
     /// </summary>
     private GraphicsColor Ink => Erasing ? GraphicsColor.Transparent : DrawColour;
+
+    /// <summary>
+    /// The board's destructive backspace (0683): erases the underline and the grave accent from the
+    /// cell BS has just stepped back onto.
+    /// </summary>
+    /// <remarks>
+    /// Read in the board's ROM: 0683 keeps the writing mode F04C, sets mode 1 (erase) through
+    /// 07E9, draws 5Fh through 0F7E (drawing moves the point on), steps back through 062C, draws
+    /// 60h the same way and steps back again, then puts the writing mode back. So only the dots of
+    /// the underline and of the grave accent are cleared, not the whole cell. Why those two is not
+    /// written anywhere. Not modelled: with proportional spacing on, each of the two draws would
+    /// wait for an advance byte from the host as any character does (1108); RetroTerm steps by the
+    /// fixed advance there.
+    /// </remarks>
+    private void EraseBackspacedCell()
+    {
+        bool wasErasing = Erasing;
+        SetWriteMode(true);
+
+        DrawBoardCharacter(0x5F);
+        _textX += AdvanceStep;
+        FitTextPosition();
+        _textX -= AdvanceStep;
+        FitLeft();
+
+        DrawBoardCharacter(0x60);
+        _textX += AdvanceStep;
+        FitTextPosition();
+        _textX -= AdvanceStep;
+        FitLeft();
+
+        SetWriteMode(wasErasing);
+    }
 
     private void SetWriteMode(bool erasing)
     {
