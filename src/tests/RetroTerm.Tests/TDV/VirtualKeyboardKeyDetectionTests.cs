@@ -418,11 +418,14 @@ public class VirtualKeyboardKeyDetectionTests
     [Fact]
     public void Mapper_F1_ViaAvaloniaConversion_ShouldSendF1Sequence()
     {
+        // PC F1 presses P1 since 7 December 2026 (shared TDV 2200 spec PC key map), and an
+        // unprogrammed P1 sends nothing, so P1 is programmed here.
+        TDVPushKeyConfiguration.ResetForTesting();
+        TDVPushKeyConfiguration.Instance.ProgramKey(1, "p1");
         var vkCode = TDVKeyBindingConfiguration.AvaloniaKeyToVK(AvKey_F1);
         Assert.Equal(VK_F1, vkCode);
         var sequence = _mapper.MapKey(vkCode, KeyModifiers.None, TerminalModes.None);
-        Assert.NotNull(sequence);
-        _output.WriteLine($"F1 → VK {vkCode} → mapper → {ToVisibleString(sequence)}");
+        Assert.Equal("p1", sequence);
     }
 
     [Theory]

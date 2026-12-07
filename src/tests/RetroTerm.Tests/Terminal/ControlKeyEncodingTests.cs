@@ -22,8 +22,16 @@ namespace RetroTerm.Tests.Terminal;
 ///
 /// Both copies are gone. The mapper answers, so every consumer gets the same answer.
 /// </summary>
+[Collection("TDVKeyBinding")]
 public class ControlKeyEncodingTests
 {
+    public ControlKeyEncodingTests()
+    {
+        // The TDV mapper reads the shared key bindings; without a reset they come from the user's
+        // own saved file (BUGS.md B63).
+        TDVKeyBindingConfiguration.ResetForTesting();
+    }
+
     private static IKeyboardMapper Vt100() => KeyboardMapperFactory.CreateMapper("VT100");
 
     // VK codes for letters are the ASCII uppercase values.
@@ -173,7 +181,9 @@ public class ControlKeyEncodingTests
 
         Assert.Equal("\x03", mapper.MapKey(67, KeyModifiers.Ctrl, TerminalModes.None));   // Ctrl+C
         Assert.Equal("\x00", mapper.MapKey(32, KeyModifiers.Ctrl, TerminalModes.None));   // Ctrl+Space
-        Assert.Equal("\x00", mapper.MapKey(8, KeyModifiers.Ctrl, TerminalModes.None));    // Ctrl+Backspace
+        // Ctrl+Backspace is Ctrl+Left on the TDV 2200 since 7 December 2026 (Ronny chose the shared
+        // TDV 2200 spec PC key map: Backspace presses Left and Ctrl passes on; Left sends 08).
+        Assert.Equal("\x08", mapper.MapKey(8, KeyModifiers.Ctrl, TerminalModes.None));
     }
 
     [Fact]

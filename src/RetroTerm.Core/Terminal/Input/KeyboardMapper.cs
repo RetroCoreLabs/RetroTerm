@@ -697,13 +697,12 @@ public class TDV2200KeyboardMapper : BaseKeyboardMapper
         bool passShift = false;
         bool passCtrl = false;
         //
-        //    The universal Ctrl combinations (step 1b) are asked BEFORE that pass-through, so
-        //    Ctrl+Backspace keeps sending NUL rather than Ctrl+Left: whether it should follow the
-        //    spec's rule instead is a question for Ronny (docs\PLAN.md T1c).
+        //    That includes Ctrl+Backspace: Backspace presses Left, so with Ctrl it is Ctrl+Left, 08 on
+        //    the real firmware (keys.json B47-B-ctrl), no longer the universal NUL of step 1b. Ronny
+        //    chose the spec's rule for it on 7 December 2026. Ctrl+Space still sends NUL.
         bool bound = TDVKeyBindingConfiguration.Instance.TryGetTarget(keyCode, modifiers, out var target);
         if (!bound && (modifiers & KeyModifiers.Alt) == 0
             && (modifiers & (KeyModifiers.Shift | KeyModifiers.Ctrl)) != 0
-            && MapUniversalControl(keyCode, modifiers) == null
             && TDVKeyBindingConfiguration.Instance.TryGetTarget(keyCode, KeyModifiers.None, out target))
         {
             bound = true;
@@ -738,8 +737,7 @@ public class TDV2200KeyboardMapper : BaseKeyboardMapper
             if (seq != null) return seq;
 
             // Nothing from the bound key (a key with no sequence, or Ctrl held on a key the keyboard
-            // ignores with Ctrl): fall through to the steps below as before, so the universal Ctrl
-            // combinations (Ctrl+Backspace to NUL) still work.
+            // ignores with Ctrl): fall through to the steps below as before.
         }
 
         // 1b. The universal Ctrl combinations: Ctrl+letter → C0, Ctrl+Space → NUL,
