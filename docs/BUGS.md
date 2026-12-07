@@ -66,6 +66,27 @@ watchdog or settle timer thread had not yet added the FAILED or done report. The
 reported first. `TheOutcomeIsReportedBeforeTheCallerIsToldTheCommandFinished` fails with the old order
 and passes with the new one.
 
+## B62 - TD720 board: ESC " 10, 24, 27 and 30 h do not do what RetroTerm does (open, asked)
+
+Read in the board's ROM (067141, Ghidra, 7 December 2026), not run. The `ESC " n h` dispatcher at
+0421 takes p1 from F07F and returns without doing anything when its high byte is not zero, when it
+is 0, or when it is 19 or more (`CP 13h` then `RET NC`); otherwise it jumps through the word table at
+0430 (18 entries, index n, the same indexing as entry 6 -> 12F2).
+
+ - **10** (entry 10 -> 04B1) stores p in F062 through 1BC6, only when p is 0 or 1. F062 is set to 1
+   at start (0091-009F). The idle loop (0109-0126) reads it: while it is not zero, every 20 timer
+   ticks (F048) it calls 09B0, which flips F063 and redraws a 9-row mark at the board's text
+   position F014/F016 (09BA, 09D1); when a byte arrives, 09A5 takes the mark away if it is showing.
+   So `ESC " 10 ; 0 h` switches off the board's blinking graphics-text cursor, and `; 1` switches it
+   back on. RetroTerm takes 10 as showing and hiding the cross-hair (NorskDataGraphicsModule
+   HandleSet case 10), from an ND document. The blinking text cursor is not built.
+ - **24, 27, 30**: past the end of the table, so the board does nothing. RetroTerm draws a circle
+   for 24 (from an ND document) and counts 27 and 30 as unhandled.
+
+Following the ROM would take the circle drawing out and give 10 a different meaning, so it is a
+decision for Ronny (asked with the other Phase T questions). The blinking cursor is motion, which
+only he can judge on screen.
+
 ## B61 - TDV 2200 against the shared TDV 2200 spec: 318 of 653 host cases fail (stays red)
 
 `src\tests\RetroTerm.Tests\TDV\Spec\Tdv2200SpecHostSequenceTests.cs` runs every host case of the

@@ -13,10 +13,10 @@ costs to find out, and by who or what each one needs.
 
 ### Phase T - TDV 2200 graphics board (TD720) and the shared TDV 2200 spec (no machine; Ghidra on the NOTIS project)
 - [ ] T1. Character keys on the TDV 2200 keyboard: letters, digits, punctuation and space still send the key's printed label (on-screen keyboard) or the PC's typed text, which follow the twelve national layouts; the spec measured only the Norwegian 4580 (7-bit codes, plain A sends a, Æ sends [). Whether they follow the Norwegian keyboard is Ronny's decision. Function, editing and control keys already go through Tdv4580Keyboard.Press (all 1476 keys.json cases pass)
-- [ ] T1c. pc-keymap.json: which PC key presses which 4580 key (the owner's decision in the spec), tested against the PC key mapper
+- [ ] T1c. pc-keymap.json (117 PC keys, the owner's map for the shared spec) differs from RetroTerm's PC defaults: PC F1-F8 press P1-P8 (RetroTerm: the TDV's F1-F8), Backspace presses Left, F11/F12 HJELP/SLUTT, End SLUTT, Scroll LOCK, and 25 Alt+letter keys. Whether RetroTerm's defaults (user-editable in Preferences) switch to it is Ronny's decision, asked with T1; then test the PC key mapper against the file
 - [ ] T2. Board cross-hair started by ESC SUB (02C5 -> 02E4; 1BF7 keys, 1EB1 second device as ESC " q picks); the drawing and reports already exist behind ShowCrosshair
 - [ ] T3. Board hard copy (ESC ETB whole picture, ESC " 14 ; y1 ; y2 h a band) into RetroTerm's print pipeline (decided 7 December 2026): read 25E1 and its helpers, then the bytes the board sends (BUGS.md B59)
-- [ ] T4. Check RetroTerm's other ESC " n h meanings that came from documents (10, 24, 27, 30) against the board's table at 0430
+- [ ] T4. ESC " 10, 24, 27, 30 h read in the board ROM (BUGS.md B62): 10 switches the board's blinking graphics-text cursor, 24/27/30 do nothing; RetroTerm does other things. Ronny decides whether to follow the ROM (takes out circle drawing)
 - [ ] T5. ESC ' while the text is the terminal's: what the main board does with it (terminal ROM)
 - [ ] T6. ESC " 7 h hardware bit (port 0 bit 5): needs the board's schematic or a measurement
 - [ ] T7. Invert writing mode (ESC /2d): needs the board's own 720 x 336 picture kept in RetroTerm
