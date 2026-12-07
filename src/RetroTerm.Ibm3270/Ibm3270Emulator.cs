@@ -1217,7 +1217,8 @@ namespace RetroTerm.Ibm3270
                     highlight = partition.GetFieldHighlight(fa);
                 }
 
-                if (highlight != 0xF4)
+                // Any value with the underscore bit (X'F4', X'F5', ...), as drawn in CellFor.
+                if ((highlight & 0x04) == 0)
                 {
                     continue;
                 }
@@ -3265,17 +3266,30 @@ namespace RetroTerm.Ibm3270
             }
 
             // Highlight values X'F1' blink, X'F2' reverse, X'F4' underscore (GA23-0059-4 p. 4-18).
-            switch (highlight)
+            // Each low bit is drawn on its own, as the reference TN3270 terminal does, so a value
+            // with more than one bit (X'F3' blink and reverse) shows both and X'F8' is intensified.
+            // The display has already masked any other value down to these bits.
+            if (highlight != 0)
             {
-                case 0xF1:
+                if ((highlight & 0x01) != 0)
+                {
                     flags |= CharacterAttributes.Blink;
-                    break;
-                case 0xF2:
+                }
+
+                if ((highlight & 0x02) != 0)
+                {
                     flags |= CharacterAttributes.Reverse;
-                    break;
-                case 0xF4:
+                }
+
+                if ((highlight & 0x04) != 0)
+                {
                     flags |= CharacterAttributes.Underline;
-                    break;
+                }
+
+                if ((highlight & 0x08) != 0)
+                {
+                    flags |= CharacterAttributes.Bold;
+                }
             }
 
             // A character the host sent behind a Graphic Escape order is from code page 310 (APL,
