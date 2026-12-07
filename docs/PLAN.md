@@ -1,8 +1,8 @@
 # RetroTerm — what is left to do
 
 **Full path:** `docs\PLAN.md`
-**Updated:** 4 December 2026
-**Next:** Phase C (a builder is running the TK5 tests against the TK5 test container on 127.0.0.1:23270), Phase B is Ronny looking at the new build.
+**Updated:** 7 December 2026
+**Next:** T1, the shared TDV 2200 spec test; Phase C waits for the TK5 test container.
 
 ## Priority order (1 December 2026)
 
@@ -11,6 +11,15 @@ the sections further down. Phases are ordered by what it costs to be wrong divid
 costs to find out, and by who or what each one needs.
 
 
+### Phase T - TDV 2200 graphics board (TD720) and the shared TDV 2200 spec (no machine; Ghidra on the NOTIS project)
+- [ ] T1. Test RetroTerm's TDV 2200 against the shared spec (keys.json, host-sequences.json, pc-keymap.json, measured on the real firmware): copy the files into the tests (decided 7 December 2026), one named result per case, no tolerance; RetroTerm's TDV 2200 starts in set-up state B (decided)
+- [ ] T2. Board cross-hair started by ESC SUB (02C5 -> 02E4; 1BF7 keys, 1EB1 second device as ESC " q picks); the drawing and reports already exist behind ShowCrosshair
+- [ ] T3. Board hard copy (ESC ETB whole picture, ESC " 14 ; y1 ; y2 h a band) into RetroTerm's print pipeline (decided 7 December 2026): read 25E1 and its helpers, then the bytes the board sends (BUGS.md B59)
+- [ ] T4. Check RetroTerm's other ESC " n h meanings that came from documents (10, 24, 27, 30) against the board's table at 0430
+- [ ] T5. ESC ' while the text is the terminal's: what the main board does with it (terminal ROM)
+- [ ] T6. ESC " 7 h hardware bit (port 0 bit 5): needs the board's schematic or a measurement
+- [ ] T7. Invert writing mode (ESC /2d): needs the board's own 720 x 336 picture kept in RetroTerm
+
 ### Phase B - Ronny looks (one short sitting, no machine)
 - [ ] 7. Run `src\tools\build-release.bat` so the app has the 30 November work
 - [ ] 8. Look at the print windows (Open/Print/Cancel, Printed Files) and the sample PDF
