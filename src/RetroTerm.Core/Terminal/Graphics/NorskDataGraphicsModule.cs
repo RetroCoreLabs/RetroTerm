@@ -221,6 +221,29 @@ public sealed class NorskDataGraphicsModule
     }
 
     /// <summary>
+    /// Puts the cross-hair up and arms GIN, so the next pick is reported to the host.
+    /// </summary>
+    /// <remarks>
+    /// On the board the cross-hair is started by ESC SUB (02C5 -> 02E4, through 1BF7 for the keys
+    /// or 1EB1 for a second device as F0A9 says). That is not built yet; this is what it will
+    /// call.
+    /// </remarks>
+    public void ShowCrosshair()
+    {
+        _crosshair.IsVisible = true;
+        Gin.Arm();
+    }
+
+    /// <summary>
+    /// Takes the cross-hair down and disarms GIN, so a cancelled pick does not report later.
+    /// </summary>
+    public void HideCrosshair()
+    {
+        _crosshair.IsVisible = false;
+        Gin.Disarm();
+    }
+
+    /// <summary>
     /// Moves the crosshair and redraws it, without reporting.
     /// </summary>
     /// <param name="surfaceX">
@@ -811,10 +834,14 @@ public sealed class NorskDataGraphicsModule
         switch (mode)
         {
             case 6:
-                // Enable crosshair cursor. This is what puts the terminal into GIN: a crosshair
-                // appears and the next thing the user does is reported to the host.
-                _crosshair.IsVisible = true;
-                Gin.Arm();
+                // ESC " 6 h clears the current font's downloaded characters. Read in the board's
+                // ROM: table 0430 entry 6 goes to 12F2, which selects the RAM bank for F0A3
+                // (1301), rebuilds its free list (1329) and empties its 96 headers (1389). The
+                // only other caller of 1329 is the start-up loop 12C8, which does all three sets.
+                // Until 7 December 2026 RetroTerm took 6 as "show the cross-hair and arm GIN",
+                // from an ND document; Ronny decided to follow the ROM. The board's cross-hair is
+                // started by ESC SUB (02C5 -> 02E4), not built yet (BUGS.md B59).
+                _downloaded.ClearSet(Font >= 7 && Font <= 9 ? Font - 7 : 0);
                 return;
 
             case 8:
@@ -951,11 +978,6 @@ public sealed class NorskDataGraphicsModule
         switch (mode)
         {
             case 6:
-                // Crosshair down, and GIN with it - a cancelled pick must not report later.
-                _crosshair.IsVisible = false;
-                Gin.Disarm();
-                return;
-
             case 17:
                 // On the board every ESC " ... l sets the report end bytes (ROM 03EB), which
                 // TDV2200Emulator does. Nothing to do here.

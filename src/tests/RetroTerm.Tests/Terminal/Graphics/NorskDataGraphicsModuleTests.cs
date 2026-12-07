@@ -157,13 +157,32 @@ public class NorskDataGraphicsModuleTests
     // ─────────────────────────────────────────────────────────────
 
     [Fact]
-    public void ModeSixRaisesTheCrosshairAndArmsGin()
+    public void ModeSixClearsTheCurrentFontsDownloadedCharactersAndNotTheCrosshair()
     {
-        // Mode 6 is what puts the terminal into GIN: a crosshair appears and the next thing the
-        // user does is reported to the host.
+        // Board ROM 12F2 (table 0430 entry 6): select the bank for F0A3, rebuild its free list,
+        // empty its headers. It does not touch the cross-hair, which RetroTerm used to raise here.
         var (module, _) = Build();
+        Send(module, 'h', 1, 8);
+        module.DownloadedFonts.Begin(1, 0x21, 3, 2, 0);
+        Assert.True(module.DownloadedFonts.Append(1, 0x21, 0x55));
+        module.DownloadedFonts.Begin(0, 0x21, 3, 2, 0);
+        Assert.True(module.DownloadedFonts.Append(0, 0x21, 0x55));
 
         Send(module, 'h', 6);
+
+        Assert.False(module.DownloadedFonts.IsDefined(1, 0x21));
+        Assert.Equal(Td720DownloadedFonts.Blocks, module.DownloadedFonts.FreeBlocks(1));
+        Assert.True(module.DownloadedFonts.IsDefined(0, 0x21));
+        Assert.False(module.CrosshairVisible);
+        Assert.False(module.Gin.IsArmed);
+    }
+
+    [Fact]
+    public void ShowingTheCrosshairArmsGin()
+    {
+        var (module, _) = Build();
+
+        module.ShowCrosshair();
 
         Assert.True(module.CrosshairVisible);
         Assert.True(module.Gin.IsArmed);
@@ -174,9 +193,9 @@ public class NorskDataGraphicsModuleTests
     {
         // A cancelled pick must not report later.
         var (module, _) = Build();
-        Send(module, 'h', 6);
+        module.ShowCrosshair();
 
-        Send(module, 'l', 6);
+        module.HideCrosshair();
 
         Assert.False(module.CrosshairVisible);
         Assert.False(module.Gin.IsArmed);
@@ -197,7 +216,7 @@ public class NorskDataGraphicsModuleTests
         var (module, compositor) = Build();
         Send(module, 'h', 17);
         Send(module, 'h', 8, 10, 10, 40, 40);       // a small drawing, well away from both crosshairs
-        Send(module, 'h', 6);
+        module.ShowCrosshair();
 
         module.MoveCrosshair(500, 400);
         compositor.Composite();
@@ -228,7 +247,7 @@ public class NorskDataGraphicsModuleTests
     public void APickIsReportedInTheTerminalsOwnSpaceAsAnNd()
     {
         var (module, _) = Build();
-        Send(module, 'h', 6);
+        module.ShowCrosshair();
         module.MoveCrosshair(512, 389);
 
         module.Gin.NorskDataModelByte1 = 0x41;
@@ -318,7 +337,7 @@ public class NorskDataGraphicsModuleTests
     {
         // ESC "10;0h hides, ESC "10;1h shows. One of the few modes the spec gives BOTH values for.
         var (module, _) = Build();
-        Send(module, 'h', 6);          // crosshair up
+        module.ShowCrosshair();
         Assert.True(module.CrosshairVisible);
 
         Send(module, 'h', 10, 0);
