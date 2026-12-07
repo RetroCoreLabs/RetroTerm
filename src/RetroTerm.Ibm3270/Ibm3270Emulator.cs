@@ -263,6 +263,12 @@ namespace RetroTerm.Ibm3270
             (_display, _transfer) = CreateDisplay();
             LoadSchemeColours();
             Paint();
+
+            // Every parser message also goes into the protocol trace, right after the record it
+            // is about, so the Protocol Monitor shows what the 3270 model made of the record.
+            // Subscribed to our own event, so the messages raised here directly (local copy,
+            // BIND-IMAGE) go in as well as the ones from Display3270.
+            ProtocolError += NoteProtocolErrorInTrace;
         }
 
         /// <inheritdoc/>
@@ -2306,7 +2312,31 @@ namespace RetroTerm.Ibm3270
                 return new ScsTraceDecoder(direction, emit, () => _display.CodePage);
             }
 
-            return new Ibm3270TraceDecoder(direction, emit, new TraceScreen(this));
+            var decoder = new Ibm3270TraceDecoder(direction, emit, new TraceScreen(this));
+            if (direction == RetroTerm.Core.Logging.TraceDirection.Rx)
+            {
+                // The newest host-to-terminal decoder is where parser messages go
+                // (NoteProtocolErrorInTrace). The session's trace channel makes a new one after a
+                // Clear or an emulator change, and this keeps the newest.
+                System.Threading.Volatile.Write(ref _rxTraceDecoder, decoder);
+            }
+
+            return decoder;
+        }
+
+        // The decoder of the host's records, set by CreateTraceDecoder; null until the session
+        // has traced its first record.
+        private Ibm3270TraceDecoder? _rxTraceDecoder;
+
+        // Puts a parser message into the protocol trace when the trace is on.
+        private void NoteProtocolErrorInTrace(string message)
+        {
+            if (!RetroTerm.Core.Logging.ProtocolTracer.Enabled)
+            {
+                return;
+            }
+
+            System.Threading.Volatile.Read(ref _rxTraceDecoder)?.AddParserMessage(message);
         }
 
         // Reads the display as it is when each record is decoded: _display is replaced when the

@@ -131,6 +131,18 @@ public sealed class TraceReadCommand : ISessionCommand
                 sb.Append("        ").Append(e.Details[d]).Append('\n');
             }
 
+            // With hex on, a record also gets every one of its bytes, 32 to a line with the
+            // offset first, the same dump the Protocol Monitor shows: the hex column of the line
+            // above stops after 24 bytes.
+            if (includeHex && e.Kind == TraceKind.Record)
+            {
+                string[] dump = e.HexDumpLines();
+                for (int d = 0; d < dump.Length; d++)
+                {
+                    sb.Append("        ").Append(dump[d]).Append('\n');
+                }
+            }
+
             lastId = e.Id;
             written++;
         }

@@ -53,9 +53,26 @@
 
                 <Border Width="1" Background="{DynamicResource BorderBrush}" Margin="4,2"/>
 
-                <CheckBox Name="ShowTextCheck" Content="Text" IsChecked="True" Click="OnFilterChanged" Foreground="{DynamicResource PrimaryTextBrush}" ToolTip.Tip="Printable character runs"/>
-                <CheckBox Name="ShowControlCheck" Content="Ctrl" IsChecked="True" Click="OnFilterChanged" Foreground="{DynamicResource PrimaryTextBrush}" ToolTip.Tip="C0 control characters"/>
-                <CheckBox Name="ShowSequenceCheck" Content="Esc/CSI" IsChecked="True" Click="OnFilterChanged" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                <!-- Filters for a character stream (VT, TDV, ANSI): shown unless every session
+                     shown is a 3270 one. -->
+                <StackPanel Name="VtFilterPanel" Orientation="Horizontal" Spacing="8">
+                    <CheckBox Name="ShowTextCheck" Content="Text" IsChecked="True" Click="OnFilterChanged" Foreground="{DynamicResource PrimaryTextBrush}" ToolTip.Tip="Printable character runs"/>
+                    <CheckBox Name="ShowControlCheck" Content="Ctrl" IsChecked="True" Click="OnFilterChanged" Foreground="{DynamicResource PrimaryTextBrush}" ToolTip.Tip="C0 control characters"/>
+                    <CheckBox Name="ShowSequenceCheck" Content="Esc/CSI" IsChecked="True" Click="OnFilterChanged" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                </StackPanel>
+
+                <!-- Filters for an IBM 3270 / 3287 session, whose trace is whole records: shown
+                     once a session shown has traced a record. -->
+                <StackPanel Name="Ibm3270FilterPanel" Orientation="Horizontal" Spacing="8" IsVisible="False">
+                    <CheckBox Name="ShowWritesCheck" Content="Writes" IsChecked="True" Click="OnFilterChanged" Foreground="{DynamicResource PrimaryTextBrush}" ToolTip.Tip="Host writes: Write, Erase/Write, Erase/Write Alternate, Erase All Unprotected"/>
+                    <CheckBox Name="ShowReadsCheck" Content="Reads" IsChecked="True" Click="OnFilterChanged" Foreground="{DynamicResource PrimaryTextBrush}" ToolTip.Tip="Host read commands: Read Buffer, Read Modified, Read Modified All"/>
+                    <CheckBox Name="ShowStructuredCheck" Content="Struct fields" IsChecked="True" Click="OnFilterChanged" Foreground="{DynamicResource PrimaryTextBrush}" ToolTip.Tip="Write Structured Field from the host, query replies and IND$FILE data from the terminal"/>
+                    <CheckBox Name="ShowAidCheck" Content="AIDs" IsChecked="True" Click="OnFilterChanged" Foreground="{DynamicResource PrimaryTextBrush}" ToolTip.Tip="What the terminal sends for a key: the AID, the cursor and the modified fields"/>
+                    <CheckBox Name="ShowScsCheck" Content="SCS" IsChecked="True" Click="OnFilterChanged" Foreground="{DynamicResource PrimaryTextBrush}" ToolTip.Tip="SCS printer data records"/>
+                    <CheckBox Name="ShowOrdersCheck" Content="Orders" IsChecked="True" Click="OnFilterChanged" Foreground="{DynamicResource PrimaryTextBrush}" ToolTip.Tip="The order lines under each record (SF, SFE, SBA, SA, IC, PT, RA, EUA, GE, MF)"/>
+                    <CheckBox Name="ShowRecordTextCheck" Content="Text" IsChecked="True" Click="OnFilterChanged" Foreground="{DynamicResource PrimaryTextBrush}" ToolTip.Tip="The text lines under each record"/>
+                    <CheckBox Name="ShowParserCheck" Content="Parser" IsChecked="True" Click="OnFilterChanged" Foreground="{DynamicResource PrimaryTextBrush}" ToolTip.Tip="What the 3270 model rejected or has not built in the record above"/>
+                </StackPanel>
                 <CheckBox Name="UnknownOnlyCheck" Content="Unknown only" IsChecked="False" Click="OnFilterChanged" Foreground="{DynamicResource PrimaryTextBrush}" ToolTip.Tip="Show only sequences the decoder did not recognise"/>
 
                 <Border Width="1" Background="{DynamicResource BorderBrush}" Margin="4,2"/>
@@ -68,7 +85,7 @@
 
                 <Border Width="1" Background="{DynamicResource BorderBrush}" Margin="4,2"/>
 
-                <CheckBox Name="ShowHexCheck" Content="Hex" IsChecked="True" Click="OnFilterChanged" Foreground="{DynamicResource PrimaryTextBrush}" ToolTip.Tip="Show the raw bytes column"/>
+                <CheckBox Name="ShowHexCheck" Content="Hex" IsChecked="True" Click="OnFilterChanged" Foreground="{DynamicResource PrimaryTextBrush}" ToolTip.Tip="Show the raw bytes column, and every byte of each 3270 record under it"/>
                 <CheckBox Name="FollowCheck" Content="Follow" IsChecked="True" Foreground="{DynamicResource PrimaryTextBrush}"/>
 
                 <TextBox Name="SearchBox"

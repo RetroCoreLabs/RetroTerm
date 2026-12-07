@@ -59,7 +59,10 @@ namespace RetroTerm.Ibm3270
             {
                 Mnemonic = "SCS",
                 Name = "SCS print data",
-                Rendered = "SCS"
+                Rendered = "SCS",
+
+                // Its own filter in the Protocol Monitor (SCS print).
+                Class = TraceRecordClass.Scs
             };
 
             int controls = 0;

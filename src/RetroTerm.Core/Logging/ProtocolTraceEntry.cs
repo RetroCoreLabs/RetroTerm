@@ -70,7 +70,54 @@ public enum TraceKind
     /// One whole record of a record-based data stream (an IBM 3270 or SCS record), with its
     /// parts listed in <see cref="ProtocolTraceEntry.Details"/>.
     /// </summary>
-    Record = 7
+    Record = 7,
+
+    /// <summary>
+    /// A message from the emulator's own data stream parser about the record just before it
+    /// (for a 3270: something the host sent that the 3270 model rejects or has not built). Always
+    /// marked not known, so it stands out as a warning.
+    /// </summary>
+    ParserMessage = 8
+}
+
+/// <summary>
+/// What a <see cref="TraceKind.Record"/> entry is, so the Protocol Monitor can offer a filter per
+/// kind of record (writes, reads, structured fields, keyboard replies, printer data).
+/// </summary>
+public enum TraceRecordClass
+{
+    /// <summary>
+    /// Not a record, or a record the decoder could not place.
+    /// </summary>
+    None = 0,
+
+    /// <summary>
+    /// A host write: Write, Erase/Write, Erase/Write Alternate or Erase All Unprotected, or text
+    /// sent in SSCP-LU mode.
+    /// </summary>
+    Write = 1,
+
+    /// <summary>
+    /// A host read command: Read Buffer, Read Modified, Read Modified All, or No Operation.
+    /// </summary>
+    Read = 2,
+
+    /// <summary>
+    /// Structured fields, either way: Write Structured Field from the host, or an inbound record
+    /// with the Structured Field AID (query replies, IND$FILE transfer data).
+    /// </summary>
+    StructuredField = 3,
+
+    /// <summary>
+    /// What the terminal sends when a key is pressed: the AID, the cursor address and the
+    /// modified fields.
+    /// </summary>
+    Aid = 4,
+
+    /// <summary>
+    /// An SCS (printer) data record.
+    /// </summary>
+    Scs = 5
 }
 
 /// <summary>
@@ -151,6 +198,12 @@ public sealed class ProtocolTraceEntry
     public string[] Details { get; set; } = Array.Empty<string>();
 
     /// <summary>
+    /// What kind of record a <see cref="TraceKind.Record"/> entry is. <see cref="TraceRecordClass.None"/>
+    /// for every other kind.
+    /// </summary>
+    public TraceRecordClass RecordClass { get; set; }
+
+    /// <summary>
     /// Arrow marker used in the log line.
     /// </summary>
     public string DirectionTag => Direction == TraceDirection.Rx ? "RX" : "TX";
@@ -172,6 +225,55 @@ public sealed class ProtocolTraceEntry
         var sb = new StringBuilder(maxBytes * 3 + 16);
         LogEntry.AppendHex(sb, Bytes, 0, Bytes.Length, maxBytes);
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// The whole of <see cref="Bytes"/> as hex dump lines, nothing left out, so a record can be
+    /// checked byte by byte: each line starts with the offset of its first byte (4 hex digits)
+    /// and holds up to <paramref name="bytesPerLine"/> bytes.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Used for records (3270, SCS) by the Protocol Monitor, its saved trace and the MCP
+    /// trace read. <see cref="ToHex"/> stays short, because it is the one column of the summary
+    /// line.
+    /// </para>
+    /// </remarks>
+    /// <param name="bytesPerLine">
+    /// Bytes on one line; 32 when not given. Values below 1 are taken as 1.
+    /// </param>
+    /// <returns>
+    /// The lines, such as <c>0000  F5 C3 11 40 40</c>. Empty when there are no bytes.
+    /// </returns>
+    public string[] HexDumpLines(int bytesPerLine = 32)
+    {
+        if (Bytes.Length == 0)
+            return Array.Empty<string>();
+
+        if (bytesPerLine < 1)
+            bytesPerLine = 1;
+
+        int lineCount = (Bytes.Length + bytesPerLine - 1) / bytesPerLine;
+        var lines = new string[lineCount];
+        var sb = new StringBuilder(8 + bytesPerLine * 3);
+        for (int line = 0; line < lineCount; line++)
+        {
+            int start = line * bytesPerLine;
+            int end = start + bytesPerLine < Bytes.Length ? start + bytesPerLine : Bytes.Length;
+            sb.Clear();
+
+            // The offset is in hex like the bytes, so "0020" is byte 32 of the record.
+            sb.Append(start.ToString("X4"));
+            sb.Append(' ');
+            for (int i = start; i < end; i++)
+            {
+                sb.Append(' ').Append(Bytes[i].ToString("X2"));
+            }
+
+            lines[line] = sb.ToString();
+        }
+
+        return lines;
     }
 
     /// <summary>

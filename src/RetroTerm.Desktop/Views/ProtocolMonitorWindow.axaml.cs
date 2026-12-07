@@ -6,6 +6,7 @@
 //
 
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
@@ -53,6 +54,14 @@ public partial class ProtocolMonitorWindow : Window
     private long _sessionFilter;
     private bool _refreshing;
 
+    // Which sessions have traced records (a 3270 or 3287 session) and which have traced a
+    // character stream (VT, TDV, or a 3270 session in NVT mode). They decide which filter row is
+    // shown: a 3270 session gets the 3270 filters, never the VT ones.
+    private readonly HashSet<long> _recordSessions = new();
+    private readonly HashSet<long> _characterSessions = new();
+    private StackPanel? _vtFilterPanel;
+    private StackPanel? _ibm3270FilterPanel;
+
     // Remembers whether the tracer was already on, so closing this window does not switch off
     // a capture that something else started.
     private readonly bool _tracerWasEnabled;
@@ -70,6 +79,8 @@ public partial class ProtocolMonitorWindow : Window
         _followCheck = this.FindControl<CheckBox>("FollowCheck");
         _showHexCheck = this.FindControl<CheckBox>("ShowHexCheck");
         _sessionFilterBox = this.FindControl<ComboBox>("SessionFilterBox");
+        _vtFilterPanel = this.FindControl<StackPanel>("VtFilterPanel");
+        _ibm3270FilterPanel = this.FindControl<StackPanel>("Ibm3270FilterPanel");
 
         _sessionChoices.Add(new SessionChoice(0, "All sessions"));
         if (_sessionFilterBox != null)
@@ -104,6 +115,7 @@ public partial class ProtocolMonitorWindow : Window
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
             AddEntry(entry);
+            UpdateFilterRows();
             Trim();
             ScrollIfFollowing();
             UpdateStatus();
@@ -113,6 +125,7 @@ public partial class ProtocolMonitorWindow : Window
     private void AddEntry(ProtocolTraceEntry entry)
     {
         NoteSession(entry);
+        NoteStreamKind(entry);
 
         if (entry.Kind == TraceKind.RawBlock)
         {
@@ -139,17 +152,132 @@ public partial class ProtocolMonitorWindow : Window
             IsUnknown = !entry.IsKnown
         });
 
-        // A record (3270, SCS) shows each of its parts on its own line under it.
+        // A record (3270, SCS) shows each of its parts on its own line under it. The order
+        // lines and the text lines each have their own filter in the 3270 row.
+        bool showOrders = IsChecked("ShowOrdersCheck");
+        bool showText = IsChecked("ShowRecordTextCheck");
+        bool isRecord = entry.Kind == TraceKind.Record;
         for (int i = 0; i < entry.Details.Length; i++)
         {
+            string detail = entry.Details[i];
+            if (isRecord && !showOrders && IsOrderDetail(detail))
+                continue;
+            if (isRecord && !showText && IsTextDetail(detail))
+                continue;
+
             _decodedRows.Add(new LogLineRow
             {
-                Text = DetailIndent + entry.Details[i],
+                Text = DetailIndent + detail,
                 Brush = brush,
                 IsUnknown = !entry.IsKnown
             });
         }
+
+        // With Hex on, a record also shows every one of its bytes, 32 to a line with the offset,
+        // so it can be checked byte by byte (the hex column of the line stops after 24).
+        if (isRecord && _showHexCheck?.IsChecked == true)
+        {
+            string[] dump = entry.HexDumpLines();
+            for (int i = 0; i < dump.Length; i++)
+            {
+                _decodedRows.Add(new LogLineRow
+                {
+                    Text = DetailIndent + dump[i],
+                    Brush = brush,
+                    IsUnknown = !entry.IsKnown
+                });
+            }
+        }
     }
+
+    // The 3270 orders the decoder writes at the start of a detail line (Ibm3270TraceDecoder
+    // DecodeOneOrder); a structured field's lines are indented, so leading spaces are skipped.
+    private static readonly string[] OrderPrefixes =
+    {
+        "SF X'", "SFE ", "MF ", "SBA ", "SA ", "IC:", "PT:", "RA ", "EUA ", "GE "
+    };
+
+    // A detail line that is one 3270 order.
+    internal static bool IsOrderDetail(string detail)
+    {
+        int start = SkipSpaces(detail);
+        for (int i = 0; i < OrderPrefixes.Length; i++)
+        {
+            if (string.CompareOrdinal(detail, start, OrderPrefixes[i], 0, OrderPrefixes[i].Length) == 0)
+                return true;
+        }
+
+        // An order cut short or not an order at all is still about orders.
+        return detail.IndexOf(" cut short: the record ends inside it", StringComparison.Ordinal) >= 0
+            || detail.IndexOf("is not an order", StringComparison.Ordinal) >= 0;
+    }
+
+    // A detail line that is one run of text ("text \"...\" (n chars)").
+    internal static bool IsTextDetail(string detail)
+    {
+        int start = SkipSpaces(detail);
+        return string.CompareOrdinal(detail, start, "text \"", 0, 6) == 0;
+    }
+
+    private static int SkipSpaces(string text)
+    {
+        int i = 0;
+        while (i < text.Length && text[i] == ' ')
+            i++;
+        return i;
+    }
+
+    // Notes which kind of trace a session makes, for the filter rows.
+    private void NoteStreamKind(ProtocolTraceEntry entry)
+    {
+        switch (entry.Kind)
+        {
+            case TraceKind.Record:
+            case TraceKind.ParserMessage:
+                _recordSessions.Add(entry.SessionId);
+                break;
+            case TraceKind.Text:
+            case TraceKind.Control:
+            case TraceKind.Sequence:
+            case TraceKind.StringCommand:
+                _characterSessions.Add(entry.SessionId);
+                break;
+        }
+    }
+
+    // Shows the filter row that fits the sessions shown: the 3270 row when one of them has
+    // traced a record, the VT row when one has traced a character stream or when nothing says
+    // otherwise yet (a window opened before any trace keeps the row it always had).
+    private void UpdateFilterRows()
+    {
+        bool records;
+        bool characters;
+        if (_sessionFilter != 0)
+        {
+            records = _recordSessions.Contains(_sessionFilter);
+            characters = _characterSessions.Contains(_sessionFilter);
+        }
+        else
+        {
+            records = _recordSessions.Count != 0;
+            characters = _characterSessions.Count != 0;
+        }
+
+        if (_vtFilterPanel != null)
+            _vtFilterPanel.IsVisible = characters || !records;
+        if (_ibm3270FilterPanel != null)
+            _ibm3270FilterPanel.IsVisible = records;
+    }
+
+    /// <summary>
+    /// Gets whether the VT / TDV filter row is shown, for tests.
+    /// </summary>
+    internal bool VtFiltersShown => _vtFilterPanel?.IsVisible == true;
+
+    /// <summary>
+    /// Gets whether the IBM 3270 filter row is shown, for tests.
+    /// </summary>
+    internal bool Ibm3270FiltersShown => _ibm3270FilterPanel?.IsVisible == true;
 
     // Lines up a detail under the decoded part of its record line.
     private const string DetailIndent = "                    ";
@@ -203,6 +331,12 @@ public partial class ProtocolMonitorWindow : Window
             case TraceKind.StringCommand:
                 if (!IsChecked("ShowSequenceCheck")) return false;
                 break;
+            case TraceKind.ParserMessage:
+                if (!IsChecked("ShowParserCheck")) return false;
+                break;
+            case TraceKind.Record:
+                if (!RecordClassShown(entry.RecordClass)) return false;
+                break;
         }
 
         if (_searchFilter.Length != 0)
@@ -210,6 +344,22 @@ public partial class ProtocolMonitorWindow : Window
             if (entry.Format(true).IndexOf(_searchFilter, StringComparison.OrdinalIgnoreCase) < 0
                 && !DetailsContain(entry, _searchFilter))
                 return false;
+        }
+
+        return true;
+    }
+
+    // The 3270 row's filter for each kind of record. A record the decoder could not place
+    // (an unknown command) is always shown, because unknown records are what the monitor is for.
+    private bool RecordClassShown(TraceRecordClass recordClass)
+    {
+        switch (recordClass)
+        {
+            case TraceRecordClass.Write: return IsChecked("ShowWritesCheck");
+            case TraceRecordClass.Read: return IsChecked("ShowReadsCheck");
+            case TraceRecordClass.StructuredField: return IsChecked("ShowStructuredCheck");
+            case TraceRecordClass.Aid: return IsChecked("ShowAidCheck");
+            case TraceRecordClass.Scs: return IsChecked("ShowScsCheck");
         }
 
         return true;
@@ -289,6 +439,7 @@ public partial class ProtocolMonitorWindow : Window
             _refreshing = false;
         }
 
+        UpdateFilterRows();
         Trim();
         ScrollIfFollowing();
         UpdateStatus();
@@ -376,6 +527,9 @@ public partial class ProtocolMonitorWindow : Window
         ProtocolTracer.Clear();
         _decodedRows.Clear();
         _rawRows.Clear();
+        _recordSessions.Clear();
+        _characterSessions.Clear();
+        UpdateFilterRows();
         UpdateStatus();
     }
 
@@ -397,6 +551,16 @@ public partial class ProtocolMonitorWindow : Window
                 for (int d = 0; d < entries[i].Details.Length; d++)
                 {
                     sb.Append(DetailIndent).AppendLine(entries[i].Details[d]);
+                }
+
+                // A saved record always carries every byte, so it can be checked later.
+                if (entries[i].Kind == TraceKind.Record)
+                {
+                    string[] dump = entries[i].HexDumpLines();
+                    for (int d = 0; d < dump.Length; d++)
+                    {
+                        sb.Append(DetailIndent).AppendLine(dump[d]);
+                    }
                 }
             }
 

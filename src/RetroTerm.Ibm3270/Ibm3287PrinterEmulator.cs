@@ -289,8 +289,19 @@ namespace RetroTerm.Ibm3270
                 return new ScsTraceDecoder(direction, emit, () => _printer.CodePage);
             }
 
-            return new Ibm3270TraceDecoder(direction, emit, new PrinterTraceScreen(_printer));
+            var decoder = new Ibm3270TraceDecoder(direction, emit, new PrinterTraceScreen(_printer));
+            if (direction == TraceDirection.Rx)
+            {
+                // Where parser messages go (OnProtocolError), the newest one the session made.
+                System.Threading.Volatile.Write(ref _rxTraceDecoder, decoder);
+            }
+
+            return decoder;
         }
+
+        // The decoder of the host's records, set by CreateTraceDecoder; null until the session
+        // has traced its first record.
+        private Ibm3270TraceDecoder? _rxTraceDecoder;
 
         // The printer's buffer is 27 rows of 132 whatever the host writes (Printer3287 remarks),
         // so every address is decoded on 132 columns.
@@ -546,6 +557,12 @@ namespace RetroTerm.Ibm3270
         {
             _lastProblem = message;
             ApplicationLogger.Log(LogCategory.Network, LogLevel.Error, "Ibm3287Printer", message);
+
+            // Also into the protocol trace, right after the record it is about.
+            if (ProtocolTracer.Enabled)
+            {
+                System.Threading.Volatile.Read(ref _rxTraceDecoder)?.AddParserMessage(message);
+            }
         }
 
         private void Repaint()

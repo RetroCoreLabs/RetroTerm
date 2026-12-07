@@ -168,6 +168,9 @@ namespace RetroTerm.Ibm3270
             {
                 record.Mnemonic = "SSCP-LU";
                 record.Name = "SSCP-LU text";
+
+                // From the host it is shown text; from the terminal it is what was typed.
+                record.Class = _direction == TraceDirection.Rx ? TraceRecordClass.Write : TraceRecordClass.Aid;
                 record.AddText(data, string.Empty);
             }
             else if (_direction == TraceDirection.Rx)
@@ -188,6 +191,40 @@ namespace RetroTerm.Ibm3270
             _nvt?.Reset();
         }
 
+        /// <summary>
+        /// Puts a message from the 3270 parser (RetroIO Display3270's ProtocolError: something
+        /// the host sent that the 3270 model rejects or has not built) into the trace, as its own
+        /// entry.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// The emulator calls this while it handles a record, and the session traces each
+        /// record before the emulator gets it, so the message lands right after the record it is
+        /// about. It is marked not known, so the Protocol Monitor shows it as a warning.
+        /// </para>
+        /// </remarks>
+        /// <param name="message">
+        /// The parser's words, with its manual page.
+        /// </param>
+        public void AddParserMessage(string message)
+        {
+            if (string.IsNullOrEmpty(message))
+            {
+                return;
+            }
+
+            _emit(new ProtocolTraceEntry
+            {
+                Timestamp = DateTime.Now,
+                Direction = _direction,
+                Kind = TraceKind.ParserMessage,
+                Mnemonic = "PARSER",
+                Name = "3270 parser",
+                Arguments = message,
+                IsKnown = false
+            });
+        }
+
         // ---- Host to terminal --------------------------------------------------------------
 
         private void DecodeOutbound(ReadOnlySpan<byte> data, TraceRecord record)
@@ -198,6 +235,7 @@ namespace RetroTerm.Ibm3270
             CommandKind kind = CommandOf(command, ref channel, out string mnemonic, out string name);
             record.Mnemonic = mnemonic;
             record.Name = name;
+            record.Class = ClassOf(kind);
             if (channel != null)
             {
                 record.Details.Add(name + " (" + channel + ")");
@@ -264,6 +302,28 @@ namespace RetroTerm.Ibm3270
                     record.Arguments = "not decoded";
                     return;
             }
+        }
+
+        // Which monitor filter a host command falls under.
+        private static TraceRecordClass ClassOf(CommandKind kind)
+        {
+            switch (kind)
+            {
+                case CommandKind.Write:
+                case CommandKind.EraseWrite:
+                case CommandKind.EraseWriteAlternate:
+                case CommandKind.EraseAllUnprotected:
+                    return TraceRecordClass.Write;
+                case CommandKind.ReadBuffer:
+                case CommandKind.ReadModified:
+                case CommandKind.ReadModifiedAll:
+                case CommandKind.NoOperation:
+                    return TraceRecordClass.Read;
+                case CommandKind.WriteStructuredField:
+                    return TraceRecordClass.StructuredField;
+            }
+
+            return TraceRecordClass.None;
         }
 
         private enum CommandKind
@@ -793,6 +853,9 @@ namespace RetroTerm.Ibm3270
             record.Rendered = "X'" + aid.ToString("X2") + "'";
             int columns = _screen.CurrentColumns;
 
+            // Everything the terminal sends starts with an AID; with the Structured Field AID
+            // what follows is structured fields, otherwise the cursor and the modified fields.
+            record.Class = aid == Aid.StructuredField ? TraceRecordClass.StructuredField : TraceRecordClass.Aid;
             if (aid == Aid.StructuredField)
             {
                 record.Mnemonic = "AID";
@@ -1360,11 +1423,12 @@ namespace RetroTerm.Ibm3270
 
         internal static char Printable(char c) => c < ' ' || c == (char)0x7F ? '.' : c;
 
+        // Every byte, none left out: the trace is for checking a record byte by byte (until
+        // 7 December 2026 this stopped after 32 bytes).
         internal static string Hex(ReadOnlySpan<byte> bytes)
         {
-            int shown = bytes.Length < 32 ? bytes.Length : 32;
-            var sb = new StringBuilder((shown * 3) + 16);
-            for (int i = 0; i < shown; i++)
+            var sb = new StringBuilder((bytes.Length * 3) + 16);
+            for (int i = 0; i < bytes.Length; i++)
             {
                 if (i != 0)
                 {
@@ -1372,11 +1436,6 @@ namespace RetroTerm.Ibm3270
                 }
 
                 sb.Append(bytes[i].ToString("X2"));
-            }
-
-            if (bytes.Length > shown)
-            {
-                sb.Append(" ... (").Append(bytes.Length).Append(" bytes)");
             }
 
             return sb.ToString();
@@ -1388,8 +1447,6 @@ namespace RetroTerm.Ibm3270
     /// </summary>
     internal sealed class TraceRecord
     {
-        private const int MaxTextShown = 80;
-
         public TraceRecord(CodePage codePage)
         {
             CodePage = codePage;
@@ -1407,6 +1464,8 @@ namespace RetroTerm.Ibm3270
 
         public bool IsKnown { get; set; } = true;
 
+        public TraceRecordClass Class { get; set; }
+
         public List<string> Details { get; } = new List<string>();
 
         public List<string> FieldNames { get; } = new List<string>();
@@ -1419,15 +1478,15 @@ namespace RetroTerm.Ibm3270
 
         /// <summary>
         /// Adds one run of EBCDIC text as a detail line, read with the session's code page. The
-        /// format control codes below X'40' (p. 4-10) are shown by name.
+        /// format control codes below X'40' (p. 4-10) are shown by name. The whole run is shown,
+        /// however long (until 7 December 2026 only the first 80 characters were).
         /// </summary>
         public void AddText(ReadOnlySpan<byte> text, string indent)
         {
             Chars += text.Length;
-            int shown = text.Length < MaxTextShown ? text.Length : MaxTextShown;
-            var sb = new StringBuilder(shown + 32);
+            var sb = new StringBuilder(text.Length + 32);
             sb.Append(indent).Append("text \"");
-            for (int i = 0; i < shown; i++)
+            for (int i = 0; i < text.Length; i++)
             {
                 byte b = text[i];
                 switch (b)
@@ -1447,11 +1506,6 @@ namespace RetroTerm.Ibm3270
             }
 
             sb.Append('"').Append(" (").Append(text.Length).Append(text.Length == 1 ? " char)" : " chars)");
-            if (text.Length > shown)
-            {
-                sb.Append(", first ").Append(shown).Append(" shown");
-            }
-
             Details.Add(sb.ToString());
         }
 
@@ -1506,7 +1560,8 @@ namespace RetroTerm.Ibm3270
                 Arguments = Arguments,
                 Rendered = Rendered,
                 IsKnown = IsKnown,
-                Details = Details.ToArray()
+                Details = Details.ToArray(),
+                RecordClass = Class
             };
         }
     }
