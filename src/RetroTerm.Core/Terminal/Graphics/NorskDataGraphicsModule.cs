@@ -284,6 +284,7 @@ public sealed class NorskDataGraphicsModule
         // Proportional spacing and slant off, as board RAM F09D and F09E read after its start-up.
         Proportional = false;
         Slanted = false;
+        Font = 0;
         EraseOnBackspace = false;
         SkipTextAfterReply = false;
         AwaitingProportionalAdvance = false;
@@ -405,6 +406,11 @@ public sealed class NorskDataGraphicsModule
 
         return true;
     }
+
+    /// <summary>
+    /// The board's font, 0 to 4 (F0A3), set by ESC " 1 ; p h; 0 at start-up.
+    /// </summary>
+    public int Font { get; private set; }
 
     /// <summary>
     /// True after ESC " 1 r: BS on the board's text also erases the underline and grave accent in
@@ -547,7 +553,7 @@ public sealed class NorskDataGraphicsModule
     private void DrawBoardCharacter(int code)
     {
         // 1036-104E: a flagged character's bottom row goes Drop times the height multiplier lower.
-        int drop = Td720TextFont.DrawsLower(code) ? Td720TextFont.Drop * TextHeightMultiplier : 0;
+        int drop = Td720TextFont.DrawsLower(Font, code) ? Td720TextFont.Drop * TextHeightMultiplier : 0;
         int bottom = _textY + drop;
 
         // SLANT (F09E, ESC " 11 ; 1 h). The bottom picture row starts at the point plus the same
@@ -559,7 +565,7 @@ public sealed class NorskDataGraphicsModule
         {
             for (int column = 0; column < Td720TextFont.Columns; column++)
             {
-                if (!Td720TextFont.IsLit(code, column, row)) continue;
+                if (!Td720TextFont.IsLit(Font, code, column, row)) continue;
 
                 // Each font dot is a block of F099 across by F09A up (measured on the firmware).
                 for (int dy = 0; dy < TextHeightMultiplier; dy++)
@@ -641,8 +647,8 @@ public sealed class NorskDataGraphicsModule
                 // the same Tektronix-units-to-dots scaling vectors get, unless F09F (ESC "5;1h) says
                 // the coordinates are dots already. So they are the terminal's own logical space,
                 // as read here. 191F fills the rows through the current dot writer (F0B1), which
-                // follows the writing mode, so ESC /1d makes it erase - as Ink does here. Whether
-                // the board's corners are inclusive the way this fill's are has not been compared.
+                // follows the writing mode, so ESC /1d makes it erase - as Ink does here. Both
+                // corners are filled, as the board's (see FillRectangle).
                 if (parameters.Length >= 5)
                 {
                     FillRectangle(parameters[1], parameters[2], parameters[3], parameters[4]);
@@ -690,6 +696,21 @@ public sealed class NorskDataGraphicsModule
                 // swallowed by an empty implementation that looks finished.
                 Count(mode, 'h');
                 return;
+
+            case 1:
+            // ESC " 1 ; p h, the font. Board 046B stores p in F0A3 through 1BC6 when it is 0
+            // to 4 (inline 00 04 A3 F0), and again when it is 7 to 9 (07 09 A3 F0); anything
+            // else leaves it. Fonts 0 to 4 are the ROM's (Td720TextFont). Fonts 7 to 9 are
+            // drawn by 10F3, which is not read and has no table in the ROM, so they are
+            // counted as unhandled and the font is left as it was rather than drawn wrongly
+            // in a ROM font (BUGS.md B59).
+            {
+                int font = parameters.Length > 1 ? parameters[1] : 0;
+                if (font >= 0 && font < Td720TextFont.RomFonts) Font = font;
+                else if (font >= 7 && font <= 9) Count(mode, 'h');
+            }
+
+            return;
 
             case 2:
                 // ESC "2;p h: the board's proportional spacing F09D (table 0430 entry 2, routine

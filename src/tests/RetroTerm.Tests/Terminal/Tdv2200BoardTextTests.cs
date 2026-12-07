@@ -317,6 +317,26 @@ public class Tdv2200BoardTextTests
     }
 
     [Theory]
+    [InlineData(0, true)]
+    [InlineData(1, false)]
+    [InlineData(5, true)]
+    [InlineData(7, true)]
+    public void EscQuoteOneChoosesTheRomFont(int font, bool secondDotOfTheBottomRowLit)
+    {
+        // Board ROM: ESC " 1 ; p h stores p in F0A3 when it is 0-4 or 7-9 (046B). Font 0's [ has
+        // a full bottom row; font 1's has #...### there, so its second dot is dark. 5 is refused
+        // and 7 (not in the ROM) is not drawn in a ROM font: both leave font 0.
+        var emulator = Build();
+        emulator.ProcessData(System.Text.Encoding.ASCII.GetBytes("\u001b\"1;" + font + "h"));
+        emulator.ProcessData(MoveThenAlpha);
+        emulator.ProcessData(new byte[] { (byte)'[' });
+
+        Assert.True(DotLit(emulator, 0, 165));
+        Assert.Equal(secondDotOfTheBottomRowLit, DotLit(emulator, 1, 165));
+        Assert.True(DotLit(emulator, 6, 165));
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void EscQuoteOneRMakesBackspaceEraseTheUnderlineDotsOfTheCell(bool destructive)
