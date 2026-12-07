@@ -384,11 +384,13 @@ namespace RetroTerm.Tests.Ibm3270
         }
 
         [Fact]
-        public async Task AReservedHighlightValueIsReportedAsAProtocolError()
+        public async Task AnUnlistedHighlightValueIsMaskedAndTheRecordGoesOn()
         {
-            // GA23-0059-4 p. 4-18: extended highlighting takes X'00', X'F0', X'F1', X'F2' and
-            // X'F4'; every other value is reserved and the record is refused. X'F8' in a Set
-            // Attribute order must reach the emulator's ProtocolError like any other refusal.
+            // The manual (GA23-0059-4 p. 4-18) calls every value but X'00', X'F0', X'F1', X'F2'
+            // and X'F4' reserved. The reference TN3270 terminal keeps the low four bits instead
+            // and carries on, and TK5's SDSF status screen sends X'40' (Ronny's decision,
+            // 2026-12-07: follow the reference terminal). So X'40' in a Set Attribute is no
+            // error, and the keyboard restore in the same record still unlocks the keyboard.
             var emulator = new Ibm3270Emulator();
             var session = new TerminalSession(emulator, "Test");
             var connection = new InMemoryConnection();
@@ -399,10 +401,11 @@ namespace RetroTerm.Tests.Ibm3270
             await session.FlushAsync();
             Assert.Empty(errors);
 
-            connection.SimulateReceive(new byte[] { Command3270.Write, 0x02, Order3270.SetAttribute, 0x41, 0xF8 });
+            connection.SimulateReceive(new byte[] { Command3270.Write, 0x02, Order3270.SetAttribute, 0x41, 0x40 });
             await session.FlushAsync();
 
-            Assert.Single(errors);
+            Assert.Empty(errors);
+            Assert.Equal(KeyboardLock.None, emulator.Display.Lock);
         }
 
         // GA23-0061-2 p. 5-61, "Bind Default": the LU type 1 table with the LU type 2 changes
