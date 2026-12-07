@@ -337,6 +337,21 @@ public sealed class NorskDataGraphicsModule
         TextCursorEnabled = true;
         TextMarkShown = false;
         _markTicks = 0;
+
+        // The cross-hair as after start-up: at 360,168 (0080-0088), blinking and growing steps on
+        // (F05C and F05E = 1 at 0099/009C), not drawing (F060 = 0, RAM cleared at 0E98).
+        BoardCrosshairActive = false;
+        _crossX = CrosshairStartX;
+        _crossY = CrosshairStartY;
+        _crossShown = false;
+        _crossTicks = 0;
+        _crossLastKey = 0;
+        _crossStepX = 0;
+        _crossStepY = 0;
+        _crossPreviousHostByte = 0;
+        CrosshairBlinks = true;
+        CrosshairStepGrows = true;
+        CrosshairDraws = false;
         _downloaded.Clear();
         _cellAdvance = Td720TextFont.Advance;
         _cellLine = Td720TextFont.LineHeight;
@@ -691,6 +706,21 @@ public sealed class NorskDataGraphicsModule
     public void BoardTick()
     {
         if (_markTicks > 0) _markTicks--;
+        if (_crossTicks > 0) _crossTicks--;
+
+        // The cross-hair loop (1C33-1C4E): when F04A has reached 0 it flips the cross-hair if F05C
+        // is set (1E6B) and stores 20 in F04A again either way.
+        if (BoardCrosshairActive)
+        {
+            if (_crossTicks == 0)
+            {
+                if (CrosshairBlinks) FlipCrosshair();
+                _crossTicks = TicksBetweenFlips;
+            }
+
+            return;
+        }
+
         if (!InBoardTextLoop || !TextCursorEnabled || _markTicks != 0) return;
 
         FlipTextMark();
@@ -721,7 +751,7 @@ public sealed class NorskDataGraphicsModule
     /// <summary>
     /// True while the board sits in its text loop (00FA): it has the text and is not drawing.
     /// </summary>
-    private bool InBoardTextLoop => BoardTakesText && !InGraphicsMode;
+    private bool InBoardTextLoop => BoardTakesText && !InGraphicsMode && !BoardCrosshairActive;
 
     /// <summary>
     /// 09BA: inverts nine dots rightwards from the text point (09D1 takes F014/F016), through the
@@ -1049,6 +1079,22 @@ public sealed class NorskDataGraphicsModule
 
             return;
 
+            case 12:
+            case 15:
+            case 16:
+                // ESC " 12, 15 and 16 ; p h: the cross-hair's switches F05C (blink, 04C7), F05E
+                // (growing steps, 04DD) and F060 (draw while moving, 04E8), each stored by 1BC6
+                // only when p is 0 or 1 (read in the board's ROM, 7 December 2026).
+                if (parameters.Length > 1 && (parameters[1] == 0 || parameters[1] == 1))
+                {
+                    bool on = parameters[1] == 1;
+                    if (mode == 12) CrosshairBlinks = on;
+                    else if (mode == 15) CrosshairStepGrows = on;
+                    else CrosshairDraws = on;
+                }
+
+                return;
+
             case 2:
                 // ESC "2;p h: the board's proportional spacing F09D (table 0430 entry 2, routine
                 // 0483), stored by 1BC6 only when p is 0 or 1.
@@ -1182,6 +1228,15 @@ public sealed class NorskDataGraphicsModule
 
         int first = parameters.Length > 0 ? parameters[0] : 0;
 
+        // ESC / f (0344): the cross-hair's position F035/F037 becomes the board's point F014/F016.
+        // Nothing is drawn; ESC SUB shows it there.
+        if (final == 'f')
+        {
+            _crossX = _textX;
+            _crossY = _textY;
+            return;
+        }
+
         // ESC / n d, the writing mode (02FC -> 0351 -> 07E9): n of 3 or more is ignored (07E9
         // CP 3, RET NC); otherwise F04C = n and the dot writers come from the tables at 0ABA and
         // 08DD. Measured on RetroCore's emulated TDV 2200 with both real firmwares, 6 December
@@ -1258,6 +1313,303 @@ public sealed class NorskDataGraphicsModule
         FitLeft();
 
         SetWriteMode(wasMode);
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // The board's keyboard cross-hair (ESC SUB, ROM 1BF7-1EB0)
+    // ─────────────────────────────────────────────────────────────
+
+    private const int CrosshairStartX = 0x168;   // 0080: 360
+    private const int CrosshairStartY = 0xA8;    // 0085: 168
+    private const int CrosshairHalfWidth = 12;   // 1E76: x - 12 to x + 12
+    private const int CrosshairHalfHeight = 9;   // 1E9E: y - 9 to y + 9
+    private const int MaxCrosshairStep = 20;     // 1CBD: the step stops at 14h
+    private const int StepGrowTicks = 5;         // 1C2E: F05F = 5 when F05E is set, else 0
+
+    private int _crossX = CrosshairStartX;       // F035
+    private int _crossY = CrosshairStartY;       // F037
+    private bool _crossShown;                    // F322
+    private int _crossTicks;                     // F04A
+    private int _crossLastKey;                   // F320
+    private int _crossStepX;                     // F31C
+    private int _crossStepY;                     // F31E
+    private int _crossPreviousHostByte;          // F321
+    private int _crossSavedMode;                 // F061
+    private int _crossSavedTextX;                // pushed F014 (1BFC)
+    private int _crossSavedTextY;                // pushed F016 (1C00)
+
+    /// <summary>
+    /// True while the board's keyboard cross-hair is up (F072 = 4): the keyboard is the board's
+    /// and every host byte goes to <see cref="TakeCrosshairHostByte"/>.
+    /// </summary>
+    public bool BoardCrosshairActive { get; private set; }
+
+    /// <summary>
+    /// The cross-hair's position in board dots (F035/F037), x from the left and y from the bottom.
+    /// </summary>
+    public (int X, int Y) CrosshairPosition => (_crossX, _crossY);
+
+    /// <summary>
+    /// Whether the cross-hair is in the picture now (F322).
+    /// </summary>
+    public bool CrosshairShown => _crossShown;
+
+    /// <summary>
+    /// ESC " 12 h, F05C: the cross-hair blinks every 20 ticks. On after start-up.
+    /// </summary>
+    public bool CrosshairBlinks { get; private set; } = true;
+
+    /// <summary>
+    /// ESC " 15 h, F05E: a key pressed again within 5 ticks moves the cross-hair 2 dots further
+    /// than the time before, up to 20. On after start-up.
+    /// </summary>
+    public bool CrosshairStepGrows { get; private set; } = true;
+
+    /// <summary>
+    /// ESC " 16 h, F060: moving the cross-hair draws a line from where it was to where it goes,
+    /// in the writing mode that was in force before ESC SUB. Off after start-up.
+    /// </summary>
+    public bool CrosshairDraws { get; private set; }
+
+    /// <summary>
+    /// What the cross-hair did with a byte, so the terminal knows what to send to the host.
+    /// </summary>
+    public enum CrosshairOutcome
+    {
+        /// <summary>
+        /// Still up; nothing to send.
+        /// </summary>
+        Continues,
+
+        /// <summary>
+        /// Ended; send the key, then the position and the end bytes (a key below 7Fh, 1C88).
+        /// </summary>
+        EndedWithKey,
+
+        /// <summary>
+        /// Ended; send the position and the end bytes (host ESC ENQ, 1D13).
+        /// </summary>
+        EndedWithPosition,
+
+        /// <summary>
+        /// Ended; send only the end bytes (host ESC FF, 1D02: 0764, then the picture is erased).
+        /// </summary>
+        EndedWithEndBytes,
+
+        /// <summary>
+        /// Ended; send nothing (host CR, 1CE1).
+        /// </summary>
+        EndedQuietly,
+    }
+
+    /// <summary>
+    /// ESC SUB with the keyboard selected (F0A9 = 0): puts up the cross-hair, as 1BF7 does.
+    /// </summary>
+    /// <remarks>
+    /// Read in board ROM 067141, 7 December 2026: F072 = 4; the point F014/F016 is pushed; the
+    /// writing mode is kept in F061 and set to 2 (invert, 07E9); F321 and the steps' high bytes
+    /// are cleared; 0D34 sends 81h, which makes the main board hand every key to the board
+    /// (main board U32 973F points its keyboard hook 5804 at 9794, which sends 81h and the key's
+    /// own code); 080B sets F059, so after the cross-hair the text loop skips printable bytes up
+    /// to the next control byte; 1E55 draws the cross-hair; F04A = 20.
+    /// </remarks>
+    public void StartBoardCrosshair()
+    {
+        BoardCrosshairActive = true;
+        _crossSavedTextX = _textX;
+        _crossSavedTextY = _textY;
+        _crossSavedMode = Picture.WritingMode;
+        SetWriteMode(2);
+        _crossPreviousHostByte = 0;
+        SkipTextAfterReply = true;
+        ShowCrosshairInPicture();
+        _crossTicks = TicksBetweenFlips;
+    }
+
+    /// <summary>
+    /// One key from the TDV keyboard while the cross-hair is up: the key's own keyboard code, as
+    /// the main board passes it on (1C7E).
+    /// </summary>
+    /// <remarks>
+    /// The arrow keys send B1h (up), B2h (down), B3h (right) and B4h (left) whatever the modifiers
+    /// (keys.json C48, A48, B49, B47) and move the cross-hair (1DAB). Any other code below 7Fh is
+    /// the pick: the board sends it to the host, takes the cross-hair away, reports the position
+    /// and ends. Any other code of 7Fh and up only takes the cross-hair away (1C95 then 1DAB returns
+    /// without drawing it again), and it comes back with the next move or blink.
+    /// </remarks>
+    /// <param name="code">
+    /// The key's keyboard code.
+    /// </param>
+    /// <returns>
+    /// What to send to the host.
+    /// </returns>
+    public CrosshairOutcome TakeCrosshairKey(byte code)
+    {
+        if (!BoardCrosshairActive) return CrosshairOutcome.Continues;
+
+        bool arrow = code >= 0xB1 && code <= 0xB4;
+        if (!arrow && code < 0x7F)
+        {
+            HideCrosshairInPicture();
+            EndBoardCrosshair();
+            return CrosshairOutcome.EndedWithKey;
+        }
+
+        HideCrosshairInPicture();
+
+        // 1C9A-1CB0: the same key again while F048 has not run out keeps the steps; any other key,
+        // or the same one later, starts them at 1.
+        if (code != _crossLastKey || _markTicks == 0)
+        {
+            _crossStepX = 1;
+            _crossStepY = 1;
+            _crossLastKey = code;
+        }
+
+        if (arrow) MoveCrosshair(code);
+
+        // 1CB5-1CDA: both steps grow by 2 up to 20, and F048 = F05F.
+        _crossStepX = _crossStepX + 2 > MaxCrosshairStep ? MaxCrosshairStep : _crossStepX + 2;
+        _crossStepY = _crossStepY + 2 > MaxCrosshairStep ? MaxCrosshairStep : _crossStepY + 2;
+        _markTicks = CrosshairStepGrows ? StepGrowTicks : 0;
+        return CrosshairOutcome.Continues;
+    }
+
+    /// <summary>
+    /// One byte from the host while the cross-hair is up (1CE1).
+    /// </summary>
+    /// <remarks>
+    /// CR ends it quietly. ESC FF sends the end bytes, erases the picture (0A5E) and ends it. ESC
+    /// ENQ reports the position and ends it. Every other byte is only remembered (F321), so it
+    /// can be the ESC of the next pair. In every case the board's point and writing mode go back to
+    /// what they were before ESC SUB (1C67-1C75), whatever 0662 or 1D19 set on the way.
+    /// </remarks>
+    /// <param name="b">
+    /// The byte from the host.
+    /// </param>
+    /// <returns>
+    /// What to send to the host.
+    /// </returns>
+    public CrosshairOutcome TakeCrosshairHostByte(byte b)
+    {
+        if (!BoardCrosshairActive) return CrosshairOutcome.Continues;
+
+        if (b == 0x0D)
+        {
+            HideCrosshairInPicture();
+            EndBoardCrosshair();
+            return CrosshairOutcome.EndedQuietly;
+        }
+
+        if (_crossPreviousHostByte == 0x1B)
+        {
+            if (b == 0x0C)
+            {
+                HideCrosshairInPicture();
+                Picture.Clear();
+                EndBoardCrosshair();
+                return CrosshairOutcome.EndedWithEndBytes;
+            }
+
+            if (b == 0x05)
+            {
+                HideCrosshairInPicture();
+                EndBoardCrosshair();
+                return CrosshairOutcome.EndedWithPosition;
+            }
+        }
+
+        _crossPreviousHostByte = b;
+        return CrosshairOutcome.Continues;
+    }
+
+    /// <summary>
+    /// 1DAB: one arrow key's move, clamped to the picture (0-719 across at 1E17, 0-335 up at 1DEC),
+    /// and the line drawn on the way when ESC " 16 ; 1 h is in force.
+    /// </summary>
+    private void MoveCrosshair(byte code)
+    {
+        int fromX = _crossX;
+        int fromY = _crossY;
+
+        switch (code)
+        {
+            case 0xB1:
+                _crossY = _crossY + _crossStepY > Td720Picture.Height - 1 ? Td720Picture.Height - 1 : _crossY + _crossStepY;
+                break;
+            case 0xB2:
+                _crossY = _crossY - _crossStepY < 0 ? 0 : _crossY - _crossStepY;
+                break;
+            case 0xB3:
+                _crossX = _crossX + _crossStepX > Td720Picture.Width - 1 ? Td720Picture.Width - 1 : _crossX + _crossStepX;
+                break;
+            default:
+                _crossX = _crossX - _crossStepX < 0 ? 0 : _crossX - _crossStepX;
+                break;
+        }
+
+        // 1DAB-1DBE and 1E23-1E40: with F060 set the line runs from the old position to the new one
+        // in the writing mode kept in F061, and the mode goes back to invert for the cross-hair.
+        if (CrosshairDraws)
+        {
+            Picture.SetWritingMode(_crossSavedMode);
+            _plotter.DrawBoardLine(fromX, fromY, _crossX, _crossY);
+            Picture.SetWritingMode(2);
+        }
+
+        ShowCrosshairInPicture();
+    }
+
+    /// <summary>
+    /// 1C67-1C7B: the writing mode back from F061, the keyboard back to the main board (0D39 sends
+    /// 80h), the point back, and on into the text loop (0280 with 00FA).
+    /// </summary>
+    private void EndBoardCrosshair()
+    {
+        BoardCrosshairActive = false;
+        SetWriteMode(_crossSavedMode);
+        _textX = _crossSavedTextX;
+        _textY = _crossSavedTextY;
+
+        // 00FA: alpha mode, the board has the text, F048 = 2.
+        _plotter.Vectors.Consume(0x1F);
+        BoardTakesText = true;
+        _markTicks = TicksToFirstFlip;
+    }
+
+    // 1E55: draws it when it is not shown. 1E60: takes it away when it is. 1E6B: flips it.
+    private void ShowCrosshairInPicture()
+    {
+        if (!_crossShown) FlipCrosshair();
+    }
+
+    private void HideCrosshairInPicture()
+    {
+        if (_crossShown) FlipCrosshair();
+    }
+
+    /// <summary>
+    /// 1E73: the two bars through the fill 191F in the writing mode in force, which is invert while
+    /// the cross-hair is up: x - 12 to x + 12 on the cross-hair's row, then y - 9 to y + 9 in its
+    /// column. The middle dot is inverted by both bars, so it is the one dot of the cross that is
+    /// not changed.
+    /// </summary>
+    private void FlipCrosshair()
+    {
+        FillDots(_crossX - CrosshairHalfWidth, _crossY, _crossX + CrosshairHalfWidth, _crossY);
+        FillDots(_crossX, _crossY - CrosshairHalfHeight, _crossX, _crossY + CrosshairHalfHeight);
+        _crossShown = !_crossShown;
+    }
+
+    private void FillDots(int left, int low, int right, int high)
+    {
+        for (int y = low; y <= high; y++)
+        {
+            for (int x = left; x <= right; x++)
+            {
+                Picture.WriteDot(x, y);
+            }
+        }
     }
 
     private void SetWriteMode(int mode)

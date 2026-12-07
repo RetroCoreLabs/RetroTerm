@@ -77,6 +77,11 @@ RetroCore's TDV2200Machine feeds it the main board's frame tick and marks that a
 nothing in RetroTerm calls BoardTick and the mark never shows. Closing it needs the NMI source: the
 board's schematic, or a measurement on a real TDV 2200 (time between two flips of the mark).
 
+The same ticks drive the board's cross-hair (ESC SUB, built 7 December 2026): it blinks every 20 ticks
+when ESC " 12 ; 1 h is in force (F04A), and the step of a held arrow starts at 1 again once 5 ticks have
+passed without a press (F048 = F05F = 5). Without ticks the cross-hair never blinks, and an arrow pressed
+again after any pause still takes the grown step.
+
 ## B64 - TD720 board: dots outside the 720 x 336 picture are dropped (open)
 
 Found 7 December 2026 while building the board's own picture (docs\PLAN.md T7). The board's memory holds

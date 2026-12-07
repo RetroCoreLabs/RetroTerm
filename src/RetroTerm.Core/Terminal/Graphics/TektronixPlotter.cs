@@ -317,6 +317,28 @@ public sealed class TektronixPlotter
     }
 
     /// <summary>
+    /// Draws one line between two board dots into <see cref="BoardPicture"/> with the board's line
+    /// routine 0811, as the cross-hair does when it draws while moving (1E3B).
+    /// </summary>
+    /// <param name="fromX">
+    /// The first end's x, in dots.
+    /// </param>
+    /// <param name="fromY">
+    /// The first end's y, in dots from the bottom.
+    /// </param>
+    /// <param name="toX">
+    /// The second end's x, in dots.
+    /// </param>
+    /// <param name="toY">
+    /// The second end's y, in dots from the bottom.
+    /// </param>
+    public void DrawBoardLine(int fromX, int fromY, int toX, int toY)
+    {
+        if (BoardPicture == null) return;
+        WalkBoardVector(BoardPicture, fromX, fromY, toX, toY);
+    }
+
+    /// <summary>
     /// Writes one vector into the board's picture the way the board's line routine does.
     /// </summary>
     /// <remarks>

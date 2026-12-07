@@ -114,7 +114,7 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
                 logicalYIncreasesUpward: true,
                 preserveAspectRatio: false);
 
-            _graphicsModule = new Graphics.NorskDataGraphicsModule(compositor, viewport);
+            _graphicsModule = new RetroTerm.Core.Terminal.Graphics.NorskDataGraphicsModule(compositor, viewport);
             Graphics = compositor;
 
             // The two model bytes. 0x40 0x40 is what the spec's own worked example carries, and it
@@ -142,7 +142,7 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         /// </summary>
         internal const int NdGraphicsHeight = 780;
 
-        private Graphics.NorskDataGraphicsModule? _graphicsModule;
+        private RetroTerm.Core.Terminal.Graphics.NorskDataGraphicsModule? _graphicsModule;
 
         /// <summary>
         /// Whether the graphics board (the TD720 option of the TDV 2200/9 S) is fitted, so the
@@ -202,7 +202,7 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         /// <summary>
         /// The ND graphics protocol handler. Never null on a 2200.
         /// </summary>
-        public Graphics.NorskDataGraphicsModule? GraphicsModule => _graphicsModule;
+        public RetroTerm.Core.Terminal.Graphics.NorskDataGraphicsModule? GraphicsModule => _graphicsModule;
 
         /// <inheritdoc/>
         protected override void OnDisplayColoursChanged()
@@ -300,6 +300,14 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         {
             var module = _graphicsModule;
             if (module == null) return false;
+
+            // WHILE THE BOARD'S CROSS-HAIR IS UP every host byte goes to its loop (1C33 -> 1CE1):
+            // CR, ESC FF and ESC ENQ end it, everything else is only remembered.
+            if (GraphicsBoardFitted && module.BoardCrosshairActive)
+            {
+                SendCrosshairReply(module, module.TakeCrosshairHostByte(b), 0);
+                return true;
+            }
 
             // A byte reaching the board's text loop takes its blinking mark away first (0128 -> 09A5)
             // and starts the count to the next flip again. The byte after an ESC the board holds is
@@ -423,7 +431,7 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         /// <summary>
         /// Moves the text cursor to the character cell holding the last drawn point.
         /// </summary>
-        private void PlaceCursorAtLastVector(Graphics.NorskDataGraphicsModule module)
+        private void PlaceCursorAtLastVector(RetroTerm.Core.Terminal.Graphics.NorskDataGraphicsModule module)
         {
             var vectors = module.Vectors;
 
@@ -580,6 +588,22 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
                     }
                     break;
 
+                case 0x1A: // SUB
+                    // ESC SUB is the TD720 board's cross-hair (02C5 -> 02E4). With F0A9 = 0, which
+                    // nothing in RetroTerm changes (ESC " q, the light pen, is not modelled), the
+                    // board runs the keyboard cross-hair 1BF7. Only while the board reads the bytes:
+                    // after US or GS.
+                    if (Parser.State == Parsing.ParserState.Escape && GraphicsBoardFitted && _graphicsModule != null
+                        && (_graphicsModule.BoardTakesText || _graphicsModule.InGraphicsMode))
+                    {
+                        _graphicsModule.StartBoardCrosshair();
+                        Graphics?.Composite();
+                        OnInvalidated();
+                        return;
+                    }
+
+                    break;
+
                 case 0x0C: // FF
                     // ESC FF is the TD720 board's erase (board ROM 02DB, read in Ghidra: it sends
                     // 84h to the main board, then 07A6 erases the picture through 0A5E, then 0273 =
@@ -670,6 +694,83 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
 
             SendResponse(reply.Slice(0, n));
             module.ReplySent();
+        }
+
+        /// <summary>
+        /// True while the TD720 board's cross-hair has the keyboard: every key goes to
+        /// <see cref="TakeGraphicsBoardKey"/> as its keyboard code and nothing goes to the host.
+        /// </summary>
+        /// <remarks>
+        /// The board sends 81h to the main board when its cross-hair starts (0D34) and 80h when it
+        /// ends (0D39). On 81h the main board's firmware points its keyboard hook (5804) at 9794,
+        /// which sends 81h and the key's own keyboard code to the board instead of handling the key;
+        /// 80h puts the hook back to 2370 (main board U32 9720-9745, read 7 December 2026).
+        /// </remarks>
+        public bool GraphicsBoardHasKeyboard => GraphicsBoardFitted && _graphicsModule != null && _graphicsModule.BoardCrosshairActive;
+
+        /// <summary>
+        /// One key for the board's cross-hair, as the 4580 keyboard's own code (Tdv4580Keyboard.KeyboardCode).
+        /// </summary>
+        /// <param name="code">
+        /// The key's keyboard code.
+        /// </param>
+        public void TakeGraphicsBoardKey(byte code)
+        {
+            var module = _graphicsModule;
+            if (module == null || !GraphicsBoardHasKeyboard) return;
+            SendCrosshairReply(module, module.TakeCrosshairKey(code), code);
+        }
+
+        /// <summary>
+        /// Sends what the board sends when its cross-hair ends, and repaints.
+        /// </summary>
+        /// <remarks>
+        /// A pick key goes first (0C6A at 1C88), then the position F035/F037 as x then y, each two
+        /// bytes (0741/0775: bits 5-9 plus 20h, bits 0-4 plus 20h), scaled back to Tektronix units
+        /// unless ESC " 5 ; 1 h is in force, then the end bytes F0A7/F0A8 (0764). Host ESC FF sends
+        /// the end bytes alone (1D05). Host CR sends nothing.
+        /// </remarks>
+        private void SendCrosshairReply(RetroTerm.Core.Terminal.Graphics.NorskDataGraphicsModule module,
+            RetroTerm.Core.Terminal.Graphics.NorskDataGraphicsModule.CrosshairOutcome outcome, byte key)
+        {
+            Span<byte> reply = stackalloc byte[7];
+            int n = 0;
+            switch (outcome)
+            {
+                case RetroTerm.Core.Terminal.Graphics.NorskDataGraphicsModule.CrosshairOutcome.EndedWithKey:
+                    reply[n++] = key;
+                    n = AppendCrosshairPosition(module, reply, n);
+                    break;
+                case RetroTerm.Core.Terminal.Graphics.NorskDataGraphicsModule.CrosshairOutcome.EndedWithPosition:
+                    n = AppendCrosshairPosition(module, reply, n);
+                    break;
+                case RetroTerm.Core.Terminal.Graphics.NorskDataGraphicsModule.CrosshairOutcome.EndedWithEndBytes:
+                    if (_reportEnd1 != 0xFF) reply[n++] = _reportEnd1;
+                    if (_reportEnd2 != 0xFF) reply[n++] = _reportEnd2;
+                    break;
+            }
+
+            if (n > 0) SendResponse(reply.Slice(0, n));
+            Graphics?.Composite();
+            OnInvalidated();
+        }
+
+        private int AppendCrosshairPosition(RetroTerm.Core.Terminal.Graphics.NorskDataGraphicsModule module, Span<byte> reply, int n)
+        {
+            (int x, int y) = module.CrosshairPosition;
+            if (!module.CoordinatesAreDots)
+            {
+                x = ScaleRounded(x, TekMaxX, BoardMaxDotX);
+                y = ScaleRounded(y, TekMaxY, BoardMaxDotY);
+            }
+
+            reply[n++] = (byte)(((x >> 5) & 0x1F) + 0x20);
+            reply[n++] = (byte)((x & 0x1F) + 0x20);
+            reply[n++] = (byte)(((y >> 5) & 0x1F) + 0x20);
+            reply[n++] = (byte)((y & 0x1F) + 0x20);
+            if (_reportEnd1 != 0xFF) reply[n++] = _reportEnd1;
+            if (_reportEnd2 != 0xFF) reply[n++] = _reportEnd2;
+            return n;
         }
 
         /// <summary>
