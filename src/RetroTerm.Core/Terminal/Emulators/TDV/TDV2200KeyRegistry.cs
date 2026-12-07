@@ -219,6 +219,38 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
             if ((key.Flags & TDVKeyFlags.IsProgrammable) != 0)
                 return null;
 
+            // Numeric pad function mode stays on this table's own column: the shared TDV 2200 spec
+            // did not measure it, and the column cites spec 6.8.4.
+            bool padFunction = extendedMode && numPadFuncMode && key.NumPadFunc != null;
+
+            // Every other press goes through the one core function, Tdv4580Keyboard.Press, which
+            // follows the keyboard ROM and the measured firmware (Ronny, 7 December 2026: one core
+            // function, every surface uses it). The columns below it are kept for keys the spec has
+            // no position for, which are the modifier keys themselves.
+            //
+            // Character keys (letters, digits, punctuation, space: no sequence of their own in this
+            // table) are NOT routed through it yet. Their bytes come from the key's printed label or
+            // the PC's typed text, because those change with the national layout and RetroTerm offers
+            // twelve; the spec measured only the Norwegian 4580. Whether they should follow the
+            // Norwegian keyboard is Ronny's decision, recorded in docs\PLAN.md Phase T.
+            // The keypad digits are character keys too; their pad-function column was handled above.
+            bool characterKey = key.ExtNormal == null && key.SimpleAscii == null;
+            if (!padFunction && !characterKey && Tdv4580Keyboard.HasKey(gridPosition))
+            {
+                Tdv4580Modifiers modifiers = ctrl
+                    ? (shift ? Tdv4580Modifiers.CtrlShift : Tdv4580Modifiers.Ctrl)
+                    : (shift ? Tdv4580Modifiers.Shift : Tdv4580Modifiers.Plain);
+                byte[] bytes = Tdv4580Keyboard.Press(gridPosition, modifiers, extendedMode);
+                if (bytes.Length == 0)
+                    return null;
+
+                // Byte for char: the codes are all below 80, so no encoding question arises.
+                var chars = new char[bytes.Length];
+                for (int i = 0; i < bytes.Length; i++)
+                    chars[i] = (char)bytes[i];
+                return new string(chars);
+            }
+
             if (extendedMode)
             {
                 // Numeric pad function mode. Checked BEFORE the AlwaysSameCode shortcut because

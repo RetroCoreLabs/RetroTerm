@@ -198,7 +198,9 @@ namespace RetroTerm.Tests.TDV
             Assert.Equal("\x14", TDV2200KeyRegistry.GetSequence("F49", false, false)); // DC4
             Assert.Equal("\x1E", TDV2200KeyRegistry.GetSequence("F51", false, false)); // F1: RS
             Assert.Equal("\x1F", TDV2200KeyRegistry.GetSequence("F52", false, false)); // F2: US
-            Assert.Equal("\x18", TDV2200KeyRegistry.GetSequence("F53", false, false)); // F3: CAN
+            // F3 in state A sends ESC on the real firmware (shared TDV 2200 spec, F53-A-plain). The
+            // keyboard spec section 6.8.3, from the User's Guide 7.2, said CAN; the firmware wins.
+            Assert.Equal("\x1b", TDV2200KeyRegistry.GetSequence("F53", false, false)); // F3: ESC
             Assert.Equal("\x08", TDV2200KeyRegistry.GetSequence("E13", false, false)); // BS
         }
 
@@ -217,7 +219,8 @@ namespace RetroTerm.Tests.TDV
         {
             Assert.Equal("000", TDV2200KeyRegistry.GetSequence("E51", false, false));
             Assert.Equal("00", TDV2200KeyRegistry.GetSequence("E52", false, false));
-            Assert.Equal("0", TDV2200KeyRegistry.GetSequence("E53", false, false));
+            // F7 in state A sends "=" on the real firmware (shared TDV 2200 spec, E53-A-plain).
+            Assert.Equal("=", TDV2200KeyRegistry.GetSequence("E53", false, false));
             Assert.Equal("+", TDV2200KeyRegistry.GetSequence("E54", false, false));
         }
 

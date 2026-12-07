@@ -378,12 +378,27 @@ public class TDVMapperNavigationTests
 
     [Theory]
     [InlineData(VK_F1, KeyModifiers.Shift, "\x1B[51_")]          // Shift+F1 → TDV F1 shifted (F51)
-    [InlineData(VK_F1, KeyModifiers.Ctrl, "\x1B[50_")]           // Ctrl+F1 → TDV F1 (no ctrl variant, falls back to normal)
     [InlineData(113, KeyModifiers.Shift, "\x1B[53_")]             // Shift+F2 → F2 shifted (F52)
     [InlineData(113, KeyModifiers.Ctrl, "\x1B[54_")]              // Ctrl+F2 → F2 ctrl (F52)
     [InlineData(114, KeyModifiers.Shift, "\x1B[56_")]             // Shift+F3 → F3 shifted (F53)
     [InlineData(114, KeyModifiers.Ctrl, "\x1B[57_")]              // Ctrl+F3 → F3 ctrl (F53)
     public void FKeysWithModifiers_SendTDVNative(int vk, KeyModifiers mods, string expected)
+        => AssertMapsTo(vk, mods, expected);
+
+    /// <summary>
+    /// Ctrl+F1 sends nothing, as the keyboard does.
+    /// </summary>
+    /// <remarks>
+    /// Until 7 December 2026 it sent F1's normal sequence. With Ctrl held the 4580 keyboard sends a
+    /// key only when its flag byte has bit 3 (965313 ProcessKeyWithCTRL); F1's is 05.
+    /// </remarks>
+    [Fact]
+    public void CtrlF1_SendsNothing()
+    {
+        Assert.Null(_mapper.MapKey(VK_F1, KeyModifiers.Ctrl, TerminalModes.None));
+    }
+
+    private void AssertMapsTo(int vk, KeyModifiers mods, string expected)
     {
         var seq = _mapper.MapKey(vk, mods, TerminalModes.None);
         Assert.NotNull(seq);

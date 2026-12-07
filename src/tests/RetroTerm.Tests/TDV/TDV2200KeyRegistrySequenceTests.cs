@@ -146,21 +146,20 @@ public class TDV2200KeyRegistrySequenceTests
     }
 
     [Fact]
-    public void F1_HasNoCtrlVariant_ReturnsNormal()
+    public void F1_WithCtrl_SendsNothing()
     {
-        // F1 has no ExtCtrl, so Ctrl should fall through to ExtNormal
+        // Until 7 December 2026 Ctrl+F1 fell back to F1's normal sequence. F1's flag byte is 05,
+        // bit 3 clear, so the keyboard ignores the key with Ctrl held (965313 ProcessKeyWithCTRL, flag bit 3 clear).
         var ctrl = TDV2200KeyRegistry.GetSequence("F51", true, false, false, true);
-        var normal = TDV2200KeyRegistry.GetSequence("F51", true, false, false, false);
-        Assert.Equal(normal, ctrl);
-        _output.WriteLine($"F51 F1: ctrl falls back to normal={ToVisible(ctrl)}");
+        Assert.Null(ctrl);
     }
 
     [Fact]
-    public void F4_HasNoCtrlVariant_ReturnsNormal()
+    public void F4_WithCtrl_SendsNothing()
     {
+        // As F1: the keyboard ignores the key with Ctrl held (965313 ProcessKeyWithCTRL, flag bit 3 clear).
         var ctrl = TDV2200KeyRegistry.GetSequence("F54", true, false, false, true);
-        var normal = TDV2200KeyRegistry.GetSequence("F54", true, false, false, false);
-        Assert.Equal(normal, ctrl);
+        Assert.Null(ctrl);
     }
 
     #endregion
@@ -280,8 +279,14 @@ public class TDV2200KeyRegistrySequenceTests
 
         Assert.Equal(expected, normal);
         Assert.Equal(expected, shifted);
-        Assert.Equal(expected, ctrl);
-        Assert.Equal(expected, shiftCtrl);
+
+        // With Ctrl held the keyboard sends a key only when its flag byte has bit 3 (965313
+        // ProcessKeyWithCTRL), and then its control code. Until 7 December 2026 this asserted the
+        // same code with Ctrl for every key here; ESC and keypad ENTER send nothing with Ctrl.
+        byte[] withCtrl = Tdv4580Keyboard.Press(grid, Tdv4580Modifiers.Ctrl, true);
+        string? expectedCtrl = withCtrl.Length == 0 ? null : System.Text.Encoding.ASCII.GetString(withCtrl);
+        Assert.Equal(expectedCtrl, ctrl);
+        Assert.Equal(expectedCtrl, shiftCtrl);
         _output.WriteLine($"{grid} {name}: always returns {ToVisible(expected)}");
     }
 

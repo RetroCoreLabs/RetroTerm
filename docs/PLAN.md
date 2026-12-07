@@ -2,7 +2,7 @@
 
 **Full path:** `docs\PLAN.md`
 **Updated:** 7 December 2026
-**Next:** T1, the shared TDV 2200 spec test; Phase C waits for the TK5 test container.
+**Next:** T1, the decision on character keys, then T1c; Phase C waits for the TK5 test container.
 
 ## Priority order (1 December 2026)
 
@@ -12,7 +12,8 @@ costs to find out, and by who or what each one needs.
 
 
 ### Phase T - TDV 2200 graphics board (TD720) and the shared TDV 2200 spec (no machine; Ghidra on the NOTIS project)
-- [ ] T1. Test RetroTerm's TDV 2200 against the shared spec (keys.json, host-sequences.json, pc-keymap.json, measured on the real firmware): copy the files into the tests (decided 7 December 2026), one named result per case, no tolerance; RetroTerm's TDV 2200 starts in set-up state B (decided)
+- [ ] T1. Character keys on the TDV 2200 keyboard: letters, digits, punctuation and space still send the key's printed label (on-screen keyboard) or the PC's typed text, which follow the twelve national layouts; the spec measured only the Norwegian 4580 (7-bit codes, plain A sends a, Æ sends [). Whether they follow the Norwegian keyboard is Ronny's decision. Function, editing and control keys already go through Tdv4580Keyboard.Press (all 1476 keys.json cases pass)
+- [ ] T1c. pc-keymap.json: which PC key presses which 4580 key (the owner's decision in the spec), tested against the PC key mapper
 - [ ] T2. Board cross-hair started by ESC SUB (02C5 -> 02E4; 1BF7 keys, 1EB1 second device as ESC " q picks); the drawing and reports already exist behind ShowCrosshair
 - [ ] T3. Board hard copy (ESC ETB whole picture, ESC " 14 ; y1 ; y2 h a band) into RetroTerm's print pipeline (decided 7 December 2026): read 25E1 and its helpers, then the bytes the board sends (BUGS.md B59)
 - [ ] T4. Check RetroTerm's other ESC " n h meanings that came from documents (10, 24, 27, 30) against the board's table at 0430
