@@ -2,7 +2,8 @@
 
 **Full path:** `docs\PLAN.md`
 **Updated:** 7 December 2026
-**Next:** T1c (PC defaults to pc-keymap.json), then T7, T2, T3; T1 starts with finding national tables in the keyboard ROM.
+**Next:** B63 (the test run writes the real push-key file), then T7, T2, T3; T1 starts with finding national tables in the keyboard ROM.
+
 
 ## Priority order (1 December 2026)
 
@@ -13,7 +14,7 @@ costs to find out, and by who or what each one needs.
 
 ### Phase T - TDV 2200 graphics board (TD720) and the shared TDV 2200 spec (no machine; Ghidra on the NOTIS project)
 - [ ] T1. Character keys on the TDV 2200 keyboard: letters, digits, punctuation and space still send the key's printed label (on-screen keyboard) or the PC's typed text, which follow the twelve national layouts; the spec measured only the Norwegian 4580 (7-bit codes, plain A sends a, Æ sends [). Whether they follow the Norwegian keyboard is Ronny's decision. Function, editing and control keys already go through Tdv4580Keyboard.Press (all 1476 keys.json cases pass). DECIDED 7 December 2026 (Ronny): measured codes for ALL layouts where the keyboard ROM has the data; first check whether 965313 (or another 4580 ROM) holds other national tables
-- [ ] T1c. pc-keymap.json (117 PC keys, the owner's map for the shared spec) differs from RetroTerm's PC defaults: PC F1-F8 press P1-P8 (RetroTerm: the TDV's F1-F8), Backspace presses Left, F11/F12 HJELP/SLUTT, End SLUTT, Scroll LOCK, and 25 Alt+letter keys. Whether RetroTerm's defaults (user-editable in Preferences) switch to it is Ronny's decision, asked with T1; then test the PC key mapper against the file. DECIDED 7 December 2026 (Ronny): switch RetroTerm's PC defaults to pc-keymap.json
+- [ ] T1c. Ask Ronny: Ctrl+Backspace still sends NUL (RetroTerm's own, shared with the VT mappers); under the spec map's rule it would be Ctrl+Left, 08. Done 7 December 2026: the default bindings follow pc-keymap.json (Tdv2200PcKeyMap.cs, generated) except character keys (T1), the Windows key and pad ENTER. People with a saved key-bindings file keep their old keys until they reset them.
 - [ ] T2. Board cross-hair started by ESC SUB, read in the ROM 7 December 2026: F0A9 = 0 runs 1BF7 (keys), else 1EB1 (light pen). The cross-hair is a small cross at F035/F037 (start 360,168 dots), 25 dots wide (x-12..x+12) and 19 tall (y-9..y+9), drawn by INVERTING the picture (writing mode 2, 0ACB) through 191F; it blinks every 20 ticks when F05C is set (1E6B). The keyboard's own codes move it: B1 up, B2 down (y 0..335), B3 right, B4 left (x 0..719), step 1 growing by 2 per repeat to 20 (F31C/F31E). A printable key below 7F ends it and sends key, x, y (0741, Tektronix bytes, scaled unless F09F) and the end bytes F0A7/F0A8; from the host CR (1CE1) ends it, ESC ENQ (1D0F) reports and ends, ESC FF clears and ends. Needs T7 first: the invert needs the board's own picture
 - [ ] T3. Board hard copy (ESC ETB whole picture, ESC " 14 ; y1 ; y2 h a band) into RetroTerm's print pipeline (decided 7 December 2026): read 25E1 and its helpers, then the bytes the board sends (BUGS.md B59)
 - [ ] T5. ESC ' while the text is the terminal's: what the main board does with it (terminal ROM)
@@ -666,11 +667,6 @@ Nothing here should be started to look busy.
       `src\RetroTerm.Core\Terminal\Graphics\NorskDataGraphicsModule.cs` lines 242 to 249 flag it:
       the spec names "4 coords" without saying which space. By-hand case M7.2a has no result.
       Needs one `ESC "8;...h` from a real ND host and a look at where the rectangle lands.
-
-- [ ] **Mode 24 draws the circle when it is defined, and mode 30 "execute draw" is taken to serve
-      polygons only - both assumptions.** Same file, lines 271 to 296. By-hand case M7.2b has no
-      result. Needs a real host drawing a circle; if it turns out to need mode 30, the fix is one
-      line - store the circle and let 30 draw it.
 
 - [ ] **Which Tektronix coordinate bytes a host may leave out came from the 4010/4014 manuals, not
       from the ND document.** `src\RetroTerm.Core\Terminal\Graphics\TektronixVectorDecoder.cs`

@@ -201,6 +201,11 @@ public class TDVComprehensiveKeyVariantTests
 
             // Check what grid the VK actually maps to (first-registered wins)
             var actualGrid = TDV2200KeyRegistry.GetGridForVK(def.VirtualKeyCode);
+
+            // A PC key the default bindings take (the shared TDV 2200 spec PC key map, since
+            // 7 December 2026) presses the map's key, not this one: Tdv2200PcKeyMapDefaultsTests
+            // covers those.
+            if (TDVKeyBindingConfiguration.Instance.TryGetTarget(def.VirtualKeyCode, KeyModifiers.None, out _)) continue;
             if (actualGrid == null) continue;
 
             var mapperSeq = _mapper.MapKey(def.VirtualKeyCode, KeyModifiers.None, TerminalModes.None);
@@ -256,6 +261,11 @@ public class TDVComprehensiveKeyVariantTests
             if (def.ExtNormal == null) continue;
 
             var actualGrid = TDV2200KeyRegistry.GetGridForVK(def.VirtualKeyCode);
+
+            // A PC key the default bindings take (the shared TDV 2200 spec PC key map, since
+            // 7 December 2026) presses the map's key, not this one: Tdv2200PcKeyMapDefaultsTests
+            // covers those.
+            if (TDVKeyBindingConfiguration.Instance.TryGetTarget(def.VirtualKeyCode, KeyModifiers.None, out _)) continue;
             if (actualGrid == null) continue;
 
             var mapperSeq = _mapper.MapKey(def.VirtualKeyCode, KeyModifiers.Shift, TerminalModes.None);
@@ -311,6 +321,11 @@ public class TDVComprehensiveKeyVariantTests
             if (def.ExtNormal == null) continue;
 
             var actualGrid = TDV2200KeyRegistry.GetGridForVK(def.VirtualKeyCode);
+
+            // A PC key the default bindings take (the shared TDV 2200 spec PC key map, since
+            // 7 December 2026) presses the map's key, not this one: Tdv2200PcKeyMapDefaultsTests
+            // covers those.
+            if (TDVKeyBindingConfiguration.Instance.TryGetTarget(def.VirtualKeyCode, KeyModifiers.None, out _)) continue;
             if (actualGrid == null) continue;
 
             var mapperSeq = _mapper.MapKey(def.VirtualKeyCode, KeyModifiers.Ctrl, TerminalModes.None);
@@ -410,55 +425,23 @@ public class TDVComprehensiveKeyVariantTests
     // Specific: Mapper — TDV F1 via VK 112 (F1 physical key)
     // =================================================================
 
-    [Fact]
-    public void Mapper_F1Key_AllVariants_SendsTDVF1()
+    [Theory]
+    [InlineData(112, 1)]   // PC F1 presses P1
+    [InlineData(113, 2)]   // PC F2 presses P2
+    [InlineData(114, 3)]   // PC F3 presses P3
+    public void Mapper_FKeys_PressThePushKeys(int vk, int pushKey)
     {
-        // VK 112 → F51 TDV F1
-        var normal = _mapper.MapKey(112, KeyModifiers.None, TerminalModes.None);
-        var shift = _mapper.MapKey(112, KeyModifiers.Shift, TerminalModes.None);
-        var ctrl = _mapper.MapKey(112, KeyModifiers.Ctrl, TerminalModes.None);
+        // Since 7 December 2026 PC F1 to F8 press P1 to P8 (shared TDV 2200 spec PC key map). Until
+        // then they pressed the TDV's F1 to F8 (ESC [ 50 _ and so on). A PUSH key sends what the host
+        // programmed; Shift gives the shifted PUSH key (P9 to P16); with Ctrl the keyboard ignores it
+        // (flag byte 05, no bit 3: 965313 ProcessKeyWithCTRL).
+        TDVPushKeyConfiguration.ResetForTesting();
+        TDVPushKeyConfiguration.Instance.ProgramKey(pushKey, "n" + pushKey);
+        TDVPushKeyConfiguration.Instance.ProgramKey(pushKey + 8, "s" + pushKey);
 
-        Assert.Equal("\x1B[50_", normal);   // TDV F1 normal
-        Assert.Equal("\x1B[51_", shift);    // TDV F1 shifted
-        Assert.Null(ctrl);                   // Ctrl: the keyboard ignores the key (965313 ProcessKeyWithCTRL, flag bit 3 clear)
-
-        _output.WriteLine($"VK 112 (F1→TDV F1): Normal={ToVisible(normal)}, Shift={ToVisible(shift)}, Ctrl={ToVisible(ctrl)}");
-    }
-
-    // =================================================================
-    // Specific: Mapper — F2 via VK 113 (has actual Ctrl variant)
-    // =================================================================
-
-    [Fact]
-    public void Mapper_F2Key_AllVariants()
-    {
-        var normal = _mapper.MapKey(113, KeyModifiers.None, TerminalModes.None);
-        var shift = _mapper.MapKey(113, KeyModifiers.Shift, TerminalModes.None);
-        var ctrl = _mapper.MapKey(113, KeyModifiers.Ctrl, TerminalModes.None);
-
-        Assert.Equal("\x1B[52_", normal);   // F2 normal
-        Assert.Equal("\x1B[53_", shift);    // F2 shifted
-        Assert.Equal("\x1B[54_", ctrl);     // F2 ctrl (ACTUAL ctrl variant)
-
-        _output.WriteLine($"VK 113 (F2): Normal={ToVisible(normal)}, Shift={ToVisible(shift)}, Ctrl={ToVisible(ctrl)}");
-    }
-
-    // =================================================================
-    // Specific: Mapper — F3 via VK 114 (has actual Ctrl variant)
-    // =================================================================
-
-    [Fact]
-    public void Mapper_F3Key_AllVariants()
-    {
-        var normal = _mapper.MapKey(114, KeyModifiers.None, TerminalModes.None);
-        var shift = _mapper.MapKey(114, KeyModifiers.Shift, TerminalModes.None);
-        var ctrl = _mapper.MapKey(114, KeyModifiers.Ctrl, TerminalModes.None);
-
-        Assert.Equal("\x1B[55_", normal);   // F3 normal
-        Assert.Equal("\x1B[56_", shift);    // F3 shifted
-        Assert.Equal("\x1B[57_", ctrl);     // F3 ctrl (ACTUAL ctrl variant)
-
-        _output.WriteLine($"VK 114 (F3): Normal={ToVisible(normal)}, Shift={ToVisible(shift)}, Ctrl={ToVisible(ctrl)}");
+        Assert.Equal("n" + pushKey, _mapper.MapKey(vk, KeyModifiers.None, TerminalModes.None));
+        Assert.Equal("s" + pushKey, _mapper.MapKey(vk, KeyModifiers.Shift, TerminalModes.None));
+        Assert.Null(_mapper.MapKey(vk, KeyModifiers.Ctrl, TerminalModes.None));
     }
 
     // =================================================================

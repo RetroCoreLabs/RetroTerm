@@ -373,7 +373,7 @@ public class VirtualKeyboardKeyDetectionTests
 
     [Theory]
     [InlineData('H', "G53", "HJELP")]
-    [InlineData('D', "F49", "DO/REPLACE")]
+    [InlineData('D', "C47", "FieldLeft")]   // shared TDV 2200 spec PC key map since 7 December 2026; was F49 REPLACE
     [InlineData('U', "G51", "FUNK")]
     [InlineData('P', "G52", "SKRIV/PRINT")]
     public void DefaultBinding_AltLetter_ShouldResolveToCorrectGrid(char letter, string expectedGrid, string keyName)
@@ -681,17 +681,16 @@ public class VirtualKeyboardKeyDetectionTests
     [Fact]
     public void EndToEnd_AvaloniaF1_ShouldResolveF1Sequence()
     {
-        // PC F1 (VK 112) maps to F51 (TDV F1) in TDV2200KeyRegistry.
-        // The TDV mapper resolves VK 112 → F51 → ESC[50_ (F1 native sequence).
+        // PC F1 (VK 112) presses P1 (G1) since 7 December 2026, the shared TDV 2200 spec PC key map.
+        // Until then it pressed F51, the TDV's F1, and sent ESC [ 50 _. P1 sends what the host
+        // programmed into it.
         var vkCode = TDVKeyBindingConfiguration.AvaloniaKeyToVK(AvKey_F1);
         Assert.Equal(VK_F1, vkCode);
 
+        TDVPushKeyConfiguration.ResetForTesting();
+        TDVPushKeyConfiguration.Instance.ProgramKey(1, "p1");
         var sequence = _mapper.MapKey(vkCode, KeyModifiers.None, TerminalModes.None);
-        Assert.NotNull(sequence);
-
-        // VK 112 resolves to F51 (TDV F1) via registry: ESC[50_
-        Assert.Equal("\x1B[50_", sequence);
-        _output.WriteLine($"F1 → VK {vkCode} → {ToVisibleString(sequence)} (TDV F1 ESC[50_ via F51)");
+        Assert.Equal("p1", sequence);
     }
 
     #endregion
@@ -722,14 +721,13 @@ public class VirtualKeyboardKeyDetectionTests
         Assert.NotNull(sequence);
         Assert.Equal("\x1B[50_", sequence);
 
-        // The VK mapper also returns ESC[50_ because VK 112 → F51 in registry
+        // Until 7 December 2026 the PC's F1 key sent the same, because VK 112 pressed F51. Since the
+        // shared TDV 2200 spec PC key map it presses P1, so the on-screen F1 and the PC's F1 differ.
+        TDVPushKeyConfiguration.ResetForTesting();
+        TDVPushKeyConfiguration.Instance.ProgramKey(1, "p1");
         var vkSequence = new TDV2200KeyboardMapper().MapKey(
             meta.VirtualKeyCode, KeyModifiers.None, TerminalModes.None);
-        Assert.NotNull(vkSequence);
-        Assert.Equal(sequence, vkSequence);
-
-        _output.WriteLine($"F51 TDV F1: registry → {ToVisibleString(sequence)}, VK mapper → {ToVisibleString(vkSequence)}");
-        _output.WriteLine("Both registry and VK mapper resolve VK 112 to TDV F1 ESC[50_ — CORRECT");
+        Assert.Equal("p1", vkSequence);
     }
 
     [Fact]

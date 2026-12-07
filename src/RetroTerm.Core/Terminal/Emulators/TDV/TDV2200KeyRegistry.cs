@@ -234,7 +234,7 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
             // twelve; the spec measured only the Norwegian 4580. Whether they should follow the
             // Norwegian keyboard is Ronny's decision, recorded in docs\PLAN.md Phase T.
             // The keypad digits are character keys too; their pad-function column was handled above.
-            bool characterKey = key.ExtNormal == null && key.SimpleAscii == null;
+            bool characterKey = IsCharacterKey(key);
             if (!padFunction && !characterKey && Tdv4580Keyboard.HasKey(gridPosition))
             {
                 Tdv4580Modifiers modifiers = ctrl
@@ -284,6 +284,24 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
                 return key.SimpleAscii;
             }
         }
+
+        /// <summary>
+        /// True for a character key: a letter, digit, punctuation key, space or pad digit, which has no
+        /// sequence of its own in this table and sends its printed character instead.
+        /// </summary>
+        /// <param name="gridPosition">
+        /// The key position.
+        /// </param>
+        /// <returns>
+        /// True for a character key, false for any other key or an unknown position.
+        /// </returns>
+        public static bool IsCharacterKey(string gridPosition)
+        {
+            return _keys.TryGetValue(gridPosition, out var key) && IsCharacterKey(key);
+        }
+
+        private static bool IsCharacterKey(TDVKeyDefinition key) =>
+            (key.Flags & TDVKeyFlags.IsProgrammable) == 0 && key.ExtNormal == null && key.SimpleAscii == null;
 
         /// <summary>
         /// Get all key definitions (for iteration by UI code)

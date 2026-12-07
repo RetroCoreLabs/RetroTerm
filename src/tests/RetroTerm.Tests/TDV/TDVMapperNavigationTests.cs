@@ -44,6 +44,7 @@ public class TDVMapperNavigationTests
     {
         _output = output;
         TDVKeyBindingConfiguration.ResetForTesting();
+        TDVPushKeyConfiguration.ResetForTesting();
         _mapper = new TDV2200KeyboardMapper();
     }
 
@@ -279,12 +280,10 @@ public class TDVMapperNavigationTests
     [Fact]
     public void TDV2115Mode_FKeys_SendTheirC0Code()
     {
-        var normal = _mapper.MapKey(VK_F1, KeyModifiers.None, TerminalModes.None);
-        var mode2115 = _mapper.MapKey(VK_F1, KeyModifiers.None, TerminalModes.TDV2115Mode);
-
-        Assert.NotEqual(normal, mode2115);
-        Assert.Equal("\u001E", mode2115);
-        _output.WriteLine($"F1 in 2115 mode -> {ToVisible(mode2115)} (RS, per keyboard-spec 6.8.3)");
+        // The TDV's own F1 key (F51) sends RS in state A, the 2115 mode (keyboard-spec 6.8.3). Since
+        // 7 December 2026 PC F1 presses P1 instead (shared TDV 2200 spec PC key map), so this asks
+        // the registry for the TDV key rather than going through the PC key.
+        Assert.Equal("", TDV2200KeyRegistry.GetSequence("F51", false, false));
     }
 
     #endregion
@@ -300,25 +299,35 @@ public class TDVMapperNavigationTests
         _output.WriteLine($"Alt+H → {ToVisible(seq)} (HJELP)");
     }
 
+    // The Alt keys of the shared TDV 2200 spec PC key map (pc-keymap.json), RetroTerm default since
+    // 7 December 2026 (docs\PLAN.md T1c), and two of RetroTerm own that the map leaves alone.
     [Theory]
-    [InlineData(72, "G53", "\x1B[46_")]   // Alt+H → HJELP
-    [InlineData(68, "F49", "\x1B[20_")]   // Alt+D → REPLACE
-    [InlineData(85, "G51", "\x1B[42_")]   // Alt+U → FUNK
-    [InlineData(80, "G52", "\x1B[44_")]   // Alt+P → SKRIV
-    [InlineData(88, "E47", "\x1B[22_")]   // Alt+X → GUILLEMETS
-    [InlineData(8, "D48", "\x1B[30_")]    // Alt+Backspace → ANGRE
-    [InlineData(77, "C99", "\x1B[84_")]   // Alt+M → MODE
-    [InlineData(70, "F48", "\x1B[18_")]   // Alt+F → SEARCH
-    [InlineData(83, "G54", "\x1B[48_")]   // Alt+S → SLUTT
-    [InlineData(65, "G9", "\x1B[00_")]   // Alt+A → MERK
-    [InlineData(76, "G10", "\x1B[02_")]   // Alt+L → FELT
-    [InlineData(82, "G11", "\x1B[04_")]   // Alt+R → AVSN
-    [InlineData(69, "G12", "\x1B[06_")]   // Alt+E → SETN
-    [InlineData(87, "G13", "\x1B[08_")]   // Alt+W → ORD
-    [InlineData(75, "G48", "\x1B[12_")]   // Alt+K → KOPI
-    [InlineData(86, "G49", "\x1B[14_")]   // Alt+V → FLYTT
-    [InlineData(74, "E48", "\x1B[24_")]   // Alt+J → JUST
-    [InlineData(73, "E49", "\x1B[26_")]   // Alt+I → SINGLEGUILLEMETS
+    [InlineData(72, "G53", "\x1B[46_")]   // Alt+H -> HJELP
+    [InlineData(85, "G51", "\x1B[42_")]   // Alt+U -> FUNK
+    [InlineData(80, "G52", "\x1B[44_")]   // Alt+P -> SKRIV
+    [InlineData(75, "G48", "\x1B[12_")]   // Alt+K -> KOPI
+    [InlineData(74, "E48", "\x1B[24_")]   // Alt+J -> JUST
+    [InlineData(65, "D48", "\x1B[30_")]   // Alt+A -> ANGRE
+    [InlineData(68, "C47", "\x1B[34_")]   // Alt+D -> FieldLeft
+    [InlineData(69, "E13", "\x1B[86_")]   // Alt+E -> NewParagraph
+    [InlineData(70, "G10", "\x1B[02_")]   // Alt+F -> FELT
+    [InlineData(73, "D99", "\x1B[82_")]   // Alt+I -> EKSP INNS
+    [InlineData(77, "G9", "\x1B[00_")]   // Alt+M -> MERK
+    [InlineData(82, "A47", "\x1B[38_")]   // Alt+R -> TABLeft
+    [InlineData(83, "G47", "\x1B[10_")]   // Alt+S -> STRYK
+    [InlineData(86, "G11", "\x1B[04_")]   // Alt+V -> AVSN
+    [InlineData(87, "F48", "\x1B[18_")]   // Alt+W -> (... ...)
+    [InlineData(88, "G54", "\x1B[48_")]   // Alt+X -> SLUTT
+    [InlineData(66, "E47", "\x1B[22_")]   // Alt+B -> << >>
+    [InlineData(71, "C49", "\x1B[36_")]   // Alt+G -> FieldRight
+    [InlineData(78, "G12", "\x1B[06_")]   // Alt+N -> SETN
+    [InlineData(79, "G13", "\x1B[08_")]   // Alt+O -> ORD
+    [InlineData(81, "F49", "\x1B[20_")]   // Alt+Q -> /aaa aaa
+    [InlineData(84, "A49", "\x1B[40_")]   // Alt+T -> TABRight
+    [InlineData(89, "G49", "\x1B[14_")]   // Alt+Y -> FLYTT
+    [InlineData(90, "C99", "\x1B[84_")]   // Alt+Z -> Squiggle
+    [InlineData(76, "G10", "\x1B[02_")]   // Alt+L -> FELT, RetroTerm own
+    [InlineData(8, "D48", "\x1B[30_")]   // Alt+Backspace -> ANGRE, RetroTerm own
     public void AllDefaultAltBindings_ProduceCorrectTDVSequences(int vk, string grid, string expected)
     {
         var seq = _mapper.MapKey(vk, KeyModifiers.Alt, TerminalModes.None);
@@ -376,25 +385,18 @@ public class TDVMapperNavigationTests
 
     #region F-keys → TDV-native via Registry
 
-    [Theory]
-    [InlineData(VK_F1, KeyModifiers.Shift, "\x1B[51_")]          // Shift+F1 → TDV F1 shifted (F51)
-    [InlineData(113, KeyModifiers.Shift, "\x1B[53_")]             // Shift+F2 → F2 shifted (F52)
-    [InlineData(113, KeyModifiers.Ctrl, "\x1B[54_")]              // Ctrl+F2 → F2 ctrl (F52)
-    [InlineData(114, KeyModifiers.Shift, "\x1B[56_")]             // Shift+F3 → F3 shifted (F53)
-    [InlineData(114, KeyModifiers.Ctrl, "\x1B[57_")]              // Ctrl+F3 → F3 ctrl (F53)
-    public void FKeysWithModifiers_SendTDVNative(int vk, KeyModifiers mods, string expected)
-        => AssertMapsTo(vk, mods, expected);
-
     /// <summary>
     /// Ctrl+F1 sends nothing, as the keyboard does.
     /// </summary>
     /// <remarks>
-    /// Until 7 December 2026 it sent F1's normal sequence. With Ctrl held the 4580 keyboard sends a
-    /// key only when its flag byte has bit 3 (965313 ProcessKeyWithCTRL); F1's is 05.
+    /// PC F1 presses P1 since 7 December 2026 (shared TDV 2200 spec PC key map). With Ctrl held the
+    /// 4580 keyboard sends a key only when its flag byte has bit 3 (965313 ProcessKeyWithCTRL); P1's
+    /// is 05, so nothing is sent.
     /// </remarks>
     [Fact]
     public void CtrlF1_SendsNothing()
     {
+        TDVPushKeyConfiguration.Instance.ProgramKey(1, "p1");
         Assert.Null(_mapper.MapKey(VK_F1, KeyModifiers.Ctrl, TerminalModes.None));
     }
 
@@ -407,22 +409,25 @@ public class TDVMapperNavigationTests
     }
 
     [Theory]
-    [InlineData(120, KeyModifiers.Shift)]   // Shift+F9 → no TDV equivalent
-    [InlineData(123, KeyModifiers.Ctrl)]    // Ctrl+F12 → no TDV equivalent
-    public void FKeysWithModifiers_NoTDVEquivalent_ReturnNull(int vk, KeyModifiers mods)
+    [InlineData(120, KeyModifiers.Shift, "G53")]   // Shift+F9 -> Shift+HJELP (F9 presses HJELP)
+    [InlineData(123, KeyModifiers.Shift, "G54")]   // Shift+F12 -> Shift+SLUTT
+    public void FKeysWithShift_AreTheMappedKeysShift(int vk, KeyModifiers mods, string grid)
     {
-        var seq = _mapper.MapKey(vk, mods, TerminalModes.None);
-        Assert.Null(seq);
+        // Until 7 December 2026 these sent nothing. The spec map binds F9 and F12, and its rule passes
+        // PC Shift on to the 4580 key.
+        string? expected = TDV2200KeyRegistry.GetSequence(grid, true, false, shift: true);
+        Assert.NotNull(expected);
+        AssertMapsTo(vk, mods, expected!);
     }
 
     [Fact]
-    public void BareF1_SendsTDVF1_TDVNative()
+    public void BareF1_SendsP1()
     {
-        // VK 112 → GetGridForVK → F51 (TDV F1) → ESC[50_
+        // VK 112 presses P1 (G1) since 7 December 2026, the spec map. P1 is a PUSH key: it sends
+        // what the host programmed into it. Until then it sent the TDV's F1, ESC [ 50 _.
+        TDVPushKeyConfiguration.Instance.ProgramKey(1, "p1");
         var seq = _mapper.MapKey(VK_F1, KeyModifiers.None, TerminalModes.None);
-        Assert.NotNull(seq);
-        Assert.Equal("\x1B[50_", seq);
-        _output.WriteLine($"Bare F1 → {ToVisible(seq)} (TDV F1, TDV-native)");
+        Assert.Equal("p1", seq);
     }
 
     #endregion
@@ -488,10 +493,9 @@ public class TDVMapperNavigationTests
     [Fact]
     public void UnmappedAltKey_ReturnsNull()
     {
-        // Alt+Q has no default binding
-        var seq = _mapper.MapKey(81, KeyModifiers.Alt, TerminalModes.None); // VK_Q
+        // Every Alt letter has a key since the spec map; Alt+9 has none (PUSH keys are 1 to 8).
+        var seq = _mapper.MapKey(57, KeyModifiers.Alt, TerminalModes.None); // VK_9
         Assert.Null(seq);
-        _output.WriteLine("Alt+Q (unmapped) → null");
     }
 
     #endregion

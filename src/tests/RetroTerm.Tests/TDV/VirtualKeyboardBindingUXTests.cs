@@ -485,23 +485,23 @@ public class VirtualKeyboardBindingUXTests
 
     [Theory]
     [InlineData(VK_H, "G53", "Alt+H → HJELP")]
-    [InlineData(83, "G54", "Alt+S → SLUTT")]        // VK_S = 83
+    [InlineData(83, "G47", "Alt+S → STRYK (spec map)")]        // VK_S = 83
     [InlineData(8, "D48", "Alt+Backspace → ANGRE")]    // VK_BACK = 8
     [InlineData(85, "G51", "Alt+U → FUNK")]           // VK_U = 85
     [InlineData(80, "G52", "Alt+P → SKRIV")]           // VK_P = 80
-    [InlineData(68, "F49", "Alt+D → UTFØR")]           // VK_D = 68
-    [InlineData(70, "F48", "Alt+F → SØK")]             // VK_F = 70
-    [InlineData(77, "C99", "Alt+M → MODE")]             // VK_M = 77
-    [InlineData(65, "G9", "Alt+A → MERK")]              // VK_A = 65
+    [InlineData(68, "C47", "Alt+D → FieldLeft (spec map)")]           // VK_D = 68
+    [InlineData(70, "G10", "Alt+F → FELT (spec map)")]             // VK_F = 70
+    [InlineData(77, "G9", "Alt+M → MERK (spec map)")]             // VK_M = 77
+    [InlineData(65, "D48", "Alt+A → ANGRE (spec map)")]              // VK_A = 65
     [InlineData(76, "G10", "Alt+L → FELT")]             // VK_L = 76
-    [InlineData(82, "G11", "Alt+R → AVSN")]             // VK_R = 82
-    [InlineData(69, "G12", "Alt+E → SETN")]             // VK_E = 69
-    [InlineData(87, "G13", "Alt+W → ORD")]              // VK_W = 87
+    [InlineData(82, "A47", "Alt+R → TABLeft (spec map)")]             // VK_R = 82
+    [InlineData(69, "E13", "Alt+E → NewParagraph (spec map)")]             // VK_E = 69
+    [InlineData(87, "F48", "Alt+W → (... ...) (spec map)")]              // VK_W = 87
     [InlineData(75, "G48", "Alt+K → KOPI")]             // VK_K = 75
-    [InlineData(86, "G49", "Alt+V → FLYTT")]            // VK_V = 86
+    [InlineData(86, "G11", "Alt+V → AVSN (spec map)")]            // VK_V = 86
     [InlineData(74, "E48", "Alt+J → JUST")]             // VK_J = 74
-    [InlineData(73, "E49", "Alt+I → INSERT_HERE")]      // VK_I = 73
-    [InlineData(88, "E47", "Alt+X → GUILLEMETS")]       // VK_X = 88
+    [InlineData(73, "D99", "Alt+I → EKSP INNS (spec map)")]      // VK_I = 73
+    [InlineData(88, "G54", "Alt+X → SLUTT (spec map)")]       // VK_X = 88
     [InlineData(46, "G47", "Alt+Delete → STRYK")]       // VK_DELETE = 46
     [InlineData(33, "D47", "Alt+PageUp → ROLLUP")]      // VK_PRIOR = 33, spec section 6.3: RollUp is Page Up
     [InlineData(34, "D49", "Alt+PageDown → ROLLDN")]    // VK_NEXT = 34

@@ -686,20 +686,60 @@ public class TDV2200KeyboardMapper : BaseKeyboardMapper
 
     public override string? MapKey(int keyCode, KeyModifiers modifiers, TerminalModes terminalModes)
     {
-        // 1. User-configured bindings (Alt+H → G53 HJELP, etc.)
-        if (TDVKeyBindingConfiguration.Instance.TryGetTarget(keyCode, modifiers, out var target))
+        // 1. User-configured bindings (Alt+H → G53 HJELP, F1 → G1 P1, etc.)
+        //
+        //    When the exact combination is not bound and Shift or Ctrl is held without Alt, the
+        //    binding of the key alone is used and Shift and Ctrl are passed on to the TDV key. That is
+        //    the shared TDV 2200 spec's rule for its PC key map (pc-keymap.json modifierRule: PC Shift
+        //    and Ctrl are the 4580's Shift and Ctrl on every mapped key), which became the default
+        //    bindings on 7 December 2026 (docs\PLAN.md T1c). So Shift+F1 is Shift+P1 and Ctrl+F11
+        //    is Ctrl+HJELP.
+        bool passShift = false;
+        bool passCtrl = false;
+        //
+        //    The universal Ctrl combinations (step 1b) are asked BEFORE that pass-through, so
+        //    Ctrl+Backspace keeps sending NUL rather than Ctrl+Left: whether it should follow the
+        //    spec's rule instead is a question for Ronny (docs\PLAN.md T1c).
+        bool bound = TDVKeyBindingConfiguration.Instance.TryGetTarget(keyCode, modifiers, out var target);
+        if (!bound && (modifiers & KeyModifiers.Alt) == 0
+            && (modifiers & (KeyModifiers.Shift | KeyModifiers.Ctrl)) != 0
+            && MapUniversalControl(keyCode, modifiers) == null
+            && TDVKeyBindingConfiguration.Instance.TryGetTarget(keyCode, KeyModifiers.None, out target))
         {
+            bound = true;
+            passShift = (modifiers & KeyModifiers.Shift) != 0;
+            passCtrl = (modifiers & KeyModifiers.Ctrl) != 0;
+        }
+
+        if (bound)
+        {
+            bool shifted = target.Shifted || passShift;
             if (Emulators.TDV.TDV2200KeyRegistry.TryGetKey(target.GridPosition, out var kd)
                 && (kd.Flags & Emulators.TDV.TDVKeyFlags.IsProgrammable) != 0)
             {
+                // With Ctrl held the keyboard ignores a PUSH key (its flag byte 05 has no bit 3,
+                // 965313 ProcessKeyWithCTRL), so nothing is sent.
+                if (passCtrl && Emulators.TDV.Tdv4580Keyboard.HasKey(target.GridPosition)
+                    && Emulators.TDV.Tdv4580Keyboard.KeyboardCode(target.GridPosition, Emulators.TDV.Tdv4580Modifiers.Ctrl) < 0)
+                    return null;
+
                 // PUSH key — send stored programmed string
                 var pushString = TDVPushKeyConfiguration.Instance
-                    .GetKeyString(target.GridPosition, target.Shifted);
+                    .GetKeyString(target.GridPosition, shifted);
                 return pushString; // null if not programmed
             }
+            // A binding presses a TDV key, and what that key sends depends on the set-up state: in
+            // the 2115 mode (Extended Control off, state A) the firmware's state A bytes. Until
+            // 7 December 2026 a binding always sent the state B sequence; the shared TDV 2200 spec
+            // measured, for example, HJELP sending nothing and STRYK sending EOT in state A.
+            bool extended = !terminalModes.HasFlag(TerminalModes.TDV2115Mode);
             var seq = Emulators.TDV.TDV2200KeyRegistry.GetSequence(target.GridPosition,
-                true, false, target.Shifted, false);
+                extended, false, shifted, passCtrl);
             if (seq != null) return seq;
+
+            // Nothing from the bound key (a key with no sequence, or Ctrl held on a key the keyboard
+            // ignores with Ctrl): fall through to the steps below as before, so the universal Ctrl
+            // combinations (Ctrl+Backspace to NUL) still work.
         }
 
         // 1b. The universal Ctrl combinations: Ctrl+letter → C0, Ctrl+Space → NUL,

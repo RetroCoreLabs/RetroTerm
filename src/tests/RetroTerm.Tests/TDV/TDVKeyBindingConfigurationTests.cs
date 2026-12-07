@@ -263,9 +263,8 @@ public class TDVKeyBindingConfigurationTests
         var source2 = new KeyBindingSource(VK_H, KeyModifiers.Alt);
         var target = new KeyBindingTarget("G53", false);
 
-        // Remove any existing Alt+H binding to G53 first (from defaults)
-        TDVKeyBindingConfiguration.Instance.RemoveBinding(
-            new KeyBindingSource(VK_H, KeyModifiers.Alt));
+        // Remove the default bindings to G53 first (Alt+H, and F9 and F11 since the spec map)
+        TDVKeyBindingConfiguration.Instance.RemoveBindingsForGrid("G53");
 
         TDVKeyBindingConfiguration.Instance.SetBinding(source1, target);
         TDVKeyBindingConfiguration.Instance.SetBinding(source2, target);
@@ -311,7 +310,8 @@ public class TDVKeyBindingConfigurationTests
     [Fact]
     public void RemoveBinding_NonExistent_ShouldReturnFalse()
     {
-        var source = new KeyBindingSource(VK_F1, KeyModifiers.None);
+        // F13: F1 is bound by default since the spec map (it presses P1).
+        var source = new KeyBindingSource(124, KeyModifiers.None);
         var result = TDVKeyBindingConfiguration.Instance.RemoveBinding(source);
 
         Assert.False(result);
@@ -369,11 +369,11 @@ public class TDVKeyBindingConfigurationTests
     }
 
     [Fact]
-    public void Defaults_AltD_ShouldMapToF49()
+    public void Defaults_AltD_ShouldMapToC47()
     {
+        // Alt+D presses FieldLeft (C47) in the shared TDV 2200 spec PC key map, RetroTerm default since 7 December 2026; until then REPLACE (F49).
         Assert.True(TDVKeyBindingConfiguration.Instance.TryGetTarget(VK_D, KeyModifiers.Alt, out var target));
-        Assert.Equal("F49", target.GridPosition);
-        _output.WriteLine("Default: Alt+D → F49 (REPLACE)");
+        Assert.Equal("C47", target.GridPosition);
     }
 
     [Fact]
@@ -491,9 +491,10 @@ public class TDVKeyBindingConfigurationTests
     [Fact]
     public void GetBindingLabelForGrid_SingleBinding_ShouldReturnLabel()
     {
-        var label = TDVKeyBindingConfiguration.Instance.GetBindingLabelForGrid("G53");
-        Assert.Equal("Alt+H", label);
-        _output.WriteLine($"Grid label for G53: {label}");
+        // G9 MERK has one default binding, Alt+M (the shared TDV 2200 spec PC key map, RetroTerm default since 7 December 2026). G53 HJELP, used here until then,
+        // now has three: F9, F11 and Alt+H.
+        var label = TDVKeyBindingConfiguration.Instance.GetBindingLabelForGrid("G9");
+        Assert.Equal("Alt+M", label);
     }
 
     [Fact]
@@ -677,7 +678,7 @@ public class TDVKeyBindingConfigurationTests
     public void GetGridPosition_LegacyAPI_ShouldWork()
     {
         Assert.Equal("G53", TDVKeyBindingConfiguration.Instance.GetGridPosition(VK_H));
-        Assert.Null(TDVKeyBindingConfiguration.Instance.GetGridPosition(VK_B));
+        Assert.Null(TDVKeyBindingConfiguration.Instance.GetGridPosition(48)); // Alt+0; Alt+B has a key since the spec map
         _output.WriteLine("Legacy GetGridPosition works");
     }
 
@@ -685,7 +686,7 @@ public class TDVKeyBindingConfigurationTests
     public void IsVKCodeAvailable_LegacyAPI_ShouldWork()
     {
         Assert.False(TDVKeyBindingConfiguration.Instance.IsVKCodeAvailable(VK_H));
-        Assert.True(TDVKeyBindingConfiguration.Instance.IsVKCodeAvailable(VK_B));
+        Assert.True(TDVKeyBindingConfiguration.Instance.IsVKCodeAvailable(48)); // Alt+0; Alt+B has a key since the spec map
         _output.WriteLine("Legacy IsVKCodeAvailable works");
     }
 

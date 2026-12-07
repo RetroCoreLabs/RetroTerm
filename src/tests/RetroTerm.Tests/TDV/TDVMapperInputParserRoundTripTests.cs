@@ -86,6 +86,11 @@ public class TDVMapperInputParserRoundTripTests
             if ((def.Flags & TDVKeyFlags.IsProgrammable) != 0) continue;
 
             var actualGrid = TDV2200KeyRegistry.GetGridForVK(def.VirtualKeyCode);
+
+            // A PC key the default bindings take (the shared TDV 2200 spec PC key map, since
+            // 7 December 2026) presses the map's key, not this one: Tdv2200PcKeyMapDefaultsTests
+            // covers those.
+            if (TDVKeyBindingConfiguration.Instance.TryGetTarget(def.VirtualKeyCode, KeyModifiers.None, out _)) continue;
             if (actualGrid == null) continue;
 
             // Skip ESC key — InputParser uses ESC as escape sequence start,

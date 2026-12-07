@@ -41,11 +41,11 @@ public class TDV2200AltKeyUnitTests
     }
 
     [Fact]
-    public void AltD_ShouldMapToDO()
+    public void AltD_ShouldMapToFieldLeft()
     {
         var result = _mapper.MapKey(68, KeyModifiers.Alt, TerminalModes.None); // VK_D = 68
-        Assert.Equal("\x1b[20_", result);
-        _output.WriteLine("Alt+D = REPLACE: PASS");
+        Assert.Equal("\x1b[34_", result);
+        _output.WriteLine("Alt+D = FieldLeft: PASS");
     }
 
     [Fact]
@@ -65,11 +65,11 @@ public class TDV2200AltKeyUnitTests
     }
 
     [Fact]
-    public void AltX_ShouldMapToGUILLEMETS()
+    public void AltX_ShouldMapToSLUTT()
     {
         var result = _mapper.MapKey(88, KeyModifiers.Alt, TerminalModes.None); // VK_X = 88
-        Assert.Equal("\x1b[22_", result);
-        _output.WriteLine("Alt+X = GUILLEMETS: PASS");
+        Assert.Equal("\x1b[48_", result);
+        _output.WriteLine("Alt+X = SLUTT: PASS");
     }
 
     [Fact]
@@ -81,27 +81,27 @@ public class TDV2200AltKeyUnitTests
     }
 
     [Fact]
-    public void AltM_ShouldMapToCOMMAND()
+    public void AltM_ShouldMapToMERK()
     {
         var result = _mapper.MapKey(77, KeyModifiers.Alt, TerminalModes.None); // VK_M = 77
-        Assert.Equal("\x1b[84_", result);
-        _output.WriteLine("Alt+M = MODE: PASS");
+        Assert.Equal("\x1b[00_", result);
+        _output.WriteLine("Alt+M = MERK: PASS");
     }
 
     [Fact]
-    public void AltF_ShouldMapToFIND()
+    public void AltF_ShouldMapToFELT()
     {
         var result = _mapper.MapKey(70, KeyModifiers.Alt, TerminalModes.None); // VK_F = 70
-        Assert.Equal("\x1b[18_", result);
-        _output.WriteLine("Alt+F = SEARCH: PASS");
+        Assert.Equal("\x1b[02_", result);
+        _output.WriteLine("Alt+F = FELT: PASS");
     }
 
     [Fact]
-    public void AltS_ShouldMapToSLUTT()
+    public void AltS_ShouldMapToSTRYK()
     {
         var result = _mapper.MapKey(83, KeyModifiers.Alt, TerminalModes.None); // VK_S = 83
-        Assert.Equal("\x1b[48_", result);
-        _output.WriteLine("Alt+S = SLUTT: PASS");
+        Assert.Equal("\x1b[10_", result);
+        _output.WriteLine("Alt+S = STRYK: PASS");
     }
 
     #endregion
@@ -117,11 +117,11 @@ public class TDV2200AltKeyUnitTests
     }
 
     [Fact]
-    public void AltV_ShouldMapToMOVE()
+    public void AltV_ShouldMapToAVSN()
     {
         var result = _mapper.MapKey(86, KeyModifiers.Alt, TerminalModes.None); // VK_V = 86
-        Assert.Equal("\x1b[14_", result);
-        _output.WriteLine("Alt+V = FLYTT: PASS");
+        Assert.Equal("\x1b[04_", result);
+        _output.WriteLine("Alt+V = AVSN: PASS");
     }
 
     [Fact]
@@ -133,11 +133,11 @@ public class TDV2200AltKeyUnitTests
     }
 
     [Fact]
-    public void AltA_ShouldMapToMARK()
+    public void AltA_ShouldMapToANGRE()
     {
         var result = _mapper.MapKey(65, KeyModifiers.Alt, TerminalModes.None); // VK_A = 65
-        Assert.Equal("\x1b[00_", result);
-        _output.WriteLine("Alt+A = MERK: PASS");
+        Assert.Equal("\x1b[30_", result);
+        _output.WriteLine("Alt+A = ANGRE: PASS");
     }
 
     [Fact]
@@ -149,35 +149,35 @@ public class TDV2200AltKeyUnitTests
     }
 
     [Fact]
-    public void AltR_ShouldMapToPARA()
+    public void AltR_ShouldMapToTabLeft()
     {
         var result = _mapper.MapKey(82, KeyModifiers.Alt, TerminalModes.None); // VK_R = 82
-        Assert.Equal("\x1b[04_", result);
-        _output.WriteLine("Alt+R = AVSN: PASS");
+        Assert.Equal("\x1b[38_", result);
+        _output.WriteLine("Alt+R = TabLeft: PASS");
     }
 
     [Fact]
-    public void AltE_ShouldMapToSENT()
+    public void AltE_ShouldMapToNewParagraph()
     {
         var result = _mapper.MapKey(69, KeyModifiers.Alt, TerminalModes.None); // VK_E = 69
-        Assert.Equal("\x1b[06_", result);
-        _output.WriteLine("Alt+E = SETN: PASS");
+        Assert.Equal("\x1b[86_", result);
+        _output.WriteLine("Alt+E = NewParagraph: PASS");
     }
 
     [Fact]
-    public void AltW_ShouldMapToWORD()
+    public void AltW_ShouldMapToParentheses()
     {
         var result = _mapper.MapKey(87, KeyModifiers.Alt, TerminalModes.None); // VK_W = 87
-        Assert.Equal("\x1b[08_", result);
-        _output.WriteLine("Alt+W = ORD: PASS");
+        Assert.Equal("\x1b[18_", result);
+        _output.WriteLine("Alt+W = Parentheses: PASS");
     }
 
     [Fact]
-    public void AltI_ShouldMapToINSERT_HERE()
+    public void AltI_ShouldMapToEKSP_INNS()
     {
+        // D99 EKSP INNS in the shared TDV 2200 spec PC key map, default since 7 December 2026.
         var result = _mapper.MapKey(73, KeyModifiers.Alt, TerminalModes.None); // VK_I = 73
-        Assert.Equal("\x1b[26_", result);
-        _output.WriteLine("Alt+I = SINGLEGUILLEMETS: PASS");
+        Assert.Equal("\x1b[82_", result);
     }
 
     #endregion
@@ -242,23 +242,23 @@ public class TDV2200AltKeyUnitTests
 
     [Theory]
     [InlineData(72, "\x1b[46_", "HJELP")]       // Alt+H → G53
-    [InlineData(68, "\x1b[20_", "REPLACE")]      // Alt+D → F49
+    [InlineData(68, "\x1b[34_", "FieldLeft")]      // Alt+D -> C47 FieldLeft (spec map)
     [InlineData(85, "\x1b[42_", "FUNK")]         // Alt+U → G51
     [InlineData(80, "\x1b[44_", "SKRIV")]        // Alt+P → G52
-    [InlineData(88, "\x1b[22_", "GUILLEMETS")]    // Alt+X → E47
+    [InlineData(88, "\x1b[48_", "SLUTT")]    // Alt+X -> G54 SLUTT (spec map)
     [InlineData(8, "\x1b[30_", "ANGRE")]          // Alt+Backspace → D48
-    [InlineData(77, "\x1b[84_", "MODE")]         // Alt+M → C99
-    [InlineData(70, "\x1b[18_", "SEARCH")]       // Alt+F → F48
-    [InlineData(83, "\x1b[48_", "SLUTT")]         // Alt+S → G54
+    [InlineData(77, "\x1b[00_", "MERK")]         // Alt+M -> G9 MERK (spec map)
+    [InlineData(70, "\x1b[02_", "FELT")]       // Alt+F -> G10 FELT (spec map)
+    [InlineData(83, "\x1b[10_", "STRYK")]         // Alt+S -> G47 STRYK (spec map)
     [InlineData(75, "\x1b[12_", "KOPI")]         // Alt+K → G48
-    [InlineData(86, "\x1b[14_", "FLYTT")]        // Alt+V → G49
+    [InlineData(86, "\x1b[04_", "AVSN")]        // Alt+V -> G11 AVSN (spec map)
     [InlineData(74, "\x1b[24_", "JUST")]         // Alt+J → E48
-    [InlineData(65, "\x1b[00_", "MERK")]         // Alt+A → G9
+    [InlineData(65, "\x1b[30_", "ANGRE")]         // Alt+A -> D48 ANGRE (spec map)
     [InlineData(76, "\x1b[02_", "FELT")]         // Alt+L → G10
-    [InlineData(82, "\x1b[04_", "AVSN")]         // Alt+R → G11
-    [InlineData(69, "\x1b[06_", "SETN")]         // Alt+E → G12
-    [InlineData(87, "\x1b[08_", "ORD")]          // Alt+W → G13
-    [InlineData(73, "\x1b[26_", "SINGLEGUILLEMETS")] // Alt+I → E49
+    [InlineData(82, "\x1b[38_", "TabLeft")]         // Alt+R -> A47 TabLeft (spec map)
+    [InlineData(69, "\x1b[86_", "NewParagraph")]         // Alt+E -> E13 NewParagraph (spec map)
+    [InlineData(87, "\x1b[18_", "Parentheses")]          // Alt+W -> F48 Parentheses (spec map)
+    [InlineData(73, "\x1b[82_", "EKSP_INNS")] // Alt+I -> D99 EKSP_INNS (spec map)
     public void AllAltLetterKeys_ShouldMapCorrectly(int vkCode, string expected, string keyName)
     {
         var result = _mapper.MapKey(vkCode, KeyModifiers.Alt, TerminalModes.None);
@@ -280,12 +280,12 @@ public class TDV2200AltKeyUnitTests
     }
 
     [Fact]
-    public void TDV1200_AltD_ShouldMapToDO()
+    public void TDV1200_AltD_ShouldMapToFieldLeft()
     {
         var mapper = new TDV1200KeyboardMapper();
         var result = mapper.MapKey(68, KeyModifiers.Alt, TerminalModes.None);
-        Assert.Equal("\x1b[20_", result);
-        _output.WriteLine("TDV1200 Alt+D = REPLACE: PASS");
+        Assert.Equal("\x1b[34_", result);
+        _output.WriteLine("TDV1200 Alt+D = FieldLeft: PASS");
     }
 
     [Fact]
@@ -298,12 +298,12 @@ public class TDV2200AltKeyUnitTests
     }
 
     [Fact]
-    public void TDV1200_AltV_ShouldMapToMOVE()
+    public void TDV1200_AltV_ShouldMapToAVSN()
     {
         var mapper = new TDV1200KeyboardMapper();
         var result = mapper.MapKey(86, KeyModifiers.Alt, TerminalModes.None);
-        Assert.Equal("\x1b[14_", result);
-        _output.WriteLine("TDV1200 Alt+V = FLYTT: PASS");
+        Assert.Equal("\x1b[04_", result);
+        _output.WriteLine("TDV1200 Alt+V = AVSN: PASS");
     }
 
     #endregion
@@ -320,12 +320,12 @@ public class TDV2200AltKeyUnitTests
     }
 
     [Fact]
-    public void TDV2215_AltD_ShouldMapToDO()
+    public void TDV2215_AltD_ShouldMapToFieldLeft()
     {
         var mapper = new TDV2215KeyboardMapper();
         var result = mapper.MapKey(68, KeyModifiers.Alt, TerminalModes.None);
-        Assert.Equal("\x1b[20_", result);
-        _output.WriteLine("TDV2215 Alt+D = REPLACE: PASS");
+        Assert.Equal("\x1b[34_", result);
+        _output.WriteLine("TDV2215 Alt+D = FieldLeft: PASS");
     }
 
     [Fact]
@@ -339,22 +339,24 @@ public class TDV2200AltKeyUnitTests
 
     #endregion
 
-    #region Unmapped Alt+Letter Should Return Null
+    #region Alt+Letter Keys the Spec Map Added
 
+    // Until 7 December 2026 these eight Alt letters sent nothing. The shared TDV 2200 spec's PC key
+    // map (pc-keymap.json, from the nd-120 terminal's Alt keys) gives each a 4580 key, and Ronny
+    // decided that map is RetroTerm's default (docs\PLAN.md T1c).
     [Theory]
-    [InlineData(66)] // VK_B - not mapped
-    [InlineData(71)] // VK_G - not mapped
-    [InlineData(78)] // VK_N - not mapped
-    [InlineData(79)] // VK_O - not mapped
-    [InlineData(81)] // VK_Q - not mapped
-    [InlineData(84)] // VK_T - not mapped
-    [InlineData(89)] // VK_Y - not mapped
-    [InlineData(90)] // VK_Z - not mapped
-    public void UnmappedAltLetter_ShouldReturnNull(int vkCode)
+    [InlineData(66, "\x1b[22_")] // Alt+B -> E47 << >>
+    [InlineData(71, "\x1b[36_")] // Alt+G -> C49 FieldRight
+    [InlineData(78, "\x1b[06_")] // Alt+N -> G12 SETN
+    [InlineData(79, "\x1b[08_")] // Alt+O -> G13 ORD
+    [InlineData(81, "\x1b[20_")] // Alt+Q -> F49 /aaa aaa
+    [InlineData(84, "\x1b[40_")] // Alt+T -> A49 TABRight
+    [InlineData(89, "\x1b[14_")] // Alt+Y -> G49 FLYTT
+    [InlineData(90, "\x1b[84_")] // Alt+Z -> C99 Squiggle
+    public void AltLettersTheSpecMapAdded_SendTheirKey(int vkCode, string expected)
     {
         var result = _mapper.MapKey(vkCode, KeyModifiers.Alt, TerminalModes.None);
-        Assert.Null(result);
-        _output.WriteLine($"Alt+{(char)vkCode} = null (correctly unmapped): PASS");
+        Assert.Equal(expected, result);
     }
 
     #endregion

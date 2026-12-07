@@ -66,6 +66,22 @@ watchdog or settle timer thread had not yet added the FAILED or done report. The
 reported first. `TheOutcomeIsReportedBeforeTheCallerIsToldTheCommandFinished` fails with the old order
 and passes with the new one.
 
+## B63 - The test run writes the user's real push-key settings file (open)
+
+Found 7 December 2026. `ProgrammableKeysDialog.OnClosing` saves `TDVPushKeyConfiguration.Instance`
+to `DataFolders.InSettings("push-keys.json")`, and nothing in the test run points `DataFolders` away
+from the real settings folder (`%APPDATA%\RetroTerm` when no data root is set). Two window tests open
+and close that dialog (`WindowContentFitsTests`, `WindowMinimumSizeTests`), so whatever other tests
+programmed into the shared push keys is written to the user's real file. Measured: after the
+7 December fast gate the real file held "p1", "push2" to "push8" from the TDV key tests, and
+"shift p1" from an unknown source. Older tests program "test1" and so on the same way, so this is not
+new. The same singletons also LOAD from the real folder when a test does not reset them first, so a
+test's result can depend on the user's own saved keys (M4_2c did).
+
+The root fix is a settings folder of the test run's own for the whole assembly. It is not a one-line
+change: `AppStorage.ResetForTesting` and `AppStorage.Begin` set the settings folder back to the old
+real one, and `AppStorageTests` asserts that. Stays open until done.
+
 ## B62 - TD720 board: ESC " 10, 24, 27 and 30 h did not do what the board does (fixed 7 December 2026, except the blinking mark)
 
 Read in the board's ROM (067141, Ghidra, 7 December 2026), not run. The `ESC " n h` dispatcher at

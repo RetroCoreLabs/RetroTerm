@@ -31,8 +31,21 @@ namespace RetroTerm.Tests.TDV;
 /// and the registry drifting apart silently; the manual pass is still what checks them against a
 /// real host.
 /// </remarks>
+[Collection("TDVKeyBinding")]
 public class EveryReachableKeyAgreesWithTheRegistryTests
 {
+    public EveryReachableKeyAgreesWithTheRegistryTests()
+    {
+        // The default bindings decide what a PC key presses, so start from them. The PUSH keys are
+        // programmed so a PC key that presses one has a known answer: "P" and the key number.
+        TDVKeyBindingConfiguration.ResetForTesting();
+        TDVPushKeyConfiguration.ResetForTesting();
+        for (int n = 1; n <= 16; n++)
+        {
+            TDVPushKeyConfiguration.Instance.ProgramKey(n, "P" + n);
+        }
+    }
+
     /// <summary>
     /// Every registry entry that a PC keyboard can send, with the sequence the registry gives it.
     /// </summary>
@@ -55,10 +68,25 @@ public class EveryReachableKeyAgreesWithTheRegistryTests
             // expected to produce them from a bare keypress.
             if (def.VirtualKeyCode == 0) continue;
 
-            string? expected = TDV2200KeyRegistry.GetSequence(pair.Key, extendedMode, numPadFuncMode: false);
+            // A PC key the default bindings take (the shared TDV 2200 spec PC key map, since
+            // 7 December 2026) presses the binding's key instead, so that key's sequence is expected.
+            // A PUSH key target sends what was programmed into it (see the constructor).
+            string grid = pair.Key;
+            if (TDVKeyBindingConfiguration.Instance.TryGetTarget(def.VirtualKeyCode, KeyModifiers.None, out KeyBindingTarget bound))
+            {
+                grid = bound.GridPosition;
+                if (TDV2200KeyRegistry.TryGetKey(grid, out var target)
+                    && (target.Flags & TDVKeyFlags.IsProgrammable) != 0)
+                {
+                    result.Add((grid, def.Name, def.VirtualKeyCode, "P" + TDVPushKeyConfiguration.GridToKeyNumber(grid, false)));
+                    continue;
+                }
+            }
+
+            string? expected = TDV2200KeyRegistry.GetSequence(grid, extendedMode, numPadFuncMode: false);
             if (string.IsNullOrEmpty(expected)) continue;
 
-            result.Add((pair.Key, def.Name, def.VirtualKeyCode, expected!));
+            result.Add((grid, def.Name, def.VirtualKeyCode, expected!));
         }
 
         return result;

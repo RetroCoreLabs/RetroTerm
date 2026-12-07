@@ -166,13 +166,13 @@ public class TDV2200AltKeyTests : IDisposable
     }
 
     [AvaloniaFact(Timeout = 10000)]
-    public async Task AltD_ShouldSendDO()
+    public async Task AltD_ShouldSendFieldLeft()
     {
         await SetupConnectionAsync();
         var received = await SendVKKeyAndCaptureAsync(68, KeyModifiers.Alt); // VK_D = 68
         Assert.NotNull(received);
-        Assert.Equal("\x1b[20_", received);
-        _output.WriteLine($"Alt+D = REPLACE: PASS");
+        Assert.Equal("\x1b[34_", received);
+        _output.WriteLine($"Alt+D = FieldLeft: PASS");
     }
 
     [AvaloniaFact(Timeout = 10000)]
@@ -196,13 +196,13 @@ public class TDV2200AltKeyTests : IDisposable
     }
 
     [AvaloniaFact(Timeout = 10000)]
-    public async Task AltX_ShouldSendGUILLEMETS()
+    public async Task AltX_ShouldSendSLUTT()
     {
         await SetupConnectionAsync();
         var received = await SendVKKeyAndCaptureAsync(88, KeyModifiers.Alt); // VK_X = 88
         Assert.NotNull(received);
-        Assert.Equal("\x1b[22_", received);
-        _output.WriteLine($"Alt+X = GUILLEMETS: PASS");
+        Assert.Equal("\x1b[48_", received);
+        _output.WriteLine($"Alt+X = SLUTT: PASS");
     }
 
     [AvaloniaFact(Timeout = 10000)]
@@ -216,33 +216,33 @@ public class TDV2200AltKeyTests : IDisposable
     }
 
     [AvaloniaFact(Timeout = 10000)]
-    public async Task AltM_ShouldSendCOMMAND()
+    public async Task AltM_ShouldSendMERK()
     {
         await SetupConnectionAsync();
         var received = await SendVKKeyAndCaptureAsync(77, KeyModifiers.Alt); // VK_M = 77
         Assert.NotNull(received);
-        Assert.Equal("\x1b[84_", received);
-        _output.WriteLine($"Alt+M = MODE: PASS");
+        Assert.Equal("\x1b[00_", received);
+        _output.WriteLine($"Alt+M = MERK: PASS");
     }
 
     [AvaloniaFact(Timeout = 10000)]
-    public async Task AltF_ShouldSendFIND()
+    public async Task AltF_ShouldSendFELT()
     {
         await SetupConnectionAsync();
         var received = await SendVKKeyAndCaptureAsync(70, KeyModifiers.Alt); // VK_F = 70
         Assert.NotNull(received);
-        Assert.Equal("\x1b[18_", received);
-        _output.WriteLine($"Alt+F = SEARCH: PASS");
+        Assert.Equal("\x1b[02_", received);
+        _output.WriteLine($"Alt+F = FELT: PASS");
     }
 
     [AvaloniaFact(Timeout = 10000)]
-    public async Task AltS_ShouldSendSLUTT()
+    public async Task AltS_ShouldSendSTRYK()
     {
         await SetupConnectionAsync();
         var received = await SendVKKeyAndCaptureAsync(83, KeyModifiers.Alt); // VK_S = 83
         Assert.NotNull(received);
-        Assert.Equal("\x1b[48_", received);
-        _output.WriteLine($"Alt+S = SLUTT: PASS");
+        Assert.Equal("\x1b[10_", received);
+        _output.WriteLine($"Alt+S = STRYK: PASS");
     }
 
     #endregion
@@ -260,13 +260,13 @@ public class TDV2200AltKeyTests : IDisposable
     }
 
     [AvaloniaFact(Timeout = 10000)]
-    public async Task AltV_ShouldSendMOVE()
+    public async Task AltV_ShouldSendAVSN()
     {
         await SetupConnectionAsync();
         var received = await SendVKKeyAndCaptureAsync(86, KeyModifiers.Alt); // VK_V = 86
         Assert.NotNull(received);
-        Assert.Equal("\x1b[14_", received);
-        _output.WriteLine($"Alt+V = FLYTT: PASS");
+        Assert.Equal("\x1b[04_", received);
+        _output.WriteLine($"Alt+V = AVSN: PASS");
     }
 
     [AvaloniaFact(Timeout = 10000)]
@@ -280,13 +280,13 @@ public class TDV2200AltKeyTests : IDisposable
     }
 
     [AvaloniaFact(Timeout = 10000)]
-    public async Task AltA_ShouldSendMARK()
+    public async Task AltA_ShouldSendANGRE()
     {
         await SetupConnectionAsync();
         var received = await SendVKKeyAndCaptureAsync(65, KeyModifiers.Alt); // VK_A = 65
         Assert.NotNull(received);
-        Assert.Equal("\x1b[00_", received);
-        _output.WriteLine($"Alt+A = MERK: PASS");
+        Assert.Equal("\x1b[30_", received);
+        _output.WriteLine($"Alt+A = ANGRE: PASS");
     }
 
     [AvaloniaFact(Timeout = 10000)]
@@ -300,43 +300,43 @@ public class TDV2200AltKeyTests : IDisposable
     }
 
     [AvaloniaFact(Timeout = 10000)]
-    public async Task AltR_ShouldSendPARA()
+    public async Task AltR_ShouldSendTabLeft()
     {
         await SetupConnectionAsync();
         var received = await SendVKKeyAndCaptureAsync(82, KeyModifiers.Alt); // VK_R = 82
         Assert.NotNull(received);
-        Assert.Equal("\x1b[04_", received);
-        _output.WriteLine($"Alt+R = AVSN: PASS");
+        Assert.Equal("\x1b[38_", received);
+        _output.WriteLine($"Alt+R = TabLeft: PASS");
     }
 
     [AvaloniaFact(Timeout = 10000)]
-    public async Task AltE_ShouldSendSENT()
+    public async Task AltE_ShouldSendNewParagraph()
     {
         await SetupConnectionAsync();
         var received = await SendVKKeyAndCaptureAsync(69, KeyModifiers.Alt); // VK_E = 69
         Assert.NotNull(received);
-        Assert.Equal("\x1b[06_", received);
-        _output.WriteLine($"Alt+E = SETN: PASS");
+        Assert.Equal("\x1b[86_", received);
+        _output.WriteLine($"Alt+E = NewParagraph: PASS");
     }
 
     [AvaloniaFact(Timeout = 10000)]
-    public async Task AltW_ShouldSendWORD()
+    public async Task AltW_ShouldSendParentheses()
     {
         await SetupConnectionAsync();
         var received = await SendVKKeyAndCaptureAsync(87, KeyModifiers.Alt); // VK_W = 87
         Assert.NotNull(received);
-        Assert.Equal("\x1b[08_", received);
-        _output.WriteLine($"Alt+W = ORD: PASS");
+        Assert.Equal("\x1b[18_", received);
+        _output.WriteLine($"Alt+W = Parentheses: PASS");
     }
 
     [AvaloniaFact(Timeout = 10000)]
-    public async Task AltI_ShouldSendINSERT_HERE()
+    public async Task AltI_ShouldSendEKSP_INNS()
     {
         await SetupConnectionAsync();
         var received = await SendVKKeyAndCaptureAsync(73, KeyModifiers.Alt); // VK_I = 73
         Assert.NotNull(received);
-        Assert.Equal("\x1b[26_", received);
-        _output.WriteLine($"Alt+I = SINGLEGUILLEMETS: PASS");
+        Assert.Equal("\x1b[82_", received);
+        _output.WriteLine($"Alt+I = EKSP_INNS: PASS");
     }
 
     #endregion
@@ -487,23 +487,23 @@ public class TDV2200AltKeyTests : IDisposable
         var testCases = new (int vkCode, string letter, string expected, string name)[]
         {
             (72, "H", "\x1b[46_", "HJELP"),
-            (68, "D", "\x1b[20_", "REPLACE"),
+            (68, "D", "\x1b[34_", "FieldLeft"),
             (85, "U", "\x1b[42_", "FUNK"),
             (80, "P", "\x1b[44_", "SKRIV"),
-            (88, "X", "\x1b[22_", "GUILLEMETS"),
+            (88, "X", "\x1b[48_", "SLUTT"),
             (8, "Backspace", "\x1b[30_", "ANGRE"),
-            (77, "M", "\x1b[84_", "MODE"),
-            (70, "F", "\x1b[18_", "SEARCH"),
-            (83, "S", "\x1b[48_", "SLUTT"),
+            (77, "M", "\x1b[00_", "MERK"),
+            (70, "F", "\x1b[02_", "FELT"),
+            (83, "S", "\x1b[10_", "STRYK"),
             (75, "K", "\x1b[12_", "KOPI"),
-            (86, "V", "\x1b[14_", "FLYTT"),
+            (86, "V", "\x1b[04_", "AVSN"),
             (74, "J", "\x1b[24_", "JUST"),
-            (65, "A", "\x1b[00_", "MERK"),
+            (65, "A", "\x1b[30_", "ANGRE"),
             (76, "L", "\x1b[02_", "FELT"),
-            (82, "R", "\x1b[04_", "AVSN"),
-            (69, "E", "\x1b[06_", "SETN"),
-            (87, "W", "\x1b[08_", "ORD"),
-            (73, "I", "\x1b[26_", "SINGLEGUILLEMETS"),
+            (82, "R", "\x1b[38_", "TabLeft"),
+            (69, "E", "\x1b[86_", "NewParagraph"),
+            (87, "W", "\x1b[18_", "Parentheses"),
+            (73, "I", "\x1b[82_", "EKSP_INNS"),
         };
 
         int passed = 0;

@@ -175,30 +175,24 @@ public class TDV2115KeyboardModeTests
     [Fact]
     public void FunctionKeysSendTheirC0CodeIn2115Mode()
     {
-        var mapper = new TDV2200KeyboardMapper();
-
-        // F1 is VK 112, grid F51.
-        var normalMode = mapper.MapKey(112, KeyModifiers.None, TerminalModes.None);
-        var mode2115 = mapper.MapKey(112, KeyModifiers.None, TerminalModes.TDV2115Mode);
-
-        Assert.Equal("\x1b[50_", normalMode);   // Extended Control Mode ON: the TDV-native sequence
-        Assert.Equal("\x1E", mode2115);            // Extended Control Mode OFF: RS, per §6.8.3
+        // The TDV's F1 key (F51). PC F1 presses P1 since 7 December 2026 (shared TDV 2200 spec PC
+        // key map), so the key is asked for directly.
+        Assert.Equal("\x1b[50_", TDV2200KeyRegistry.GetSequence("F51", true, false));   // Extended Control Mode ON
+        Assert.Equal("\x1E", TDV2200KeyRegistry.GetSequence("F51", false, false));      // OFF: RS, per 6.8.3
     }
 
     [Fact]
-    public void AltKeys_NotAffectedBy2115Mode()
+    public void AltKeysFollowThe2115Mode()
     {
-        // Arrange - ensure default key binding configuration
+        // An Alt key presses a TDV key, and the key sends what the firmware sends in the current
+        // state. Until 7 December 2026 this test was AltKeys_NotAffectedBy2115Mode and pinned the
+        // state B sequence in both. The shared TDV 2200 spec measured G47 STRYK sending EOT in state
+        // A (keys.json G47-A-plain) and ESC [ 10 _ in state B.
         TDVKeyBindingConfiguration.ResetForTesting();
         var mapper = new TDV2200KeyboardMapper();
 
-        // Act - Alt+H (HELP) in both modes
-        var normalMode = mapper.MapKey(72, KeyModifiers.Alt, TerminalModes.None);
-        var mode2115 = mapper.MapKey(72, KeyModifiers.Alt, TerminalModes.TDV2115Mode);
-
-        // Assert - Alt keys should send same TDV-native sequence in both modes
-        Assert.Equal("\x1b[46_", normalMode);  // HJELP key (G53)
-        Assert.Equal("\x1b[46_", mode2115);    // HJELP key (G53)
+        Assert.Equal("\x1b[10_", mapper.MapKey(83, KeyModifiers.Alt, TerminalModes.None));   // Alt+S, STRYK
+        Assert.Equal("\x04", mapper.MapKey(83, KeyModifiers.Alt, TerminalModes.TDV2115Mode));
     }
 
     // ========================================================================

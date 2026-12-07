@@ -63,11 +63,11 @@ namespace RetroTerm.Tests.TDV
 
         [Theory]
         [InlineData(72, "\x1b[46_")]    // Alt+H → HJELP (G53)
-        [InlineData(68, "\x1b[20_")]    // Alt+D → REPLACE (F49)
+        [InlineData(68, "\x1b[34_")]    // Alt+D -> C47 FieldLeft (spec map)
         [InlineData(85, "\x1b[42_")]    // Alt+U → FUNK (G51)
         [InlineData(80, "\x1b[44_")]    // Alt+P → SKRIV (G52)
         [InlineData(75, "\x1b[12_")]    // Alt+K → KOPI (G48)
-        [InlineData(86, "\x1b[14_")]    // Alt+V → FLYTT (G49)
+        [InlineData(86, "\x1b[04_")]    // Alt+V -> G11 AVSN (spec map)
         public void TDV1200_AltLetter_SendsSpecialKeys(int keyCode, string expected)
         {
             var mapper = new TDV1200KeyboardMapper();
@@ -76,31 +76,36 @@ namespace RetroTerm.Tests.TDV
         }
 
         [Theory]
-        [InlineData(112, "\x1b[50_")]   // F1 (VK 112) → F51 TDV F1
-        [InlineData(113, "\x1b[52_")]   // F2 (VK 113) → F52
-        [InlineData(114, "\x1b[55_")]   // F3 (VK 114) → F53
-        [InlineData(115, "\x1b[58_")]   // F4 (VK 115) → F54
-        [InlineData(116, "\x1b[60_")]   // F5 (VK 116) → E51
-        [InlineData(117, "\x1b[62_")]   // F6 (VK 117) → E52
-        [InlineData(118, "\x1b[64_")]   // F7 (VK 118) → E53
-        [InlineData(119, "\x1b[66_")]   // F8 (VK 119) → E54
-        public void TDV1200_FunctionKeys_SendTDVNativeSequences(int keyCode, string expected)
+        [InlineData(112, 1)]   // F1 presses P1 (G1)
+        [InlineData(113, 2)]   // F2 presses P2
+        [InlineData(114, 3)]
+        [InlineData(115, 4)]
+        [InlineData(116, 5)]
+        [InlineData(117, 6)]
+        [InlineData(118, 7)]
+        [InlineData(119, 8)]   // F8 presses P8 (G8)
+        public void TDV1200_FunctionKeys_PressThePushKeys(int keyCode, int pushKey)
         {
+            // Since 7 December 2026 PC F1 to F8 press P1 to P8 (shared TDV 2200 spec PC key map,
+            // docs\PLAN.md T1c); until then they pressed the TDV's F1 to F8. A PUSH key sends what
+            // the host programmed into it.
+            TDVPushKeyConfiguration.ResetForTesting();
+            TDVPushKeyConfiguration.Instance.ProgramKey(pushKey, "push" + pushKey);
             var mapper = new TDV1200KeyboardMapper();
             var result = mapper.MapKey(keyCode, KeyModifiers.None, TerminalModes.None);
-            Assert.Equal(expected, result);
+            Assert.Equal("push" + pushKey, result);
         }
 
         [Theory]
-        [InlineData(120)]   // F9 (VK 120) → no TDV equivalent
-        [InlineData(121)]   // F10 (VK 121) → no TDV equivalent
-        [InlineData(122)]   // F11 (VK 122) → no TDV equivalent
-        [InlineData(123)]   // F12 (VK 123) → no TDV equivalent
-        public void TDV1200_FunctionKeys_NoTDVEquivalent_ReturnNull(int keyCode)
+        [InlineData(120, "\x1b[46_")]   // F9 presses HJELP (G53)
+        [InlineData(121, "\x1b[42_")]   // F10 presses FUNK (G51)
+        [InlineData(122, "\x1b[46_")]   // F11 presses HJELP (G53)
+        [InlineData(123, "\x1b[48_")]   // F12 presses SLUTT (G54)
+        public void TDV1200_FunctionKeys_F9ToF12_PressTheSpecMapKeys(int keyCode, string expected)
         {
+            // Until 7 December 2026 these sent nothing; the shared TDV 2200 spec PC key map binds them.
             var mapper = new TDV1200KeyboardMapper();
-            var result = mapper.MapKey(keyCode, KeyModifiers.None, TerminalModes.None);
-            Assert.Null(result);
+            Assert.Equal(expected, mapper.MapKey(keyCode, KeyModifiers.None, TerminalModes.None));
         }
 
         #endregion
@@ -141,7 +146,7 @@ namespace RetroTerm.Tests.TDV
 
         [Theory]
         [InlineData(72, "\x1b[46_")]    // Alt+H → HJELP (G53)
-        [InlineData(68, "\x1b[20_")]    // Alt+D → REPLACE (F49)
+        [InlineData(68, "\x1b[34_")]    // Alt+D -> C47 FieldLeft (spec map)
         [InlineData(85, "\x1b[42_")]    // Alt+U → FUNK (G51)
         public void TDV2215_AltLetter_SendsSpecialKeys(int keyCode, string expected)
         {
@@ -151,26 +156,39 @@ namespace RetroTerm.Tests.TDV
         }
 
         [Theory]
-        [InlineData(112, "\x1b[50_")]   // F1 (VK 112) → F51 TDV F1
-        [InlineData(113, "\x1b[52_")]   // F2 (VK 113) → F52
-        [InlineData(114, "\x1b[55_")]   // F3 (VK 114) → F53
-        [InlineData(115, "\x1b[58_")]   // F4 (VK 115) → F54
-        [InlineData(116, "\x1b[60_")]   // F5 (VK 116) → E51
-        [InlineData(117, "\x1b[62_")]   // F6 (VK 117) → E52
-        [InlineData(118, "\x1b[64_")]   // F7 (VK 118) → E53
-        [InlineData(119, "\x1b[66_")]   // F8 (VK 119) → E54
-        public void TDV2215_FunctionKeys_SendTDVNativeSequences(int keyCode, string expected)
+        [InlineData(112, 1)]   // F1 presses P1 (G1)
+        [InlineData(113, 2)]   // F2 presses P2
+        [InlineData(114, 3)]
+        [InlineData(115, 4)]
+        [InlineData(116, 5)]
+        [InlineData(117, 6)]
+        [InlineData(118, 7)]
+        [InlineData(119, 8)]   // F8 presses P8 (G8)
+        public void TDV2215_FunctionKeys_PressThePushKeys(int keyCode, int pushKey)
         {
+            // Since 7 December 2026 PC F1 to F8 press P1 to P8 (shared TDV 2200 spec PC key map,
+            // docs\PLAN.md T1c); until then they pressed the TDV's F1 to F8. A PUSH key sends what
+            // the host programmed into it.
+            TDVPushKeyConfiguration.ResetForTesting();
+            TDVPushKeyConfiguration.Instance.ProgramKey(pushKey, "push" + pushKey);
             var mapper = new TDV2215KeyboardMapper();
             var result = mapper.MapKey(keyCode, KeyModifiers.None, TerminalModes.None);
-            Assert.Equal(expected, result);
+            Assert.Equal("push" + pushKey, result);
         }
 
         [Theory]
-        [InlineData(120)]   // F9 (VK 120) → no TDV equivalent
-        [InlineData(121)]   // F10 (VK 121) → no TDV equivalent
-        [InlineData(122)]   // F11 (VK 122) → no TDV equivalent
-        [InlineData(123)]   // F12 (VK 123) → no TDV equivalent
+        [InlineData(120, "\x1b[46_")]   // F9 presses HJELP (G53)
+        [InlineData(121, "\x1b[42_")]   // F10 presses FUNK (G51)
+        [InlineData(122, "\x1b[46_")]   // F11 presses HJELP (G53)
+        [InlineData(123, "\x1b[48_")]   // F12 presses SLUTT (G54)
+        public void TDV2215_FunctionKeys_F9ToF12_PressTheSpecMapKeys(int keyCode, string expected)
+        {
+            // Until 7 December 2026 these sent nothing; the shared TDV 2200 spec PC key map binds them.
+            var mapper = new TDV2215KeyboardMapper();
+            Assert.Equal(expected, mapper.MapKey(keyCode, KeyModifiers.None, TerminalModes.None));
+        }
+
+        [Theory]
         [InlineData(124)]   // F13 (VK 124) → no TDV equivalent
         [InlineData(131)]   // F20 (VK 131) → no TDV equivalent
         public void TDV2215_FunctionKeys_NoTDVEquivalent_ReturnNull(int keyCode)
@@ -221,23 +239,23 @@ namespace RetroTerm.Tests.TDV
 
         [Theory]
         [InlineData(72, "\x1b[46_")]    // Alt+H → HJELP (G53)
-        [InlineData(68, "\x1b[20_")]    // Alt+D → REPLACE (F49)
+        [InlineData(68, "\x1b[34_")]    // Alt+D -> C47 FieldLeft (spec map)
         [InlineData(85, "\x1b[42_")]    // Alt+U → FUNK (G51)
         [InlineData(80, "\x1b[44_")]    // Alt+P → SKRIV (G52)
-        [InlineData(88, "\x1b[22_")]    // Alt+X → GUILLEMETS (E47)
+        [InlineData(88, "\x1b[48_")]    // Alt+X -> G54 SLUTT (spec map)
         [InlineData(8, "\x1b[30_")]     // Alt+Backspace → ANGRE (D48)
-        [InlineData(77, "\x1b[84_")]    // Alt+M → MODE (C99)
-        [InlineData(70, "\x1b[18_")]    // Alt+F → SEARCH (F48)
-        [InlineData(83, "\x1b[48_")]    // Alt+S → SLUTT (G54)
+        [InlineData(77, "\x1b[00_")]    // Alt+M -> G9 MERK (spec map)
+        [InlineData(70, "\x1b[02_")]    // Alt+F -> G10 FELT (spec map)
+        [InlineData(83, "\x1b[10_")]    // Alt+S -> G47 STRYK (spec map)
         [InlineData(75, "\x1b[12_")]    // Alt+K → KOPI (G48)
-        [InlineData(86, "\x1b[14_")]    // Alt+V → FLYTT (G49)
+        [InlineData(86, "\x1b[04_")]    // Alt+V -> G11 AVSN (spec map)
         [InlineData(74, "\x1b[24_")]    // Alt+J → JUST (E48)
-        [InlineData(65, "\x1b[00_")]    // Alt+A → MERK (G9)
+        [InlineData(65, "\x1b[30_")]    // Alt+A -> D48 ANGRE (spec map)
         [InlineData(76, "\x1b[02_")]    // Alt+L → FELT (G10)
-        [InlineData(82, "\x1b[04_")]    // Alt+R → AVSN (G11)
-        [InlineData(69, "\x1b[06_")]    // Alt+E → SETN (G12)
-        [InlineData(87, "\x1b[08_")]    // Alt+W → ORD (G13)
-        [InlineData(73, "\x1b[26_")]    // Alt+I → SINGLEGUILLEMETS (E49)
+        [InlineData(82, "\x1b[38_")]    // Alt+R -> A47 TabLeft (spec map)
+        [InlineData(69, "\x1b[86_")]    // Alt+E -> E13 NewParagraph (spec map)
+        [InlineData(87, "\x1b[18_")]    // Alt+W -> F48 Parentheses (spec map)
+        [InlineData(73, "\x1b[82_")]    // Alt+I -> D99 EKSP_INNS (spec map)
         public void TDV2200_AltLetter_SendsSpecialKeys(int keyCode, string expected)
         {
             var mapper = new TDV2200KeyboardMapper();
@@ -261,26 +279,39 @@ namespace RetroTerm.Tests.TDV
         }
 
         [Theory]
-        [InlineData(112, "\x1b[50_")]   // F1 (VK 112) → F51 TDV F1
-        [InlineData(113, "\x1b[52_")]   // F2 (VK 113) → F52
-        [InlineData(114, "\x1b[55_")]   // F3 (VK 114) → F53
-        [InlineData(115, "\x1b[58_")]   // F4 (VK 115) → F54
-        [InlineData(116, "\x1b[60_")]   // F5 (VK 116) → E51
-        [InlineData(117, "\x1b[62_")]   // F6 (VK 117) → E52
-        [InlineData(118, "\x1b[64_")]   // F7 (VK 118) → E53
-        [InlineData(119, "\x1b[66_")]   // F8 (VK 119) → E54
-        public void TDV2200_FunctionKeys_SendTDVNativeSequences(int keyCode, string expected)
+        [InlineData(112, 1)]   // F1 presses P1 (G1)
+        [InlineData(113, 2)]   // F2 presses P2
+        [InlineData(114, 3)]
+        [InlineData(115, 4)]
+        [InlineData(116, 5)]
+        [InlineData(117, 6)]
+        [InlineData(118, 7)]
+        [InlineData(119, 8)]   // F8 presses P8 (G8)
+        public void TDV2200_FunctionKeys_PressThePushKeys(int keyCode, int pushKey)
         {
+            // Since 7 December 2026 PC F1 to F8 press P1 to P8 (shared TDV 2200 spec PC key map,
+            // docs\PLAN.md T1c); until then they pressed the TDV's F1 to F8. A PUSH key sends what
+            // the host programmed into it.
+            TDVPushKeyConfiguration.ResetForTesting();
+            TDVPushKeyConfiguration.Instance.ProgramKey(pushKey, "push" + pushKey);
             var mapper = new TDV2200KeyboardMapper();
             var result = mapper.MapKey(keyCode, KeyModifiers.None, TerminalModes.None);
-            Assert.Equal(expected, result);
+            Assert.Equal("push" + pushKey, result);
         }
 
         [Theory]
-        [InlineData(120)]   // F9 (VK 120) → no TDV equivalent
-        [InlineData(121)]   // F10 (VK 121) → no TDV equivalent
-        [InlineData(122)]   // F11 (VK 122) → no TDV equivalent
-        [InlineData(123)]   // F12 (VK 123) → no TDV equivalent
+        [InlineData(120, "\x1b[46_")]   // F9 presses HJELP (G53)
+        [InlineData(121, "\x1b[42_")]   // F10 presses FUNK (G51)
+        [InlineData(122, "\x1b[46_")]   // F11 presses HJELP (G53)
+        [InlineData(123, "\x1b[48_")]   // F12 presses SLUTT (G54)
+        public void TDV2200_FunctionKeys_F9ToF12_PressTheSpecMapKeys(int keyCode, string expected)
+        {
+            // Until 7 December 2026 these sent nothing; the shared TDV 2200 spec PC key map binds them.
+            var mapper = new TDV2200KeyboardMapper();
+            Assert.Equal(expected, mapper.MapKey(keyCode, KeyModifiers.None, TerminalModes.None));
+        }
+
+        [Theory]
         [InlineData(124)]   // F13 (VK 124) → no TDV equivalent
         [InlineData(131)]   // F20 (VK 131) → no TDV equivalent
         public void TDV2200_FunctionKeys_NoTDVEquivalent_ReturnNull(int keyCode)

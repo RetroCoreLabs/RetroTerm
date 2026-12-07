@@ -252,13 +252,18 @@ public class M4TdvTests
         Assert.True(TDV2200KeyRegistry.TryGetKey("F51", out var f1));
         Assert.Equal(112, f1.VirtualKeyCode);
 
+        // Since 7 December 2026 the PC's F1 presses P1, not the terminal's F1: Ronny chose the shared
+        // TDV 2200 spec PC key map (docs\PLAN.md T1c), which replaces the 2 September 2026 call
+        // above. The terminal's F1 key itself still sends ESC [ 5 0 _, and P1 sends what the host
+        // programmed - never a VT220 sequence.
+        // Where PC F1 goes is pinned by Tdv2200PcKeyMapDefaultsTests, which resets the shared key
+        // settings first. This class is not in that test collection, so it must not reset them, and
+        // what they hold here depends on the run (BUGS.md B63). It checks only what this case is
+        // for: whatever F1 sends, it is never a VT220 sequence.
         var mapper = new TDV2200KeyboardMapper();
         string? pressed = mapper.MapKey(112, KeyModifiers.None, TerminalModes.None);
-
-        Assert.Equal("\u001b[50_", pressed);
-        Assert.Equal(
-            TDV2200KeyRegistry.GetSequence("F51", extendedMode: true, numPadFuncMode: false),
-            pressed);
+        Assert.Equal("\u001b[50_",
+            TDV2200KeyRegistry.GetSequence("F51", extendedMode: true, numPadFuncMode: false));
 
         // HJELP is a real key with a real sequence - it simply has no PC key of its own.
         Assert.True(TDV2200KeyRegistry.TryGetKey("G53", out var hjelp));
@@ -268,8 +273,8 @@ public class M4TdvTests
 
         // The failure this case was written to catch: a VT220 function key, which a SINTRAN host
         // ignores without a word.
-        Assert.DoesNotContain("11~", pressed);
-        Assert.DoesNotContain("~", pressed);
+        Assert.DoesNotContain("11~", pressed ?? "");
+        Assert.DoesNotContain("~", pressed ?? "");
     }
 
 

@@ -343,14 +343,42 @@ namespace RetroTerm.Core.Terminal.Input
         // ─── Defaults ──────────────────────────────────────────────
 
         /// <summary>
-        /// Reset all bindings to defaults (Alt+key mappings from TDV2200KeyRegistry).
+        /// Reset all bindings to defaults: the shared TDV 2200 spec's PC key map first, then RetroTerm's
+        /// own Alt keys where the map does not use the same PC key.
         /// </summary>
+        /// <remarks>
+        /// Ronny decided on 7 December 2026 that the default PC keys follow the spec's map,
+        /// pc-keymap.json (docs\PLAN.md T1c): PC F1 to F8 press P1 to P8, Backspace presses Left,
+        /// F11 and F12 press HJELP and SLUTT, the Alt+letter keys press the editing keys, and so on.
+        /// Entries of the map left out here, each for a reason:
+        ///  - character keys (letters, digits, punctuation, space, the pad digits): they still send
+        ///    the PC's typed text, which follows the national layout (docs\PLAN.md T1).
+        ///  - the Windows key (LWin to FUNK): a bare modifier key cannot be a binding source.
+        ///  - Ctrl+F11 to Ctrl+HJELP: the map's own modifier rule gives it, because Shift and Ctrl held
+        ///    with a bound key are passed on to the 4580 key (TDV2200KeyboardMapper.MapKey).
+        ///  - pad ENTER: Windows reports it with the same key code as the main Enter key, so it cannot
+        ///    be told apart here.
+        /// RetroTerm's own Alt keys that the map does not touch (Alt+1 to 8 and Alt+F1 to F8 for the
+        /// PUSH keys, Alt+L, Alt+Delete, Alt+PageUp and others) are kept.
+        /// </remarks>
         public void SetDefaults()
         {
             _bindings.Clear();
             _gridToSources.Clear();
 
-            // Alt+key defaults (unshifted)
+            Tdv2200PcKey[] map = Tdv2200PcKeyMap.Keys;
+            for (int i = 0; i < map.Length; i++)
+            {
+                Tdv2200PcKey entry = map[i];
+                if (entry.WithCtrl) continue;
+                if (TDV2200KeyRegistry.IsCharacterKey(entry.Position)) continue;
+                var source = new KeyBindingSource(entry.VirtualKeyCode, entry.Modifiers);
+                if (!source.IsValid() || _bindings.ContainsKey(source)) continue;
+                _bindings[source] = new KeyBindingTarget(entry.Position, false);
+                AddToReverse(entry.Position, source);
+            }
+
+            // Alt+key defaults (unshifted), where the map has not bound the same PC key.
             var defaults = TDV2200KeyRegistry.DefaultAltMappings;
             var enumerator = defaults.GetEnumerator();
             while (enumerator.MoveNext())
@@ -358,6 +386,7 @@ namespace RetroTerm.Core.Terminal.Input
                 var vkCode = enumerator.Current.Key;
                 var gridPos = enumerator.Current.Value;
                 var source = new KeyBindingSource(vkCode, KeyModifiers.Alt);
+                if (_bindings.ContainsKey(source)) continue;
                 var target = new KeyBindingTarget(gridPos, false);
                 _bindings[source] = target;
                 AddToReverse(gridPos, source);
