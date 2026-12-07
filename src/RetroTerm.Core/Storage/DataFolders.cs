@@ -37,11 +37,32 @@ public static class DataFolders
     // (AppFolders.CopyOld said NotEnoughSpace): its name and the path to use instead.
     private static readonly Dictionary<string, string> s_stayed = new(StringComparer.OrdinalIgnoreCase);
 
+    // Set once by the test run (RetroTerm.Tests, TestRunSettingsFolder) so that no test reads or
+    // writes the user's real %APPDATA%\RetroTerm. Null in the app.
+    private static string? s_oldRootForTesting;
+
     /// <summary>
     /// The old settings folder, %APPDATA%\RetroTerm: where every file was kept before December 2026.
     /// </summary>
-    public static string OldRoot => Path.Combine(
+    public static string OldRoot => s_oldRootForTesting ?? Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RetroTerm");
+
+    /// <summary>
+    /// Puts the old settings folder somewhere else for the whole test run.
+    /// </summary>
+    /// <remarks>
+    /// Until 7 December 2026 nothing in the test run moved it, so tests read the user's own saved key
+    /// bindings and wrote his push-keys.json through ProgrammableKeysDialog (BUGS.md B63). Setting
+    /// the old place rather than the settings folder is what makes it hold: <see cref="Reset"/>, and
+    /// AppStorage when it starts, both go back to the old place.
+    /// </remarks>
+    /// <param name="folder">
+    /// The folder to use instead of %APPDATA%\RetroTerm.
+    /// </param>
+    internal static void UseOldRootForTesting(string folder)
+    {
+        s_oldRootForTesting = folder ?? throw new ArgumentNullException(nameof(folder));
+    }
 
     /// <summary>
     /// The folder settings files are kept in.

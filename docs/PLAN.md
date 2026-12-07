@@ -2,7 +2,7 @@
 
 **Full path:** `docs\PLAN.md`
 **Updated:** 7 December 2026
-**Next:** B63 (the test run writes the real push-key file), then T7, T2, T3; T1 starts with finding national tables in the keyboard ROM.
+**Next:** T7 (the board's own picture), then T2, T3; T1 starts with finding national tables in the keyboard ROM.
 
 
 ## Priority order (1 December 2026)
