@@ -262,6 +262,14 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
                 return true;
             }
 
+            // ESC ' defines a character for the board's fonts 7 to 9 (0284 -> 158A); the board
+            // reads the definition itself, so none of it reaches the terminal.
+            if (b == 0x27)
+            {
+                _graphicsModule?.BeginCharacterDefinition();
+                return true;
+            }
+
             // The board acts on it: hand the held ESC and this byte to the parser together. Given
             // alone, a lone ESC at the end of a chunk is abandoned by the parser.
             ReadOnlySpan<byte> sequence = stackalloc byte[] { 0x1B, b };
@@ -293,16 +301,39 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
             var module = _graphicsModule;
             if (module == null) return false;
 
-            // AFTER A REPLY THE BOARD DROPS PRINTABLE BYTES until a control byte or one of 7Fh and
-            // up arrives (F059; see NorskDataGraphicsModule.SkipTextAfterReply). A control byte
-            // clears the flag in every state: the board's idle loop clears it at 014B before it
-            // looks at the byte, so the GS that starts a drawing ends the skip. Printable bytes
-            // are dropped only while the board is drawing or has the text; what the idle loop's
-            // 0F7E does with them otherwise is not read.
+            // AFTER A REPLY THE BOARD DROPS BYTES until a control byte (F059; see
+            // NorskDataGraphicsModule.SkipTextAfterReply). The board has two readers and they
+            // differ:
+            //  - its text loop (0131-014B), which runs whenever it is not drawing: 20h-7Eh are
+            //    dropped, any byte below 20h or of 7Fh and up clears the flag before it is
+            //    looked at, so the GS that starts a drawing ends the skip;
+            //  - its byte reader 0D08, used while drawing and inside a character definition: every
+            //    byte of 20h and up, 7Fh and up included, and XON and XOFF are skipped without
+            //    clearing it (0D17-0D22); any other control byte clears it (0D24).
+            // Printable bytes are taken from the terminal only while the board is drawing or has
+            // the text; what the text loop's 0F7E does with them otherwise is not read.
             if (GraphicsBoardFitted && module.SkipTextAfterReply)
             {
-                if (b < 0x20 || b >= 0x7F) module.EndSkipTextAfterReply();
-                else if (module.InGraphicsMode || module.BoardTakesText) return true;
+                if (module.InGraphicsMode || module.DefiningCharacter)
+                {
+                    if (b >= 0x20) return true;
+                    if (b != 0x11 && b != 0x13) module.EndSkipTextAfterReply();
+                }
+                else if (b < 0x20 || b >= 0x7F)
+                {
+                    module.EndSkipTextAfterReply();
+                }
+                else if (module.BoardTakesText)
+                {
+                    return true;
+                }
+            }
+
+            // A character definition (ESC ', 158A) takes every byte up to its closing full stop.
+            if (GraphicsBoardFitted && module.DefiningCharacter)
+            {
+                module.TakeDefinitionByte(b);
+                return true;
             }
 
             // The byte after an ESC held while the board had the text belongs to that ESC, before

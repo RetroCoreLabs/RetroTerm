@@ -316,16 +316,71 @@ public class Tdv2200BoardTextTests
         Assert.Equal((9, 165), emulator.GraphicsModule.TextPosition);
     }
 
+    [Fact]
+    public void EscApostropheDefinesACharacterForFontSeven()
+    {
+        // Board ROM 158A: ESC ' code, then columns, rows and drop (each AND 3Fh), then dot bytes
+        // of six bits, bottom row first, ended by a full stop. "C" "B" "@" is 3 across, 2 rows,
+        // no drop; "j" (6Ah, bits 101010) is the bottom row #.# and the top row .#. Drawing it
+        // moves the point by columns plus 2 (16F4).
+        var emulator = Build();
+        emulator.ProcessData(System.Text.Encoding.ASCII.GetBytes("\u001b\"1;7h"));
+        emulator.ProcessData(MoveThenAlpha);
+        emulator.ProcessData(new byte[] { 0x1B, 0x27, (byte)'A', (byte)'C', (byte)'B', (byte)'@', (byte)'j', (byte)'.' });
+
+        var module = emulator.GraphicsModule!;
+        Assert.False(module.DefiningCharacter);
+        Assert.True(module.DownloadedFonts.IsDefined(0, 'A' - 0x20));
+
+        emulator.ProcessData(new byte[] { (byte)'A' });
+        Assert.True(DotLit(emulator, 0, 165));
+        Assert.False(DotLit(emulator, 1, 165));
+        Assert.True(DotLit(emulator, 2, 165));
+        Assert.True(DotLit(emulator, 1, 166));
+        Assert.False(DotLit(emulator, 0, 166));
+        Assert.Equal((5, 165), module.TextPosition);
+        Assert.True(TextScreenEmpty(emulator));
+    }
+
+    [Fact]
+    public void AnUndefinedCharacterInADownloadedFontDrawsNothingAndDoesNotMove()
+    {
+        // 10F3 returns before drawing and before the advance when the header has no first block.
+        var emulator = Build();
+        emulator.ProcessData(System.Text.Encoding.ASCII.GetBytes("\u001b\"1;8h"));
+        emulator.ProcessData(MoveThenAlpha);
+        emulator.ProcessData(new byte[] { (byte)'A' });
+
+        Assert.Equal((0, 165), emulator.GraphicsModule!.TextPosition);
+        Assert.False(DotLit(emulator, 0, 165));
+    }
+
+    [Fact]
+    public void WhileDrawingXonDoesNotEndTheSkipAfterAReply()
+    {
+        // 0D08 skips XON and XOFF without clearing F059 (0D1C-0D22); CR clears it (0D24).
+        var emulator = Build();
+        emulator.ProcessData(new byte[] { 0x1D, 0x1B, 0x05 });
+        var module = emulator.GraphicsModule!;
+        Assert.True(module.InGraphicsMode);
+        Assert.True(module.SkipTextAfterReply);
+
+        emulator.ProcessData(new byte[] { 0x11 });
+        Assert.True(module.SkipTextAfterReply);
+
+        emulator.ProcessData(new byte[] { 0x0D });
+        Assert.False(module.SkipTextAfterReply);
+    }
+
     [Theory]
     [InlineData(0, true)]
     [InlineData(1, false)]
     [InlineData(5, true)]
-    [InlineData(7, true)]
     public void EscQuoteOneChoosesTheRomFont(int font, bool secondDotOfTheBottomRowLit)
     {
         // Board ROM: ESC " 1 ; p h stores p in F0A3 when it is 0-4 or 7-9 (046B). Font 0's [ has
         // a full bottom row; font 1's has #...### there, so its second dot is dark. 5 is refused
-        // and 7 (not in the ROM) is not drawn in a ROM font: both leave font 0.
+        // and leaves font 0.
         var emulator = Build();
         emulator.ProcessData(System.Text.Encoding.ASCII.GetBytes("\u001b\"1;" + font + "h"));
         emulator.ProcessData(MoveThenAlpha);

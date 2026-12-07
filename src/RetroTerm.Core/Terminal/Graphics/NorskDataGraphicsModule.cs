@@ -285,6 +285,10 @@ public sealed class NorskDataGraphicsModule
         Proportional = false;
         Slanted = false;
         Font = 0;
+        _downloaded.Clear();
+        _cellAdvance = Td720TextFont.Advance;
+        _cellLine = Td720TextFont.LineHeight;
+        _definitionStep = 0;
         EraseOnBackspace = false;
         SkipTextAfterReply = false;
         AwaitingProportionalAdvance = false;
@@ -392,6 +396,10 @@ public sealed class NorskDataGraphicsModule
 
         if (Td720TextFont.Has(b))
         {
+            // A downloaded font's undefined character: 10F3 returns before drawing and before the
+            // advance at 1108 (16DB finds no first block, 10FD), so nothing moves.
+            if (Font >= 7 && !_downloaded.IsDefined(Font - 7, b - 0x20)) return true;
+
             DrawBoardCharacter(b);
             if (Proportional)
             {
@@ -408,9 +416,131 @@ public sealed class NorskDataGraphicsModule
     }
 
     /// <summary>
-    /// The board's font, 0 to 4 (F0A3), set by ESC " 1 ; p h; 0 at start-up.
+    /// The board's font (F0A3): 0 to 4 from the ROM, 7 to 9 defined by the host; set by
+    /// ESC " 1 ; p h, 0 at start-up.
     /// </summary>
     public int Font { get; private set; }
+
+    /// <summary>
+    /// True while the board is reading a character definition (ESC ', 158A), which takes every
+    /// byte up to its closing full stop.
+    /// </summary>
+    public bool DefiningCharacter => _definitionStep != 0;
+
+    /// <summary>
+    /// The host's character sets, fonts 7 to 9.
+    /// </summary>
+    public Td720DownloadedFonts DownloadedFonts => _downloaded;
+
+    /// <summary>
+    /// Starts reading a character definition: the board has just read ESC '.
+    /// </summary>
+    public void BeginCharacterDefinition() => _definitionStep = 1;
+
+    /// <summary>
+    /// Takes one byte of a character definition.
+    /// </summary>
+    /// <param name="b">
+    /// The byte from the host.
+    /// </param>
+    /// <remarks>
+    /// Read in the board's ROM (158A-16B1), byte by byte:
+    ///  - The code, through 0D08: below 20h ends the definition there (1594). Otherwise the set is
+    ///    the one for F0A3 (1301: fonts 7 to 9, any other font gives font 7's), the character is
+    ///    the code AND 7Fh minus 20h, and its old dots are freed (13D8).
+    ///  - Three header bytes, columns, rows and drop, each AND 3Fh; the drop's bit 5 makes it
+    ///    negative (15F5, OR C0h).
+    ///  - Dot bytes, six bits each from bit 5 down (163C, then a shift left), packed seven into
+    ///    the first stored byte and eight into the rest (14A7 stores each). A full stop stores the
+    ///    byte being filled, even with no bits in it, and ends the definition (1652).
+    ///  - If the store has no block for a byte, every byte up to the full stop is dropped (168F).
+    /// Every read after the code goes through 1775, which skips any byte that is not 3Fh to 7Fh
+    /// and not the full stop; a full stop read as a header byte is stored as 2Eh.
+    /// Not modelled: a code of 80h to 9Fh gives an index past the 96 headers, and the board then
+    /// writes outside its table; RetroTerm counts it as unhandled and reads the rest of the
+    /// definition without storing it.
+    /// </remarks>
+    public void TakeDefinitionByte(byte b)
+    {
+        if (_definitionStep == 1)
+        {
+            if (b < 0x20)
+            {
+                _definitionStep = 0;
+                return;
+            }
+
+            _definitionSet = Font >= 7 && Font <= 9 ? Font - 7 : 0;
+            _definitionIndex = (b & 0x7F) - 0x20;
+            if (_definitionIndex < 0)
+            {
+                Count(0x27, 'c');
+                _definitionStep = 9;
+                return;
+            }
+
+            _definitionStep = 2;
+            return;
+        }
+
+        bool dot = b == 0x2E;
+        if (!dot && (b < 0x3F || b > 0x7F)) return;
+        int value = b & 0x3F;
+
+        switch (_definitionStep)
+        {
+            case 2:
+                _definitionColumns = value;
+                _definitionStep = 3;
+                return;
+
+            case 3:
+                _definitionRows = value;
+                _definitionStep = 4;
+                return;
+
+            case 4:
+                int drop = (value & 0x20) != 0 ? value - 0x40 : value;
+                _downloaded.Begin(_definitionSet, _definitionIndex, _definitionColumns, _definitionRows, drop);
+                _definitionByte = 0;
+                _definitionMask = 0x40;
+                _definitionBitsLeft = 7;
+                _definitionStep = 5;
+                return;
+
+            case 5:
+                if (dot)
+                {
+                    _downloaded.Append(_definitionSet, _definitionIndex, (byte)_definitionByte);
+                    _definitionStep = 0;
+                    return;
+                }
+
+                for (int bit = 0x20; bit != 0; bit >>= 1)
+                {
+                    if ((value & bit) != 0) _definitionByte |= _definitionMask;
+                    _definitionMask >>= 1;
+                    if (--_definitionBitsLeft != 0) continue;
+
+                    if (!_downloaded.Append(_definitionSet, _definitionIndex, (byte)_definitionByte))
+                    {
+                        _definitionStep = 9;
+                        return;
+                    }
+
+                    _definitionByte = 0;
+                    _definitionMask = 0x80;
+                    _definitionBitsLeft = 8;
+                }
+
+                return;
+
+            default:
+                // 9: dropping everything up to the full stop.
+                if (dot) _definitionStep = 0;
+                return;
+        }
+    }
 
     /// <summary>
     /// True after ESC " 1 r: BS on the board's text also erases the underline and grave accent in
@@ -426,9 +556,10 @@ public sealed class NorskDataGraphicsModule
     /// Read in the board's ROM: every routine that sends a reply to the host (04F3 identify, 07BA
     /// ESC ENQ, the cross-hair reports 1C1C and 1EF9, the pixel read 2117) calls 080B, which sets
     /// F059 to 1. While it is set the board's text loop drops bytes 20h-7Eh without drawing or
-    /// moving (0140-0144), and its byte reader 0D08, which the graphics loop and the escape and
-    /// parameter readers use, skips them as well as XON and XOFF. A byte below 20h or of 7Fh and
-    /// up clears it (014B-014D, 0D24-0D25), and so does 1DA3. Why the board does this is not
+    /// moving (0140-0144) and clears it on a byte below 20h or of 7Fh and up (014B-014D). Its
+    /// byte reader 0D08, which the graphics loop and the escape, parameter and definition readers
+    /// use, skips every byte of 20h and up and XON and XOFF without clearing it (0D17-0D22), and
+    /// clears it on any other control byte (0D24-0D25). 1DA3 clears it too. Why the board does this is not
     /// written anywhere; GUESS, not checked: so that the host's echo of the reply is not drawn.
     /// </remarks>
     public bool SkipTextAfterReply { get; private set; }
@@ -486,9 +617,28 @@ public sealed class NorskDataGraphicsModule
         FitTextPosition();
     }
 
-    private int AdvanceStep => Td720TextFont.Advance * TextWidthMultiplier;
+    private int AdvanceStep => _cellAdvance * TextWidthMultiplier;
 
-    private int LineStep => Td720TextFont.LineHeight * TextHeightMultiplier;
+    private int LineStep => _cellLine * TextHeightMultiplier;
+
+    // F2E1 and F2E3, the character cell the advance and the line feed use. Every character drawn
+    // sets them: a ROM font's from its descriptor (0FAF, 0FBD: 9 and 10), a downloaded one's from
+    // its header, columns plus 2 and rows plus 2 (16F4-170C). So a line feed after a downloaded
+    // character moves by that character's height.
+    private int _cellAdvance = Td720TextFont.Advance;
+    private int _cellLine = Td720TextFont.LineHeight;
+
+    private readonly Td720DownloadedFonts _downloaded = new();
+
+    // ESC ' (158A), the character definition, read one byte at a time; see TakeDefinitionByte.
+    private int _definitionStep;
+    private int _definitionSet;
+    private int _definitionIndex;
+    private int _definitionColumns;
+    private int _definitionRows;
+    private int _definitionByte;
+    private int _definitionMask;
+    private int _definitionBitsLeft;
 
     // The board's limits: x 0-719 (2CFh, and 2D0h in the right-edge test), top line 326 (146h),
     // the second margin 360 (168h).
@@ -552,8 +702,33 @@ public sealed class NorskDataGraphicsModule
     /// </summary>
     private void DrawBoardCharacter(int code)
     {
-        // 1036-104E: a flagged character's bottom row goes Drop times the height multiplier lower.
-        int drop = Td720TextFont.DrawsLower(Font, code) ? Td720TextFont.Drop * TextHeightMultiplier : 0;
+        bool downloaded = Font >= 7;
+        int set = Font - 7;
+        int index = code - 0x20;
+        int columns = Td720TextFont.Columns;
+        int rows = Td720TextFont.Rows;
+        int fontDrop;
+        if (downloaded)
+        {
+            // 16B4: the header gives the size and the drop, which 1000 then uses as it is
+            // (F0A2 = header byte 2; no flag bit is tested for a downloaded character).
+            columns = _downloaded.Columns(set, index);
+            rows = _downloaded.Rows(set, index);
+            fontDrop = _downloaded.Drop(set, index);
+            _cellAdvance = columns + 2;
+            _cellLine = rows + 2;
+            _downloaded.LoadForDrawing(set, index);
+        }
+        else
+        {
+            // 0F8B: the descriptor's drop applies only to a character flagged in its first byte.
+            fontDrop = Td720TextFont.DrawsLower(Font, code) ? Td720TextFont.Drop : 0;
+            _cellAdvance = Td720TextFont.Advance;
+            _cellLine = Td720TextFont.LineHeight;
+        }
+
+        // 1036-104E: the bottom row goes the drop times the height multiplier lower.
+        int drop = fontDrop * TextHeightMultiplier;
         int bottom = _textY + drop;
 
         // SLANT (F09E, ESC " 11 ; 1 h). The bottom picture row starts at the point plus the same
@@ -561,11 +736,14 @@ public sealed class NorskDataGraphicsModule
         // further right (1233-1246), so the rows on the base line start at the point itself.
         int slantStart = Slanted ? drop : 0;
 
-        for (int row = 0; row < Td720TextFont.Rows; row++)
+        for (int row = 0; row < rows; row++)
         {
-            for (int column = 0; column < Td720TextFont.Columns; column++)
+            for (int column = 0; column < columns; column++)
             {
-                if (!Td720TextFont.IsLit(Font, code, column, row)) continue;
+                bool lit = downloaded
+                    ? _downloaded.IsLit(columns, column, row)
+                    : Td720TextFont.IsLit(Font, code, column, row);
+                if (!lit) continue;
 
                 // Each font dot is a block of F099 across by F09A up (measured on the firmware).
                 for (int dy = 0; dy < TextHeightMultiplier; dy++)
@@ -700,14 +878,11 @@ public sealed class NorskDataGraphicsModule
             case 1:
             // ESC " 1 ; p h, the font. Board 046B stores p in F0A3 through 1BC6 when it is 0
             // to 4 (inline 00 04 A3 F0), and again when it is 7 to 9 (07 09 A3 F0); anything
-            // else leaves it. Fonts 0 to 4 are the ROM's (Td720TextFont). Fonts 7 to 9 are
-            // drawn by 10F3, which is not read and has no table in the ROM, so they are
-            // counted as unhandled and the font is left as it was rather than drawn wrongly
-            // in a ROM font (BUGS.md B59).
+            // else leaves it. Fonts 0 to 4 are the ROM's (Td720TextFont); 7 to 9 are the
+            // characters the host defines with ESC ' (Td720DownloadedFonts), drawn by 10F3.
             {
                 int font = parameters.Length > 1 ? parameters[1] : 0;
-                if (font >= 0 && font < Td720TextFont.RomFonts) Font = font;
-                else if (font >= 7 && font <= 9) Count(mode, 'h');
+                if ((font >= 0 && font < Td720TextFont.RomFonts) || (font >= 7 && font <= 9)) Font = font;
             }
 
             return;
