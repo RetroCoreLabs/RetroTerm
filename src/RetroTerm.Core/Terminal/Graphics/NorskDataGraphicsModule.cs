@@ -226,6 +226,22 @@ public sealed class NorskDataGraphicsModule
                 HandleReset(mode);
                 return;
 
+            case 'n':
+            // ESC " p1 ; p2 ; p3 ; p4 n: board 03F8 stores p1 in F0AB and p2 in F0AC, each only
+            // when it is 0 or 1 (read 8 December 2026). They choose the hard copy's layout
+            // (turned) and stretch (Td720HardCopy). p3 goes to F0AD and p4 to F0AE, which
+            // nothing here reads; with p4 of 4 or more 041B jumps back to 040C and the board
+            // loops for ever (BUGS.md B66).
+            // A missing number is 0 (04FF clears all ten first), and 0 is stored like 1.
+            {
+                int layout = parameters.Length > 0 ? parameters[0] : 0;
+                int stretch = parameters.Length > 1 ? parameters[1] : 0;
+                if (layout == 0 || layout == 1) HardCopyTurned = layout == 1;
+                if (stretch == 0 || stretch == 1) HardCopyStretched = stretch == 1;
+            }
+
+            return;
+
             case 'r':
                 // ESC " p r: board 039F stores p in F0A6 through 1BC6 when it is 0 or 1 (inline
                 // 00 01 A6 F0); anything else leaves it. A missing p is 0, the parser 04FF clears
@@ -235,7 +251,7 @@ public sealed class NorskDataGraphicsModule
                 return;
 
             default:
-                // 'd' query, 'n' report, 'a' address, 'C' cursor, '.' font parameters. Every one of
+                // 'd' query, 'a' address, 'C' cursor, '.' font parameters. Every one of
                 // these needs a reply or a state model the spec does not pin down; counted, not
                 // guessed.
                 Count(mode, final);
@@ -614,6 +630,40 @@ public sealed class NorskDataGraphicsModule
     /// the cell it steps back onto (F0A6).
     /// </summary>
     public bool EraseOnBackspace { get; private set; }
+
+    /// <summary>
+    /// The hard copy's layout, F0AB: false upright, true turned a quarter round.
+    /// </summary>
+    public bool HardCopyTurned { get; private set; }
+
+    /// <summary>
+    /// The hard copy's stretch, F0AC.
+    /// </summary>
+    public bool HardCopyStretched { get; private set; }
+
+    /// <summary>
+    /// Raised with the bytes the board sends for the printer when it makes a hard copy.
+    /// </summary>
+    public event HardCopyMade? HardCopyReady;
+
+    /// <summary>
+    /// Makes the board's hard copy of the dot rows from <paramref name="topRow"/> down to
+    /// <paramref name="bottomRow"/> (2749) and raises <see cref="HardCopyReady"/> with the bytes.
+    /// </summary>
+    /// <param name="topRow">
+    /// The top dot row.
+    /// </param>
+    /// <param name="bottomRow">
+    /// The bottom dot row.
+    /// </param>
+    public void MakeHardCopy(int topRow, int bottomRow)
+    {
+        var bytes = new List<byte>(32 * 1024);
+        if (Td720HardCopy.Write(Picture, topRow, bottomRow, HardCopyTurned, HardCopyStretched, bytes))
+        {
+            HardCopyReady?.Invoke(bytes);
+        }
+    }
 
     /// <summary>
     /// True after the board has sent a reply, until a control byte or a byte of 7Fh or higher
@@ -1043,6 +1093,12 @@ public sealed class NorskDataGraphicsModule
                 {
                     FillRectangle(parameters[1], parameters[2], parameters[3], parameters[4]);
                 }
+                return;
+
+            case 14:
+                // ESC " 14 ; y1 ; y2 h: table 0430 entry 14 is 2749, the hard copy of dot rows y1
+                // down to y2, each clamped to 0-335 (18C2). A missing number is 0 (04FF).
+                MakeHardCopy(parameters.Length > 1 ? parameters[1] : 0, parameters.Length > 2 ? parameters[2] : 0);
                 return;
 
             case 9:

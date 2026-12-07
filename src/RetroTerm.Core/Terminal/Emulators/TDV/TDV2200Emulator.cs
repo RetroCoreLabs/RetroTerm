@@ -115,6 +115,7 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
                 preserveAspectRatio: false);
 
             _graphicsModule = new RetroTerm.Core.Terminal.Graphics.NorskDataGraphicsModule(compositor, viewport);
+            _graphicsModule.HardCopyReady += OnBoardHardCopy;
             Graphics = compositor;
 
             // The two model bytes. 0x40 0x40 is what the spec's own worked example carries, and it
@@ -588,6 +589,18 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
                     }
                     break;
 
+                case 0x17: // ETB
+                    // ESC ETB is the TD720 board's hard copy of the whole picture (2737: rows 335
+                    // down to 0 through 2749). Only while the board reads the bytes: after US or GS.
+                    if (Parser.State == Parsing.ParserState.Escape && GraphicsBoardFitted && _graphicsModule != null
+                        && (_graphicsModule.BoardTakesText || _graphicsModule.InGraphicsMode))
+                    {
+                        _graphicsModule.MakeHardCopy(RetroTerm.Core.Terminal.Graphics.Td720Picture.Height - 1, 0);
+                        return;
+                    }
+
+                    break;
+
                 case 0x1A: // SUB
                     // ESC SUB is the TD720 board's cross-hair (02C5 -> 02E4). With F0A9 = 0, which
                     // nothing in RetroTerm changes (ESC " q, the light pen, is not modelled), the
@@ -753,6 +766,26 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
             int code = Tdv4580Keyboard.KeyboardCode(gridPosition, modifiers);
             if (code >= 0) TakeGraphicsBoardKey((byte)code);
             return true;
+        }
+
+        /// <summary>
+        /// The board's hard copy goes to the terminal's printer, as one print job.
+        /// </summary>
+        /// <remarks>
+        /// On the terminal the board hands every byte to the main board as 83h and the byte, and the
+        /// main board writes it through port 18h rather than the host line (main board U32 9751,
+        /// U93 0D4E). The bytes are the board's own: Epson-style ESC A, ESC K bit-image lines
+        /// (Td720HardCopy). RetroTerm's print collector reads text lines, so it does not draw them
+        /// as a picture yet (BUGS.md B66).
+        /// </remarks>
+        private void OnBoardHardCopy(List<byte> bytes)
+        {
+            var sink = PrintSink;
+            if (sink == null) return;
+
+            byte[] array = bytes.ToArray();
+            sink.Write(array);
+            sink.EndJob();
         }
 
         /// <summary>

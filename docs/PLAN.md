@@ -2,7 +2,7 @@
 
 **Full path:** `docs\PLAN.md`
 **Updated:** 7 December 2026
-**Next:** T3 (board hard copy into the print pipeline); T1 starts with finding national tables in the keyboard ROM.
+**Next:** T3 (how to draw the hard copy - a question for Ronny), then T1; T1 starts with finding national tables in the keyboard ROM.
 
 
 ## Priority order (1 December 2026)
@@ -14,7 +14,7 @@ costs to find out, and by who or what each one needs.
 
 ### Phase T - TDV 2200 graphics board (TD720) and the shared TDV 2200 spec (no machine; Ghidra on the NOTIS project)
 - [ ] T1. Character keys on the TDV 2200 keyboard: letters, digits, punctuation and space still send the key's printed label (on-screen keyboard) or the PC's typed text, which follow the twelve national layouts; the spec measured only the Norwegian 4580 (7-bit codes, plain A sends a, Æ sends [). Whether they follow the Norwegian keyboard is Ronny's decision. Function, editing and control keys already go through Tdv4580Keyboard.Press (all 1476 keys.json cases pass). DECIDED 7 December 2026 (Ronny): measured codes for ALL layouts where the keyboard ROM has the data; first check whether 965313 (or another 4580 ROM) holds other national tables. Also: letters typed on the PC keyboard reach the host as text, so while the graphics board's cross-hair is up (ESC SUB) a letter does not go to the board as its pick; the arrow, function and editing keys already do (TerminalSession.TryGiveKeyToGraphicsBoard)
-- [ ] T3. Board hard copy (ESC ETB whole picture, ESC " 14 ; y1 ; y2 h a band) into RetroTerm's print pipeline (decided 7 December 2026): read 25E1 and its helpers, then the bytes the board sends (BUGS.md B59)
+- [ ] T3. Board hard copy: show it as a picture. ESC ETB, ESC " 14 ; y1 ; y2 h and the layout switches ESC " p1 ; p2 n are built (Td720HardCopy, read in board ROM 067142) and the board's exact bytes reach the print sink as one job; the print collector shows them as text because it has no Epson ESC K bit-image model (BUGS.md B66). Needs Ronny's choice of how to draw them
 - [ ] T5. ESC ' while the text is the terminal's: what the main board does with it (terminal ROM)
 - [ ] T6. ESC " 7 h hardware bit (port 0 bit 5): needs the board's schematic or a measurement
 - [ ] T8. The board's NMI source, so the graphics-text mark blinks at the real rate (BUGS.md B65): needs the board's schematic or a measurement

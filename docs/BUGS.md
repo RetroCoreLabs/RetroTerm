@@ -66,6 +66,25 @@ watchdog or settle timer thread had not yet added the FAILED or done report. The
 reported first. `TheOutcomeIsReportedBeforeTheCallerIsToldTheCommandFinished` fails with the old order
 and passes with the new one.
 
+## B66 - TD720 board: the hard copy reaches the printer as Epson bit-image bytes nobody draws (open)
+
+Found 8 December 2026 while building the board's hard copy (ESC ETB and ESC " 14 ; y1 ; y2 h, read in
+board ROM 067142: 2737, 2749, 25E1, 2875, 2924; Td720HardCopy). The board sends ESC A 8, then for every
+band of 8 dot rows LF ESC K n1 n2 and one byte per column, then CR LF. RetroTerm now hands exactly those
+bytes to the terminal's print sink as one job. Open:
+
+- The print collector (HostPrintCollector) reads text lines, so the job shows as unreadable text in
+  Printed Files and the PDF, not as the picture. Drawing ESC K bit images needs a printer model.
+- Where the bytes leave the terminal is not fully read: the main board writes them through port 18h
+  (U93 0D4E, reached from 00B2), not the host line at port 00h, and drops them while its flag 5818 is
+  set. Which connector port 18h is, and what sets 5818, is not read.
+- After the copy the board sends 88h to the main board (2797). The main board's table 9729 has eight
+  entries (80h-87h); what 88h does is not read.
+- Between printed lines the board checks for a byte from the main board (0C93) and stops the copy when
+  handling it sets F013. RetroTerm makes the copy at once, so nothing arrives in the middle.
+- ESC " p1 ; p2 ; p3 ; p4 n with p4 of 4 or more makes the board loop for ever (041B jumps back to
+  040C). RetroTerm ignores p3 and p4.
+
 ## B65 - TD720 board: the graphics-text mark does not blink on screen, because the board's tick rate is not known (open)
 
 Found 7 December 2026. The board's blinking graphics-text mark is built (NorskDataGraphicsModule.BoardTick
