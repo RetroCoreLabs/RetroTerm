@@ -308,6 +308,9 @@ public sealed class NorskDataGraphicsModule
         Proportional = false;
         Slanted = false;
         Font = 0;
+
+        // The blinking graphics-text cursor is on after the board's start-up (F062 = 1).
+        TextCursorEnabled = true;
         _downloaded.Clear();
         _cellAdvance = Td720TextFont.Advance;
         _cellLine = Td720TextFont.LineHeight;
@@ -608,6 +611,18 @@ public sealed class NorskDataGraphicsModule
     public bool Slanted { get; private set; }
 
     /// <summary>
+    /// True while the board's blinking graphics-text cursor (F062) is switched on, by <c>ESC " 10 ; 1 h</c>.
+    /// </summary>
+    /// <remarks>
+    /// Read in the board's ROM: table 0430 entry 10 goes to 04B1, which stores the parameter in F062
+    /// through 1BC6 only when it is 0 or 1. The idle loop (0109) calls 09B0 every 20 ticks to blink
+    /// the mark while F062 is set, and 09A5 removes it when a byte arrives. The mark itself is drawn
+    /// into the board's own picture, which RetroTerm does not keep yet (PLAN.md T7), so only the
+    /// switch is kept here.
+    /// </remarks>
+    public bool TextCursorEnabled { get; private set; } = true;
+
+    /// <summary>
     /// True while the board's proportional spacing (F09D) is on, set by <c>ESC " 2 ; 1 h</c>.
     /// </summary>
     public bool Proportional { get; private set; }
@@ -866,42 +881,22 @@ public sealed class NorskDataGraphicsModule
                 return;
 
             case 10:
-                // Cursor visibility: ESC "10;0h hides, ESC "10;1h shows. One of the few modes the
-                // spec gives both values for, which is why it is implemented and its neighbours
-                // are counted.
-                if (parameters.Length >= 2)
+                // ESC " 10 ; p h switches the board's blinking graphics-text cursor (F062), read in
+                // the ROM: 04B1 stores p through 1BC6 only when it is 0 or 1. Until 7 December 2026
+                // RetroTerm took it as "show or hide the cross-hair", from an ND document; Ronny
+                // decided to follow the ROM (BUGS.md B62).
+                if (parameters.Length >= 2 && (parameters[1] == 0 || parameters[1] == 1))
                 {
-                    _crosshair.IsVisible = parameters[1] != 0;
+                    TextCursorEnabled = parameters[1] == 1;
                 }
+
                 return;
 
-            case 24:
-                // Define circle: ESC "24;cx;cy;rh.
-                //
-                // ASSUMPTION, flagged rather than hidden: this DRAWS. The spec lists a separate
-                // "execute draw" (mode 30) and names its callers as the polygon and copy-window
-                // commands - not the circle command, which the same table shows using modes 5, 19,
-                // 20 and 24 and never 30. So a circle appears to be drawn where it is defined. If
-                // real hardware says otherwise the fix is one line: store it and let mode 30 draw
-                // it, the way a polygon does.
-                //
-                // The coordinates are read as the terminal's own logical space, the same reading
-                // mode 8 takes, for the same reason: every other coordinate in this protocol is
-                // logical and the spec does not say.
-                if (parameters.Length >= 4)
-                {
-                    DrawCircle(parameters[1], parameters[2], parameters[3]);
-                }
-                return;
-
-            case 30:
-                // Execute draw. Nothing is pending yet: polygons (mode 27) are still counted rather
-                // than collected, so there is no shape for this to render. Counted so that a real
-                // host's use of it still shows up in UnhandledSequences rather than being silently
-                // swallowed by an empty implementation that looks finished.
-                Count(mode, 'h');
-                return;
-
+            // ESC " 24, 27 and 30 h: the board's dispatcher (0421) returns for any number of 19 or
+            // more, so the board does nothing with them. Until 7 December 2026 RetroTerm drew a
+            // circle for 24, from an ND document; Ronny decided to follow the ROM (BUGS.md B62).
+            // They fall to the default and are counted, so a host that sends them still shows up
+            // in the unhandled-sequences report.
             case 1:
             // ESC " 1 ; p h, the font. Board 046B stores p in F0A3 through 1BC6 when it is 0
             // to 4 (inline 00 04 A3 F0), and again when it is 7 to 9 (07 09 A3 F0); anything
@@ -1012,37 +1007,6 @@ public sealed class NorskDataGraphicsModule
         // |x2 - x1| + 1 (1804-1807), the height count F305 to |y2 - y1| + 1 (183C-183F), and the fill 191F writes exactly that many dots a row, so the
         // rectangle from (0,0) to (0,0) is one dot, not none (read in the board's ROM, 7 December 2026).
         _drawing.Surface.FillRectangle(left, top, right - left + 1, bottom - top + 1, Ink);
-    }
-
-    /// <summary>
-    /// Draws a circle given in the terminal's logical space.
-    /// </summary>
-    /// <remarks>
-    /// The radius is converted by measuring a point one radius to the right of the centre and
-    /// taking the distance in surface pixels, rather than by scaling the number directly. The
-    /// viewport is the only owner of that arithmetic, and asking it twice is what keeps this
-    /// correct if the logical space and the surface ever stop being the same size.
-    /// </remarks>
-    /// <param name="centreX">
-    /// Circle centre in the terminal's own space.
-    /// </param>
-    /// <param name="centreY">
-    /// Circle centre in the terminal's own space.
-    /// </param>
-    /// <param name="radius">
-    /// Radius in the terminal's own space.
-    /// </param>
-    private void DrawCircle(int centreX, int centreY, int radius)
-    {
-        if (radius <= 0) return;
-
-        _viewport.ToSurface(centreX, centreY, out int surfaceX, out int surfaceY);
-        _viewport.ToSurface(centreX + radius, centreY, out int edgeX, out int _);
-
-        int surfaceRadius = edgeX - surfaceX;
-        if (surfaceRadius < 0) surfaceRadius = -surfaceRadius;
-
-        _drawing.Surface.DrawCircle(surfaceX, surfaceY, surfaceRadius, Ink);
     }
 
     /// <summary>

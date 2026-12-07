@@ -297,67 +297,45 @@ public class NorskDataGraphicsModuleTests
     }
 
     // ─────────────────────────────────────────────────────────────
-    // Circles, and the cursor switch — two more modes the spec pins down
+    // ESC " 10, 24, 27 and 30 h, as the board's ROM does them (BUGS.md B62)
     // ─────────────────────────────────────────────────────────────
 
     [Fact]
-    public void ModeTwentyFourDrawsACircleAtTheGivenCentre()
+    public void ModeTenSwitchesTheGraphicsTextCursorNotTheCrossHair()
     {
-        // ESC "24;cx;cy;rh. The spec gives all three numbers a meaning, which is why this one is
-        // implemented while its neighbours - "set circle drawing mode" with an unexplained mode
-        // number - are counted.
-        var (module, compositor) = Build();
-        Send(module, 'h', 17);
-
-        Send(module, 'h', 24, 512, 390, 100);
-
-        compositor.Composite();
-        var surface = compositor.Output;
-
-        // Logical Y runs UP and surface Y runs DOWN, so the centre row is the middle either way.
-        int centreRow = TekHeight - 1 - 390;
-        Assert.False(surface.GetPixel(512 + 100, centreRow).IsTransparent);
-        Assert.False(surface.GetPixel(512 - 100, centreRow).IsTransparent);
-        Assert.True(surface.GetPixel(512, centreRow).IsTransparent, "an outline is not a disc");
-    }
-
-    [Fact]
-    public void ACircleWithNoRadiusDrawsNothing()
-    {
-        var (module, compositor) = Build();
-        Send(module, 'h', 17);
-
-        Send(module, 'h', 24, 512, 390, 0);
-
-        Assert.False(compositor.HasAnythingToDraw());
-    }
-
-    [Fact]
-    public void ModeTenTurnsTheCursorOffAndOnAgain()
-    {
-        // ESC "10;0h hides, ESC "10;1h shows. One of the few modes the spec gives BOTH values for.
+        // Board 04B1 stores the parameter in F062, the blinking graphics-text cursor, through 1BC6
+        // only when it is 0 or 1. Until 7 December 2026 RetroTerm showed and hid the cross-hair.
         var (module, _) = Build();
-        module.ShowCrosshair();
-        Assert.True(module.CrosshairVisible);
+        Assert.True(module.TextCursorEnabled);
+
+        // 2 is neither 0 nor 1, so 1BC6 leaves F062 as it was.
+        Send(module, 'h', 10, 2);
+        Assert.True(module.TextCursorEnabled);
 
         Send(module, 'h', 10, 0);
+        Assert.False(module.TextCursorEnabled);
         Assert.False(module.CrosshairVisible);
 
         Send(module, 'h', 10, 1);
-        Assert.True(module.CrosshairVisible);
+        Assert.True(module.TextCursorEnabled);
+        Assert.False(module.CrosshairVisible);
     }
 
-    [Fact]
-    public void ExecuteDrawIsStillCountedBecauseNothingIsPending()
+    [Theory]
+    [InlineData(24)]
+    [InlineData(27)]
+    [InlineData(30)]
+    public void ModesAboveEighteenDrawNothingAndAreCounted(int mode)
     {
-        // Mode 30 renders a pending polygon, and polygons (mode 27) are still counted rather than
-        // collected. An empty implementation would look finished and swallow the evidence, so it
-        // stays on the counter until there is a shape for it to draw.
-        var (module, _) = Build();
+        // The board's dispatcher (0421) returns for any number of 19 or more. Until 7 December 2026
+        // RetroTerm drew a circle for 24.
+        var (module, compositor) = Build();
+        Send(module, 'h', 17);
 
-        Send(module, 'h', 30);
+        Send(module, 'h', mode, 512, 390, 100);
 
-        Assert.Equal(1, module.UnhandledSequences["30:h"]);
+        Assert.False(compositor.HasAnythingToDraw());
+        Assert.Equal(1, module.UnhandledSequences[mode + ":h"]);
     }
 
     [Fact]
@@ -372,7 +350,6 @@ public class NorskDataGraphicsModuleTests
         Send(module, 'h', 6);
         Send(module, 'l', 17);
         Send(module, 'h', 10, 1);
-        Send(module, 'h', 24, 512, 390, 50);
 
         Assert.Empty(module.UnhandledSequences);
     }

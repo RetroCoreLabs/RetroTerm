@@ -66,7 +66,7 @@ watchdog or settle timer thread had not yet added the FAILED or done report. The
 reported first. `TheOutcomeIsReportedBeforeTheCallerIsToldTheCommandFinished` fails with the old order
 and passes with the new one.
 
-## B62 - TD720 board: ESC " 10, 24, 27 and 30 h do not do what RetroTerm does (open, asked)
+## B62 - TD720 board: ESC " 10, 24, 27 and 30 h did not do what the board does (fixed 7 December 2026, except the blinking mark)
 
 Read in the board's ROM (067141, Ghidra, 7 December 2026), not run. The `ESC " n h` dispatcher at
 0421 takes p1 from F07F and returns without doing anything when its high byte is not zero, when it
@@ -83,9 +83,13 @@ is 0, or when it is 19 or more (`CP 13h` then `RET NC`); otherwise it jumps thro
  - **24, 27, 30**: past the end of the table, so the board does nothing. RetroTerm draws a circle
    for 24 (from an ND document) and counts 27 and 30 as unhandled.
 
-Following the ROM would take the circle drawing out and give 10 a different meaning, so it is a
-decision for Ronny (asked with the other Phase T questions). The blinking cursor is motion, which
-only he can judge on screen.
+Ronny decided on 7 December 2026 to follow the ROM. Now 10 stores the switch
+(NorskDataGraphicsModule.TextCursorEnabled, on at start, only 0 or 1 accepted), and 24, 27 and 30 draw
+nothing and are counted as unhandled. Pinned in NorskDataGraphicsModuleTests
+(ModeTenSwitchesTheGraphicsTextCursorNotTheCrossHair fails with the 0-or-1 guard removed).
+
+**Still open:** the blinking mark itself is not drawn. It goes into the board's own picture, which
+comes with PLAN.md T7; the blink is motion, which only Ronny can judge on screen.
 
 ## B61 - TDV 2200 against the shared TDV 2200 spec: 318 of 653 host cases fail (stays red)
 
