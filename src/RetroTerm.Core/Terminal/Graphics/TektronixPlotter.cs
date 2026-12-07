@@ -177,6 +177,13 @@ public sealed class TektronixPlotter
         }
 
         ToTektronixUnits(ref logicalX, ref logicalY);
+
+        if (BoardPicture != null)
+        {
+            DrawIntoBoardPicture(logicalX, logicalY);
+            return;
+        }
+
         _viewport.ToSurface(logicalX, logicalY, out int surfaceX, out int surfaceY);
 
         if (Vectors.NextPointStartsAFigure || Vectors.Mode == TektronixMode.PointPlot)
@@ -249,6 +256,132 @@ public sealed class TektronixPlotter
         else
         {
             _plane.Surface.DrawLine(_lastSurfaceX, _lastSurfaceY, surfaceX, surfaceY, Ink, ink);
+        }
+    }
+
+    /// <summary>
+    /// The TD720 board's own picture. When set, vectors and points are written into it dot by dot,
+    /// as the board writes them, instead of being drawn on the plane; the owner paints the plane
+    /// from the picture.
+    /// </summary>
+    public Td720Picture? BoardPicture { get; set; }
+
+    /// <summary>
+    /// Takes one coordinate in Tektronix units to the board's dot x, as 0B4A does (x times
+    /// 719/1023, rounded by 0BB6).
+    /// </summary>
+    /// <param name="x">
+    /// The coordinate in Tektronix units.
+    /// </param>
+    /// <returns>
+    /// The board dot.
+    /// </returns>
+    public static int ToBoardDotX(int x) => ScaleRounded(x, BoardMaxDotX, TekMaxX);
+
+    /// <summary>
+    /// Takes one coordinate in Tektronix units to the board's dot y, as 0B80 does (y times
+    /// 335/779, rounded by 0BB6).
+    /// </summary>
+    /// <param name="y">
+    /// The coordinate in Tektronix units.
+    /// </param>
+    /// <returns>
+    /// The board dot.
+    /// </returns>
+    public static int ToBoardDotY(int y) => ScaleRounded(y, BoardMaxDotY, TekMaxY);
+
+    /// <summary>
+    /// A move, a plotted point or a vector, written into <see cref="BoardPicture"/>.
+    /// </summary>
+    private void DrawIntoBoardPicture(int logicalX, int logicalY)
+    {
+        Td720Picture picture = BoardPicture!;
+        if (Vectors.NextPointStartsAFigure || Vectors.Mode == TektronixMode.PointPlot)
+        {
+            if (Vectors.Mode == TektronixMode.PointPlot)
+            {
+                picture.WriteDot(ToBoardDotX(logicalX), ToBoardDotY(logicalY));
+            }
+
+            _patternPhase = 0;
+        }
+        else
+        {
+            WalkBoardVector(picture,
+                ToBoardDotX(_lastLogicalX), ToBoardDotY(_lastLogicalY),
+                ToBoardDotX(logicalX), ToBoardDotY(logicalY));
+        }
+
+        _lastLogicalX = logicalX;
+        _lastLogicalY = logicalY;
+    }
+
+    /// <summary>
+    /// Writes one vector into the board's picture the way the board's line routine does.
+    /// </summary>
+    /// <remarks>
+    /// Read in board ROM 067141, 0811-0972 (7 December 2026):
+    ///  - 0811-0833: when the second x is smaller the two ends are swapped, so the walk always
+    ///    starts at the left end and every step goes right or not at all.
+    ///  - 0834-085C: dx and dy are the distances; 085F-0872: the longer side is x when dy is
+    ///    smaller than dx (1BE7 sets carry for HL below DE), otherwise y, so a 45-degree line walks
+    ///    along y.
+    ///  - 0875-088D: the error starts at 2 times the shorter side minus the longer one; it grows by
+    ///    2 times the shorter side (DE') when it is negative, else by that minus 2 times the longer
+    ///    side (BC'), and a step on the shorter side is taken only in the second case (08EF
+    ///    <c>BIT 7,H</c>), so an error of exactly 0 steps both ways.
+    ///  - 0891-089A: y steps up or down by the sign of dy (one 96-byte row, DE = 0060 or FFA0).
+    ///  - 08BC-0961: longer side plus one dots are walked; each is written through the dot writer
+    ///    only when the line pattern has it on (08D6 <c>BIT 0,B</c>), and the pattern starts again
+    ///    for every vector (Td720LinePatterns).
+    /// </remarks>
+    private void WalkBoardVector(Td720Picture picture, int fromX, int fromY, int toX, int toY)
+    {
+        if (toX < fromX)
+        {
+            (fromX, toX) = (toX, fromX);
+            (fromY, toY) = (toY, fromY);
+        }
+
+        int dx = toX - fromX;
+        int dy = toY - fromY;
+        int stepY = dy < 0 ? -1 : 1;
+        if (dy < 0) dy = -dy;
+
+        bool alongX = dy < dx;
+        int longer = alongX ? dx : dy;
+        int shorter = alongX ? dy : dx;
+
+        int dots = longer + 1;
+        Span<byte> ink = dots <= 1024 ? stackalloc byte[dots] : new byte[dots];
+        if (BoardPatterns != null)
+        {
+            BoardPatterns.Walk(ink);
+        }
+        else
+        {
+            ink.Fill(1);
+        }
+
+        int error = (2 * shorter) - longer;
+        int x = fromX;
+        int y = fromY;
+        for (int i = 0; i < dots; i++)
+        {
+            if (ink[i] != 0) picture.WriteDot(x, y);
+
+            if (error < 0)
+            {
+                error += 2 * shorter;
+                if (alongX) x++;
+                else y += stepY;
+            }
+            else
+            {
+                error += (2 * shorter) - (2 * longer);
+                x++;
+                y += stepY;
+            }
         }
     }
 

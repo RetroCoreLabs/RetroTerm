@@ -145,8 +145,11 @@ public class Tdv2200TektronixRenderingTests
     [AvaloniaFact]
     public void ASolidVectorFillsItsWholeLength()
     {
-        // The baseline every dashed line is measured against.
-        Assert.Equal(801, LitPixelsAlongAVector(null));
+        // The baseline every dashed line is measured against. Since 7 December 2026 the line is written
+        // into the board's own dots (docs\PLAN.md T7): Tektronix x 100 and 900 are board dots 70 and 633
+        // (0B4A), and dot 633 covers Tektronix x up to 902, so pixels 100 to 901. Before, the line was
+        // drawn straight onto the 1024-wide plane and ended at pixel 900 (801 pixels).
+        Assert.Equal(802, LitPixelsAlongAVector(null));
     }
 
     [AvaloniaFact]
@@ -155,7 +158,7 @@ public class Tdv2200TektronixRenderingTests
         // "Dotted (ESC a)". The board's ROM pattern 1 (0F4E: 09 88), 4 dots on and 5 off.
         int lit = LitPixelsAlongAVector('a');
 
-        Assert.True(lit < 801, $"a dotted line must be shorter than a solid one - got {lit}");
+        Assert.True(lit < 802, $"a dotted line must be shorter than a solid one - got {lit}");
         Assert.True(lit > 0, "a dotted line still draws something");
     }
 
@@ -169,8 +172,8 @@ public class Tdv2200TektronixRenderingTests
         for (int i = 0; i < lineTypes.Length; i++)
         {
             int lit = LitPixelsAlongAVector(lineTypes[i]);
-            Assert.True(lit < 801,
-                $"line type {i} drew {lit} pixels of 801 - it is still solid");
+            Assert.True(lit < 802,
+                $"line type {i} drew {lit} pixels of 802 - it is still solid");
         }
     }
 

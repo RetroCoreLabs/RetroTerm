@@ -63,8 +63,20 @@ public sealed class NorskDataGraphicsModule
     public GraphicsColor DrawColour
     {
         get => _plotter.DrawColour;
-        set => _plotter.DrawColour = value;
+        set
+        {
+            _plotter.DrawColour = value;
+
+            // One beam: dots already on screen take the new colour too.
+            RepaintPicture();
+        }
     }
+
+    /// <summary>
+    /// The board's own 720 x 336 dot picture. Everything the board draws goes into it, and the
+    /// plane is painted from it (docs\PLAN.md T7, Ronny, 7 December 2026).
+    /// </summary>
+    public Td720Picture Picture { get; } = new Td720Picture();
 
     /// <summary>
     /// Sequences this module recognised the SHAPE of but does not act on, keyed "mode:final".
@@ -121,7 +133,11 @@ public sealed class NorskDataGraphicsModule
         // Lines are dashed the TD720 board's way: its five ROM patterns, the three a host defines
         // with ESC / a, b and c, and its own per-dot walk (Td720LinePatterns, read in its ROM).
         _plotter.BoardPatterns = BoardPatterns;
+        _plotter.BoardPicture = Picture;
         _plotter.Vectors.PointReady += OnPointForText;
+
+        Picture.DotChanged += PaintDot;
+        Picture.Cleared += _drawing.Clear;
     }
 
     /// <summary>
@@ -283,7 +299,7 @@ public sealed class NorskDataGraphicsModule
     /// </remarks>
     public void Reset()
     {
-        _drawing.Clear();
+        Picture.Clear();
         _crosshair.Clear();
         // Cleared but still shown: the board's picture is always on screen (see the constructor).
         _drawing.IsVisible = true;
@@ -302,7 +318,7 @@ public sealed class NorskDataGraphicsModule
         // draw (F04C 0).
         TextWidthMultiplier = 1;
         TextHeightMultiplier = 1;
-        SetWriteMode(false);
+        SetWriteMode(0);
 
         // Proportional spacing and slant off, as board RAM F09D and F09E read after its start-up.
         Proportional = false;
@@ -798,25 +814,50 @@ public sealed class NorskDataGraphicsModule
     }
 
     /// <summary>
-    /// Lights the part of the 1024 x 780 plane that one board dot covers.
+    /// Writes one board dot into the picture through the current writing mode.
+    /// </summary>
+    private void FillBoardDot(int dotX, int dotY) => Picture.WriteDot(dotX, dotY);
+
+    /// <summary>
+    /// Paints the part of the 1024 x 780 plane that one board dot covers, on or off.
     /// </summary>
     /// <remarks>
     /// A dot's edges are taken to Tektronix units by the board's own scaling (x times 1023/719, y
     /// times 779/335, rounded) and then to the surface, so a dot is about 1.4 pixels wide and 2.3
-    /// high, and neighbouring dots meet without gaps or overlaps.
+    /// high, and neighbouring dots meet without gaps or overlaps. An off dot is painted
+    /// transparent, so the text underneath shows through as it does where nothing was drawn.
     /// </remarks>
-    private void FillBoardDot(int dotX, int dotY)
+    private void PaintDot(int dotX, int dotY, bool lit)
     {
-        if (dotX < 0 || dotX > 719 || dotY < 0 || dotY > 335) return;
-
-        _viewport.ToSurface(ToTekX(dotX), ToTekY(dotY + 1), out int left, out int top);
+        // Across, the dot covers Tektronix x from its own edge up to (not including) the next
+        // dot's. Up, the same, but the surface counts downward: the dot's lower edge is a row it
+        // covers and the next dot's edge is the row above it. Until 7 December 2026 the lower row
+        // was left out, so dot row 0 never reached the bottom pixel row 779.
+        _viewport.ToSurface(ToTekX(dotX), ToTekY(dotY + 1), out int left, out int aboveTop);
         _viewport.ToSurface(ToTekX(dotX + 1), ToTekY(dotY), out int right, out int bottom);
 
+        int top = aboveTop + 1;
         int width = right - left;
-        int height = bottom - top;
+        int height = bottom - top + 1;
         if (width < 1) width = 1;
         if (height < 1) height = 1;
-        _drawing.Surface.FillRectangle(left, top, width, height, Ink);
+        _drawing.Surface.FillRectangle(left, top, width, height, lit ? DrawColour : GraphicsColor.Transparent);
+    }
+
+    /// <summary>
+    /// Paints the whole plane again from the picture, after the colour has changed.
+    /// </summary>
+    private void RepaintPicture()
+    {
+        if (Picture == null) return;
+        _drawing.Clear();
+        for (int y = 0; y < Td720Picture.Height; y++)
+        {
+            for (int x = 0; x < Td720Picture.Width; x++)
+            {
+                if (Picture.IsLit(x, y)) PaintDot(x, y, true);
+            }
+        }
     }
 
     private static int ToTekX(int dot) => ((dot * 1023) + (719 / 2)) / 719;
@@ -867,7 +908,7 @@ public sealed class NorskDataGraphicsModule
                 // the same Tektronix-units-to-dots scaling vectors get, unless F09F (ESC "5;1h) says
                 // the coordinates are dots already. So they are the terminal's own logical space,
                 // as read here. 191F fills the rows through the current dot writer (F0B1), which
-                // follows the writing mode, so ESC /1d makes it erase - as Ink does here. Both
+                // follows the writing mode, so ESC /1d makes it erase - as Picture.WriteDot does here. Both
                 // corners are filled, as the board's (see FillRectangle).
                 if (parameters.Length >= 5)
                 {
@@ -877,7 +918,7 @@ public sealed class NorskDataGraphicsModule
 
             case 9:
                 // Clear graphic memory. Erases the drawing, leaving the text underneath.
-                _drawing.Clear();
+                Picture.Clear();
                 return;
 
             case 10:
@@ -992,21 +1033,32 @@ public sealed class NorskDataGraphicsModule
     /// </summary>
     private void FillRectangle(int x1, int y1, int x2, int y2)
     {
-        // With scaling off the corners are board dots too (ROM: ESC "8 h scales p2-p5 unless F09F).
-        _plotter.ToTektronixUnits(ref x1, ref y1);
-        _plotter.ToTektronixUnits(ref x2, ref y2);
-        _viewport.ToSurface(x1, y1, out int sx1, out int sy1);
-        _viewport.ToSurface(x2, y2, out int sx2, out int sy2);
+        // With scaling off the corners are board dots already (ROM: ESC "8 h scales p2-p5 with
+        // 0B4A and 0B80 unless F09F).
+        if (!_plotter.CoordinatesAreDots)
+        {
+            x1 = TektronixPlotter.ToBoardDotX(x1);
+            x2 = TektronixPlotter.ToBoardDotX(x2);
+            y1 = TektronixPlotter.ToBoardDotY(y1);
+            y2 = TektronixPlotter.ToBoardDotY(y2);
+        }
 
-        int left = sx1 < sx2 ? sx1 : sx2;
-        int top = sy1 < sy2 ? sy1 : sy2;
-        int right = sx1 < sx2 ? sx2 : sx1;
-        int bottom = sy1 < sy2 ? sy2 : sy1;
+        int left = x1 < x2 ? x1 : x2;
+        int right = x1 < x2 ? x2 : x1;
+        int low = y1 < y2 ? y1 : y2;
+        int high = y1 < y2 ? y2 : y1;
 
         // Inclusive of both corners, as the board does: 17A9 sets the width count F303 to
         // |x2 - x1| + 1 (1804-1807), the height count F305 to |y2 - y1| + 1 (183C-183F), and the fill 191F writes exactly that many dots a row, so the
         // rectangle from (0,0) to (0,0) is one dot, not none (read in the board's ROM, 7 December 2026).
-        _drawing.Surface.FillRectangle(left, top, right - left + 1, bottom - top + 1, Ink);
+        // Each dot goes through the dot writer, so the fill draws, erases or inverts.
+        for (int y = low; y <= high; y++)
+        {
+            for (int x = left; x <= right; x++)
+            {
+                Picture.WriteDot(x, y);
+            }
+        }
     }
 
     /// <summary>
@@ -1015,9 +1067,9 @@ public sealed class NorskDataGraphicsModule
     /// <remarks>
     /// Board ROM <c>02FC</c>: a, b and c build user line patterns, d sets the writing mode (0 set,
     /// 1 erase, 2 invert), f puts the cross-hair at the current point. The patterns are kept in
-    /// <see cref="BoardPatterns"/>; d 0 and d 1 set <see cref="Erasing"/>. d 2 (invert) and f are
-    /// not done by RetroTerm yet, so each is counted in <see cref="UnhandledSequences"/> under a
-    /// "/" key rather than swallowed, and nothing reaches the screen as text (BUGS.md B59).
+    /// <see cref="BoardPatterns"/>; d sets the writing mode of <see cref="Picture"/>. f is not done by
+    /// RetroTerm yet, so it is counted in <see cref="UnhandledSequences"/> under a "/" key rather
+    /// than swallowed, and nothing reaches the screen as text (BUGS.md B59).
     /// </remarks>
     /// <param name="parameters">
     /// The numbers, as parsed.
@@ -1034,16 +1086,14 @@ public sealed class NorskDataGraphicsModule
         // ESC / n d, the writing mode (02FC -> 0351 -> 07E9): n of 3 or more is ignored (07E9
         // CP 3, RET NC); otherwise F04C = n and the dot writers come from the tables at 0ABA and
         // 08DD. Measured on RetroCore's emulated TDV 2200 with both real firmwares, 6 December
-        // 2026: /0d draws, /1d erases (a line drawn again is gone), /2d inverts. Invert needs the
-        // board's own 720 x 336 picture to toggle each dot, which RetroTerm does not keep, so /2d
-        // stays counted as unhandled and the mode is left as it was (BUGS.md B59).
-        if (final == 'd' && first < 2)
+        // 2026: /0d draws, /1d erases (a line drawn again is gone), /2d inverts. Every dot goes
+        // through Picture, which keeps the board's 720 x 336 dots, so invert toggles each one
+        // (docs\PLAN.md T7, 7 December 2026).
+        if (final == 'd')
         {
-            SetWriteMode(first == 1);
+            if (first >= 0 && first <= 2) SetWriteMode(first);
             return;
         }
-
-        if (final == 'd' && first > 2) return;
 
         string key = "/" + first.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + final;
         _unhandled.TryGetValue(key, out int seen);
@@ -1059,11 +1109,11 @@ public sealed class NorskDataGraphicsModule
     /// </remarks>
     public void ErasePicture()
     {
-        _drawing.Clear();
+        Picture.Clear();
 
         // The rest of 07A6: 07E8 sets the writing mode back to draw, F07A (the text margin) to
         // 0, and A = 30h through 02F3 sets the character size back to 1. 061F is not read yet.
-        SetWriteMode(false);
+        SetWriteMode(0);
         _textMargin = 0;
         TextWidthMultiplier = 1;
         TextHeightMultiplier = 1;
@@ -1077,11 +1127,6 @@ public sealed class NorskDataGraphicsModule
     /// </summary>
     public bool Erasing { get; private set; }
 
-    /// <summary>
-    /// The colour the board's dots are written with: the drawing colour, or transparent while
-    /// erasing.
-    /// </summary>
-    private GraphicsColor Ink => Erasing ? GraphicsColor.Transparent : DrawColour;
 
     /// <summary>
     /// The board's destructive backspace (0683): erases the underline and the grave accent from the
@@ -1098,8 +1143,8 @@ public sealed class NorskDataGraphicsModule
     /// </remarks>
     private void EraseBackspacedCell()
     {
-        bool wasErasing = Erasing;
-        SetWriteMode(true);
+        int wasMode = Picture.WritingMode;
+        SetWriteMode(1);
 
         DrawBoardCharacter(0x5F);
         _textX += AdvanceStep;
@@ -1113,13 +1158,13 @@ public sealed class NorskDataGraphicsModule
         _textX -= AdvanceStep;
         FitLeft();
 
-        SetWriteMode(wasErasing);
+        SetWriteMode(wasMode);
     }
 
-    private void SetWriteMode(bool erasing)
+    private void SetWriteMode(int mode)
     {
-        Erasing = erasing;
-        _plotter.Erasing = erasing;
+        Picture.SetWritingMode(mode);
+        Erasing = mode == 1;
     }
 
     private void Count(int mode, char final)
