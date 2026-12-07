@@ -343,6 +343,25 @@ public class Tdv2200BoardTextTests
     }
 
     [Fact]
+    public void EscApostropheWhileDrawingAlsoDefinesACharacter()
+    {
+        // The board's drawing loop (00E3) reaches the same escape handler (0202 -> 023B -> 0284)
+        // as its text loop, so a definition sent in graph mode is stored, and none of its bytes is
+        // taken as a coordinate. No US first, so the board has never had the text.
+        var emulator = new TDV2200Emulator(80, 25);
+        emulator.ProcessData(System.Text.Encoding.ASCII.GetBytes("\u001b\"1;7h"));
+        emulator.ProcessData(new byte[] { 0x1D, 0x2C, 0x60, 0x20, 0x40 });
+        Assert.False(emulator.GraphicsModule!.BoardTakesText);
+        emulator.ProcessData(new byte[] { 0x1B, 0x27, (byte)'A', (byte)'C', (byte)'B', (byte)'@', (byte)'j', (byte)'.' });
+
+        var module = emulator.GraphicsModule!;
+        Assert.True(module.InGraphicsMode);
+        Assert.False(module.DefiningCharacter);
+        Assert.True(module.DownloadedFonts.IsDefined(0, 'A' - 0x20));
+        Assert.Equal(3, module.DownloadedFonts.Columns(0, 'A' - 0x20));
+    }
+
+    [Fact]
     public void AnUndefinedCharacterInADownloadedFontDrawsNothingAndDoesNotMove()
     {
         // 10F3 returns before drawing and before the advance when the header has no first block.

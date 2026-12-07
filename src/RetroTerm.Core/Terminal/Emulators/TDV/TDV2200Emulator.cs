@@ -361,6 +361,16 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
                     return true;
                 }
 
+                // WHILE DRAWING THE BOARD'S ESCAPE HANDLER IS THE SAME ONE: its drawing loop (00E3)
+                // sends control bytes through 0202 and 023B to 0284, as the text loop does. So the
+                // ESC is held here too, and the byte after it decides: one the board acts on goes
+                // to the parser with the ESC as before (line types, ESC " sequences), ESC ' starts
+                // a character definition, and any other byte 20h-7Eh is dropped with the ESC.
+                if (GraphicsBoardFitted && module.InGraphicsMode && TakeBoardEscape(b))
+                {
+                    return true;
+                }
+
                 if (GraphicsBoardFitted && module.BoardTakesText && module.ConsumeBoardText(b))
                 {
                     RequestGraphicsComposite();
