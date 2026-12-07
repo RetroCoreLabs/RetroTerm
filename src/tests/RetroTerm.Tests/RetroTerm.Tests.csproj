@@ -66,6 +66,12 @@
          container on 29 November 2026 (docs\spec\IBM3270\LINE-PRINTER.md section 8). Our own
          recording, plain printed text. -->
     <Content Include="Ibm3270\Recordings\*.bin" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The shared TDV 2200/9 S specification, version 1.0.0 (7 December 2026): measured by
+         running the terminal's real firmware in RetroCore, kept by the RetroTermWeb project in
+         spec/tdv2200 and copied here unchanged (Ronny's decision, 7 December 2026) so the GitHub
+         build runs it too. TDV\Spec\README.md says where every value comes from. Copy a new
+         version over these files whole; never edit them here. -->
+    <Content Include="TDV\Spec\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

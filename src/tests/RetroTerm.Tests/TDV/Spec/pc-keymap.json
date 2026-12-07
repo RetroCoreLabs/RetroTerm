@@ -1,0 +1,1257 @@
+{
+  "spec": "TDV 2200/9 S terminal",
+  "file": "pc-keymap",
+  "specVersion": "1.0.0",
+  "generatedOn": "2026-12-07",
+  "generator": "RetroCore Nuget/RetroCore.Machines.TDV2200/tests/Tdv2200SpecTests.cs GenerateTheTdv2200Spec (pc-keymap.json and SPEC.md also by RegenerateTheTdv2200KeyMapAndSpecMarkdown)",
+  "retroCoreCommit": "ad5cc9bb49587aec52d715694daf0a860746ca14",
+  "retroCoreHadUncommittedChanges": true,
+  "firmware": "main board U93 965090-24 and U32 965094-24 (Rev. Lev. 24), keyboard ROM 965313, character ROM U63 965115, attribute PROM U55 961127; graphics board U61/U53 fitted",
+  "setupStates": {
+    "A": {
+      "description": "factory set-up (Graphic Rendition Mode Attr., Extended Control Mode Off, Nationality Norwegian) with the Online switch on",
+      "setupBytes": "00 8B 10 21 80 00 00 20 10 00 00",
+      "source": "rom",
+      "reference": "RetroCore TDV2200Machine.FactoryParameters with byte 3 = 21h (Online), as every host-line test boots"
+    },
+    "B": {
+      "description": "state A with Graphic Rendition Mode SGR and Extended Control Mode On, set in the terminal\u0027s own set-up menu (Function Switches) and made permanent; the owner\u0027s chosen default for emulators",
+      "setupBytes": "00 8B 10 21 80 00 0A 20 10 00 00",
+      "source": "firmware",
+      "reference": "the bytes the firmware wrote to the set-up chip after Make Switches Permanent; menu rows then read: Graphic Rendition Mode......*.SGR / Extended Control Mode.......*.On"
+    }
+  },
+  "source": "decision",
+  "decision": "Owner\u0027s decision 2026-12-07: \u0022RetroCore\u0027s map \u002B nd-120\u0027s Alt keys\u0022. RetroCore\u0027s PC map, plus the nd-120 terminal\u0027s keys where they do not clash with it. Where the two give the same PC key to different 4580 keys, RetroCore\u0027s key is in keys and both are listed under conflicts, decided for RetroCore.",
+  "modifierRule": "PC Shift and Ctrl are the 4580\u0027s Shift and Ctrl on every mapped key (RetroCore Tdv4580Keyboard: modifiers pass through). Alt is used only by the nd-120 Alt\u002Bletter keys.",
+  "keyNames": "PC key names are RetroCore HostKey names (Windows virtual-key names); names that share a value are joined with /. Back = Backspace, Return = Enter, Scroll = Scroll Lock, LWin = left Windows key.",
+  "keys": [
+    {
+      "pcKey": "Back",
+      "pcModifiers": "",
+      "position": "B47",
+      "legend": "Left",
+      "positionModifiers": "",
+      "from": "retrocore\u002Bnd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "Tab",
+      "pcModifiers": "",
+      "position": "F47",
+      "legend": "TAB\u002B TAB-",
+      "positionModifiers": "",
+      "from": "retrocore\u002Bnd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "Return/Enter",
+      "pcModifiers": "",
+      "position": "C13",
+      "legend": "CartridgeReturn",
+      "positionModifiers": "",
+      "from": "retrocore\u002Bnd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "Pause",
+      "pcModifiers": "",
+      "position": "G14",
+      "legend": "LOKAL",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "Escape",
+      "pcModifiers": "",
+      "position": "G0",
+      "legend": "ESC",
+      "positionModifiers": "",
+      "from": "retrocore\u002Bnd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "Space",
+      "pcModifiers": "",
+      "position": "A5",
+      "legend": "Space",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "PageUp/Prior",
+      "pcModifiers": "",
+      "position": "D47",
+      "legend": "RollUp RollLeft",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "PageDown/Next",
+      "pcModifiers": "",
+      "position": "D49",
+      "legend": "RollDown RollRight",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "Home",
+      "pcModifiers": "",
+      "position": "B48",
+      "legend": "Home",
+      "positionModifiers": "",
+      "from": "retrocore\u002Bnd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "Left",
+      "pcModifiers": "",
+      "position": "B47",
+      "legend": "Left",
+      "positionModifiers": "",
+      "from": "retrocore\u002Bnd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "Up",
+      "pcModifiers": "",
+      "position": "C48",
+      "legend": "Up",
+      "positionModifiers": "",
+      "from": "retrocore\u002Bnd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "Right",
+      "pcModifiers": "",
+      "position": "B49",
+      "legend": "Right",
+      "positionModifiers": "",
+      "from": "retrocore\u002Bnd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "Down",
+      "pcModifiers": "",
+      "position": "A48",
+      "legend": "Down",
+      "positionModifiers": "",
+      "from": "retrocore\u002Bnd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "Delete",
+      "pcModifiers": "",
+      "position": "E14",
+      "legend": "Del",
+      "positionModifiers": "",
+      "from": "retrocore\u002Bnd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "D0",
+      "pcModifiers": "",
+      "position": "E10",
+      "legend": "0 =",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "D1",
+      "pcModifiers": "",
+      "position": "E1",
+      "legend": "1 !",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "D2",
+      "pcModifiers": "",
+      "position": "E2",
+      "legend": "2 \u0022",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "D3",
+      "pcModifiers": "",
+      "position": "E3",
+      "legend": "3 #",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "D4",
+      "pcModifiers": "",
+      "position": "E4",
+      "legend": "4 $",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "D5",
+      "pcModifiers": "",
+      "position": "E5",
+      "legend": "5 %",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "D6",
+      "pcModifiers": "",
+      "position": "E6",
+      "legend": "6 \u0026",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "D7",
+      "pcModifiers": "",
+      "position": "E7",
+      "legend": "7 /",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "D8",
+      "pcModifiers": "",
+      "position": "E8",
+      "legend": "8 (",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "D9",
+      "pcModifiers": "",
+      "position": "E9",
+      "legend": "9 )",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "A",
+      "pcModifiers": "",
+      "position": "C1",
+      "legend": "A",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "B",
+      "pcModifiers": "",
+      "position": "B5",
+      "legend": "B",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "C",
+      "pcModifiers": "",
+      "position": "B3",
+      "legend": "C",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "D",
+      "pcModifiers": "",
+      "position": "C3",
+      "legend": "D",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "E",
+      "pcModifiers": "",
+      "position": "D3",
+      "legend": "E",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "F",
+      "pcModifiers": "",
+      "position": "C4",
+      "legend": "F",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "G",
+      "pcModifiers": "",
+      "position": "C5",
+      "legend": "G",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "H",
+      "pcModifiers": "",
+      "position": "C6",
+      "legend": "H",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "I",
+      "pcModifiers": "",
+      "position": "D8",
+      "legend": "I",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "J",
+      "pcModifiers": "",
+      "position": "C7",
+      "legend": "J",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "K",
+      "pcModifiers": "",
+      "position": "C8",
+      "legend": "K",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "L",
+      "pcModifiers": "",
+      "position": "C9",
+      "legend": "L",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "M",
+      "pcModifiers": "",
+      "position": "B7",
+      "legend": "M",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "N",
+      "pcModifiers": "",
+      "position": "B6",
+      "legend": "N",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "O",
+      "pcModifiers": "",
+      "position": "D9",
+      "legend": "O",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "P",
+      "pcModifiers": "",
+      "position": "D10",
+      "legend": "P",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "Q",
+      "pcModifiers": "",
+      "position": "D1",
+      "legend": "Q",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "R",
+      "pcModifiers": "",
+      "position": "D4",
+      "legend": "R",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "S",
+      "pcModifiers": "",
+      "position": "C2",
+      "legend": "S",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "T",
+      "pcModifiers": "",
+      "position": "D5",
+      "legend": "T",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "U",
+      "pcModifiers": "",
+      "position": "D7",
+      "legend": "U",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "V",
+      "pcModifiers": "",
+      "position": "B4",
+      "legend": "V",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "W",
+      "pcModifiers": "",
+      "position": "D2",
+      "legend": "W",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "X",
+      "pcModifiers": "",
+      "position": "B2",
+      "legend": "X",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "Y",
+      "pcModifiers": "",
+      "position": "D6",
+      "legend": "Y",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "Z",
+      "pcModifiers": "",
+      "position": "B1",
+      "legend": "Z",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "NumPad0",
+      "pcModifiers": "",
+      "position": "A51",
+      "legend": "0 (np)",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "NumPad1",
+      "pcModifiers": "",
+      "position": "B51",
+      "legend": "1 (np)",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "NumPad2",
+      "pcModifiers": "",
+      "position": "B52",
+      "legend": "2 (np)",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "NumPad3",
+      "pcModifiers": "",
+      "position": "B53",
+      "legend": "3 (np)",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "NumPad4",
+      "pcModifiers": "",
+      "position": "C51",
+      "legend": "4 (np)",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "NumPad5",
+      "pcModifiers": "",
+      "position": "C52",
+      "legend": "5 (np)",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "NumPad6",
+      "pcModifiers": "",
+      "position": "C53",
+      "legend": "6 (np)",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "NumPad7",
+      "pcModifiers": "",
+      "position": "D51",
+      "legend": "7 (np)",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "NumPad8",
+      "pcModifiers": "",
+      "position": "D52",
+      "legend": "8 (np)",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "NumPad9",
+      "pcModifiers": "",
+      "position": "D53",
+      "legend": "9 (np)",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "Subtract",
+      "pcModifiers": "",
+      "position": "C54",
+      "legend": "- (np)",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "Decimal",
+      "pcModifiers": "",
+      "position": "A53",
+      "legend": ". (np)",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "NumPadEnter",
+      "pcModifiers": "",
+      "position": "B54",
+      "legend": "ENTER (np)",
+      "positionModifiers": "",
+      "from": "retrocore\u002Bnd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "F1",
+      "pcModifiers": "",
+      "position": "G1",
+      "legend": "P1",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "F2",
+      "pcModifiers": "",
+      "position": "G2",
+      "legend": "P2",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "F3",
+      "pcModifiers": "",
+      "position": "G3",
+      "legend": "P3",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "F4",
+      "pcModifiers": "",
+      "position": "G4",
+      "legend": "P4",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "F5",
+      "pcModifiers": "",
+      "position": "G5",
+      "legend": "P5",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "F6",
+      "pcModifiers": "",
+      "position": "G6",
+      "legend": "P6",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "F7",
+      "pcModifiers": "",
+      "position": "G7",
+      "legend": "P7",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "F8",
+      "pcModifiers": "",
+      "position": "G8",
+      "legend": "P8",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "F11",
+      "pcModifiers": "",
+      "position": "G53",
+      "legend": "HJELP [MODE]",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "F12",
+      "pcModifiers": "",
+      "position": "G54",
+      "legend": "SLUTT [BREAK]",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "OemPlus",
+      "pcModifiers": "",
+      "position": "E11",
+      "legend": "\u002B ?",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "OemComma",
+      "pcModifiers": "",
+      "position": "B8",
+      "legend": ", ;",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "OemMinus",
+      "pcModifiers": "",
+      "position": "B10",
+      "legend": "- _",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "OemPeriod",
+      "pcModifiers": "",
+      "position": "B9",
+      "legend": ". :",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "NordicAA",
+      "pcModifiers": "",
+      "position": "D11",
+      "legend": "\u00C5",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "NordicAE",
+      "pcModifiers": "",
+      "position": "C11",
+      "legend": "\u00C6",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "NordicOE",
+      "pcModifiers": "",
+      "position": "C10",
+      "legend": "\u00D8",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "NordicDiaeresis",
+      "pcModifiers": "",
+      "position": "D12",
+      "legend": "^ ~",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "NordicAposAsterisk",
+      "pcModifiers": "",
+      "position": "C12",
+      "legend": "\u0027 *",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "NordicPipeSection",
+      "pcModifiers": "",
+      "position": "E12",
+      "legend": "@ \u0060",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "NordicLessGreater",
+      "pcModifiers": "",
+      "position": "B0",
+      "legend": "\u003C \u003E",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "CapsLock",
+      "pcModifiers": "",
+      "position": "E0",
+      "legend": "CAPS",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "Scroll",
+      "pcModifiers": "",
+      "position": "C0",
+      "legend": "LOCK",
+      "positionModifiers": "",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "F11",
+      "pcModifiers": "Ctrl",
+      "position": "G53",
+      "legend": "HJELP [MODE]",
+      "positionModifiers": "Ctrl",
+      "from": "retrocore",
+      "source": "decision"
+    },
+    {
+      "pcKey": "F9",
+      "pcModifiers": "",
+      "position": "G53",
+      "legend": "HJELP [MODE]",
+      "positionModifiers": "",
+      "from": "nd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "F10",
+      "pcModifiers": "",
+      "position": "G51",
+      "legend": "FUNK [STOP PRINT]",
+      "positionModifiers": "",
+      "from": "nd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "LWin",
+      "pcModifiers": "",
+      "position": "G51",
+      "legend": "FUNK [STOP PRINT]",
+      "positionModifiers": "",
+      "from": "nd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "Insert",
+      "pcModifiers": "",
+      "position": "D99",
+      "legend": "EKSP INNS",
+      "positionModifiers": "",
+      "from": "nd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "End",
+      "pcModifiers": "",
+      "position": "G54",
+      "legend": "SLUTT [BREAK]",
+      "positionModifiers": "",
+      "from": "nd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "S",
+      "pcModifiers": "Alt",
+      "position": "G47",
+      "legend": "STRYK",
+      "positionModifiers": "",
+      "from": "nd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "A",
+      "pcModifiers": "Alt",
+      "position": "D48",
+      "legend": "ANGRE",
+      "positionModifiers": "",
+      "from": "nd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "M",
+      "pcModifiers": "Alt",
+      "position": "G9",
+      "legend": "MERK",
+      "positionModifiers": "",
+      "from": "nd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "F",
+      "pcModifiers": "Alt",
+      "position": "G10",
+      "legend": "FELT",
+      "positionModifiers": "",
+      "from": "nd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "V",
+      "pcModifiers": "Alt",
+      "position": "G11",
+      "legend": "AVSN",
+      "positionModifiers": "",
+      "from": "nd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "N",
+      "pcModifiers": "Alt",
+      "position": "G12",
+      "legend": "SETN",
+      "positionModifiers": "",
+      "from": "nd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "O",
+      "pcModifiers": "Alt",
+      "position": "G13",
+      "legend": "ORD",
+      "positionModifiers": "",
+      "from": "nd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "J",
+      "pcModifiers": "Alt",
+      "position": "E48",
+      "legend": "JUST",
+      "positionModifiers": "",
+      "from": "nd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "K",
+      "pcModifiers": "Alt",
+      "position": "G48",
+      "legend": "KOPI",
+      "positionModifiers": "",
+      "from": "nd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "Y",
+      "pcModifiers": "Alt",
+      "position": "G49",
+      "legend": "FLYTT",
+      "positionModifiers": "",
+      "from": "nd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "P",
+      "pcModifiers": "Alt",
+      "position": "G52",
+      "legend": "SKRIV [START PRINT]",
+      "positionModifiers": "",
+      "from": "nd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "U",
+      "pcModifiers": "Alt",
+      "position": "G51",
+      "legend": "FUNK [STOP PRINT]",
+      "positionModifiers": "",
+      "from": "nd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "H",
+      "pcModifiers": "Alt",
+      "position": "G53",
+      "legend": "HJELP [MODE]",
+      "positionModifiers": "",
+      "from": "nd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "X",
+      "pcModifiers": "Alt",
+      "position": "G54",
+      "legend": "SLUTT [BREAK]",
+      "positionModifiers": "",
+      "from": "nd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "I",
+      "pcModifiers": "Alt",
+      "position": "D99",
+      "legend": "EKSP INNS",
+      "positionModifiers": "",
+      "from": "nd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "T",
+      "pcModifiers": "Alt",
+      "position": "A49",
+      "legend": "TABRight",
+      "positionModifiers": "",
+      "from": "nd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "R",
+      "pcModifiers": "Alt",
+      "position": "A47",
+      "legend": "TABLeft",
+      "positionModifiers": "",
+      "from": "nd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "G",
+      "pcModifiers": "Alt",
+      "position": "C49",
+      "legend": "FieldRight",
+      "positionModifiers": "",
+      "from": "nd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "D",
+      "pcModifiers": "Alt",
+      "position": "C47",
+      "legend": "FieldLeft",
+      "positionModifiers": "",
+      "from": "nd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "E",
+      "pcModifiers": "Alt",
+      "position": "E13",
+      "legend": "NewParagraph",
+      "positionModifiers": "",
+      "from": "nd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "B",
+      "pcModifiers": "Alt",
+      "position": "E47",
+      "legend": "\u003C\u003C \u003E\u003E",
+      "positionModifiers": "",
+      "from": "nd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "C",
+      "pcModifiers": "Alt",
+      "position": "E49",
+      "legend": "\u003C\u003E \u003E\u003C",
+      "positionModifiers": "",
+      "from": "nd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "W",
+      "pcModifiers": "Alt",
+      "position": "F48",
+      "legend": "(... ...)",
+      "positionModifiers": "",
+      "from": "nd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "Q",
+      "pcModifiers": "Alt",
+      "position": "F49",
+      "legend": "/aaa aaa",
+      "positionModifiers": "",
+      "from": "nd-120",
+      "source": "decision"
+    },
+    {
+      "pcKey": "Z",
+      "pcModifiers": "Alt",
+      "position": "C99",
+      "legend": "Squiggle",
+      "positionModifiers": "",
+      "from": "nd-120",
+      "source": "decision"
+    }
+  ],
+  "conflicts": [
+    {
+      "pcKey": "PageUp/Prior",
+      "pcModifiers": "",
+      "retrocore": {
+        "position": "D47",
+        "legend": "RollUp RollLeft"
+      },
+      "nd120": {
+        "position": "D49",
+        "legend": "RollDown RollRight"
+      },
+      "decided": "RetroCore",
+      "by": "owner 2026-12-07"
+    },
+    {
+      "pcKey": "PageDown/Next",
+      "pcModifiers": "",
+      "retrocore": {
+        "position": "D49",
+        "legend": "RollDown RollRight"
+      },
+      "nd120": {
+        "position": "D47",
+        "legend": "RollUp RollLeft"
+      },
+      "decided": "RetroCore",
+      "by": "owner 2026-12-07"
+    },
+    {
+      "pcKey": "F1",
+      "pcModifiers": "",
+      "retrocore": {
+        "position": "G1",
+        "legend": "P1"
+      },
+      "nd120": {
+        "position": "F51",
+        "legend": "F1"
+      },
+      "decided": "RetroCore",
+      "by": "owner 2026-12-07"
+    },
+    {
+      "pcKey": "F2",
+      "pcModifiers": "",
+      "retrocore": {
+        "position": "G2",
+        "legend": "P2"
+      },
+      "nd120": {
+        "position": "F52",
+        "legend": "F2 [SI]"
+      },
+      "decided": "RetroCore",
+      "by": "owner 2026-12-07"
+    },
+    {
+      "pcKey": "F3",
+      "pcModifiers": "",
+      "retrocore": {
+        "position": "G3",
+        "legend": "P3"
+      },
+      "nd120": {
+        "position": "F53",
+        "legend": "F3 [SO]"
+      },
+      "decided": "RetroCore",
+      "by": "owner 2026-12-07"
+    },
+    {
+      "pcKey": "F4",
+      "pcModifiers": "",
+      "retrocore": {
+        "position": "G4",
+        "legend": "P4"
+      },
+      "nd120": {
+        "position": "F54",
+        "legend": "F4 [CLEAR]"
+      },
+      "decided": "RetroCore",
+      "by": "owner 2026-12-07"
+    },
+    {
+      "pcKey": "F5",
+      "pcModifiers": "",
+      "retrocore": {
+        "position": "G5",
+        "legend": "P5"
+      },
+      "nd120": {
+        "position": "E51",
+        "legend": "F5"
+      },
+      "decided": "RetroCore",
+      "by": "owner 2026-12-07"
+    },
+    {
+      "pcKey": "F6",
+      "pcModifiers": "",
+      "retrocore": {
+        "position": "G6",
+        "legend": "P6"
+      },
+      "nd120": {
+        "position": "E52",
+        "legend": "F6"
+      },
+      "decided": "RetroCore",
+      "by": "owner 2026-12-07"
+    },
+    {
+      "pcKey": "F7",
+      "pcModifiers": "",
+      "retrocore": {
+        "position": "G7",
+        "legend": "P7"
+      },
+      "nd120": {
+        "position": "E53",
+        "legend": "F7"
+      },
+      "decided": "RetroCore",
+      "by": "owner 2026-12-07"
+    },
+    {
+      "pcKey": "F8",
+      "pcModifiers": "",
+      "retrocore": {
+        "position": "G8",
+        "legend": "P8"
+      },
+      "nd120": {
+        "position": "E54",
+        "legend": "F8"
+      },
+      "decided": "RetroCore",
+      "by": "owner 2026-12-07"
+    },
+    {
+      "pcKey": "F11",
+      "pcModifiers": "",
+      "retrocore": {
+        "position": "G53",
+        "legend": "HJELP [MODE]"
+      },
+      "nd120": {
+        "position": "G52",
+        "legend": "SKRIV [START PRINT]"
+      },
+      "decided": "RetroCore",
+      "by": "owner 2026-12-07"
+    },
+    {
+      "pcKey": "F12",
+      "pcModifiers": "",
+      "retrocore": {
+        "position": "G54",
+        "legend": "SLUTT [BREAK]"
+      },
+      "nd120": {
+        "position": "D48",
+        "legend": "ANGRE"
+      },
+      "decided": "RetroCore",
+      "by": "owner 2026-12-07"
+    }
+  ],
+  "sources": {
+    "retrocore": "RetroCore Nuget/RetroCore.Machines.TDV2200/src/Tdv4580Keyboard.cs MapHostKeys and OnKeyDown, read through the model (PositionForHostKey), plus Ctrl\u002BF11 = MODE from the package README",
+    "nd-120": "nd-120 repository, Verilog/Terminals/README.md at commit 213f2b6e, tables \u0022PC key -\u003E TDV key\u0022 and \u0022Alt \u002B letter\u0022"
+  }
+}

@@ -66,6 +66,114 @@ watchdog or settle timer thread had not yet added the FAILED or done report. The
 reported first. `TheOutcomeIsReportedBeforeTheCallerIsToldTheCommandFinished` fails with the old order
 and passes with the new one.
 
+## B61 - TDV 2200 against the shared TDV 2200 spec: 330 of 653 host cases fail (stays red)
+
+`src\tests\RetroTerm.Tests\TDV\Spec\Tdv2200SpecHostSequenceTests.cs` runs every host case of the
+shared TDV 2200/9 S spec (`src\tests\RetroTerm.Tests\TDV\Spec\host-sequences.json`, version 1.0.0,
+measured by running the terminal's real firmware in RetroCore; the README beside it says how).
+Measured 7 December 2026: **323 cases pass, 330 fail**. Every failing case is red under its own id,
+and the failure message prints each wrong cell, the cursor and the reply bytes. There is no skip
+list; a case goes green only when RetroTerm does what the firmware did.
+
+How to read the lists below: each observation names the case it was read from, by comparing the
+spec's expected values with what RetroTerm did. Where several cases look alike that is said as a
+pattern, and none of it has been checked in the firmware's own code yet. Case ids are
+`<state>-<group>-<rest>`; the groups list the `<rest>` parts.
+
+How the cells are compared (the test's own header has the detail): the terminal stores a code and an
+attribute byte. RetroTerm's cell is read back as the code the host sent and the attribute's low four
+bits. The terminal also stores some characters in banks picked by the attribute's upper four bits
+(40, 80, C0): the Norwegian letters in state A (A-esc-5B: `[` is 02/40) and whatever `ESC A` to
+`ESC L` select (B-esc-42: `ESC B a` is 81/40). RetroTerm has no such banks, so those cells fail until
+it does; the spec's README says the upper bits are not decoded yet.
+
+Not tested yet: `keys.json` (1476 key cases) and `pc-keymap.json` (117 PC keys). RetroTerm turns a
+TDV key press into bytes in three places (the on-screen keyboard, the PC keyboard mapper and
+SENDKEY), and they do not agree with each other (the on-screen keyboard sends VT220 arrows); see
+Phase T in `docs\PLAN.md`.
+
+**Replies.** The terminal sends nothing for `CSI c`, `CSI 0 c`, `ESC Z`, `CSI 5 n` or `CSI x` in
+either state (A-csi-0c, B-csi-c, B-esc-Z, B-csi-5n, B-csi-78); RetroTerm sends a device attributes,
+status or parameter report. `CSI 6 n` is the only case with a reply and it gives two digits a number:
+`ESC [ 04 ; 08 R` from row 3, column 7 (B-csi-6n-r3c7). A host that waits for RetroTerm's DA reply
+today would wait for ever on the real terminal; changing it touches every TDV host, so it is a
+decision for Ronny when this is fixed.
+
+**State A shows what state B obeys.** With Extended Control off the terminal drops only the ESC and
+shows the rest: `ESC J a` shows `J a` (A-esc-4A), `CSI 2 m AB CSI 0 m C` shows `[2mAB[0mC` with `[`
+as 02/40 (A-sgr-2). RetroTerm also drops the byte after the ESC, and still obeys CSI.
+
+**Control bytes.**
+ - GS homes the cursor (A-c0-top-1D); RetroTerm leaves it.
+ - EOT leaves only the next character, at 0,0 (A-c0-top-04, B-c0-top-04); RetroTerm writes spaces
+   and does not home.
+ - EM in state B erases and homes (B-c0-top-19); RetroTerm erases without homing.
+ - FF in state B erases and leaves the cursor where it was (B-c0-top-0C); RetroTerm moves down.
+ - FS and RS in state B do not move the cursor (B-c0-top-1C, B-c0-top-1E); RetroTerm moves it.
+ - After US the cursor is not shown (A-c0-top-1F, B-c0-top-1F); RetroTerm shows it. This is the
+   firmware with the graphics board fitted.
+ - SO in state A writes an attribute cell, 14/0F, and underlines every cell after it to the end of
+   the screen (A-c0-top-0E, A-so-y-si); RetroTerm does not do attribute mode (the remarks on TDVEmulatorBase.GraphicRenditionMode say so).
+ - A high byte in state A can write an attribute cell too: `C1` gives 11/0F and the rest of the
+   screen inverse (A-high-C1). In state B, `E1` is stored as 61 and `A0` as 20 (B-high-E1,
+   B-high-A0); RetroTerm stores them as they came. `9B` does not move to the next line (B-high-9B).
+
+**Tabs.** A freshly booted terminal has no tab stops: in state A HT does nothing (A-tab-plain: `HT A
+HT B` puts A at 0,0 and B at 0,1), in state B it moves one column (B-tab-plain: A at 0,1, B at 0,3).
+RetroTerm has a stop every 8 columns. `ESC H` is not a tab set in state B: it stores AD/80
+(B-tab-esc-h).
+
+**Cursor moves that would leave the screen are not made.** Pattern, from four cases: `CSI 1;81H`,
+`CSI 30B` and `CSI 90C` leave the cursor where it was (B-cup-1-81H, B-move-30B, B-move-90C), and so
+does `CSI 2 A` from row 1 (B-csi-2-41); RetroTerm stops at the edge. `DLE 20 20` and `DLE 38 6F`
+leave it at 0,0 (A-dle-2020, B-dle-386F); RetroTerm moves to 0,32 and 24,0. GUESS, NOT VALIDATED:
+another session reads DLE as taking no offset, which would make both of those off the screen too.
+`CSI 5H` puts the cursor at 0,4 (B-cup-5H) and `CSI 12;40f` does not move it (B-cup-12-40f).
+
+**Right edge and bottom row.** A character at column 79 overwrites column 79 (A-col79-two,
+B-col79-two); RetroTerm wraps. 24 VTs from row 0 reach row 24 (B-row24-col79); RetroTerm stops at
+row 23. After `TOP CR`, 24 VT, `BOT CR`, 12 FS and FF the cursor is at 12,0 (A-roll-ff); RetroTerm
+24,0.
+
+**ESC sequences in state B.** `ESC SP a` and `ESC ( a` show `a` (B-esc-20, B-esc-28); RetroTerm takes
+the `a` into a sequence. `ESC A` to `ESC L` store the next character in a bank (B-esc-42, B-esc-46).
+`ESC O a` stores 11/00 (B-esc-O-two); RetroTerm stores `a` in its font 3. `ESC ^ H I ESC \` writes HI
+on row 24 and leaves the cursor at 24,2 (B-esc-privacy); RetroTerm writes on row 0. `ESC [ a` does not
+move the cursor (B-esc-5B).
+
+**SGR in state B.** SGR 1, 3, 6 and 9 store no attribute (B-sgr-1, B-sgr-3); RetroTerm sets bold,
+italic and the rest.
+
+**CSI with one final in state B.** Each case types three lines, puts the cursor at row 1, column 3
+and sends one CSI. `CSI E` does not move (B-csi-45), `CSI ^` scrolls nothing (B-csi-5E), `CSI s`
+leaves the row as it was (B-csi-73); RetroTerm moves, scrolls and shifts.
+
+The failing cases, every one:
+
+ - A-c0 (18): mid-04, mid-09, mid-0E, mid-19, mid-1B, mid-1C, mid-1D, mid-1E, mid-1F, top-04, top-09, top-0E, top-19, top-1B, top-1C, top-1D, top-1E, top-1F
+ - A-col79 (1): two
+ - A-csi (8): 0c, 5n, 66h-then-csi-c, 66l-esc-q-csi-c, 66l-then-csi-c, 6n-r3c7, c, x
+ - A-dle (5): 2020, 252A, 386F, 3920, 4040
+ - A-esc (107): 20, 21, 22, 23, 23-30, 23-31, 23-32, 23-33, 23-34, 23-35, 23-36, 23-37, 23-38, 23-39, 24, 25, 26, 27, 28, 29, 2A, 2B, 2C, 2D, 2E, 2F, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 3A, 3B, 3C, 3D, 3E, 3F, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 4A, 4B, 4C, 4D, 4E, 4F, 50, 52, 53, 54, 55, 56, 57, 58, 59, 5A, 5B, 5C, 5D, 5E, 5F, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 6A, 6B, 6C, 6D, 6E, 6F, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 7A, 7B, 7C, 7D, 7E, O-two, Z, privacy
+ - A-high (8): 8E, 9B, 9b-43, A0, C1, DB, E1, FF
+ - A-roll (3): etb, ff, ff-ff
+ - A-row24 (1): col79
+ - A-sgr (26): 0, 1, 10, 11, 12, 2, 21, 22, 24, 25, 27, 28, 3, 4, 5, 50, 6, 7, 8, 9, pair-1-4, pair-2-5, pair-4-7, pair-5-0, pair-7-8, pair-empty
+ - A-so (2): si, y-si
+ - A-tab (5): at-col-20, csi-3g, esc-h, esc-h-csi-0g, plain
+ - B-c0 (18): mid-04, mid-09, mid-0C, mid-19, mid-1B, mid-1C, mid-1D, mid-1E, mid-1F, top-04, top-09, top-0C, top-19, top-1B, top-1C, top-1D, top-1E, top-1F
+ - B-col79 (1): two
+ - B-csi (51): 0c, 2-41, 2-45, 2-46, 2-47, 2-48, 2-49, 2-4C, 2-4D, 2-5A, 2-5E, 2-60, 2-61, 2-63, 2-65, 2-66, 2-6A, 2-70, 2-71, 2-72, 2-73, 2-74, 2-78, 45, 46, 47, 49, 4C, 4D, 5A, 5E, 5n, 60, 61, 63, 64, 65, 66, 66l-then-csi-c, 69, 6A, 6n-r3c7, 70, 71, 72, 73, 74, 78, 7D, c, x
+ - B-cup (6): -5H, 1-81H, 12-40f, 26-1H, 5H, 99-99H
+ - B-dle (5): 2020, 252A, 386F, 3920, 4040
+ - B-esc (42): 20, 21, 22, 23-33, 23-34, 23-36, 23-38, 24, 25, 26, 27, 28, 29, 2A, 2B, 2C, 2D, 2E, 2F, 41, 42, 43, 44, 45, 46, 47, 48, 49, 4A, 4B, 4C, 4E, 4F, 5A, 5B, 5D, 5E, 6E, 6F, O-two, Z, privacy
+ - B-high (7): 9B, 9b-43, A0, C1, DB, E1, FF
+ - B-move (2): 30B, 90C
+ - B-roll (3): etb, ff, ff-ff
+ - B-row24 (1): col79
+ - B-sgr (6): 1, 3, 6, 9, pair-1-4, pair-5-0
+ - B-tab (4): at-col-20, esc-h, esc-h-csi-0g, plain
+
 ## B40 - Tk5PrinterTests on the TK5 test container: JRP prints PRT4 jobs but nothing reaches device 00C7 (stays red)
 
 **First cause, fixed 2 December 2026.** The JRP console answered `APPLICATION UNKNOWN TO VTAM`:
