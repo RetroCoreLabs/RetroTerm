@@ -66,6 +66,17 @@ watchdog or settle timer thread had not yet added the FAILED or done report. The
 reported first. `TheOutcomeIsReportedBeforeTheCallerIsToldTheCommandFinished` fails with the old order
 and passes with the new one.
 
+## B65 - TD720 board: the graphics-text mark does not blink on screen, because the board's tick rate is not known (open)
+
+Found 7 December 2026. The board's blinking graphics-text mark is built (NorskDataGraphicsModule.BoardTick
+and BoardByteArrived, read in board ROM 067141: nine dots inverted at the text point, the first flip 2
+ticks after the board takes the text or after any byte, then one every 20 ticks, taken away by every
+byte). A tick is one NMI, which the handler at 0D3E counts. What drives the NMI, and so how fast the
+mark blinks, is not in the ROM: RetroCore's Td720GraphicsBoard takes the NMI from outside, and
+RetroCore's TDV2200Machine feeds it the main board's frame tick and marks that as an assumption. So
+nothing in RetroTerm calls BoardTick and the mark never shows. Closing it needs the NMI source: the
+board's schematic, or a measurement on a real TDV 2200 (time between two flips of the mark).
+
 ## B64 - TD720 board: dots outside the 720 x 336 picture are dropped (open)
 
 Found 7 December 2026 while building the board's own picture (docs\PLAN.md T7). The board's memory holds

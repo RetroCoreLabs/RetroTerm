@@ -168,7 +168,14 @@ public sealed class NorskDataGraphicsModule
     {
         // US hands the text to the board, from its start-up wait (00C2) or from any drawing mode
         // (024A -> 0273 -> 00FA, the alpha loop). It stays there until CAN (0260).
-        if (b == 0x1F) BoardTakesText = true;
+        if (b == 0x1F)
+        {
+            BoardTakesText = true;
+
+            // 00FA stores 2 in F048 on the way into the text loop.
+            _markTicks = TicksToFirstFlip;
+        }
+
         return _plotter.ConsumeVectorByte(b);
     }
 
@@ -325,8 +332,11 @@ public sealed class NorskDataGraphicsModule
         Slanted = false;
         Font = 0;
 
-        // The blinking graphics-text cursor is on after the board's start-up (F062 = 1).
+        // The blinking graphics-text cursor is on after the board's start-up (F062 = 1); the mark
+        // is not in the picture (F063 = 0, cleared with the rest of RAM at 0E98).
         TextCursorEnabled = true;
+        TextMarkShown = false;
+        _markTicks = 0;
         _downloaded.Clear();
         _cellAdvance = Td720TextFont.Advance;
         _cellLine = Td720TextFont.LineHeight;
@@ -632,11 +642,100 @@ public sealed class NorskDataGraphicsModule
     /// <remarks>
     /// Read in the board's ROM: table 0430 entry 10 goes to 04B1, which stores the parameter in F062
     /// through 1BC6 only when it is 0 or 1. The idle loop (0109) calls 09B0 every 20 ticks to blink
-    /// the mark while F062 is set, and 09A5 removes it when a byte arrives. The mark itself is drawn
-    /// into the board's own picture, which RetroTerm does not keep yet (PLAN.md T7), so only the
-    /// switch is kept here.
+    /// the mark while F062 is set, and 09A5 removes it when a byte arrives. The mark is drawn into
+    /// <see cref="Picture"/> by <see cref="BoardTick"/> and taken away by
+    /// <see cref="BoardByteArrived"/>.
     /// </remarks>
     public bool TextCursorEnabled { get; private set; } = true;
+
+    /// <summary>
+    /// Whether the blinking graphics-text mark is in the picture now (board RAM F063).
+    /// </summary>
+    public bool TextMarkShown { get; private set; }
+
+    /// <summary>
+    /// The board's tick count F048, which its NMI handler (0D3E) counts down to 0 and no further.
+    /// </summary>
+    private int _markTicks;
+
+    /// <summary>
+    /// Ticks from a byte (or from entering the text loop) to the mark's first flip: 0103 and 00FA
+    /// store 2 in F048.
+    /// </summary>
+    private const int TicksToFirstFlip = 2;
+
+    /// <summary>
+    /// Ticks between flips: 0120 stores 14h in F048 after each one.
+    /// </summary>
+    private const int TicksBetweenFlips = 20;
+
+    /// <summary>
+    /// Dots in the mark: 09C5 LD B,09, one dot to the right each time.
+    /// </summary>
+    private const int MarkDots = 9;
+
+    /// <summary>
+    /// One tick of the board's NMI.
+    /// </summary>
+    /// <remarks>
+    /// Read in board ROM 067141, 7 December 2026. The NMI handler 0D3E counts F048 down and stops
+    /// at 0. The text loop (0109-0126) waits for a byte; while it waits, with F062 set and F048 at
+    /// 0, it flips the mark (09B0) and stores 20 in F048. The loop runs only while the board has the
+    /// text and is not drawing, so the mark blinks only then.
+    ///
+    /// NOT KNOWN: how often the NMI comes. The board has no clock of its own for it (RetroCore's
+    /// Td720GraphicsBoard takes it from outside, and RetroCore's TDV2200Machine marks the frame
+    /// tick it uses as an assumption). So nothing in the app calls this yet and the mark does not
+    /// blink on screen (BUGS.md B65); the tests drive it directly.
+    /// </remarks>
+    public void BoardTick()
+    {
+        if (_markTicks > 0) _markTicks--;
+        if (!InBoardTextLoop || !TextCursorEnabled || _markTicks != 0) return;
+
+        FlipTextMark();
+        _markTicks = TicksBetweenFlips;
+    }
+
+    /// <summary>
+    /// Takes the mark away when a byte reaches the board's text loop, as 0128 does (09A5), and
+    /// starts the count to the next flip again (0103).
+    /// </summary>
+    /// <remarks>
+    /// Call it with the board's state from before the byte is handled. Bytes that the board reads
+    /// elsewhere (while drawing, inside a character definition, as a proportional advance or after
+    /// an ESC) do not pass 0128.
+    /// </remarks>
+    /// <param name="readElsewhere">
+    /// True when the terminal already knows the byte is read by another board routine (the byte
+    /// after an ESC the board holds).
+    /// </param>
+    public void BoardByteArrived(bool readElsewhere)
+    {
+        if (readElsewhere || !InBoardTextLoop || DefiningCharacter || AwaitingProportionalAdvance) return;
+
+        if (TextMarkShown) FlipTextMark();
+        _markTicks = TicksToFirstFlip;
+    }
+
+    /// <summary>
+    /// True while the board sits in its text loop (00FA): it has the text and is not drawing.
+    /// </summary>
+    private bool InBoardTextLoop => BoardTakesText && !InGraphicsMode;
+
+    /// <summary>
+    /// 09BA: inverts nine dots rightwards from the text point (09D1 takes F014/F016), through the
+    /// XOR writer 0ACB whatever the writing mode is.
+    /// </summary>
+    private void FlipTextMark()
+    {
+        for (int i = 0; i < MarkDots; i++)
+        {
+            Picture.InvertDot(_textX + i, _textY);
+        }
+
+        TextMarkShown = !TextMarkShown;
+    }
 
     /// <summary>
     /// True while the board's proportional spacing (F09D) is on, set by <c>ESC " 2 ; 1 h</c>.

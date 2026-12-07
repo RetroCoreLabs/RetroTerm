@@ -2,7 +2,7 @@
 
 **Full path:** `docs\PLAN.md`
 **Updated:** 7 December 2026
-**Next:** T7 (the blinking graphics-text mark), then T2, T3; T1 starts with finding national tables in the keyboard ROM.
+**Next:** T2 (the board's cross-hair), then T3; T1 starts with finding national tables in the keyboard ROM.
 
 
 ## Priority order (1 December 2026)
@@ -18,7 +18,7 @@ costs to find out, and by who or what each one needs.
 - [ ] T3. Board hard copy (ESC ETB whole picture, ESC " 14 ; y1 ; y2 h a band) into RetroTerm's print pipeline (decided 7 December 2026): read 25E1 and its helpers, then the bytes the board sends (BUGS.md B59)
 - [ ] T5. ESC ' while the text is the terminal's: what the main board does with it (terminal ROM)
 - [ ] T6. ESC " 7 h hardware bit (port 0 bit 5): needs the board's schematic or a measurement
-- [ ] T7. The board's blinking graphics-text mark (F062 on, 09B0): draw it into the board's picture now that RetroTerm keeps it (BUGS.md B62). The picture itself and the invert writing mode were done 7 December 2026 (Td720Picture)
+- [ ] T8. The board's NMI source, so the graphics-text mark blinks at the real rate (BUGS.md B65): needs the board's schematic or a measurement
 
 ### Phase B - Ronny looks (one short sitting, no machine)
 - [ ] 7. Run `src\tools\build-release.bat` so the app has the 30 November work
@@ -333,7 +333,6 @@ From now on every picture question goes to him WITH IBM's own figure beside ours
 - [ ] 3191 ROM: a 3278 model 4 has a 9 x 12 cell, the ROM's glyphs are 16 rows; every model is drawn 9 x 16 today. Find what a 3191 does for model 4
 - [ ] 3191 ROM: character set 1 (base) and set 2 (Katakana) are not used; only set 3 (international). Decide whether a code page should pick the set
 
-**Next:** T1c (PC defaults to pc-keymap.json), then T7, T2, T3; T1 starts with finding national tables in the keyboard ROM.
 
 ---
 

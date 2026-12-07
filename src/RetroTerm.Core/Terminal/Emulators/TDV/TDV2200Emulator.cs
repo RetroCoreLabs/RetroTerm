@@ -301,6 +301,11 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
             var module = _graphicsModule;
             if (module == null) return false;
 
+            // A byte reaching the board's text loop takes its blinking mark away first (0128 -> 09A5)
+            // and starts the count to the next flip again. The byte after an ESC the board holds is
+            // read by its escape handler instead, so it does not.
+            if (GraphicsBoardFitted) module.BoardByteArrived(_boardEscapeHeld);
+
             // AFTER A REPLY THE BOARD DROPS BYTES until a control byte (F059; see
             // NorskDataGraphicsModule.SkipTextAfterReply). The board has two readers and they
             // differ:

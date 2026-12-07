@@ -141,6 +141,25 @@ public sealed class Td720Picture
     }
 
     /// <summary>
+    /// Inverts one dot whatever the writing mode is, as the board's XOR writer 0ACB does when it
+    /// is called directly (the blinking graphics-text mark, 09BA).
+    /// </summary>
+    /// <param name="x">
+    /// The dot's x.
+    /// </param>
+    /// <param name="y">
+    /// The dot's y, from the bottom.
+    /// </param>
+    public void InvertDot(int x, int y)
+    {
+        if ((uint)x >= Width || (uint)y >= Height) return;
+        int index = (y * Width) + x;
+        bool now = !_dots[index];
+        _dots[index] = now;
+        DotChanged?.Invoke(x, y, now);
+    }
+
+    /// <summary>
     /// Turns every dot off, as the board's erase of all four memory banks (0A5E) does.
     /// </summary>
     public void Clear()
