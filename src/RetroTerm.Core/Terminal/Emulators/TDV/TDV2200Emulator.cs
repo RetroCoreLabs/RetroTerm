@@ -1263,18 +1263,74 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         }
 
         /// <summary>
-        /// Handle terminal identification
+        /// ESC Z: the TDV 2200 sends nothing back.
         /// </summary>
-        protected override string HandleTerminalIdentification()
+        /// <returns>
+        /// An empty string, which TDVEmulatorBase takes as "no reply".
+        /// </returns>
+        /// <remarks>
+        /// Measured on the terminal's firmware (shared TDV 2200 spec, cases A-esc-Z and B-esc-Z): the
+        /// terminal sends nothing for ESC Z. RetroTerm used to answer ESC [ ? 220 ; 0 c (or ?115 in
+        /// 2115 mode), the shape of DEC's identify reply with numbers no source gave. Ronny decided
+        /// on 7 December 2026 to follow the firmware on the TDV 2200; the VT, ANSI and xterm
+        /// terminals keep their answers.
+        /// </remarks>
+        protected override string HandleTerminalIdentification() => string.Empty;
+
+        /// <summary>
+        /// The queries the TDV 2200 firmware leaves unanswered, and its own cursor report.
+        /// </summary>
+        /// <param name="final">
+        /// The CSI final byte.
+        /// </param>
+        /// <param name="parameters">
+        /// The CSI parameters.
+        /// </param>
+        /// <param name="privateMarker">
+        /// The private marker, 0 when none.
+        /// </param>
+        /// <param name="parser">
+        /// The parser, for the intermediates.
+        /// </param>
+        /// <returns>
+        /// True when the sequence was taken here.
+        /// </returns>
+        /// <remarks>
+        /// Measured on the firmware (shared TDV 2200 spec, 7 December 2026), set-up state B:
+        ///  - CSI c and CSI 0 c send nothing (B-csi-c, B-csi-0c). Used to answer ESC [ ? 220 ; 0 c.
+        ///  - CSI 5 n sends nothing (B-csi-5n). Used to answer ESC [ 0 n.
+        ///  - CSI x sends nothing (B-csi-x, B-csi-78). Used to answer the TDV 1200 manual's NDRQ report.
+        ///  - CSI 6 n answers ESC [ row ; column R with two digits each, counted from 1: from row 3,
+        ///    column 7 it sends ESC [ 04 ; 08 R (B-csi-6n-r3c7). Used to send ESC [ 4 ; 8 R.
+        /// CSI > c (secondary attributes) is not in the spec and keeps its old answer.
+        /// Ronny's decision, 7 December 2026: follow the firmware on the TDV 2200, and the VT, ANSI
+        /// and xterm terminals keep answering.
+        /// </remarks>
+        protected override bool HandleQuerySequence(char final, ReadOnlySpan<int> parameters, byte privateMarker, EscapeSequenceParser parser)
         {
-            if (CompatibilityHandler.Is2115CompatibilityMode)
+            if (privateMarker == 0 && parser.Intermediates.Length == 0)
             {
-                return "\x1b[?115;0c"; // TDV 2115 identification
+                int first = parameters.Length > 0 ? parameters[0] : 0;
+                switch (final)
+                {
+                    case 'c':
+                        if (first == 0) return true;
+                        break;
+                    case 'x':
+                        return true;
+                    case 'n':
+                        if (first == 5) return true;
+                        if (first == 6)
+                        {
+                            SendResponse($"\x1b[{Cursor.Row + 1:D2};{Cursor.Column + 1:D2}R");
+                            return true;
+                        }
+
+                        break;
+                }
             }
-            else
-            {
-                return "\x1b[?220;0c"; // TDV 2200 identification
-            }
+
+            return base.HandleQuerySequence(final, parameters, privateMarker, parser);
         }
 
         // TWO OVERRIDES USED TO SIT HERE AND BOTH ARE GONE, 11 September 2026.

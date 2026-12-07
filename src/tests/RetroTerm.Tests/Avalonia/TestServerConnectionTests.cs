@@ -208,18 +208,21 @@ public class TestServerConnectionTests : IDisposable, IAsyncLifetime
     /// </summary>
     /// <remarks>
     /// The bytes cross a real socket, so TerminalSession.FlushAsync alone cannot see the ones
-    /// still in flight. A Device Status Report query (ESC [ 5 n) goes down the same socket after
+    /// still in flight. A cursor position query (ESC [ 6 n) goes down the same socket after
     /// them, and its reply can only come back once the terminal has read everything before it;
     /// FlushAsync then waits for the session pump to finish. Anything the client sent before
     /// (telnet negotiation replies) is read and dropped on the way. Until 30 November 2026 the
     /// tests slept 50 to 300 ms here and then asserted, which fails on a slow machine (CLAUDE.md,
     /// "Never wait on the clock and then assert").
+    /// The query was ESC [ 5 n until 7 December 2026, when the TDV 2200 stopped answering it
+    /// because its firmware does not (shared TDV 2200 spec); it does answer ESC [ 6 n, which moves
+    /// nothing.
     /// </remarks>
     private async Task SyncWithTerminalAsync()
     {
-        await SendFromServerAsync("\x1b[5n");
+        await SendFromServerAsync("\x1b[6n");
         byte[] reply = await ReadFromServerAsync();
-        Assert.True(reply.Length > 0 && reply[reply.Length - 1] == (byte)'n', "no reply to the DSR used to wait for the terminal");
+        Assert.True(reply.Length > 0 && reply[reply.Length - 1] == (byte)'R', "no reply to the cursor report used to wait for the terminal");
         await _session.FlushAsync();
     }
 
@@ -386,8 +389,10 @@ public class TestServerConnectionTests : IDisposable, IAsyncLifetime
             await _serverSession.Stream.ReadExactlyAsync(discard);
         }
 
-        // Server sends DA query (Primary Device Attributes)
-        await SendFromServerAsync("\x1b[c");
+        // Server sends DA query (Primary Device Attributes), then a cursor report query. The TDV
+        // 2200's firmware sends nothing for the DA (shared TDV 2200 spec, B-csi-c), so the first
+        // and only reply must be the cursor report - proved by order, not by waiting.
+        await SendFromServerAsync("\x1b[c\x1b[6n");
 
         // Read response from client
         var received = await ReadFromServerAsync();
@@ -396,8 +401,10 @@ public class TestServerConnectionTests : IDisposable, IAsyncLifetime
         var response = Encoding.UTF8.GetString(received);
         _output.WriteLine($"DA Response: {ToVisibleString(received)}");
 
-        // TDV2200 should respond with its DA string
-        Assert.Contains("\x1b[?", response);
+        // Until 7 December 2026 this asserted a DA string (ESC [ ?) came back.
+        Assert.StartsWith("\x1b[", response);
+        Assert.EndsWith("R", response);
+        Assert.DoesNotContain("?", response);
     }
 
     [AvaloniaFact]
@@ -445,8 +452,10 @@ public class TestServerConnectionTests : IDisposable, IAsyncLifetime
             await _serverSession.Stream.ReadExactlyAsync(discard);
         }
 
-        // Server sends DSR query (Device Status Report)
-        await SendFromServerAsync("\x1b[5n");
+        // Server sends DSR query (Device Status Report), then a cursor report query. The TDV
+        // 2200's firmware sends nothing for the DSR (shared TDV 2200 spec, B-csi-5n), so the only
+        // reply must be the cursor report - proved by order, not by waiting.
+        await SendFromServerAsync("\x1b[5n\x1b[6n");
 
         // Read response from client
         var received = await ReadFromServerAsync();
@@ -456,7 +465,10 @@ public class TestServerConnectionTests : IDisposable, IAsyncLifetime
         _output.WriteLine($"DSR Response: {ToVisibleString(received)}");
 
         // Should respond with ESC [ 0 n (terminal OK)
-        Assert.Contains("\x1b[0n", response);
+        // Until 7 December 2026 this asserted ESC [ 0 n came back.
+        Assert.StartsWith("\x1b[", response);
+        Assert.EndsWith("R", response);
+        Assert.DoesNotContain("0n", response);
     }
 
     #endregion

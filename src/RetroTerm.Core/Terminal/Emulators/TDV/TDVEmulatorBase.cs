@@ -1558,7 +1558,7 @@ public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.
                 ApplicationLogger.Log(logMsg3);
             }
 
-            SendResponse(response);
+            if (response.Length > 0) SendResponse(response); // empty: the model sends nothing for ESC Z (the TDV 2200)
             return;
         }
 

@@ -162,7 +162,7 @@ public class TDVQueryResponseTests
     }
 
     [Fact]
-    public void TDV2200_PrimaryDA_ShouldRespondCorrectly()
+    public void TDV2200_PrimaryDA_SendsNothingAsTheFirmwareDoes()
     {
         // Arrange
         var emulator = new TDV2200Emulator(80, 24);
@@ -173,9 +173,8 @@ public class TDVQueryResponseTests
         var query = "\x1b[c";
         emulator.ProcessInput(Encoding.UTF8.GetBytes(query));
 
-        // Assert
-        Assert.Single(responses);
-        Assert.Equal("\x1b[?220;0c", responses[0]); // TDV2200 response
+        // Shared TDV 2200 spec, case B-csi-c: the firmware sends nothing for CSI c (Ronny, 7 December 2026).
+        Assert.Empty(responses);
     }
 
     [Fact]

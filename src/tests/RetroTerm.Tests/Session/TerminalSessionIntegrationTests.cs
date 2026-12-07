@@ -19,6 +19,10 @@ using Xunit;
 
 namespace RetroTerm.Tests.Session;
 
+// These tests check that a TDV emulator's replies reach the host. They used a TDV 2200 until
+// 7 December 2026, when the TDV 2200 stopped answering CSI c, ESC Z and CSI 5 n because its
+// firmware does not (shared TDV 2200 spec; Ronny's decision). The TDV 2215 still answers
+// through the same TDV reply path, so it stands in as the terminal under test here.
 /// <summary>
 /// Integration tests that actually connect to TestServer to verify end-to-end query/response flow
 /// These tests require TestServer to be running on localhost:8080
@@ -112,7 +116,7 @@ public class TerminalSessionIntegrationTests : IDisposable
         // Start TestServer: dotnet run --project tests/RetroTerm.TestServer
 
         // Arrange
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         var session = new TerminalSession(emulator, "Test");
         var connection = new TelnetConnection("localhost", 8080);
 
@@ -147,7 +151,7 @@ public class TerminalSessionIntegrationTests : IDisposable
         const int port = 9999;
         await StartTestServerAsync(port);
 
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         var session = new TerminalSession(emulator, "Test");
         var connection = new TelnetConnection("localhost", port);
 
@@ -196,7 +200,7 @@ public class TerminalSessionIntegrationTests : IDisposable
         const int port = 9998;
         await StartTestServerAsync(port);
 
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         var session = new TerminalSession(emulator, "Test");
         var connection = new TelnetConnection("localhost", port);
 
@@ -224,7 +228,7 @@ public class TerminalSessionIntegrationTests : IDisposable
         Assert.True(responseReceived);
         var responseString = Encoding.UTF8.GetString(responseBytes);
         Assert.StartsWith("\x1b[>", responseString);
-        Assert.Contains("220", responseString); // TDV2200 firmware ID
+        Assert.Contains("115", responseString); // TDV 2215 firmware id
 
         await session.DisconnectAsync();
     }

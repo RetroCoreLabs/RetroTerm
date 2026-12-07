@@ -175,7 +175,10 @@ public class TdvDecimalSeparatorModeTests
     public void ReportTwoCarriesTheDecimalSeparatorInParameterThree()
     {
         var wire = new List<string>();
-        var emulator = EmulatorFactory.CreateEmulator("TDV2200", 80, 25, 100);
+        // NDRQ is from the ND Display Terminal 1200 manual. This asked a TDV 2200 until 7 December
+        // 2026, when the TDV 2200 stopped answering CSI x because its firmware does not (shared
+        // TDV 2200 spec, B-csi-x), so it asks the terminal the report comes from.
+        var emulator = EmulatorFactory.CreateEmulator("TDV1200", 80, 25, 100);
         emulator.DataToSend += bytes => wire.Add(Encoding.ASCII.GetString(bytes));
 
         Assert.Equal("ESC[2;0;16;0x", AskForReportTwo(emulator, wire));

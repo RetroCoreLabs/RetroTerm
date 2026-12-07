@@ -66,12 +66,13 @@ watchdog or settle timer thread had not yet added the FAILED or done report. The
 reported first. `TheOutcomeIsReportedBeforeTheCallerIsToldTheCommandFinished` fails with the old order
 and passes with the new one.
 
-## B61 - TDV 2200 against the shared TDV 2200 spec: 330 of 653 host cases fail (stays red)
+## B61 - TDV 2200 against the shared TDV 2200 spec: 318 of 653 host cases fail (stays red)
 
 `src\tests\RetroTerm.Tests\TDV\Spec\Tdv2200SpecHostSequenceTests.cs` runs every host case of the
 shared TDV 2200/9 S spec (`src\tests\RetroTerm.Tests\TDV\Spec\host-sequences.json`, version 1.0.0,
 measured by running the terminal's real firmware in RetroCore; the README beside it says how).
-Measured 7 December 2026: **323 cases pass, 330 fail**. Every failing case is red under its own id,
+Measured 7 December 2026: **335 cases pass, 318 fail** (323 and 330 before the replies below
+were changed the same day). Every failing case is red under its own id,
 and the failure message prints each wrong cell, the cursor and the reply bytes. There is no skip
 list; a case goes green only when RetroTerm does what the firmware did.
 
@@ -95,9 +96,11 @@ Phase T in `docs\PLAN.md`.
 **Replies.** The terminal sends nothing for `CSI c`, `CSI 0 c`, `ESC Z`, `CSI 5 n` or `CSI x` in
 either state (A-csi-0c, B-csi-c, B-esc-Z, B-csi-5n, B-csi-78); RetroTerm sends a device attributes,
 status or parameter report. `CSI 6 n` is the only case with a reply and it gives two digits a number:
-`ESC [ 04 ; 08 R` from row 3, column 7 (B-csi-6n-r3c7). A host that waits for RetroTerm's DA reply
-today would wait for ever on the real terminal; changing it touches every TDV host, so it is a
-decision for Ronny when this is fixed.
+`ESC [ 04 ; 08 R` from row 3, column 7 (B-csi-6n-r3c7). **Fixed for state B, 7 December 2026**
+(Ronny's decision; the VT, ANSI and xterm terminals still answer): the TDV 2200 now sends nothing
+for those five and reports the cursor with two digits, and the B cases pass. The A cases (A-csi-c,
+A-csi-0c, A-esc-Z, A-csi-5n, A-csi-6n-r3c7 and the A-csi-66... ones) still fail, because in state A
+the terminal shows the CSI as text, which is the next paragraph.
 
 **State A shows what state B obeys.** With Extended Control off the terminal drops only the ESC and
 shows the rest: `ESC J a` shows `J a` (A-esc-4A), `CSI 2 m AB CSI 0 m C` shows `[2mAB[0mC` with `[`

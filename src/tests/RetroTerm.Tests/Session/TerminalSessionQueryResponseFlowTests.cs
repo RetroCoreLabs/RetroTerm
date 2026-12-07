@@ -20,6 +20,10 @@ using Xunit;
 
 namespace RetroTerm.Tests.Session;
 
+// These tests check that a TDV emulator's replies reach the host. They used a TDV 2200 until
+// 7 December 2026, when the TDV 2200 stopped answering CSI c, ESC Z and CSI 5 n because its
+// firmware does not (shared TDV 2200 spec; Ronny's decision). The TDV 2215 still answers
+// through the same TDV reply path, so it stands in as the terminal under test here.
 /// <summary>
 /// CRITICAL UNIT TESTS for query/response flow
 /// These tests verify the EXACT scenario that failed in manual testing:
@@ -42,7 +46,7 @@ public class TerminalSessionQueryResponseFlowTests
     public async Task TerminalSession_ShouldWireOnResponseReadyEvent_BeforeConnection()
     {
         // Arrange
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         var connection = new InMemoryConnection();
         var session = new TerminalSession(emulator, "Test");
 
@@ -84,7 +88,7 @@ public class TerminalSessionQueryResponseFlowTests
     public async Task TerminalSession_ShouldWireOnResponseReadyEvent_AfterConnection()
     {
         // Arrange
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         var session = new TerminalSession(emulator, "Test");
         var connection = new InMemoryConnection();
 
@@ -115,7 +119,7 @@ public class TerminalSessionQueryResponseFlowTests
     public async Task TerminalSession_ShouldCompleteFullQueryResponseFlow_PrimaryDA()
     {
         // Arrange
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         var session = new TerminalSession(emulator, "Test");
         var connection = new InMemoryConnection();
 
@@ -201,7 +205,7 @@ public class TerminalSessionQueryResponseFlowTests
     public async Task TerminalSession_ShouldCompleteFullQueryResponseFlow_SecondaryDA()
     {
         // Arrange
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         var session = new TerminalSession(emulator, "Test");
         var connection = new InMemoryConnection();
 
@@ -255,7 +259,7 @@ public class TerminalSessionQueryResponseFlowTests
     public async Task TerminalSession_ShouldCompleteFullQueryResponseFlow_CPR()
     {
         // Arrange
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         var session = new TerminalSession(emulator, "Test");
         var connection = new InMemoryConnection();
 
@@ -305,7 +309,7 @@ public class TerminalSessionQueryResponseFlowTests
     public async Task TerminalSession_ShouldWireEventInConstructor()
     {
         // Arrange & Act
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         var session = new TerminalSession(emulator, "Test");
         var connection = new InMemoryConnection();
 
@@ -341,8 +345,10 @@ public class TerminalSessionQueryResponseFlowTests
         await session.ConnectAsync(connection, TestContext.Current.CancellationToken);
         connection.ClearSentData();
 
-        // Send query
-        var query = new byte[] { 0x1B, 0x5B, 0x63 }; // ESC [ c
+        // Send query. CSI 6 n, the cursor report: the TDV 2200's firmware answers it and does not
+        // answer CSI c (shared TDV 2200 spec, 7 December 2026), so this is the query that can
+        // show the reply path is wired.
+        var query = new byte[] { 0x1B, 0x5B, 0x36, 0x6E }; // ESC [ 6 n
         connection.SimulateReceive(query);
         await session.FlushAsync();
 
@@ -471,7 +477,7 @@ public class TerminalSessionQueryResponseFlowTests
     public async Task TerminalSession_ShouldSendResponse_WhenConnectionEstablishedAfterWiring()
     {
         // Arrange
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         var session = new TerminalSession(emulator, "Test");
 
         // Event is wired in constructor

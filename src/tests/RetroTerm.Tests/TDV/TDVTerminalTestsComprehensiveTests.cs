@@ -248,7 +248,7 @@ public class TDVTerminalTestsComprehensiveTests
     #region Test Suite 1: Query/Response Tests
 
     [Fact]
-    public async Task QueryResponse_PrimaryDA_SendsCorrectQuery_ReturnsValidResponse()
+    public async Task QueryResponse_PrimaryDA_SendsNothingAsTheFirmwareDoes()
     {
         // Arrange
         var (emulator, connection) = CreateTestEmulator();
@@ -258,11 +258,8 @@ public class TDVTerminalTestsComprehensiveTests
         var query = new byte[] { 0x1B, 0x5B, 0x63 };
         var response = await SendAndCaptureResponseAsync(emulator, connection, query);
 
-        // Assert - Should return ESC[?220;0c for TDV2200
-        Assert.NotNull(response);
-        Assert.NotEmpty(response);
-        // Response should be "\x1B[?220;0c" or "[?220;0c" (ESC might be stripped in string conversion)
-        Assert.Contains("[?220;0c", response);
+        // Shared TDV 2200 spec, case B-csi-c: the firmware sends nothing for CSI c (Ronny, 7 December 2026).
+        Assert.Equal(string.Empty, response);
     }
 
     [Fact]
@@ -305,7 +302,7 @@ public class TDVTerminalTestsComprehensiveTests
     }
 
     [Fact]
-    public async Task QueryResponse_DSR_ReturnsOKStatus()
+    public async Task QueryResponse_DSR_SendsNothingAsTheFirmwareDoes()
     {
         // Arrange
         var (emulator, connection) = CreateTestEmulator();
@@ -315,14 +312,12 @@ public class TDVTerminalTestsComprehensiveTests
         var query = new byte[] { 0x1B, 0x5B, 0x35, 0x6E };
         var response = await SendAndCaptureResponseAsync(emulator, connection, query);
 
-        // Assert - Should return ESC[0n or [0n (OK status)
-        Assert.NotNull(response);
-        Assert.NotEmpty(response);
-        Assert.Contains("[0n", response);
+        // Shared TDV 2200 spec, case B-csi-5n: the firmware sends nothing for CSI 5 n (Ronny, 7 December 2026).
+        Assert.Equal(string.Empty, response);
     }
 
     [Fact]
-    public async Task QueryResponse_TerminalID_ReturnsTerminalType()
+    public async Task QueryResponse_TerminalID_SendsNothingAsTheFirmwareDoes()
     {
         // Arrange
         var (emulator, connection) = CreateTestEmulator();
@@ -332,10 +327,8 @@ public class TDVTerminalTestsComprehensiveTests
         var query = new byte[] { 0x1B, 0x5A };
         var response = await SendAndCaptureResponseAsync(emulator, connection, query);
 
-        // Assert - Should return terminal identifier
-        Assert.NotNull(response);
-        Assert.NotEmpty(response);
-        // TDV2200 should return specific ID sequence
+        // Shared TDV 2200 spec, case B-esc-Z: the firmware sends nothing for ESC Z (Ronny, 7 December 2026).
+        Assert.Equal(string.Empty, response);
     }
 
     /// <summary>

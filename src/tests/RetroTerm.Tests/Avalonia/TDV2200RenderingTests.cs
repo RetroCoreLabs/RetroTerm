@@ -258,7 +258,7 @@ public class TDV2200RenderingTests
     #region Query Response Tests
 
     [AvaloniaFact]
-    public void DeviceAttributes_ShouldRespondWithTDV2200ID()
+    public void DeviceAttributes_SendsNothingAsTheFirmwareDoes()
     {
         // Arrange
         var emulator = new TDV2200Emulator(80, 24);
@@ -268,9 +268,8 @@ public class TDV2200RenderingTests
         // Act - Send DA query
         emulator.ProcessData(new byte[] { 0x1B, (byte)'[', (byte)'c' });
 
-        // Assert
-        Assert.NotNull(receivedResponse);
-        Assert.Contains("220", receivedResponse); // TDV2200 ID
+        // Shared TDV 2200 spec, case B-csi-c: the firmware sends nothing for CSI c.
+        Assert.Null(receivedResponse);
     }
 
     [AvaloniaFact]

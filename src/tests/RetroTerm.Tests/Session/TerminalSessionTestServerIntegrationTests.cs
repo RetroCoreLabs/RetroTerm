@@ -20,6 +20,10 @@ using Xunit;
 
 namespace RetroTerm.Tests.Session;
 
+// These tests check that a TDV emulator's replies reach the host. They used a TDV 2200 until
+// 7 December 2026, when the TDV 2200 stopped answering CSI c, ESC Z and CSI 5 n because its
+// firmware does not (shared TDV 2200 spec; Ronny's decision). The TDV 2215 still answers
+// through the same TDV reply path, so it stands in as the terminal under test here.
 /// <summary>
 /// Unit tests that connect TerminalSession to TestServer logic using in-memory bidirectional connections
 /// Tests the ACTUAL flow without TCP overhead
@@ -213,7 +217,7 @@ public class TerminalSessionTestServerIntegrationTests : IDisposable
     public async Task TerminalSession_ShouldSendPrimaryDAResponse_WhenTestServerSendsQuery()
     {
         // Arrange
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         await SetupConnectionAsync(emulator);
 
         // Act - TestServer sends Primary DA query
@@ -249,7 +253,7 @@ public class TerminalSessionTestServerIntegrationTests : IDisposable
     public async Task VerifyQueryRouting_ShouldDeliverQueryToEmulator()
     {
         // Arrange
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         bool dataReceivedFired = false;
         byte[]? receivedBytes = null;
 
@@ -286,7 +290,7 @@ public class TerminalSessionTestServerIntegrationTests : IDisposable
     public async Task VerifyResponseGeneration_ShouldGenerateResponse()
     {
         // Arrange
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         string? capturedResponse = null;
 
         await SetupConnectionAsync(emulator);
@@ -320,7 +324,7 @@ public class TerminalSessionTestServerIntegrationTests : IDisposable
     public async Task TerminalSession_ShouldSendSecondaryDAResponse_WhenTestServerSendsQuery()
     {
         // Arrange
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         await SetupConnectionAsync(emulator);
 
         // Act - TestServer sends Secondary DA query
@@ -336,7 +340,7 @@ public class TerminalSessionTestServerIntegrationTests : IDisposable
 
         var response = Encoding.UTF8.GetString(responses[responses.Count - 1]);
         Assert.StartsWith("\x1b[>", response);
-        Assert.Contains("220", response); // TDV2200 firmware ID
+        Assert.Contains("115", response); // TDV 2215 firmware id
         Assert.EndsWith("c", response);
     }
 
@@ -344,7 +348,7 @@ public class TerminalSessionTestServerIntegrationTests : IDisposable
     public async Task TerminalSession_ShouldSendCPRResponse_WhenTestServerSendsQuery()
     {
         // Arrange
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         await SetupConnectionAsync(emulator);
 
         // Move cursor first
@@ -376,7 +380,7 @@ public class TerminalSessionTestServerIntegrationTests : IDisposable
     public async Task TerminalSession_ShouldSendDSRResponse_WhenTestServerSendsQuery()
     {
         // Arrange
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         await SetupConnectionAsync(emulator);
 
         // Act - TestServer sends DSR query
@@ -398,7 +402,7 @@ public class TerminalSessionTestServerIntegrationTests : IDisposable
     public async Task TerminalSession_ShouldSendTerminalIDResponse_WhenTestServerSendsQuery()
     {
         // Arrange
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         await SetupConnectionAsync(emulator);
 
         // Act - TestServer sends Terminal ID query
@@ -419,7 +423,7 @@ public class TerminalSessionTestServerIntegrationTests : IDisposable
     public async Task TerminalSession_ShouldSendMultipleResponses_WhenTestServerSendsMultipleQueries()
     {
         // Arrange
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         await SetupConnectionAsync(emulator);
 
         // Act - Send multiple queries

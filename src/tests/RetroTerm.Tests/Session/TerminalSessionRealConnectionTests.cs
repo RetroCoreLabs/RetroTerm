@@ -19,6 +19,10 @@ using Xunit;
 
 namespace RetroTerm.Tests.Session;
 
+// These tests check that a TDV emulator's replies reach the host. They used a TDV 2200 until
+// 7 December 2026, when the TDV 2200 stopped answering CSI c, ESC Z and CSI 5 n because its
+// firmware does not (shared TDV 2200 spec; Ronny's decision). The TDV 2215 still answers
+// through the same TDV reply path, so it stands in as the terminal under test here.
 /// <summary>
 /// REAL integration tests that test the ACTUAL flow:
 /// 1. Start a TCP server (like TestServer)
@@ -201,7 +205,7 @@ public class TerminalSessionRealConnectionTests : IDisposable
         const int port = 9997;
         await StartResponseReceiverServerAsync(port);
 
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         var session = new TerminalSession(emulator, "Test");
         var connection = new TelnetConnection("localhost", port);
 
@@ -237,7 +241,7 @@ public class TerminalSessionRealConnectionTests : IDisposable
         const int port = 9996;
         await StartResponseReceiverServerAsync(port);
 
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         var session = new TerminalSession(emulator, "Test");
         var connection = new TelnetConnection("localhost", port);
 
@@ -257,7 +261,7 @@ public class TerminalSessionRealConnectionTests : IDisposable
         var responseString = replies[replies.Count - 1];
 
         Assert.StartsWith("\x1b[>", responseString);
-        Assert.Contains("220", responseString); // TDV2200 firmware ID
+        Assert.Contains("115", responseString); // TDV 2215 firmware id
         Assert.EndsWith("c", responseString);
 
         await session.DisconnectAsync();
@@ -270,7 +274,7 @@ public class TerminalSessionRealConnectionTests : IDisposable
         const int port = 9995;
         await StartResponseReceiverServerAsync(port);
 
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         var session = new TerminalSession(emulator, "Test");
         var connection = new TelnetConnection("localhost", port);
 
@@ -311,7 +315,7 @@ public class TerminalSessionRealConnectionTests : IDisposable
         const int port = 9994;
         await StartResponseReceiverServerAsync(port);
 
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         var session = new TerminalSession(emulator, "Test");
         var connection = new TelnetConnection("localhost", port);
 
@@ -343,7 +347,7 @@ public class TerminalSessionRealConnectionTests : IDisposable
         const int port = 9993;
         await StartResponseReceiverServerAsync(port);
 
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         var session = new TerminalSession(emulator, "Test");
         var connection = new TelnetConnection("localhost", port);
 
@@ -436,7 +440,7 @@ public class TerminalSessionRealConnectionTests : IDisposable
         const int port = 9990;
         await StartResponseReceiverServerAsync(port);
 
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         var session = new TerminalSession(emulator, "Test");
         var connection = new TelnetConnection("localhost", port);
 
@@ -471,7 +475,7 @@ public class TerminalSessionRealConnectionTests : IDisposable
         const int port = 9989;
         await StartResponseReceiverServerAsync(port);
 
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         var session = new TerminalSession(emulator, "Test");
         var connection = new TelnetConnection("localhost", port);
 

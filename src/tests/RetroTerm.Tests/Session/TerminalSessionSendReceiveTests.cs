@@ -20,6 +20,10 @@ using Xunit;
 
 namespace RetroTerm.Tests.Session;
 
+// These tests check that a TDV emulator's replies reach the host. They used a TDV 2200 until
+// 7 December 2026, when the TDV 2200 stopped answering CSI c, ESC Z and CSI 5 n because its
+// firmware does not (shared TDV 2200 spec; Ronny's decision). The TDV 2215 still answers
+// through the same TDV reply path, so it stands in as the terminal under test here.
 /// <summary>
 /// Unit tests for TerminalSession send/receive logic
 /// Tests that TerminalSession correctly:
@@ -33,7 +37,7 @@ public class TerminalSessionSendReceiveTests
     public void TerminalSession_ShouldWireTDVResponseReady_WhenTDVEmulatorCreated()
     {
         // Arrange
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         var session = new TerminalSession(emulator, "Test");
 
         // Act - WireTDVQueryResponse is called in constructor
@@ -41,7 +45,7 @@ public class TerminalSessionSendReceiveTests
 
         // Assert - Event should be wired (we can't directly check, but we can test behavior)
         Assert.NotNull(session.Emulator);
-        Assert.IsType<TDV2200Emulator>(session.Emulator);
+        Assert.IsType<TDV2215Emulator>(session.Emulator);
     }
 
     [Fact]
@@ -66,7 +70,7 @@ public class TerminalSessionSendReceiveTests
     public async Task TerminalSession_ShouldReceiveDataAndRouteToEmulator()
     {
         // Arrange
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         var session = new TerminalSession(emulator, "Test");
         var connection = new InMemoryConnection();
 
@@ -92,7 +96,7 @@ public class TerminalSessionSendReceiveTests
     public async Task TerminalSession_ShouldSendResponse_WhenTDVEmulatorGeneratesResponse()
     {
         // Arrange
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         var session = new TerminalSession(emulator, "Test");
         var connection = new InMemoryConnection();
 
@@ -114,7 +118,7 @@ public class TerminalSessionSendReceiveTests
         var lastSent = sentData.Last();
         var responseString = Encoding.UTF8.GetString(lastSent);
 
-        // TDV2200 should respond with Primary DA response
+        // TDV2215 should respond with Primary DA response
         Assert.StartsWith("\x1b[", responseString);
         Assert.Contains("c", responseString);
     }
@@ -123,7 +127,7 @@ public class TerminalSessionSendReceiveTests
     public async Task TerminalSession_ShouldSendSecondaryDAResponse_WhenQueryReceived()
     {
         // Arrange
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         var session = new TerminalSession(emulator, "Test");
         var connection = new InMemoryConnection();
 
@@ -145,9 +149,9 @@ public class TerminalSessionSendReceiveTests
         var lastSent = sentData.Last();
         var responseString = Encoding.UTF8.GetString(lastSent);
 
-        // TDV2200 should respond with Secondary DA: ESC [ > 220 ; 0 ; 0 c
+        // TDV2215 should respond with Secondary DA: ESC [ > 115 ; 0 ; 0 c
         Assert.StartsWith("\x1b[>", responseString);
-        Assert.Contains("220", responseString); // Firmware ID for TDV2200
+        Assert.Contains("115", responseString); // TDV 2215 firmware id
         Assert.EndsWith("c", responseString);
     }
 
@@ -155,7 +159,7 @@ public class TerminalSessionSendReceiveTests
     public async Task TerminalSession_ShouldSendCPRResponse_WhenCPRQueryReceived()
     {
         // Arrange
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         var session = new TerminalSession(emulator, "Test");
         var connection = new InMemoryConnection();
 
@@ -194,7 +198,7 @@ public class TerminalSessionSendReceiveTests
     public async Task TerminalSession_ShouldSendDSRResponse_WhenDSRQueryReceived()
     {
         // Arrange
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         var session = new TerminalSession(emulator, "Test");
         var connection = new InMemoryConnection();
 
@@ -225,7 +229,7 @@ public class TerminalSessionSendReceiveTests
     public async Task TerminalSession_ShouldNotSendResponse_WhenNotConnected()
     {
         // Arrange
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         var session = new TerminalSession(emulator, "Test");
         var connection = new InMemoryConnection();
 
@@ -257,7 +261,7 @@ public class TerminalSessionSendReceiveTests
     public async Task TerminalSession_ShouldSendMultipleResponses_WhenMultipleQueriesReceived()
     {
         // Arrange
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         var session = new TerminalSession(emulator, "Test");
         var connection = new InMemoryConnection();
 
@@ -292,7 +296,7 @@ public class TerminalSessionSendReceiveTests
     public async Task TerminalSession_ShouldHandleConnectionErrors_Gracefully()
     {
         // Arrange
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         var session = new TerminalSession(emulator, "Test");
         var connection = new InMemoryConnection();
 
@@ -314,7 +318,7 @@ public class TerminalSessionSendReceiveTests
     public async Task TerminalSession_ShouldReWireTDVResponseReady_AfterReconnecting()
     {
         // Arrange
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         var session = new TerminalSession(emulator, "Test");
         var connection1 = new InMemoryConnection();
         var connection2 = new InMemoryConnection();
@@ -392,7 +396,7 @@ public class TerminalSessionSendReceiveTests
     public async Task TerminalSession_ShouldProcessDataByteByByte()
     {
         // Arrange
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         var session = new TerminalSession(emulator, "Test");
         var connection = new InMemoryConnection();
 
@@ -418,7 +422,7 @@ public class TerminalSessionSendReceiveTests
     public async Task TerminalSession_ShouldSendTerminalIDResponse_WhenTerminalIDQueryReceived()
     {
         // Arrange
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV2215Emulator(80, 24);
         var session = new TerminalSession(emulator, "Test");
         var connection = new InMemoryConnection();
 

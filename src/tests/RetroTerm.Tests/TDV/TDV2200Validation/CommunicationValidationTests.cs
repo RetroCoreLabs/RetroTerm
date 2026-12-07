@@ -20,7 +20,7 @@ public class CommunicationValidationTests : TDV2200ValidationTestBase
     #region Query/Response Commands
 
     [Fact]
-    public void PrimaryDA_ShouldRespondCorrectly()
+    public void PrimaryDA_SendsNothingAsTheFirmwareDoes()
     {
         // Arrange
         ClearResponses();
@@ -28,11 +28,8 @@ public class CommunicationValidationTests : TDV2200ValidationTestBase
         // Act
         SendSequence("\x1b[c"); // Primary DA query
 
-        // Assert
-        Assert.Single(Responses);
-        var response = Responses[0];
-        Assert.StartsWith("\x1b[", response);
-        Assert.Contains("c", response);
+        // Shared TDV 2200 spec, case B-csi-c: the firmware sends nothing for CSI c (Ronny, 7 December 2026).
+        Assert.Empty(Responses);
     }
 
     [Fact]
@@ -72,7 +69,7 @@ public class CommunicationValidationTests : TDV2200ValidationTestBase
     }
 
     [Fact]
-    public void DeviceStatusReport_ShouldRespondWithStatus()
+    public void DeviceStatusReport_SendsNothingAsTheFirmwareDoes()
     {
         // Arrange
         ClearResponses();
@@ -80,15 +77,12 @@ public class CommunicationValidationTests : TDV2200ValidationTestBase
         // Act
         SendSequence("\x1b[5n"); // DSR query
 
-        // Assert
-        Assert.Single(Responses);
-        var response = Responses[0];
-        Assert.StartsWith("\x1b[", response);
-        Assert.Contains("n", response);
+        // Shared TDV 2200 spec, case B-csi-5n: the firmware sends nothing for CSI 5 n (Ronny, 7 December 2026).
+        Assert.Empty(Responses);
     }
 
     [Fact]
-    public void TerminalIdentification_ShouldRespondWithID()
+    public void TerminalIdentification_SendsNothingAsTheFirmwareDoes()
     {
         // Arrange
         ClearResponses();
@@ -96,11 +90,8 @@ public class CommunicationValidationTests : TDV2200ValidationTestBase
         // Act
         SendSequence("\x1bZ"); // Terminal ID query
 
-        // Assert
-        Assert.Single(Responses);
-        var response = Responses[0];
-        Assert.NotNull(response);
-        Assert.NotEmpty(response);
+        // Shared TDV 2200 spec, case B-esc-Z: the firmware sends nothing for ESC Z (Ronny, 7 December 2026).
+        Assert.Empty(Responses);
     }
 
     /// <summary>
@@ -162,7 +153,9 @@ public class CommunicationValidationTests : TDV2200ValidationTestBase
         var startTime = DateTime.Now;
 
         // Act
-        SendSequence("\x1b[c"); // Primary DA query
+        // A cursor report query, which the TDV 2200 answers. It was CSI c until 7 December 2026,
+        // which the firmware leaves unanswered (shared TDV 2200 spec, B-csi-c).
+        SendSequence("\x1b[6n");
 
         // Assert - Response should arrive quickly
         var elapsed = DateTime.Now - startTime;

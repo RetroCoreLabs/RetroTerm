@@ -19,6 +19,10 @@ using Xunit;
 
 namespace RetroTerm.Tests.Session;
 
+// These tests check that a TDV emulator's replies reach the host. They used a TDV 2200 until
+// 7 December 2026, when the TDV 2200 stopped answering CSI c, ESC Z and CSI 5 n because its
+// firmware does not (shared TDV 2200 spec; Ronny's decision). The TDV 2215 still answers
+// through the same TDV reply path, so it stands in as the terminal under test here.
 /// <summary>
 /// Test to verify that client actually sends responses over TCP
 /// This simulates the exact Desktop app scenario
@@ -29,7 +33,7 @@ public class ClientResponseSendTest : IDisposable
     private TcpClient? _serverClient;
     private TerminalSession? _session;
     private IConnection? _connection;
-    private TDV2200Emulator? _emulator;
+    private TDV2215Emulator? _emulator;
     private NetworkStream? _serverStream;
     private int _serverPort = 0;
     private byte[]? _receivedResponse;
@@ -53,7 +57,7 @@ public class ClientResponseSendTest : IDisposable
         _serverPort = ((IPEndPoint)_server.LocalEndpoint).Port;
 
         // Create emulator and session EXACTLY like Desktop app
-        _emulator = new TDV2200Emulator(80, 24);
+        _emulator = new TDV2215Emulator(80, 24);
         _session = new TerminalSession(_emulator, "RetroTerm");
 
         // Create connection EXACTLY like Desktop app
@@ -62,7 +66,7 @@ public class ClientResponseSendTest : IDisposable
             Protocol = ConnectionFactory.ProtocolType.Telnet,
             Host = "127.0.0.1",
             Port = _serverPort,
-            EmulatorType = "TDV2200"
+            EmulatorType = "TDV2215"
         };
 
         _connection = ConnectionFactory.CreateConnection(parameters);

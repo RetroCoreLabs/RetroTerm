@@ -49,7 +49,7 @@ public class NdrqTerminalParameterReportTests
     private const char Escape = (char)0x1B;
 
     /// <summary>
-    /// Builds a TDV2200 and collects everything it puts on the wire.
+    /// Builds a TDV1200 and collects everything it puts on the wire.
     /// </summary>
     /// <param name="wire">
     /// Receives the emulator's outbound bytes, decoded as ASCII.
@@ -59,7 +59,10 @@ public class NdrqTerminalParameterReportTests
     /// </returns>
     private static TerminalEmulatorBase TdvWatchingTheWire(List<string> wire)
     {
-        var emulator = EmulatorFactory.CreateEmulator("TDV2200", 80, 25, 100);
+        // NDRQ is from the ND Display Terminal 1200 manual. This asked a TDV 2200 until 7 December
+        // 2026, when the TDV 2200 stopped answering CSI x because its firmware does not (shared
+        // TDV 2200 spec, B-csi-x), so it asks the terminal the report comes from.
+        var emulator = EmulatorFactory.CreateEmulator("TDV1200", 80, 25, 100);
         emulator.DataToSend += bytes => wire.Add(Encoding.ASCII.GetString(bytes));
         return emulator;
     }

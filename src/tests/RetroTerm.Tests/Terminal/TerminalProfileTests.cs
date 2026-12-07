@@ -243,6 +243,15 @@ public class TerminalProfileTests
         // TDV2200 appends its active options to the type string ("TDV2200+ISO646_International"),
         // so the model name is a prefix rather than the whole thing.
         Assert.StartsWith(type, emulator.GetTerminalType());
+
+        // The TDV 2200's firmware sends nothing for CSI c (shared TDV 2200 spec, B-csi-c; Ronny,
+        // 7 December 2026), so its profile bytes are identification only and no reply is checked.
+        if (type == "TDV2200")
+        {
+            Assert.Empty(replies);
+            return;
+        }
+
         Assert.Single(replies);
         Assert.Equal(Encoding.ASCII.GetString(emulator.Profile.PrimaryDeviceAttributes), replies[0]);
     }

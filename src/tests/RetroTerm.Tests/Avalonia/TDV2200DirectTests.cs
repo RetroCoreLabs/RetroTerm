@@ -60,26 +60,14 @@ public class TDV2200DirectTests : IDisposable
     #region Primary DA Tests
 
     [Fact]
-    public void TDV2200_PrimaryDA_ShouldRespondWithCorrectID()
+    public void TDV2200_PrimaryDA_SendsNothingAsTheFirmwareDoes()
     {
-        // Arrange
-        var query = TDVSequenceBuilder.BuildDAQuery();
+        // Shared TDV 2200 spec, case B-csi-c: the firmware sends nothing for CSI c.
         _responses.Clear();
 
-        // Act - Process DA query through emulator
-        _emulator.ProcessInput(query);
+        _emulator.ProcessInput(TDVSequenceBuilder.BuildDAQuery());
 
-        // Assert
-        Assert.Single(_responses);
-        var response = _responses[0];
-        Assert.Equal("\x1b[?220;0c", response);
-
-        var daResponse = TDVResponseValidator.ParseDAResponse(response);
-        Assert.True(daResponse.IsValid);
-        Assert.False(daResponse.IsSecondary);
-        Assert.Equal(220, daResponse.FirmwareId);
-
-        _output.WriteLine($"TDV2200 Primary DA: FirmwareId={daResponse.FirmwareId}");
+        Assert.Empty(_responses);
     }
 
     [Fact]
@@ -161,25 +149,14 @@ public class TDV2200DirectTests : IDisposable
     #region DSR Tests
 
     [Fact]
-    public void TDV2200_DSR_ShouldRespondWithReadyStatus()
+    public void TDV2200_DSR_SendsNothingAsTheFirmwareDoes()
     {
-        // Arrange
-        var query = TDVSequenceBuilder.BuildDSRQuery();
+        // Shared TDV 2200 spec, case B-csi-5n: the firmware sends nothing for CSI 5 n.
         _responses.Clear();
 
-        // Act
-        _emulator.ProcessInput(query);
+        _emulator.ProcessInput(TDVSequenceBuilder.BuildDSRQuery());
 
-        // Assert
-        Assert.Single(_responses);
-        var response = _responses[0];
-
-        var dsrResponse = TDVResponseValidator.ParseDSRResponse(response);
-        Assert.True(dsrResponse.IsValid);
-        Assert.True(dsrResponse.IsOK);
-        Assert.False(dsrResponse.IsFailure);
-
-        _output.WriteLine($"TDV2200 DSR: OK={dsrResponse.IsOK}");
+        Assert.Empty(_responses);
     }
 
     #endregion
@@ -187,24 +164,14 @@ public class TDV2200DirectTests : IDisposable
     #region Terminal ID Tests
 
     [Fact]
-    public void TDV2200_TerminalID_ShouldRespondCorrectly()
+    public void TDV2200_TerminalID_SendsNothingAsTheFirmwareDoes()
     {
-        // Arrange
-        var query = TDVSequenceBuilder.BuildTerminalIDQuery();
+        // Shared TDV 2200 spec, case B-esc-Z: the firmware sends nothing for ESC Z.
         _responses.Clear();
 
-        // Act
-        _emulator.ProcessInput(query);
+        _emulator.ProcessInput(TDVSequenceBuilder.BuildTerminalIDQuery());
 
-        // Assert
-        Assert.Single(_responses);
-        var response = _responses[0];
-
-        var terminalIdResponse = TDVResponseValidator.ParseTerminalIDResponse(response);
-        Assert.True(terminalIdResponse.IsValid);
-        Assert.Equal(220, terminalIdResponse.FirmwareId);
-
-        _output.WriteLine($"TDV2200 Terminal ID: Type={terminalIdResponse.TerminalType}");
+        Assert.Empty(_responses);
     }
 
     #endregion
@@ -424,16 +391,14 @@ public class TDV2200DirectTests : IDisposable
     #region Multiple Query Tests
 
     [Fact]
-    public void TDV2200_MultipleQueries_ShouldAllRespond()
+    public void TDV2200_MultipleQueries_AnswerAsTheFirmwareDoes()
     {
         _responses.Clear();
 
-        // Test 1: Primary DA
+        // Test 1: Primary DA - no reply, as the firmware (shared TDV 2200 spec, B-csi-c)
         _emulator.ProcessInput(TDVSequenceBuilder.BuildDAQuery());
-        Assert.Single(_responses);
-        var daResponse = TDVResponseValidator.ParseDAResponse(_responses[0]);
-        Assert.True(daResponse.IsValid);
-        _output.WriteLine("Query 1 (Primary DA): Valid");
+        Assert.Empty(_responses);
+        _output.WriteLine("Query 1 (Primary DA): no reply");
 
         // Test 2: Secondary DA
         _responses.Clear();
@@ -451,13 +416,11 @@ public class TDV2200DirectTests : IDisposable
         Assert.True(cprResponse.IsValid);
         _output.WriteLine("Query 3 (CPR): Valid");
 
-        // Test 4: DSR
+        // Test 4: DSR - no reply, as the firmware (shared TDV 2200 spec, B-csi-5n)
         _responses.Clear();
         _emulator.ProcessInput(TDVSequenceBuilder.BuildDSRQuery());
-        Assert.Single(_responses);
-        var dsrResponse = TDVResponseValidator.ParseDSRResponse(_responses[0]);
-        Assert.True(dsrResponse.IsValid);
-        _output.WriteLine("Query 4 (DSR): Valid");
+        Assert.Empty(_responses);
+        _output.WriteLine("Query 4 (DSR): no reply");
 
         _output.WriteLine("All 4 queries responded correctly!");
     }

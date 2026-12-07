@@ -1045,10 +1045,10 @@ public class TDV2200ScreenshotTests
         emulator.ProcessData(Encoding.UTF8.GetBytes($"Response: {response ?? "(none)"}\r\n"));
 
         SaveScreenshot(emulator, "13_da_query",
-            "DA Query: Terminal responds with TDV2200 identification");
+            "DA Query: the TDV 2200 sends nothing, as its firmware does");
 
-        Assert.NotNull(response);
-        Assert.Contains("220", response);
+        // Shared TDV 2200 spec, case B-csi-c: the firmware sends nothing for CSI c.
+        Assert.Null(response);
 
         // Validate PNG
         var pngPath = Path.Combine(ImagesFolder, "13_da_query.png");

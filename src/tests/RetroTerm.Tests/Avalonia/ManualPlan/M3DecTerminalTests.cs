@@ -132,7 +132,9 @@ public class M3DecTerminalTests
         // rather than letting the exemption cover a terminal that answers nothing whatsoever.
         // The VT52 is exempt for the same reason and a different one: it predates ANSI entirely and
         // has no CSI, so CSI c is not a question it can even hear. Its identify is ESC Z.
-        if (terminal == "TEK4014" || terminal == "VT52")
+        // The TDV 2200 is exempt because its firmware sends nothing for CSI c: measured in the
+        // shared TDV 2200 spec (case B-csi-c), and Ronny's decision of 7 December 2026 to follow it.
+        if (terminal == "TEK4014" || terminal == "VT52" || terminal == "TDV2200")
         {
             return;
         }

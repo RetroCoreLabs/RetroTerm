@@ -180,17 +180,39 @@ public class TDV2200AvaloniaTests : IDisposable
     /// </summary>
     /// <remarks>
     /// The bytes cross a real socket, so TerminalSession.FlushAsync alone cannot see the ones
-    /// still in flight. A Device Status Report query (ESC [ 5 n) goes down the same socket after
+    /// still in flight. A cursor position query (ESC [ 6 n) goes down the same socket after
     /// them, and its reply can only come back once the terminal has read everything before it;
     /// FlushAsync then waits for the session pump to finish. Until 30 November 2026 the tests
     /// slept 50 or 100 ms here and then asserted, which fails on a slow machine (CLAUDE.md,
-    /// "Never wait on the clock and then assert").
+    /// "Never wait on the clock and then assert"). The query was ESC [ 5 n until 7 December 2026,
+    /// when the TDV 2200 stopped answering it because its firmware does not (shared TDV 2200 spec).
     /// </remarks>
     private async Task SyncWithTerminalAsync()
     {
-        string? reply = await SendQueryAndGetResponseAsync(new byte[] { 0x1B, (byte)'[', (byte)'5', (byte)'n' });
+        string? reply = await SendQueryAndGetResponseAsync(CursorReportQuery);
         Assert.NotNull(reply);
         await _session!.FlushAsync();
+    }
+
+    private static readonly byte[] CursorReportQuery = { 0x1B, (byte)'[', (byte)'6', (byte)'n' };
+
+    /// <summary>
+    /// Sends a query the TDV 2200's firmware leaves unanswered and shows that nothing came back.
+    /// </summary>
+    /// <remarks>
+    /// A cursor position query follows it down the same socket. The terminal handles them in
+    /// order, so if the first query had a reply it would arrive first; the first reply being the
+    /// cursor report is the proof, with no clock involved.
+    /// </remarks>
+    private async Task AssertNoReplyAsync(byte[] query)
+    {
+        var both = new byte[query.Length + CursorReportQuery.Length];
+        query.CopyTo(both, 0);
+        CursorReportQuery.CopyTo(both, query.Length);
+        string? reply = await SendQueryAndGetResponseAsync(both);
+        Assert.NotNull(reply);
+        Assert.True(TDVResponseValidator.ParseCPRResponse(reply).IsValid,
+            "the first reply should be the cursor report, but was " + TDVResponseValidator.ToVisibleString(reply));
     }
 
     /// <summary>
@@ -211,23 +233,12 @@ public class TDV2200AvaloniaTests : IDisposable
     #region Primary DA Tests
 
     [AvaloniaFact(Timeout = 10000)]
-    public async Task TDV2200_PrimaryDA_ShouldRespondWithCorrectID()
+    public async Task TDV2200_PrimaryDA_SendsNothingAsTheFirmwareDoes()
     {
-        // Arrange
+        // Shared TDV 2200 spec, cases B-csi-c and B-csi-0c: the firmware sends nothing for CSI c.
         await SetupConnectionAsync();
-        var query = TDVSequenceBuilder.BuildDAQuery();
 
-        // Act
-        var response = await SendQueryAndGetResponseAsync(query);
-
-        // Assert
-        Assert.NotNull(response);
-        var daResponse = TDVResponseValidator.ParseDAResponse(response);
-        Assert.True(daResponse.IsValid, $"Invalid DA response: {TDVResponseValidator.ToVisibleString(response)}");
-        Assert.False(daResponse.IsSecondary, "Should be primary DA response");
-        Assert.Equal(220, daResponse.FirmwareId);
-
-        _output.WriteLine($"TDV2200 Primary DA: FirmwareId={daResponse.FirmwareId}, Config={daResponse.Configuration}");
+        await AssertNoReplyAsync(TDVSequenceBuilder.BuildDAQuery());
     }
 
     [AvaloniaFact(Timeout = 10000)]
@@ -307,23 +318,12 @@ public class TDV2200AvaloniaTests : IDisposable
     #region DSR Tests
 
     [AvaloniaFact(Timeout = 10000)]
-    public async Task TDV2200_DSR_ShouldRespondWithReadyStatus()
+    public async Task TDV2200_DSR_SendsNothingAsTheFirmwareDoes()
     {
-        // Arrange
+        // Shared TDV 2200 spec, case B-csi-5n: the firmware sends nothing for CSI 5 n.
         await SetupConnectionAsync();
-        var query = TDVSequenceBuilder.BuildDSRQuery();
 
-        // Act
-        var response = await SendQueryAndGetResponseAsync(query);
-
-        // Assert
-        Assert.NotNull(response);
-        var dsrResponse = TDVResponseValidator.ParseDSRResponse(response);
-        Assert.True(dsrResponse.IsValid, $"Invalid DSR response: {TDVResponseValidator.ToVisibleString(response)}");
-        Assert.True(dsrResponse.IsOK, "DSR should indicate ready status");
-        Assert.False(dsrResponse.IsFailure, "DSR should not indicate failure");
-
-        _output.WriteLine($"TDV2200 DSR: OK={dsrResponse.IsOK}");
+        await AssertNoReplyAsync(TDVSequenceBuilder.BuildDSRQuery());
     }
 
     #endregion
@@ -331,22 +331,12 @@ public class TDV2200AvaloniaTests : IDisposable
     #region Terminal ID Tests
 
     [AvaloniaFact(Timeout = 10000)]
-    public async Task TDV2200_TerminalID_ShouldRespondCorrectly()
+    public async Task TDV2200_TerminalID_SendsNothingAsTheFirmwareDoes()
     {
-        // Arrange
+        // Shared TDV 2200 spec, case B-esc-Z: the firmware sends nothing for ESC Z.
         await SetupConnectionAsync();
-        var query = TDVSequenceBuilder.BuildTerminalIDQuery();
 
-        // Act
-        var response = await SendQueryAndGetResponseAsync(query);
-
-        // Assert
-        Assert.NotNull(response);
-        var terminalIdResponse = TDVResponseValidator.ParseTerminalIDResponse(response);
-        Assert.True(terminalIdResponse.IsValid, $"Invalid Terminal ID response: {TDVResponseValidator.ToVisibleString(response)}");
-        Assert.Equal(220, terminalIdResponse.FirmwareId);
-
-        _output.WriteLine($"TDV2200 Terminal ID: Type={terminalIdResponse.TerminalType}, FirmwareId={terminalIdResponse.FirmwareId}");
+        await AssertNoReplyAsync(TDVSequenceBuilder.BuildTerminalIDQuery());
     }
 
     #endregion
@@ -403,18 +393,14 @@ public class TDV2200AvaloniaTests : IDisposable
     #region Multiple Query Tests
 
     [AvaloniaFact(Timeout = 10000)]
-    public async Task TDV2200_MultipleQueries_ShouldAllRespond()
+    public async Task TDV2200_MultipleQueries_AnswerAsTheFirmwareDoes()
     {
         // Arrange
         await SetupConnectionAsync();
 
-        // Test 1: Primary DA
-        var daQuery = TDVSequenceBuilder.BuildDAQuery();
-        var daResponse = await SendQueryAndGetResponseAsync(daQuery);
-        Assert.NotNull(daResponse);
-        var parsedDa = TDVResponseValidator.ParseDAResponse(daResponse);
-        Assert.True(parsedDa.IsValid, "Primary DA should be valid");
-        _output.WriteLine($"Query 1 (Primary DA): Valid");
+        // Test 1: Primary DA - no reply (shared TDV 2200 spec, B-csi-c)
+        await AssertNoReplyAsync(TDVSequenceBuilder.BuildDAQuery());
+        _output.WriteLine($"Query 1 (Primary DA): no reply, as the firmware");
 
         // Test 2: Secondary DA
         var secondaryDaQuery = TDVSequenceBuilder.BuildSecondaryDAQuery();
@@ -432,15 +418,11 @@ public class TDV2200AvaloniaTests : IDisposable
         Assert.True(parsedCpr.IsValid, "CPR should be valid");
         _output.WriteLine($"Query 3 (CPR): Valid");
 
-        // Test 4: DSR
-        var dsrQuery = TDVSequenceBuilder.BuildDSRQuery();
-        var dsrResponse = await SendQueryAndGetResponseAsync(dsrQuery);
-        Assert.NotNull(dsrResponse);
-        var parsedDsr = TDVResponseValidator.ParseDSRResponse(dsrResponse);
-        Assert.True(parsedDsr.IsValid, "DSR should be valid");
-        _output.WriteLine($"Query 4 (DSR): Valid");
+        // Test 4: DSR - no reply (shared TDV 2200 spec, B-csi-5n)
+        await AssertNoReplyAsync(TDVSequenceBuilder.BuildDSRQuery());
+        _output.WriteLine($"Query 4 (DSR): no reply, as the firmware");
 
-        _output.WriteLine("All 4 queries responded correctly!");
+        _output.WriteLine("All 4 queries answered as the firmware does");
     }
 
     #endregion
