@@ -247,6 +247,19 @@ namespace RetroTerm.Desktop.Views
         /// The keyboard panel inside this window. Test seam.
         /// </summary>
         internal VirtualKeyboardPanel? PanelForTesting => _virtualKeyboard;
+
+        /// <summary>
+        /// Offers a TDV key to the TDV 2200 graphics board before anything is sent (the active
+        /// session's TryGiveKeyToGraphicsBoard).
+        /// </summary>
+        public GraphicsBoardKeyTaker? TakeGraphicsBoardKey
+        {
+            get => _virtualKeyboard?.TakeGraphicsBoardKey;
+            set
+            {
+                if (_virtualKeyboard != null) _virtualKeyboard.TakeGraphicsBoardKey = value;
+            }
+        }
         private IKeyboardMapper? _keyboardMapper;
 
         public TerminalModes CurrentTerminalModes { get; set; } = TerminalModes.None;

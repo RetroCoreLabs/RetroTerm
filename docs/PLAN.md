@@ -2,7 +2,7 @@
 
 **Full path:** `docs\PLAN.md`
 **Updated:** 7 December 2026
-**Next:** T2 (send the keys to the board's cross-hair), then T3; T1 starts with finding national tables in the keyboard ROM.
+**Next:** T3 (board hard copy into the print pipeline); T1 starts with finding national tables in the keyboard ROM.
 
 
 ## Priority order (1 December 2026)
@@ -13,8 +13,7 @@ costs to find out, and by who or what each one needs.
 
 
 ### Phase T - TDV 2200 graphics board (TD720) and the shared TDV 2200 spec (no machine; Ghidra on the NOTIS project)
-- [ ] T1. Character keys on the TDV 2200 keyboard: letters, digits, punctuation and space still send the key's printed label (on-screen keyboard) or the PC's typed text, which follow the twelve national layouts; the spec measured only the Norwegian 4580 (7-bit codes, plain A sends a, Æ sends [). Whether they follow the Norwegian keyboard is Ronny's decision. Function, editing and control keys already go through Tdv4580Keyboard.Press (all 1476 keys.json cases pass). DECIDED 7 December 2026 (Ronny): measured codes for ALL layouts where the keyboard ROM has the data; first check whether 965313 (or another 4580 ROM) holds other national tables
-- [ ] T2. Board cross-hair: send the keys to it. ESC SUB, the cross, its moves, the pick and the host's CR / ESC ENQ / ESC FF are built and tested (Tdv2200CrosshairTests); TDV2200Emulator.GraphicsBoardHasKeyboard says when the board holds the keyboard and TakeGraphicsBoardKey takes a key's keyboard code. Left: the desktop key handler, the on-screen keyboard and the MCP key commands must hand the key's 4580 code (Tdv4580Keyboard.KeyboardCode) to it instead of sending the key's text, through ONE Core function so both surfaces do the same. Letter picks wait for T1; the blink and the timed step reset wait for T8
+- [ ] T1. Character keys on the TDV 2200 keyboard: letters, digits, punctuation and space still send the key's printed label (on-screen keyboard) or the PC's typed text, which follow the twelve national layouts; the spec measured only the Norwegian 4580 (7-bit codes, plain A sends a, Æ sends [). Whether they follow the Norwegian keyboard is Ronny's decision. Function, editing and control keys already go through Tdv4580Keyboard.Press (all 1476 keys.json cases pass). DECIDED 7 December 2026 (Ronny): measured codes for ALL layouts where the keyboard ROM has the data; first check whether 965313 (or another 4580 ROM) holds other national tables. Also: letters typed on the PC keyboard reach the host as text, so while the graphics board's cross-hair is up (ESC SUB) a letter does not go to the board as its pick; the arrow, function and editing keys already do (TerminalSession.TryGiveKeyToGraphicsBoard)
 - [ ] T3. Board hard copy (ESC ETB whole picture, ESC " 14 ; y1 ; y2 h a band) into RetroTerm's print pipeline (decided 7 December 2026): read 25E1 and its helpers, then the bytes the board sends (BUGS.md B59)
 - [ ] T5. ESC ' while the text is the terminal's: what the main board does with it (terminal ROM)
 - [ ] T6. ESC " 7 h hardware bit (port 0 bit 5): needs the board's schematic or a measurement

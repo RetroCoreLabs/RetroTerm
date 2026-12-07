@@ -1172,6 +1172,38 @@ public partial class TerminalSession : IDisposable
     });
 
     /// <summary>
+    /// THE one place every key surface (the desktop keyboard, the on-screen keyboard, the SENDKEY
+    /// command over scripts and MCP) gives a TDV key to the TDV 2200 graphics board while the
+    /// board's cross-hair holds the keyboard.
+    /// </summary>
+    /// <remarks>
+    /// While the cross-hair is up the main board hands every key's own keyboard code to the board
+    /// and sends nothing to the host (main board U32 9794). The key is handed over on the session
+    /// thread, the only thread allowed to change the emulator; whether the board holds the keyboard
+    /// is read here as a snapshot, so a key pressed in the same instant the host ends the cross-hair
+    /// still goes to the board, where it is dropped (TryTakeGraphicsBoardKey checks again).
+    /// </remarks>
+    /// <param name="gridPosition">
+    /// The TDV key's grid position.
+    /// </param>
+    /// <param name="shift">
+    /// True when Shift is held.
+    /// </param>
+    /// <param name="ctrl">
+    /// True when Ctrl is held.
+    /// </param>
+    /// <returns>
+    /// True when the key went to the board, so the surface must send nothing to the host.
+    /// </returns>
+    public bool TryGiveKeyToGraphicsBoard(string gridPosition, bool shift, bool ctrl)
+    {
+        if (Emulator is not TDV2200Emulator board || !board.GraphicsBoardHasKeyboard) return false;
+
+        _ = _pump.RunAsync(() => { board.TryTakeGraphicsBoardKey(gridPosition, shift, ctrl); });
+        return true;
+    }
+
+    /// <summary>
     /// Runs a job on the session pump thread, serialized with data processing.
     /// This is THE safe way to read or mutate the emulator/buffer from any other
     /// thread (UI snapshots, MCP screen reads, script wait checks).

@@ -54,6 +54,11 @@ namespace RetroTerm.Desktop.Controls
         public event EventHandler<string>? InputReceived;
 
         /// <summary>
+        /// Offers a TDV key to the TDV 2200 graphics board before anything is sent.
+        /// </summary>
+        public RetroTerm.Core.Terminal.Input.GraphicsBoardKeyTaker? TakeGraphicsBoardKey { get; set; }
+
+        /// <summary>
         /// Raised when the user changes the keyboard layout. Carries the new ISO 646 language code
         /// (e.g. "no", "sv", "de") so listeners can sync the terminal's national variant.
         /// </summary>
@@ -1305,6 +1310,13 @@ namespace RetroTerm.Desktop.Controls
 
             bool shift = modifiers.HasFlag(RetroTerm.Core.Terminal.Input.KeyModifiers.Shift);
             bool ctrl = modifiers.HasFlag(RetroTerm.Core.Terminal.Input.KeyModifiers.Ctrl);
+
+            // While the TDV 2200 graphics board's cross-hair is up every key goes to the board and
+            // nothing goes to the host (TerminalSession.TryGiveKeyToGraphicsBoard).
+            if (TakeGraphicsBoardKey != null && TakeGraphicsBoardKey(meta.GridPosition, shift, ctrl))
+            {
+                return;
+            }
 
             // LOCK (C0): disables grey area keys (orange/brown) UNLESS they have AlwaysSameCode.
             // Keys with AlwaysSameCode (arrows, DEL, ESC, LF, CR, HOME, KPENTER) are unaffected.

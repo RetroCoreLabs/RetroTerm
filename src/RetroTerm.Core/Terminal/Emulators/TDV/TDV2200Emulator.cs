@@ -722,6 +722,40 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         }
 
         /// <summary>
+        /// THE one place a key surface hands a TDV key to the graphics board while the board holds
+        /// the keyboard: the key's 4580 keyboard code goes to the board and nothing goes to the host.
+        /// </summary>
+        /// <remarks>
+        /// A key the keyboard sends no code for with these modifiers (a code below 0) reaches neither
+        /// the main board nor the graphics board, so it is taken and does nothing.
+        /// </remarks>
+        /// <param name="gridPosition">
+        /// The TDV key's grid position.
+        /// </param>
+        /// <param name="shift">
+        /// True when Shift is held.
+        /// </param>
+        /// <param name="ctrl">
+        /// True when Ctrl is held.
+        /// </param>
+        /// <returns>
+        /// True when the board took the key, so the surface must send nothing; false when the board
+        /// does not hold the keyboard.
+        /// </returns>
+        public bool TryTakeGraphicsBoardKey(string gridPosition, bool shift, bool ctrl)
+        {
+            if (!GraphicsBoardHasKeyboard) return false;
+            if (!Tdv4580Keyboard.HasKey(gridPosition)) return true;
+
+            Tdv4580Modifiers modifiers = ctrl
+                ? (shift ? Tdv4580Modifiers.CtrlShift : Tdv4580Modifiers.Ctrl)
+                : (shift ? Tdv4580Modifiers.Shift : Tdv4580Modifiers.Plain);
+            int code = Tdv4580Keyboard.KeyboardCode(gridPosition, modifiers);
+            if (code >= 0) TakeGraphicsBoardKey((byte)code);
+            return true;
+        }
+
+        /// <summary>
         /// Sends what the board sends when its cross-hair ends, and repaints.
         /// </summary>
         /// <remarks>

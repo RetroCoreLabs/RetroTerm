@@ -21,6 +21,7 @@ using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using RetroFrame.Avalonia.Controls;
 using RetroTerm.Core;
 using RetroTerm.Core.Configuration;
 using RetroTerm.Core.Logging;
@@ -32,7 +33,6 @@ using RetroTerm.Core.Session;
 using RetroTerm.Core.Terminal.Emulators;
 using RetroTerm.Core.Terminal.Emulators.TDV;
 using RetroTerm.Core.Transfer;
-using RetroFrame.Avalonia.Controls;
 using RetroTerm.Desktop.Controls;
 using RetroTerm.Desktop.Helpers;
 using RetroTerm.Desktop.Models;
@@ -700,6 +700,7 @@ public partial class MainWindow : Window
 
         // 6. Wire control events
         control.InputReceived += (input) => OnTabInput(tab, input);
+        control.TakeGraphicsBoardKey = (grid, shift, ctrl) => tab.Session.TryGiveKeyToGraphicsBoard(grid, shift, ctrl);
         control.KeyMirrored += (vk, mods, pressed) => OnTabKeyMirrored(tab, vk, mods, pressed);
         control.ScrollOffsetChanged += (offset) => OnTabScrollOffsetChanged(tab, offset);
         control.RegisGraphicsInputChanged += (mode) => OnTabRegisGraphicsInputChanged(tab, mode);
@@ -4123,6 +4124,8 @@ public partial class MainWindow : Window
         {
             _virtualKeyboardWindow = new VirtualKeyboardWindow();
             _virtualKeyboardWindow.InputReceived += OnVirtualKeyboardInput;
+            _virtualKeyboardWindow.TakeGraphicsBoardKey = (grid, shift, ctrl)
+                => _activeTab != null && _activeTab.Session.TryGiveKeyToGraphicsBoard(grid, shift, ctrl);
             _virtualKeyboardWindow.LayoutChanged += OnVirtualKeyboardLayoutChanged;
             _virtualKeyboardWindow.DescribedKeyPressed += OnDescribedKeyPressed;
             WireKeyboardSnap(_virtualKeyboardWindow);

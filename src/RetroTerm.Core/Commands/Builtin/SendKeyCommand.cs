@@ -100,6 +100,14 @@ public sealed class SendKeyCommand : ISessionCommand
             return CommandResult.Fail($"unknown TDV key '{keySpec}' — key names are the keyboard legends (HJELP, ANGRE, F1..) or grid positions (G53)");
         }
 
+        // While the TDV 2200 graphics board's cross-hair is up the key goes to the board, not the
+        // host - the same rule the desktop keyboard follows (TDV2200Emulator.TryTakeGraphicsBoardKey).
+        if (session.TryGiveKeyToGraphicsBoard(grid, args.GetBool("shift", false), false))
+        {
+            await session.FlushAsync().ConfigureAwait(false);
+            return CommandResult.Ok("sent " + keySpec + " to the graphics board's cross-hair");
+        }
+
         // Extended control mode unless the emulator runs in 2115 compatibility,
         // which uses the simple ASCII (C0) codes.
         bool extendedMode = session.Emulator switch

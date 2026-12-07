@@ -193,6 +193,19 @@ public partial class TerminalControl : UserControl
     }
 
     /// <summary>
+    /// Offers a TDV key to the TDV 2200 graphics board before anything is sent (the session's
+    /// TryGiveKeyToGraphicsBoard).
+    /// </summary>
+    public GraphicsBoardKeyTaker? TakeGraphicsBoardKey
+    {
+        get => _canvas?.TakeGraphicsBoardKey;
+        set
+        {
+            if (_canvas != null) _canvas.TakeGraphicsBoardKey = value;
+        }
+    }
+
+    /// <summary>
     /// Copies the current selection to the clipboard
     /// </summary>
     public void Copy() => _canvas?.Copy();

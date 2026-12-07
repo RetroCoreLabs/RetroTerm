@@ -669,6 +669,12 @@ public partial class TerminalCanvas : Control
     public IKeyboardMapper? GetKeyboardMapper() => _keyboardMapper;
 
     /// <summary>
+    /// Offers a TDV key to the TDV 2200 graphics board before anything is sent; set by the window
+    /// to the session's TryGiveKeyToGraphicsBoard.
+    /// </summary>
+    public GraphicsBoardKeyTaker? TakeGraphicsBoardKey { get; set; }
+
+    /// <summary>
     /// Applies a presentation theme - default colours, and on a monochrome theme the sixteen ANSI
     /// colours collapsed onto one phosphor.
     /// </summary>
@@ -1735,6 +1741,16 @@ public partial class TerminalCanvas : Control
             // DECUDK first, then the mapper with the emulator's live modes - the ONE press path,
             // shared with SENDKEY's VT key names (VtNamedKeys.Encode), so a named key and a real
             // key send the same bytes. It used to be written out here, and SENDKEY had no VT path.
+            // While the TDV 2200 graphics board's cross-hair is up the key goes to the board and
+            // nothing goes to the host (TerminalSession.TryGiveKeyToGraphicsBoard).
+            if (TakeGraphicsBoardKey != null && _keyboardMapper is TDV2200KeyboardMapper
+                && TDV2200KeyboardMapper.TryResolveTdvKey(keyCode, modifiers, out string boardGrid, out bool boardShift, out bool boardCtrl)
+                && TakeGraphicsBoardKey(boardGrid, boardShift, boardCtrl))
+            {
+                e.Handled = true;
+                return;
+            }
+
             var text = VtNamedKeys.Encode(_emulator!, _keyboardMapper, keyCode, modifiers);
             if (text != null)
             {

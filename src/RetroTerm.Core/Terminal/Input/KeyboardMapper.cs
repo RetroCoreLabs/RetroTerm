@@ -694,21 +694,11 @@ public class TDV2200KeyboardMapper : BaseKeyboardMapper
         //    and Ctrl are the 4580's Shift and Ctrl on every mapped key), which became the default
         //    bindings on 7 December 2026 (docs\PLAN.md T1c). So Shift+F1 is Shift+P1 and Ctrl+F11
         //    is Ctrl+HJELP.
-        bool passShift = false;
-        bool passCtrl = false;
         //
         //    That includes Ctrl+Backspace: Backspace presses Left, so with Ctrl it is Ctrl+Left, 08 on
         //    the real firmware (keys.json B47-B-ctrl), no longer the universal NUL of step 1b. Ronny
         //    chose the spec's rule for it on 7 December 2026. Ctrl+Space still sends NUL.
-        bool bound = TDVKeyBindingConfiguration.Instance.TryGetTarget(keyCode, modifiers, out var target);
-        if (!bound && (modifiers & KeyModifiers.Alt) == 0
-            && (modifiers & (KeyModifiers.Shift | KeyModifiers.Ctrl)) != 0
-            && TDVKeyBindingConfiguration.Instance.TryGetTarget(keyCode, KeyModifiers.None, out target))
-        {
-            bound = true;
-            passShift = (modifiers & KeyModifiers.Shift) != 0;
-            passCtrl = (modifiers & KeyModifiers.Ctrl) != 0;
-        }
+        bool bound = TryGetBinding(keyCode, modifiers, out var target, out bool passShift, out bool passCtrl);
 
         if (bound)
         {
@@ -812,6 +802,72 @@ public class TDV2200KeyboardMapper : BaseKeyboardMapper
 
         // No VT220 fallback — keys without TDV equivalents return null
         return null;
+    }
+
+    /// <summary>
+    /// Which TDV key a PC key press is: the bound key when there is a binding (with Shift and Ctrl
+    /// passed on by the spec's rule, see MapKey step 1), otherwise the TDV key at the PC key's place.
+    /// </summary>
+    /// <remarks>
+    /// Used while the TD720 graphics board holds the keyboard: the main board then hands every key's
+    /// own keyboard code to the board instead of sending anything (main board U32 9794), so the key
+    /// is needed, not its text. Uses the same binding rule as <see cref="MapKey"/>.
+    /// </remarks>
+    /// <param name="keyCode">
+    /// The PC key code.
+    /// </param>
+    /// <param name="modifiers">
+    /// The modifiers held.
+    /// </param>
+    /// <param name="gridPosition">
+    /// The TDV key's grid position.
+    /// </param>
+    /// <param name="shift">
+    /// True when the TDV key is pressed with Shift.
+    /// </param>
+    /// <param name="ctrl">
+    /// True when the TDV key is pressed with Ctrl.
+    /// </param>
+    /// <returns>
+    /// True when the press is a TDV key.
+    /// </returns>
+    public static bool TryResolveTdvKey(int keyCode, KeyModifiers modifiers,
+        out string gridPosition, out bool shift, out bool ctrl)
+    {
+        if (TryGetBinding(keyCode, modifiers, out var target, out bool passShift, out bool passCtrl))
+        {
+            gridPosition = target.GridPosition;
+            shift = target.Shifted || passShift;
+            ctrl = passCtrl;
+            return true;
+        }
+
+        string? grid = (modifiers & KeyModifiers.Alt) == 0 ? Emulators.TDV.TDV2200KeyRegistry.GetGridForVK(keyCode) : null;
+        gridPosition = grid ?? string.Empty;
+        shift = (modifiers & KeyModifiers.Shift) != 0;
+        ctrl = (modifiers & KeyModifiers.Ctrl) != 0;
+        return grid != null;
+    }
+
+    // The binding of the exact combination, or else, with Shift or Ctrl held and no Alt, the
+    // binding of the key alone with Shift and Ctrl passed on (pc-keymap.json modifierRule).
+    private static bool TryGetBinding(int keyCode, KeyModifiers modifiers,
+        out KeyBindingTarget target, out bool passShift, out bool passCtrl)
+    {
+        passShift = false;
+        passCtrl = false;
+        if (TDVKeyBindingConfiguration.Instance.TryGetTarget(keyCode, modifiers, out target)) return true;
+
+        if ((modifiers & KeyModifiers.Alt) == 0
+            && (modifiers & (KeyModifiers.Shift | KeyModifiers.Ctrl)) != 0
+            && TDVKeyBindingConfiguration.Instance.TryGetTarget(keyCode, KeyModifiers.None, out target))
+        {
+            passShift = (modifiers & KeyModifiers.Shift) != 0;
+            passCtrl = (modifiers & KeyModifiers.Ctrl) != 0;
+            return true;
+        }
+
+        return false;
     }
 }
 
