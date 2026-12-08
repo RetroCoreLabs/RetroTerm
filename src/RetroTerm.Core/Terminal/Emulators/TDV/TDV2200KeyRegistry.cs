@@ -286,6 +286,67 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         }
 
         /// <summary>
+        /// What a character key sends without Ctrl: the key's legend for the layout, in the case
+        /// Shift and Caps Lock give it, through the layout's 7-bit national set.
+        /// </summary>
+        /// <param name="gridPosition">
+        /// The key's grid position.
+        /// </param>
+        /// <param name="langCode">
+        /// The layout's language code.
+        /// </param>
+        /// <param name="shift">
+        /// True when Shift is held.
+        /// </param>
+        /// <param name="capsLock">
+        /// True when Caps Lock is on.
+        /// </param>
+        /// <returns>
+        /// The text to send, or null when the key has no single-character legend.
+        /// </returns>
+        public static string? CharacterKeyText(string gridPosition, string langCode, bool shift, bool capsLock)
+        {
+            // NORWEGIAN: the measured codes. The 4580 keyboard ROM 965313 holds one layout, 531300,
+            // the Norwegian ND one (its only layout id, at 680h; read 8 December 2026), and the
+            // shared TDV 2200 spec measured what the main board makes of each code. Ronny decided on
+            // 7 December 2026 that character keys follow the measured codes wherever the ROM has
+            // them. The other layouts have no ROM, so they keep their legends below. The spec's
+            // modifier states have Shift and Caps but not both at once, so Shift wins when both are
+            // held (not measured).
+            if (langCode == "no" && Tdv4580Keyboard.HasKey(gridPosition))
+            {
+                Tdv4580Modifiers modifiers = shift ? Tdv4580Modifiers.Shift
+                    : (capsLock ? Tdv4580Modifiers.Caps : Tdv4580Modifiers.Plain);
+                byte[] bytes = Tdv4580Keyboard.Press(gridPosition, modifiers, true);
+                if (bytes.Length == 0)
+                    return null;
+
+                var chars = new char[bytes.Length];
+                for (int i = 0; i < bytes.Length; i++)
+                    chars[i] = (char)bytes[i];
+                return new string(chars);
+            }
+
+            if (!TryGetLabel(gridPosition, langCode, out var label) && !TryGetLabel(gridPosition, "no", out label))
+                return null;
+
+            string? legend = shift && !string.IsNullOrEmpty(label.Shifted) ? label.Shifted : label.Primary;
+            if (string.IsNullOrEmpty(legend) || legend.Length != 1)
+                return null;
+
+            // PC convention: unshifted lowercase, shifted uppercase; the legends are printed
+            // uppercase. Caps Lock flips it, for national letters too (Ø/ø, Æ/æ, Å/å).
+            char ch = legend[0];
+            if (char.IsLetter(ch))
+            {
+                bool wantUpper = capsLock != shift;
+                ch = wantUpper ? char.ToUpperInvariant(ch) : char.ToLowerInvariant(ch);
+            }
+
+            return TDVCharacterSets.ConvertToWireBytes(ch.ToString(), langCode);
+        }
+
+        /// <summary>
         /// True for a character key: a letter, digit, punctuation key, space or pad digit, which has no
         /// sequence of its own in this table and sends its printed character instead.
         /// </summary>

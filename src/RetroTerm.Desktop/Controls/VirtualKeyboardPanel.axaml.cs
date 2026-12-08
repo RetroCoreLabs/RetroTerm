@@ -70,6 +70,11 @@ namespace RetroTerm.Desktop.Controls
         public string? CurrentLanguageCode => _viewModel?.CurrentLanguageCode;
 
         /// <summary>
+        /// The panel's view model, so a test can press keys the way a click does.
+        /// </summary>
+        internal VirtualKeyboardViewModel? ViewModelForTesting => _viewModel;
+
+        /// <summary>
         /// Programmatically sets the keyboard layout dropdown to match the given language name.
         /// Supported values: Norwegian, Danish, Swedish, German, English, Finnish, etc.
         /// </summary>
@@ -1444,23 +1449,12 @@ namespace RetroTerm.Desktop.Controls
                         }
                         else
                         {
-                            // Apply CAPS logic BEFORE ISO 646 lookup so case is consistent:
-                            // PC convention: unshifted=lowercase, shifted=uppercase
-                            // TDV labels: Primary=UPPERCASE, Shifted=lowercase
-                            // CAPS logic normalizes to PC convention for ALL characters,
-                            // including national variants (Ø↔ø, Æ↔æ, Å↔å)
-                            if (char.IsLetter(ch))
-                            {
-                                bool wantUpper = _viewModel.IsCapsLockActive != shift;
-                                ch = wantUpper ? char.ToUpper(ch) : char.ToLower(ch);
-                            }
-
-                            // ISO 646 variant characters (ø, æ, å, Ø, Æ, Å, etc.): convert to wire
-                            // byte. The TDV renders bytes through the active NRC, so we send the
-                            // ASCII position byte (e.g. ø → '|', Æ → '[', Å → ']'). Conversion is
-                            // in Core, shared with the two typed-input paths.
-                            sequence = RetroTerm.Core.Terminal.Emulators.TDV.TDVCharacterSets
-                                .ConvertToWireBytes(ch.ToString(), langCode);
+                            // The legend in the case Shift and Caps Lock give it, through the
+                            // layout's 7-bit national set (ø -> '|', Æ -> '['); for the Norwegian
+                            // layout the 4580 keyboard's measured codes instead. One rule, in Core
+                            // (TDV2200KeyRegistry.CharacterKeyText).
+                            sequence = TDV2200KeyRegistry.CharacterKeyText(meta.GridPosition, langCode, shift,
+                                _viewModel.IsCapsLockActive);
                         }
                     }
                 }
