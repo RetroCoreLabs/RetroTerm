@@ -66,15 +66,19 @@ watchdog or settle timer thread had not yet added the FAILED or done report. The
 reported first. `TheOutcomeIsReportedBeforeTheCallerIsToldTheCommandFinished` fails with the old order
 and passes with the new one.
 
-## B66 - TD720 board: the hard copy reaches the printer as Epson bit-image bytes nobody draws (open)
+## B66 - TD720 board hard copy: the picture is drawn; the printer's own text, tractor paper and the main board's side are not (open)
 
 Found 8 December 2026 while building the board's hard copy (ESC ETB and ESC " 14 ; y1 ; y2 h, read in
 board ROM 067142: 2737, 2749, 25E1, 2875, 2924; Td720HardCopy). The board sends ESC A 8, then for every
 band of 8 dot rows LF ESC K n1 n2 and one byte per column, then CR LF. RetroTerm now hands exactly those
 bytes to the terminal's print sink as one job. Open:
 
-- The print collector (HostPrintCollector) reads text lines, so the job shows as unreadable text in
-  Printed Files and the PDF, not as the picture. Drawing ESC K bit images needs a printer model.
+- Built 8 December 2026: EpsonDotPrinter (a 9-pin ESC/P printer: ESC K, ESC A, CR, LF, from the EPSON
+  ESC/P Reference Manual C-183, C-58, R-62, R-68) draws the dots; the picture is shown in Printed Files,
+  drawn in the PDF and saved as a PNG beside the text file. The sheet is 720 x 344 dots: the board's LF
+  before the first band feeds 8 rows. Still open: the printer has no font, so text bytes mixed with a
+  picture move the head and print nothing; the tractor-paper PDF does not draw the picture; any ESC
+  command but K, A and [ is skipped as ESC and one byte.
 - Where the bytes leave the terminal is not fully read: the main board writes them through port 18h
   (U93 0D4E, reached from 00B2), not the host line at port 00h, and drops them while its flag 5818 is
   set. Which connector port 18h is, and what sets 5818, is not read.

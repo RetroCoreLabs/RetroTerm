@@ -34,12 +34,23 @@ namespace RetroTerm.Core.Terminal.Printing
     /// sent in printer controller mode therefore does not appear (docs\PLAN.md). Bytes are read as
     /// UTF-8, which is what the terminal's own screen print writes (TerminalEmulatorBase.PrintRows)
     /// and is ASCII for an ASCII host.
+    ///
+    /// <para><b>Dot pictures</b></para>
+    /// Every byte also goes to a 9-pin Epson printer model (<see cref="EpsonDotPrinter"/>), which
+    /// is what draws the TDV 2200 graphics board's hard copy (ESC A 8, then ESC K bands). Bytes of
+    /// an ESC command, bit-image columns included, are left out of the text, and a page on which
+    /// the printer struck dots carries that picture (<see cref="PrintJob.Picture"/>) and drops its
+    /// empty lines, which were only the paper feeds between the bands. Added 8 December 2026 (Ronny:
+    /// "print should support to file, pdf and screen/window"); until then the hard copy came out as
+    /// a page of unreadable characters.
     /// </remarks>
     public sealed class HostPrintCollector : IPrintSink, IPrintCommandSink
     {
         private readonly Action<PrintJob> _printed;
         private List<List<string>> _pages = new List<List<string>>();
         private List<string> _page = new List<string>();
+        private List<DotPicture?> _pictures = new List<DotPicture?>();
+        private readonly EpsonDotPrinter _dotPrinter = new EpsonDotPrinter();
         private byte[] _line = new byte[256];
         private int _lineLength;
         private bool _lastWasCr;
@@ -70,6 +81,13 @@ namespace RetroTerm.Core.Terminal.Printing
                 byte b = data[i];
                 _bytes++;
                 _anything = true;
+
+                // A byte of a printer command, bit-image columns included, is the printer's and
+                // not text.
+                if (_dotPrinter.TakeByte(b))
+                {
+                    continue;
+                }
 
                 if (b == 0x0A)
                 {
@@ -134,13 +152,14 @@ namespace RetroTerm.Core.Terminal.Printing
             // A Form Feed at the very end (DECPFF after a screen print) leaves an empty page that is
             // not a sheet the host filled; it is left out. An empty page between two pages is kept:
             // the host ejected a blank sheet.
-            if (_page.Count != 0 || _pages.Count == 0)
+            if (_page.Count != 0 || _pages.Count == 0 || _dotPrinter.HasPicture)
             {
-                _pages.Add(_page);
+                ClosePage();
             }
 
-            var job = new PrintJob(_pages, _bytes, PrintJob.KindJob);
+            var job = new PrintJob(_pages, _bytes, PrintJob.KindJob, _pictures);
             _pages = new List<List<string>>();
+            _pictures = new List<DotPicture?>();
             _page = new List<string>();
             _lineLength = 0;
             _lastWasCr = false;
@@ -159,8 +178,25 @@ namespace RetroTerm.Core.Terminal.Printing
                 EndLine();
             }
 
-            _pages.Add(_page);
+            ClosePage();
             _page = new List<string>();
+        }
+
+        // Adds the page being written to the job, with the printer's sheet when it struck dots. The
+        // empty lines of such a page are the LFs between the picture's bands, not blank text lines.
+        private void ClosePage()
+        {
+            DotPicture? picture = _dotPrinter.TakeSheet();
+            if (picture != null)
+            {
+                for (int i = _page.Count - 1; i >= 0; i--)
+                {
+                    if (_page[i].Length == 0) _page.RemoveAt(i);
+                }
+            }
+
+            _pages.Add(_page);
+            _pictures.Add(picture);
         }
 
         /// <summary>

@@ -35,6 +35,7 @@ namespace RetroTerm.Desktop.Printing;
 public sealed class PrintPreview
 {
     private readonly List<IReadOnlyList<string>> _sheets;
+    private readonly List<DotPicture?>? _pictures;
 
     /// <summary>
     /// Creates the preview of some sheets.
@@ -46,9 +47,27 @@ public sealed class PrintPreview
     /// The paper they are printed on.
     /// </param>
     public PrintPreview(List<IReadOnlyList<string>> sheets, PdfPaperOptions paper)
+        : this(sheets, paper, null)
+    {
+    }
+
+    /// <summary>
+    /// Creates the preview of some sheets, some of which carry a printer's dot picture.
+    /// </summary>
+    /// <param name="sheets">
+    /// The sheets, each a list of lines, as the PDF is written from them.
+    /// </param>
+    /// <param name="paper">
+    /// The paper they are printed on.
+    /// </param>
+    /// <param name="pictures">
+    /// One entry per sheet, null where a sheet has no picture; or null when none has one.
+    /// </param>
+    public PrintPreview(List<IReadOnlyList<string>> sheets, PdfPaperOptions paper, List<DotPicture?>? pictures)
     {
         _sheets = sheets ?? throw new ArgumentNullException(nameof(sheets));
         Paper = paper ?? throw new ArgumentNullException(nameof(paper));
+        _pictures = pictures;
     }
 
     /// <summary>
@@ -77,7 +96,8 @@ public sealed class PrintPreview
     {
         ArgumentNullException.ThrowIfNull(job);
         ArgumentNullException.ThrowIfNull(paper);
-        return new PrintPreview(PdfPrintJobOutput.Sheets(job, paper.LinesPerPage), paper);
+        return new PrintPreview(PdfPrintJobOutput.Sheets(job, paper.LinesPerPage), paper,
+            PdfPrintJobOutput.SheetPictures(job, paper.LinesPerPage));
     }
 
     /// <summary>
@@ -111,7 +131,7 @@ public sealed class PrintPreview
         IReadOnlyList<string> lines = Lines(sheet);
         return Paper.TractorPaper
             ? TractorPaper.SheetSize(lines)
-            : PdfPrintSink.SheetSize(new List<SKBitmap>(), lines, PdfPrintSink.DefaultPageWidth, PdfPrintSink.DefaultPageHeight);
+            : SizeWithPicture(sheet, lines);
     }
 
     /// <summary>
@@ -140,11 +160,47 @@ public sealed class PrintPreview
         }
         else
         {
-            PdfPrintSink.Draw(canvas, new List<SKBitmap>(), Lines(sheet));
+            List<SKBitmap> pictures = Pictures(sheet);
+            try
+            {
+                PdfPrintSink.Draw(canvas, pictures, Lines(sheet));
+            }
+            finally
+            {
+                for (int i = 0; i < pictures.Count; i++) pictures[i].Dispose();
+            }
         }
 
         canvas.Flush();
         return bitmap;
+    }
+
+    // The sheet's dot picture as the PDF draws it (PdfPrintSink.ToBitmap), or none. The caller
+    // disposes the bitmaps.
+    private List<SKBitmap> Pictures(int sheet)
+    {
+        var list = new List<SKBitmap>();
+        DotPicture? picture = _pictures != null && sheet < _pictures.Count ? _pictures[sheet] : null;
+        if (picture != null)
+        {
+            SKBitmap? bitmap = PdfPrintSink.ToBitmap(picture);
+            if (bitmap != null) list.Add(bitmap);
+        }
+
+        return list;
+    }
+
+    private (float Width, float Height) SizeWithPicture(int sheet, IReadOnlyList<string> lines)
+    {
+        List<SKBitmap> pictures = Pictures(sheet);
+        try
+        {
+            return PdfPrintSink.SheetSize(pictures, lines, PdfPrintSink.DefaultPageWidth, PdfPrintSink.DefaultPageHeight);
+        }
+        finally
+        {
+            for (int i = 0; i < pictures.Count; i++) pictures[i].Dispose();
+        }
     }
 
     /// <summary>

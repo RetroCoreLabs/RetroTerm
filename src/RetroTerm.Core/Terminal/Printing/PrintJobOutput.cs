@@ -248,6 +248,19 @@ namespace RetroTerm.Core.Terminal.Printing
             if (job == null) throw new ArgumentNullException(nameof(job));
             string path = PrintJobFiles.NewPath(_folder, _source, localTime, job.Kind, ".txt", job.Incomplete);
             File.WriteAllText(path, job.ToText(Environment.NewLine), new UTF8Encoding(false));
+
+            // A page a printer drew dots on (the TDV 2200 board's hard copy) cannot be text, so its
+            // picture goes beside the text file as a PNG of the same name: "-page2" and on for the
+            // later pages.
+            string stem = path.Substring(0, path.Length - ".txt".Length);
+            for (int page = 0; page < job.PageCount; page++)
+            {
+                DotPicture? picture = job.Picture(page);
+                if (picture == null) continue;
+                string picturePath = page == 0 ? stem + ".png" : stem + "-page" + (page + 1) + ".png";
+                File.WriteAllBytes(picturePath, picture.ToPng());
+            }
+
             return path;
         }
     }

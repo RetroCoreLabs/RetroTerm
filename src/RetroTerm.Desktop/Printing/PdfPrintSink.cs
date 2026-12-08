@@ -223,6 +223,67 @@ public sealed class PdfPrintSink : IPrintSink, IDisposable
         _pageWritten = true;
     }
 
+    /// <summary>
+    /// Puts a printer's dot picture on the open page, after what is already there.
+    /// </summary>
+    /// <remarks>
+    /// The page draws every picture at <see cref="SixelPointsPerPixelX"/> by
+    /// <see cref="SixelPointsPerPixelY"/> points a pixel, so the dots are laid out at that scale here:
+    /// a dot is 72 / <see cref="DotPicture.ColumnsPerInch"/> points wide and 72 /
+    /// <see cref="DotPicture.RowsPerInch"/> points tall on the sheet, which keeps the printer's
+    /// shape (a 60 by 72 dpi 9-pin dot is wider than it is tall).
+    /// </remarks>
+    /// <param name="picture">
+    /// The picture.
+    /// </param>
+    public void WritePicture(DotPicture picture)
+    {
+        ArgumentNullException.ThrowIfNull(picture);
+        if (_closed) return;
+
+        TakePendingBytes();
+        SKBitmap? bitmap = ToBitmap(picture);
+        if (bitmap != null) _pendingPictures.Add(bitmap);
+        _pageWritten = true;
+    }
+
+    /// <summary>
+    /// A dot picture as a bitmap laid out at the page's picture scale: black dots on white paper.
+    /// </summary>
+    /// <param name="picture">
+    /// The picture.
+    /// </param>
+    /// <returns>
+    /// The bitmap, or null when its pixel memory could not be got (see DecodePicture).
+    /// </returns>
+    internal static SKBitmap? ToBitmap(DotPicture picture)
+    {
+        double pixelsPerColumn = 72.0 / picture.ColumnsPerInch / SixelPointsPerPixelX;
+        double pixelsPerRow = 72.0 / picture.RowsPerInch / SixelPointsPerPixelY;
+        int width = (int)Math.Ceiling(picture.Width * pixelsPerColumn);
+        int height = (int)Math.Ceiling(picture.Height * pixelsPerRow);
+
+        var bitmap = new SKBitmap(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
+        if (!bitmap.ReadyToDraw)
+        {
+            bitmap.Dispose();
+            return null;
+        }
+
+        var pixels = new SKColor[width * height];
+        for (int y = 0; y < height; y++)
+        {
+            int row = (int)(y / pixelsPerRow);
+            for (int x = 0; x < width; x++)
+            {
+                pixels[(y * width) + x] = picture.IsPrinted((int)(x / pixelsPerColumn), row) ? SKColors.Black : SKColors.White;
+            }
+        }
+
+        bitmap.Pixels = pixels;
+        return bitmap;
+    }
+
     // Splits the bytes written so far into the open page's pictures and text lines, so a line
     // from WriteLine lands after them. A last line with no line end yet stays a line of its own,
     // as it did when the page was split only at its end.

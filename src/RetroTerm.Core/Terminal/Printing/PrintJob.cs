@@ -22,6 +22,7 @@ namespace RetroTerm.Core.Terminal.Printing
     public sealed class PrintJob
     {
         private readonly List<List<string>> _pages;
+        private readonly List<DotPicture?>? _pictures;
 
         /// <summary>
         /// Creates a job from its pages.
@@ -50,8 +51,29 @@ namespace RetroTerm.Core.Terminal.Printing
         /// <see cref="KindJob"/> or <see cref="KindScreen"/>; it goes into the file name.
         /// </param>
         public PrintJob(List<List<string>> pages, long bytesReceived, string kind)
+            : this(pages, bytesReceived, kind, null)
+        {
+        }
+
+        /// <summary>
+        /// Creates a print whose pages may carry a dot picture as well as their lines.
+        /// </summary>
+        /// <param name="pages">
+        /// The pages, in print order. The list is taken over, not copied.
+        /// </param>
+        /// <param name="bytesReceived">
+        /// How many bytes the host sent for this job.
+        /// </param>
+        /// <param name="kind">
+        /// <see cref="KindJob"/> or <see cref="KindScreen"/>.
+        /// </param>
+        /// <param name="pictures">
+        /// One entry per page, null where a page has no picture; or null when no page has one.
+        /// </param>
+        public PrintJob(List<List<string>> pages, long bytesReceived, string kind, List<DotPicture?>? pictures)
         {
             _pages = pages;
+            _pictures = pictures;
             BytesReceived = bytesReceived;
             Kind = kind ?? KindJob;
         }
@@ -131,6 +153,35 @@ namespace RetroTerm.Core.Terminal.Printing
         /// The page's lines, top to bottom.
         /// </returns>
         public IReadOnlyList<string> Page(int page) => _pages[page];
+
+        /// <summary>
+        /// Gets the dot picture a printer struck on one page, drawn above the page's lines.
+        /// </summary>
+        /// <param name="page">
+        /// The page, from 0.
+        /// </param>
+        /// <returns>
+        /// The picture, or null when the page has none.
+        /// </returns>
+        public DotPicture? Picture(int page)
+            => _pictures != null && page < _pictures.Count ? _pictures[page] : null;
+
+        /// <summary>
+        /// Gets a value indicating whether any page carries a dot picture.
+        /// </summary>
+        public bool HasPictures
+        {
+            get
+            {
+                if (_pictures == null) return false;
+                for (int i = 0; i < _pictures.Count; i++)
+                {
+                    if (_pictures[i] != null) return true;
+                }
+
+                return false;
+            }
+        }
 
         /// <summary>
         /// The job as plain text: every line ends with <paramref name="newLine"/>, and a Form Feed

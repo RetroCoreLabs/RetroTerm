@@ -74,6 +74,37 @@ public sealed class PdfPrintJobOutput : IPrintJobOutput
     }
 
     /// <summary>
+    /// The dot picture on each of the job's sheets (Sheets), in the same order.
+    /// </summary>
+    /// <param name="job">
+    /// The job.
+    /// </param>
+    /// <param name="linesPerPage">
+    /// N, or null for Form Feeds only.
+    /// </param>
+    /// <returns>
+    /// One picture or null per sheet, or null when the job has no picture.
+    /// </returns>
+    internal static List<DotPicture?>? SheetPictures(PrintJob job, int? linesPerPage)
+    {
+        if (!job.HasPictures) return null;
+
+        // PdfSheets.Split cuts each page on its own, so a page's sheets follow one another; the
+        // page's picture goes on its first sheet, above its lines.
+        int n = linesPerPage ?? 0;
+        var pictures = new List<DotPicture?>();
+        for (int page = 0; page < job.PageCount; page++)
+        {
+            int lines = job.Page(page).Count;
+            int sheets = n <= 0 || lines <= n ? 1 : (lines + n - 1) / n;
+            pictures.Add(job.Picture(page));
+            for (int i = 1; i < sheets; i++) pictures.Add(null);
+        }
+
+        return pictures;
+    }
+
+    /// <summary>
     /// The job's sheets: its pages split by the lines-per-page setting.
     /// </summary>
     /// <param name="job">
@@ -114,7 +145,8 @@ public sealed class PdfPrintJobOutput : IPrintJobOutput
 
         // Kept for Preview in the Printed Files and after-print windows: the same sheets, drawn by
         // the same code into a bitmap (PrintPreview).
-        PrintPreviews.Remember(path, new PrintPreview(sheets, paper));
+        List<DotPicture?>? pictures = SheetPictures(job, paper.LinesPerPage);
+        PrintPreviews.Remember(path, new PrintPreview(sheets, paper, pictures));
         if (paper.TractorPaper)
         {
             WriteTractorPdf(sheets, path, paper.TractorColour);
@@ -130,6 +162,12 @@ public sealed class PdfPrintJobOutput : IPrintJobOutput
             }
 
             var lines = sheets[sheet];
+            DotPicture? picture = pictures != null ? pictures[sheet] : null;
+            if (picture != null)
+            {
+                sink.WritePicture(picture);
+                if (lines.Count == 0) continue;
+            }
 
             // An empty page is a sheet the host ejected with nothing on it. PdfPrintSink skips a
             // page with nothing written, so it gets one empty line to keep the sheet, as the text
