@@ -197,17 +197,23 @@ public class TDV2200DirectTests : IDisposable
     /// See <c>docs&#92;TDV-MODES-AND-REPORTS-FROM-THE-MANUALS.md</c>.
     /// </remarks>
     [Fact]
-    public void TDV2200_ResettingModeSixtySixEntersCompatibilityModeAndSettingItLeaves()
+    public void TDV2200_ResettingModeSixtySixEntersCompatibilityModeAndOnlyEscQLeaves()
     {
         Assert.False(_emulator.Is2115CompatibilityMode, "a fresh TDV2200 is in extended operation");
 
         _emulator.ProcessInput(TDVSequenceBuilder.Build2115CompatibilityEnable());
         Assert.True(_emulator.Is2115CompatibilityMode, "RM 66 should have entered 2115 mode");
 
+        // In 2115 mode the main board shows CSI 66 h as text (ROM U93 26D2, measured in
+        // B-csi-66l-esc-q-csi-c); only ESC Q leaves. Ronny decided on 8 December 2026 to follow
+        // the ROM (BUGS.md B48).
         _emulator.ProcessInput(TDVSequenceBuilder.Build2115CompatibilityDisable());
-        Assert.False(_emulator.Is2115CompatibilityMode, "SM 66 should have left 2115 mode");
+        Assert.True(_emulator.Is2115CompatibilityMode, "SM 66 is only text in 2115 mode");
 
-        _output.WriteLine("TDV2200: CSI 66 l enters 2115 mode, CSI 66 h leaves it");
+        _emulator.ProcessInput(Encoding.ASCII.GetBytes("\u001bQ"));
+        Assert.False(_emulator.Is2115CompatibilityMode, "ESC Q should have left 2115 mode");
+
+        _output.WriteLine("TDV2200: CSI 66 l enters 2115 mode, ESC Q leaves it");
     }
 
     /// <summary>

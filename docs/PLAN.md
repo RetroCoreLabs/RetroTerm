@@ -2,7 +2,7 @@
 
 **Full path:** `docs\PLAN.md`
 **Updated:** 7 December 2026
-**Next:** T3 (how to draw the hard copy - a question for Ronny), with B48 (TDV 2200 2115 mode shows sequences as text, read in the ROM 8 December 2026).
+**Next:** T11 (the one-byte rule after ESC), then T3.
 
 
 ## Priority order (1 December 2026)
@@ -14,7 +14,8 @@ costs to find out, and by who or what each one needs.
 
 ### Phase T - TDV 2200 graphics board (TD720) and the shared TDV 2200 spec (no machine; Ghidra on the NOTIS project)
 - [ ] T9. The Norwegian on-screen B0 cap shows > as its main legend while the key sends < plain (the 4580 keyboard's code); which legend is printed on the real cap is not checked (needs a photo of the keyboard).
-- [ ] T3. Board hard copy: show it as a picture. ESC ETB, ESC " 14 ; y1 ; y2 h and the layout switches ESC " p1 ; p2 n are built (Td720HardCopy, read in board ROM 067142) and the board's exact bytes reach the print sink as one job; the print collector shows them as text because it has no Epson ESC K bit-image model (BUGS.md B66). Needs Ronny's choice of how to draw them
+- [ ] T3. Board hard copy as a picture (Ronny, 8 December 2026: "print should support to file, pdf and screen/window. learn how to render graphics on the screen printer"): the print collector reads the Epson ESC K dot-pattern bytes the board sends (Td720HardCopy, BUGS.md B66) and shows them as a picture in the Printed Files window, the PDF and a saved file
+- [ ] T11. TDV 2200 one-byte rule follows the ROM (Ronny, 8 December 2026): with extended control on, ESC plus 20h-2Fh other than # is dropped (U93 2718); ESC ( x, the ten sets and text-mode ESC " go; rewrite the 13 tests
 - [ ] T6. ESC " 7 h hardware bit (port 0 bit 5): needs the board's schematic or a measurement
 - [ ] T8. The board's NMI source, so the graphics-text mark blinks at the real rate (BUGS.md B65): needs the board's schematic or a measurement
 

@@ -366,26 +366,38 @@ public class TDV2200AvaloniaTests : IDisposable
     /// See <c>docs&#92;TDV-MODES-AND-REPORTS-FROM-THE-MANUALS.md</c>.
     /// </remarks>
     [AvaloniaFact(Timeout = 10000)]
-    public async Task TDV2200_ModeSixtySixOverTheWire_EntersAndLeaves2115Mode()
+    public async Task TDV2200_ModeSixtySixOverTheWire_Enters2115ModeAndEscQLeaves()
     {
         await SetupConnectionAsync();
 
         Assert.False(_emulator!.Is2115CompatibilityMode,
             "a fresh TDV2200 is in extended operation, not 2115 mode");
 
+        // In 2115 mode CSI 66 h is only text (ROM U93 26D2, measured in B-csi-66l-esc-q-csi-c);
+        // ESC Q leaves. Ronny decided on 8 December 2026 to follow the ROM (BUGS.md B48). The
+        // cursor report query SyncWithTerminalAsync uses is text in 2115 mode too, so the barrier
+        // here is the text itself: "[66h" on the top row, polled with a deadline.
         await _serverSession!.WriteBytesAsync(TDVSequenceBuilder.Build2115CompatibilityEnable());
-        await _serverSession.Stream.FlushAsync();
-        await SyncWithTerminalAsync();
-        Assert.True(_emulator.Is2115CompatibilityMode,
-            "CSI 66 l, the EC switch off, should have entered 2115 mode");
-
         await _serverSession.WriteBytesAsync(TDVSequenceBuilder.Build2115CompatibilityDisable());
+        await _serverSession.Stream.FlushAsync();
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (_emulator.Buffer.GetCell(0, 3).Codepoint != 'h' && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(10);
+        }
+
+        await _session!.FlushAsync();
+        Assert.Equal((uint)'h', _emulator.Buffer.GetCell(0, 3).Codepoint);
+        Assert.True(_emulator.Is2115CompatibilityMode,
+            "CSI 66 l enters 2115 mode and CSI 66 h is only text there");
+
+        await _serverSession.WriteBytesAsync(new byte[] { 0x1B, 0x51 });
         await _serverSession.Stream.FlushAsync();
         await SyncWithTerminalAsync();
         Assert.False(_emulator.Is2115CompatibilityMode,
-            "CSI 66 h, the EC switch on, should have left 2115 mode");
+            "ESC Q should have left 2115 mode");
 
-        _output.WriteLine("TDV2200 over the wire: CSI 66 l enters 2115 mode, CSI 66 h leaves it");
+        _output.WriteLine("TDV2200 over the wire: CSI 66 l enters 2115 mode, ESC Q leaves it");
     }
 
     #endregion

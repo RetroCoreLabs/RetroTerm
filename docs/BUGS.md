@@ -160,7 +160,7 @@ nothing and are counted as unhandled. Pinned in NorskDataGraphicsModuleTests
 **Still open:** the blinking mark itself is not drawn. It goes into the board's own picture, which
 comes with PLAN.md T7; the blink is motion, which only Ronny can judge on screen.
 
-## B61 - TDV 2200 against the shared TDV 2200 spec: 317 of 653 host cases fail (stays red)
+## B61 - TDV 2200 against the shared TDV 2200 spec: 235 of 653 host cases fail (stays red)
 
 `src\tests\RetroTerm.Tests\TDV\Spec\Tdv2200SpecHostSequenceTests.cs` runs every host case of the
 shared TDV 2200/9 S spec (`src\tests\RetroTerm.Tests\TDV\Spec\host-sequences.json`, version 1.0.0,
@@ -909,7 +909,7 @@ parameters the sequences are ignored and a parameter error occurs." Whether that
 sequence or only the undefined number is not plain. Today mode 4 is obeyed and 8 is counted
 (`TDVEmulatorBase.HandleNdPrivateModeList`). Asked.
 
-## B48 - TDV 1200 and TDV 2200: are sequences shown as text in 2115 mode? (open, asked)
+## B48 - TDV 1200: are sequences shown as text in 2115 mode? (open, asked; TDV 2200 settled from its ROM)
 
 The TDV 2215 Functional Specifications (3.1, 7.9.2) say that with Extended Control OFF the ESC of
 every sequence except ESC Q is ignored and the rest displayed; that is done for the TDV 2215 since
@@ -925,8 +925,12 @@ anything else goes to 2320, the ordinary byte handler, so it is shown as text an
 That is the 2215 rule, on the TDV 2200 too. 5F22 sits among the set-up bytes (5F20, 5F24, 5F2A)
 and nothing in either ROM clears it outside the set-up load; GUESS, NOT VALIDATED: it is the
 "Attr. Off/On" set-up item. Not built: RetroTerm's TDV 2200 still carries out sequences in 2115
-mode (ShowsSequencesAsTextIn2115Mode is false for it); changing that changes behaviour, so it waits
-for Ronny. With 5F22 set, 26E7 reads ONE byte after ESC and dispatches it at 2718 ([, A-L, N, O,
+mode (ShowsSequencesAsTextIn2115Mode is false for it). **Built 8 December 2026 (Ronny decided to
+follow the ROM):** the TDV 2200 now drops the ESC and shows the next byte in 2115 mode, and only ESC
+Q leaves it; the measured cases agree (B-csi-66l-then-csi-c shows CSI C as text after CSI 66 l;
+B-csi-66l-esc-q-csi-c). 82 measured host cases went green (B61 317 to 235). Five tests that left
+2115 mode with CSI 66 h, answered the secondary DA or reset with ESC c in 2115 mode were rewritten to
+the ROM. B48 stays open for the TDV 1200 only. With 5F22 set, 26E7 reads ONE byte after ESC and dispatches it at 2718 ([, A-L, N, O,
 P, ^, H, #); any other byte, intermediates 20h-2Fh other than # included, ends the sequence with
 nothing done. Built for ESC ' only (TDV2200Emulator.ConsumeByteAfterEscape,
 Tdv2200TextModeEscApostropheTests), which also turns the measured case B-esc-27 green (B61 now

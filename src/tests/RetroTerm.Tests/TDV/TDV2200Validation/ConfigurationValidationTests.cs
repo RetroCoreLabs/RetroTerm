@@ -226,7 +226,10 @@ public class ConfigurationValidationTests : TDV2200ValidationTestBase
     public void Reset_RIS_ShouldResetToDefaults()
     {
         // Arrange
-        SendSequence("\x1b[66l"); // Enable 2115 mode
+        // Until 8 December 2026 this began with CSI 66 l (2115 mode). In 2115 mode the TDV 2200
+        // shows every sequence but ESC Q as text (ROM U93 26D2, BUGS.md B48; Ronny decided that day
+        // to follow the ROM), so neither the move nor ESC c below would act. The reset is tested in
+        // extended operation.
         SendSequence("\x1b[5;10H"); // Move cursor
 
         // Verify cursor was moved

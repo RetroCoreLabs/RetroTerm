@@ -43,4 +43,16 @@ public class Tdv2200TextModeEscApostropheTests
         Assert.Equal("AB.", Row0(emulator));
         Assert.False(emulator.GraphicsModule != null && emulator.GraphicsModule.DefiningCharacter);
     }
+
+    [Fact]
+    public void In2115ModeTheEscIsDroppedAndTheNextByteIsShown()
+    {
+        // 26D2 with 5F22 clear: the byte after ESC goes to the ordinary byte handler 2320.
+        var emulator = new TDV2200Emulator(80, 25);
+        emulator.ProcessData(Encoding.ASCII.GetBytes("\u001b[66l"));   // CSI 66 l: 2115 mode on (measured, B-csi-66l-then-csi-c)
+        Assert.True(emulator.Is2115CompatibilityMode);
+        emulator.ProcessData(Encoding.ASCII.GetBytes("\u001bKA"));
+
+        Assert.Equal("KA", Row0(emulator));
+    }
 }

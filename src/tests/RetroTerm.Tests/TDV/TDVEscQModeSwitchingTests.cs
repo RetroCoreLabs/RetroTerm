@@ -166,24 +166,21 @@ public class TDVEscQModeSwitchingTests
     #region Mode Toggle Sequences Tests
 
     [Fact]
-    public void TDV2200_ModeToggle_EnterAndExitWith40h40l()
+    public void TDV2200_ModeSixtySixEntersAndOnlyEscQLeaves()
     {
-        // Arrange
+        // CSI 66 l enters 2115 mode (measured, B-csi-66l-then-csi-c). In 2115 mode the main board
+        // drops the ESC of every sequence but ESC Q and shows the next byte (ROM U93 26D2), so
+        // CSI 66 h is only text there and ESC Q is the way out (measured, B-csi-66l-esc-q-csi-c).
+        // Until 8 December 2026 this test had CSI 66 h leave 2115 mode; Ronny decided that day
+        // the TDV 2200 follows the ROM (BUGS.md B48).
         var emulator = new TDV2200Emulator(80, 24);
 
-        // Act & Assert - Enter 2115 mode
         emulator.ProcessInput("\x1b[66l"u8.ToArray());
         Assert.True(emulator.Is2115CompatibilityMode);
 
-        // Act & Assert - Exit 2115 mode
         emulator.ProcessInput("\x1b[66h"u8.ToArray());
-        Assert.False(emulator.Is2115CompatibilityMode);
-
-        // Act & Assert - Re-enter 2115 mode
-        emulator.ProcessInput("\x1b[66l"u8.ToArray());
         Assert.True(emulator.Is2115CompatibilityMode);
 
-        // Act & Assert - Exit with ESC Q
         emulator.ProcessInput("\x1bQ"u8.ToArray());
         Assert.False(emulator.Is2115CompatibilityMode);
     }

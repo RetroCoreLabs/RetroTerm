@@ -292,6 +292,18 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
                || b == 0x2F || b == 0x22 || b == 0x27 || b == 0x2A;
 
         /// <summary>
+        /// In 2115 compatible mode the TDV 2200 drops the ESC of every sequence but ESC Q and shows
+        /// the byte after it.
+        /// </summary>
+        /// <remarks>
+        /// Main board ROM U93 965090, read 8 December 2026: ESC goes through the control table at
+        /// 2473 to 26D2; while 5F22 is clear (ESC Q sets it, 26E1) the next byte that is not Q goes
+        /// to 2320, the ordinary byte handler. Ronny decided on 8 December 2026 to follow the ROM
+        /// (BUGS.md B48).
+        /// </remarks>
+        public override bool ShowsSequencesAsTextIn2115Mode => true;
+
+        /// <summary>
         /// ESC ' while the text is the terminal's own: dropped, and what follows is text.
         /// </summary>
         /// <remarks>
@@ -302,7 +314,7 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         /// the first character of what follows was lost. Nothing reaches the graphics board: only US
         /// (26FA) points the byte handler at the board's forwarder 97A9. While the board has the
         /// text or is drawing, TakeBoardEscape holds the ESC itself and the parser never sees it.
-        /// In 2115 mode (5F22 clear) 26D2 shows the byte after ESC as text; that is BUGS.md B48.
+        /// In 2115 mode (5F22 clear) 26D2 shows the byte after ESC as text; see ShowsSequencesAsTextIn2115Mode.
         /// </remarks>
         /// <param name="b">
         /// The byte after ESC.

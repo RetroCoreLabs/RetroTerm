@@ -195,25 +195,20 @@ public class TDVQueryResponseTests
     }
 
     [Fact]
-    public void TDV2200_SecondaryDA_With2115Mode_ShouldRespondWith2115FirmwareID()
+    public void TDV2200_SecondaryDA_In2115Mode_IsShownAsTextAndNotAnswered()
     {
-        // Arrange
+        // In 2115 mode the TDV 2200 main board drops the ESC of every sequence but ESC Q and shows
+        // the next byte (ROM U93 26D2; Ronny decided on 8 December 2026 to follow the ROM, BUGS.md
+        // B48), so ESC [ > c is three characters on the screen and no query. Until that day this
+        // test only checked that some reply came.
         var emulator = new TDV2200Emulator(80, 24);
-        // TDV2200 uses CSI ? 40 h for 2115 mode, but it needs to go through the parser
-        // The parser should handle this via HandleNDPrivateSequence
-        emulator.ProcessInput(Encoding.UTF8.GetBytes("\x1b[66l")); // Enable 2115 mode
+        emulator.ProcessInput(Encoding.UTF8.GetBytes("\x1b[66l")); // CSI 66 l: 2115 mode on
         var responses = new List<string>();
         emulator.OnResponseReady += response => responses.Add(response);
 
-        // Act - Send Secondary DA query: ESC [ > c
-        var query = "\x1b[>c";
-        emulator.ProcessInput(Encoding.UTF8.GetBytes(query));
+        emulator.ProcessInput(Encoding.UTF8.GetBytes("\x1b[>c"));
 
-        // Assert
-        Assert.Single(responses);
-        // Note: TDV2200 may not properly handle 2115 mode yet, so this test may need adjustment
-        // For now, check if it responds (even if not with 2115 ID)
-        Assert.NotNull(responses[0]);
+        Assert.Empty(responses);
     }
 
     [Fact]
