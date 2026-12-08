@@ -75,7 +75,9 @@ public class NorskDataGraphicsRenderingTests
         // THE end-to-end test. ESC "17h shows the plane, ESC "8;...h fills a rectangle across the
         // bottom-left of the terminal's own space, and it has to appear on screen.
         var emulator = new TDV2200Emulator(20, 4);
-        Feed(emulator, "\u001b\"17h");
+        // US first, as an ND host sends it: without it the main board keeps the text and drops
+        // ESC " (main board ROM U93 2718).
+        Feed(emulator, "\u001f\u001b\"17h");
         Feed(emulator, "\u001b\"8;0;0;511;389h");
 
         Assert.True(emulator.Graphics!.HasAnythingToDraw());
@@ -102,7 +104,7 @@ public class NorskDataGraphicsRenderingTests
         // One emulator per picture: a capture shows the last published frame, so taking several
         // from one emulator can show a stale picture.
         var drawnEmulator = new TDV2200Emulator(20, 4);
-        Feed(drawnEmulator, "\u001b\"8;0;0;511;389h");
+        Feed(drawnEmulator, "\u001f\u001b\"8;0;0;511;389h");   // US first (U93 2718)
         using var drawn = RenderedScreenshot.Capture(drawnEmulator, "nd-graphics-always-shown");
 
         // Inside the rectangle (bottom-left) and outside it (top-right), as in the rectangle test.
@@ -111,7 +113,7 @@ public class NorskDataGraphicsRenderingTests
             "a drawing must show without any mode 17");
 
         var afterEmulator = new TDV2200Emulator(20, 4);
-        Feed(afterEmulator, "\u001b\"8;0;0;511;389h");
+        Feed(afterEmulator, "\u001f\u001b\"8;0;0;511;389h");
         Feed(afterEmulator, "\u001b\"17l");
         using var after = RenderedScreenshot.Capture(afterEmulator, null);
 
@@ -125,7 +127,7 @@ public class NorskDataGraphicsRenderingTests
         // top-right of the ND space, nowhere near the text in the top-left cell: both must show.
         var emulator = new TDV2200Emulator(20, 4);
         Feed(emulator, "TEXT");
-        Feed(emulator, "\u001b\"8;600;500;1023;779h");
+        Feed(emulator, "\u001f\u001b\"8;600;500;1023;779h\u0018");   // US first, CAN after (U93 2718)
         using var shot = RenderedScreenshot.Capture(emulator, "nd-graphics-text-overlaid");
         Assert.True(shot.CellHasInk(0, 0), "the text must show beside the picture");
         Assert.True(emulator.Graphics!.HasAnythingToDraw());

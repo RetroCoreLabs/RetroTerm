@@ -108,8 +108,8 @@ public class Td720LinePatternsTests
         // a move, ESC x, then a horizontal line across the whole width. Before the board's
         // patterns were drawn ESC x was ignored and this line was solid (BUGS.md B59).
         var emulator = new TDV2200Emulator(80, 25);
-        emulator.ProcessData(new byte[] { Esc, (byte)'/', (byte)'1', (byte)';', (byte)'4', (byte)'a' });
-        emulator.ProcessData(new byte[] { 0x1D, 0x2C, 0x60, 0x20, 0x40 });  // GS, move to (0, 384)
+        emulator.ProcessData(new byte[] { 0x1F, Esc, (byte)'/', (byte)'1', (byte)';', (byte)'4', (byte)'a' });
+        emulator.ProcessData(new byte[] { 0x1D, 0x2C, 0x60, 0x20, 0x40 });  // GS, move to (0, 384)   // US first, as NOTIS-BG sends it: the main board drops ESC / otherwise (U93 2718)
         emulator.ProcessData(new byte[] { Esc, (byte)'x' });
         emulator.ProcessData(new byte[] { 0x2C, 0x60, 0x3F, 0x5F, 0x1F });  // draw to (1023, 384), US
 

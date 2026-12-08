@@ -139,7 +139,7 @@ public class UnhandledCommandTests
         // mode" - is one the spec names without explaining its parameters, so it is counted rather
         // than guessed at, and that is exactly what a real host's use of it should surface.
         var session = NewSession("TDV2200");
-        Feed(session, Escape + "\"27h");
+        Feed(session, "\u001f" + Escape + "\"27h");   // US first: the main board drops ESC " in its own text (U93 2718)
 
         string report = Report(session);
 

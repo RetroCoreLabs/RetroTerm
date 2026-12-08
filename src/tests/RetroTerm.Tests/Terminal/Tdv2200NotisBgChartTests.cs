@@ -94,10 +94,12 @@ public class Tdv2200NotisBgChartTests
     [Fact]
     public void ScalingOnAgainTakesTektronixUnits()
     {
-        // ESC "5;0h, which BG sends after the chart.
+        // US ESC "5;0h CAN, which BG sends after the chart (capture line 1387:
+        // 1F 1B 22 35 3B 30 68 18). Without the US the main board keeps the text and drops ESC "
+        // (main board ROM U93 2718).
         var emulator = Build();
         emulator.ProcessData(BgPrelude);
-        emulator.ProcessData(Encoding.ASCII.GetBytes("\u001b\"5;0h"));
+        emulator.ProcessData(Encoding.ASCII.GetBytes("\u001f\u001b\"5;0h\u0018"));
 
         emulator.ProcessData(Line(0, 335, 719, 335));
 

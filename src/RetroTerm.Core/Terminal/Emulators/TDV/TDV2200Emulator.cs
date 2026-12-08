@@ -324,7 +324,12 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         /// </returns>
         internal override bool ConsumeByteAfterEscape(byte b)
         {
-            if (b != 0x27 || Is2115CompatibilityMode) return false;
+            // Every byte 20h-2Fh but # (279A reads the line-size digit after it): ECMA-48 would
+            // take it as an intermediate and wait for a final byte; this board takes it as the
+            // whole sequence and drops it. Measured too: ESC SP a and ESC ( a show the a (B-esc-20,
+            // B-esc-28). Ronny decided on 8 December 2026 to follow the ROM, so ESC ( x, the
+            // character set choices and ESC " while the terminal has the text do nothing.
+            if (b < 0x20 || b > 0x2F || b == 0x23 || Is2115CompatibilityMode) return false;
 
             Parser.Reset();
             return true;

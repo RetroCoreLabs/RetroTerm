@@ -388,112 +388,66 @@ public class TDVTerminalTestsComprehensiveTests
         }
     }
 
+    // ESC ( n chose one of ten character sets here until 8 December 2026. The TDV 2200 main board
+    // reads one byte after ESC and drops ESC ( (ROM U93 2718); the measured case B-esc-28 shows
+    // the byte after it as text. Ronny decided that day to follow the ROM, so these tests now say
+    // ESC ( n changes nothing and n is shown.
     [Fact]
-    public async Task CharacterSet_Math_DisplaysMathSymbols()
+    public async Task CharacterSet_EscParenthesisThreeIsDroppedAndTheThreeShown()
     {
-        // Arrange
         var (emulator, connection) = CreateTestEmulator();
         await connection.ConnectAsync(TestContext.Current.CancellationToken);
         await ClearScreenAsync(emulator);
 
-        // Act - Switch to Math character set: ESC(3
         emulator.ProcessInput(new byte[] { 0x1B, 0x28, 0x33 });
+        emulator.ProcessInput(Encoding.ASCII.GetBytes("+-"));
 
-        // Write math symbols
-        emulator.ProcessInput(Encoding.ASCII.GetBytes("+-*/="));
-
-        // Assert - Verify character set switched
-        Assert.Equal(TDVCharacterSets.TDVCharacterSetType.Math, emulator.GetG0CharacterSet());
-
-        // Validate buffer has content
-        var cell0 = emulator.Buffer[0, 0];
-        Assert.NotEqual(0u, cell0.Codepoint);
+        Assert.Equal(TDVCharacterSets.TDVCharacterSetType.USASCII, emulator.GetG0CharacterSet());
+        AssertBufferCell(emulator, 0, 0, (uint)'3', 0);
+        AssertBufferCell(emulator, 0, 1, (uint)'+', 0);
     }
 
     [Fact]
-    public async Task CharacterSet_Greek_DisplaysGreekAlphabet()
+    public async Task CharacterSet_EscParenthesisFourIsDroppedAndTheFourShown()
     {
-        // Arrange
         var (emulator, connection) = CreateTestEmulator();
         await connection.ConnectAsync(TestContext.Current.CancellationToken);
         await ClearScreenAsync(emulator);
 
-        // Act - Switch to Greek character set: ESC(4
         emulator.ProcessInput(new byte[] { 0x1B, 0x28, 0x34 });
+        emulator.ProcessInput(Encoding.ASCII.GetBytes("AB"));
 
-        // Write Greek letters
-        emulator.ProcessInput(Encoding.ASCII.GetBytes("ABGDE"));
-
-        // Assert - Verify character set switched
-        Assert.Equal(TDVCharacterSets.TDVCharacterSetType.Greek, emulator.GetG0CharacterSet());
-
-        // Validate buffer has Greek characters
-        var bufferText = ReadBufferLine(emulator, 0);
-        Assert.NotEmpty(bufferText);
+        Assert.Equal(TDVCharacterSets.TDVCharacterSetType.USASCII, emulator.GetG0CharacterSet());
+        AssertBufferCell(emulator, 0, 0, (uint)'4', 0);
+        AssertBufferCell(emulator, 0, 1, (uint)'A', 0);
     }
 
     [Fact]
-    public async Task CharacterSet_USASCII_ResetsToDefault()
+    public async Task CharacterSet_TextAfterTwoDroppedSequencesIsPlain()
     {
-        // Arrange
         var (emulator, connection) = CreateTestEmulator();
         await connection.ConnectAsync(TestContext.Current.CancellationToken);
         await ClearScreenAsync(emulator);
 
-        // Switch to Graphics I first
-        emulator.ProcessInput(new byte[] { 0x1B, 0x28, 0x31 });
-
-        // Act - Reset to US ASCII: ESC(0
-        emulator.ProcessInput(new byte[] { 0x1B, 0x28, 0x30 });
-
-        // Write normal text
+        emulator.ProcessInput(new byte[] { 0x1B, 0x28, 0x31, 0x1B, 0x28, 0x30 });
         emulator.ProcessInput(Encoding.ASCII.GetBytes("Hello"));
 
-        // Assert - Verify character set is USASCII
         Assert.Equal(TDVCharacterSets.TDVCharacterSetType.USASCII, emulator.GetG0CharacterSet());
-
-        // Validate buffer shows "Hello" with fontNum=0
-        AssertBufferCell(emulator, 0, 0, (uint)'H', 0);
-        AssertBufferCell(emulator, 0, 1, (uint)'e', 0);
-        AssertBufferCell(emulator, 0, 2, (uint)'l', 0);
-        AssertBufferCell(emulator, 0, 3, (uint)'l', 0);
-        AssertBufferCell(emulator, 0, 4, (uint)'o', 0);
+        AssertBufferCell(emulator, 0, 0, (uint)'1', 0);
+        AssertBufferCell(emulator, 0, 1, (uint)'0', 0);
+        AssertBufferCell(emulator, 0, 2, (uint)'H', 0);
     }
 
     [Fact]
-    public async Task CharacterSet_AllTenSets_CycleAndValidate()
+    public async Task CharacterSet_NoneOfTheTenEscParenthesisSequencesChangesTheSet()
     {
-        // Arrange
         var (emulator, connection) = CreateTestEmulator();
         await connection.ConnectAsync(TestContext.Current.CancellationToken);
 
-        // Act & Assert - Test all 10 character sets (0-9)
-        var characterSets = new[]
+        for (byte setNum = 0x30; setNum <= 0x39; setNum++)
         {
-            (0x30, TDVCharacterSets.TDVCharacterSetType.USASCII),
-            (0x31, TDVCharacterSets.TDVCharacterSetType.GraphicsI),
-            (0x32, TDVCharacterSets.TDVCharacterSetType.GraphicsII),
-            (0x33, TDVCharacterSets.TDVCharacterSetType.Math),
-            (0x34, TDVCharacterSets.TDVCharacterSetType.Greek),
-            (0x35, TDVCharacterSets.TDVCharacterSetType.NIX),  // Norwegian
-            (0x36, TDVCharacterSets.TDVCharacterSetType.Diacritics),  // Swedish/Diacritics
-            (0x37, TDVCharacterSets.TDVCharacterSetType.Box),  // Danish/Box
-            (0x38, TDVCharacterSets.TDVCharacterSetType.T),    // Finnish/Technical
-            (0x39, TDVCharacterSets.TDVCharacterSetType.ND),   // German/ND
-        };
-
-        for (int i = 0; i < characterSets.Length; i++)
-        {
-            var (setNum, expectedType) = characterSets[i];
-
-            // Send ESC(N where N is the set number
-            emulator.ProcessInput(new byte[] { 0x1B, 0x28, (byte)setNum });
-
-            // Validate character set switched
-            var actualType = emulator.GetG0CharacterSet();
-            Assert.True(actualType == expectedType ||
-                        (setNum >= 0x35 && setNum <= 0x39), // National character sets may vary
-                        $"Character set {i} (0x{setNum:X2}) failed");
+            emulator.ProcessInput(new byte[] { 0x1B, 0x28, setNum });
+            Assert.Equal(TDVCharacterSets.TDVCharacterSetType.USASCII, emulator.GetG0CharacterSet());
         }
     }
 
@@ -1074,11 +1028,13 @@ public class TDVTerminalTestsComprehensiveTests
             // getting before the connection was wired to anything. Wrapping the whole thing in a
             // try/catch and calling "no exception" a pass was the other half of the same problem:
             // the demo could have dropped every byte and still gone green.
-            // ESC ( 1 is Graphics I, the 2200's character set 2: A B C there are Gamma, Lambda and
-            // Chi in the ROM, and the cell now holds what the screen shows (TdvCharacterGenerator).
-            Assert.Equal("ΓΛΧ", ReadBufferLine(emulator, 0));
-            Assert.Equal("DEF", ReadBufferLine(emulator, 1));
-            Assert.Equal("NORMAL", ReadBufferLine(emulator, 2));
+            // ESC ( n chose a character set here until 8 December 2026 (ESC ( 1 drew A B C as Gamma,
+            // Lambda and Chi). The TDV 2200 main board reads one byte after ESC and drops ESC (
+            // (ROM U93 2718; measured case B-esc-28), so the digit is shown. Ronny decided that day
+            // to follow the ROM.
+            Assert.Equal("1ABC", ReadBufferLine(emulator, 0));
+            Assert.Equal("4DEF", ReadBufferLine(emulator, 1));
+            Assert.Equal("0NORMAL", ReadBufferLine(emulator, 2));
 
             // ESC [ 60 h is RT to SMOOTH and ESC [ 31 h is beginning-of-line wrap. Read back
             // through DECRQM against the DEC modes carrying the same behaviour; 1 is set.

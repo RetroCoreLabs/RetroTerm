@@ -113,7 +113,7 @@ public class NorskDataIdentificationTests
         // GRAPHIC-TERM's burst: ESC "13;10l sets the end bytes to CR LF, then ESC ENQ asks.
         var (emulator, sent) = Build();
 
-        Feed(emulator, "\u001b\"13;10l");
+        Feed(emulator, "\u001f\u001b\"13;10l");
         Feed(emulator, "\u001b\"5d");
         Feed(emulator, Esc, Enq);
 
@@ -128,7 +128,7 @@ public class NorskDataIdentificationTests
     {
         var (emulator, sent) = Build();
 
-        Feed(emulator, "\u001b\"13l");
+        Feed(emulator, "\u001f\u001b\"13l");
         Feed(emulator, Esc, Enq);
 
         Assert.Equal(7, sent[0].Length);
@@ -153,7 +153,7 @@ public class NorskDataIdentificationTests
         // Before the ground mode existed, ESC "5d printed a 'd' and ESC "13;10l printed "3;10l".
         var (emulator, _) = Build();
 
-        Feed(emulator, "\u001b\"13;10l");
+        Feed(emulator, "\u001f\u001b\"13;10l");
         Feed(emulator, "\u001b\"5d");
 
         var buffer = emulator.GetBuffer();

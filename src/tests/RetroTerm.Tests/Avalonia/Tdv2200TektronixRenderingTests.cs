@@ -89,7 +89,7 @@ public class Tdv2200TektronixRenderingTests
         Feed(emulator, new byte[] { Esc, (byte)'[', (byte)'?', (byte)'2', (byte)'5', (byte)'l' });
 
         // ESC " 1 7 h - ND mode 17, which makes the drawing plane visible.
-        Feed(emulator, new byte[] { Esc, (byte)'"', (byte)'1', (byte)'7', (byte)'h' });
+        Feed(emulator, new byte[] { 0x1F, Esc, (byte)'"', (byte)'1', (byte)'7', (byte)'h', 0x18 });   // US ... CAN: the main board drops ESC " in its own text (U93 2718)
 
         return emulator;
     }

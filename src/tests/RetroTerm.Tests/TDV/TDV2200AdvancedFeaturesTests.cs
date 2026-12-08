@@ -240,37 +240,17 @@ public class TDV2200AdvancedFeaturesTests
     }
 
     [Fact]
-    public void ISO646_VariantSelectionViaEscapeSequence_ShouldWork()
+    public void ISO646_EscPercentIsDroppedAndTheLetterIsText()
     {
-        // Arrange - Initial variant should be International (default per TDV2115 spec 9.1.1)
+        // ESC % S came from the TDV 2115 specification (9.1). The TDV 2200 main board reads one
+        // byte after ESC and drops ESC % (ROM U93 2718); the S is shown. Ronny decided on
+        // 8 December 2026 to follow the ROM; until then ESC % chose the variant here.
         Assert.Equal(TDV2200ISO646Variant.International, _emulator.CurrentISO646Variant);
 
-        // Act - Send ESC % S to select Swedish variant
         _emulator.ProcessData(new byte[] { 0x1B, (byte)'%', (byte)'S' });
 
-        // Assert
-        Assert.Equal(TDV2200ISO646Variant.Swedish, _emulator.CurrentISO646Variant);
-    }
-
-    [Fact]
-    public void ISO646_AllVariants_ShouldBeSelectable()
-    {
-        // Test all variant selection sequences per TDV2115 spec section 9.1
-        var variants = new (char code, TDV2200ISO646Variant expected)[]
-        {
-            ('I', TDV2200ISO646Variant.International),
-            ('N', TDV2200ISO646Variant.Norwegian),
-            ('S', TDV2200ISO646Variant.Swedish),
-            ('G', TDV2200ISO646Variant.German)
-        };
-
-        for (int i = 0; i < variants.Length; i++)
-        {
-            var (code, expected) = variants[i];
-            // Send ESC % X
-            _emulator.ProcessData(new byte[] { 0x1B, (byte)'%', (byte)code });
-            Assert.Equal(expected, _emulator.CurrentISO646Variant);
-        }
+        Assert.Equal(TDV2200ISO646Variant.International, _emulator.CurrentISO646Variant);
+        Assert.Equal((uint)'S', _emulator.Buffer.GetCell(0, 0).Codepoint);
     }
 
     #endregion

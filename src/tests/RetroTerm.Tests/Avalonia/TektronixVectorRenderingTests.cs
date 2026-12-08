@@ -45,7 +45,7 @@ public class TektronixVectorRenderingTests
         (byte)(0x40 | (x & 0x1F)),
     };
 
-    private static void ShowPlane(TDV2200Emulator emulator) => Feed(emulator, "\u001b\"17h");
+    private static void ShowPlane(TDV2200Emulator emulator) => Feed(emulator, "\u001f\u001b\"17h\u0018");   // US ... CAN: the main board drops ESC " in its own text (U93 2718)
 
     [Fact]
     public void CoordinateBytesAreNotPrintedAsText()

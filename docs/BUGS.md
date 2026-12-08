@@ -160,7 +160,7 @@ nothing and are counted as unhandled. Pinned in NorskDataGraphicsModuleTests
 **Still open:** the blinking mark itself is not drawn. It goes into the board's own picture, which
 comes with PLAN.md T7; the blink is motion, which only Ronny can judge on screen.
 
-## B61 - TDV 2200 against the shared TDV 2200 spec: 235 of 653 host cases fail (stays red)
+## B61 - TDV 2200 against the shared TDV 2200 spec: 221 of 653 host cases fail (stays red)
 
 `src\tests\RetroTerm.Tests\TDV\Spec\Tdv2200SpecHostSequenceTests.cs` runs every host case of the
 shared TDV 2200/9 S spec (`src\tests\RetroTerm.Tests\TDV\Spec\host-sequences.json`, version 1.0.0,
@@ -938,7 +938,13 @@ Tdv2200TextModeEscApostropheTests), which also turns the measured case B-esc-27 
 national character set choice ESC ( x (TDV2200AdvancedFeaturesTests ISO646), the ten character sets
 (TDVTerminalTestsComprehensiveTests), ESC " in text mode (Tdv2200NotisBgChartTests) and the
 Norsk Data modes report. Those features came from documents; the ROM and the measured cases B-esc-20
-and B-esc-28 say the main board drops them. Left as it is for Ronny to decide.
+and B-esc-28 say the main board drops them. **Built 8 December 2026 (Ronny decided to follow the
+ROM):** with extended control on, ESC plus any byte 20h-2Fh but # is dropped in the terminal's own
+text. 14 more measured host cases went green (B61 235 to 221). The tests were rewritten: ESC % and
+ESC ( change nothing and the next byte is shown; tests that sent ESC " or ESC / without a US now send
+the US first, which is what ND hosts send (NOTIS-BG capture 2026-12-05 line 1387: 1F 1B 22 35 3B 30 68
+18; GRAPHIC-TERM's detection burst starts with US, nd-graphic-terminal-analysis.md). A host that sends
+ESC " without US gets nothing done, as on the real terminal.
 
 ## B49 - TDV 1200 manual: chapter 4.4 and section 5.64 disagree about mode 7 (open, asked)
 

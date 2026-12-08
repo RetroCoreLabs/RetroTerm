@@ -110,22 +110,16 @@ public class TDV2200EmulatorTests
     }
 
     [Fact]
-    public void HandleISO646VariantSelection_ShouldSetCorrectly()
+    public void EscPercentDoesNotChooseANationalVariantOnTheTdv2200()
     {
-        // Arrange
-        var sequence = "\x1B%N"; // Set Norwegian variant
+        // ESC % N came from the TDV 2115 specification. The TDV 2200 main board reads one byte after
+        // ESC and drops ESC % (ROM U93 2718), so the N that follows is text. Ronny decided on
+        // 8 December 2026 to follow the ROM; until then this test had ESC % N choose Norwegian.
+        TDV2200ISO646Variant before = _emulator.CurrentISO646Variant;
 
-        // Act
-        _emulator.ProcessInput(TestTDVEmulatorBase.StringToBytes(sequence));
+        _emulator.ProcessInput(TestTDVEmulatorBase.StringToBytes("\x1BQ\x1B%N"));
 
-        // Assert
-        Assert.Equal(TDV2200ISO646Variant.Norwegian, _emulator.CurrentISO646Variant);
-
-        // Act - Set Swedish variant
-        _emulator.ProcessInput(TestTDVEmulatorBase.StringToBytes("\x1B%S")); // Set Swedish variant
-
-        // Assert
-        Assert.Equal(TDV2200ISO646Variant.Swedish, _emulator.CurrentISO646Variant);
+        Assert.Equal(before, _emulator.CurrentISO646Variant);
     }
 
     [Fact]

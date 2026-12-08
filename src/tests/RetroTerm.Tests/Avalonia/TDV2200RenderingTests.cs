@@ -147,18 +147,18 @@ public class TDV2200RenderingTests
     }
 
     [AvaloniaFact]
-    public void CharacterSetSwitch_ShouldAffectFontNumber()
+    public void EscParenthesisDoesNotSwitchTheFont()
     {
-        // Arrange
+        // ESC ( 1 used to choose Graphics I here. The TDV 2200 main board reads one byte after ESC
+        // and drops ESC ( (ROM U93 2718), and the measured case B-esc-28 shows the byte after it as
+        // text. Ronny decided on 8 December 2026 to follow the ROM.
         var emulator = new TDV2200Emulator(80, 24);
 
-        // Act - Switch to Graphics I character set ESC ( 1
         emulator.ProcessData(new byte[] { 0x1B, (byte)'(', (byte)'1' });
-        emulator.ProcessData(Encoding.UTF8.GetBytes("`")); // Graphics character position
+        emulator.ProcessData(Encoding.UTF8.GetBytes("`"));
 
-        // Assert - Character should use graphics font
-        var cell = emulator.Buffer.GetCell(0, 0);
-        Assert.Equal(2, cell.FontNumber);
+        Assert.Equal((uint)'1', emulator.Buffer.GetCell(0, 0).Codepoint);
+        Assert.Equal(0, emulator.Buffer.GetCell(0, 1).FontNumber);
     }
 
     #endregion
