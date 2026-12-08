@@ -66,6 +66,22 @@ watchdog or settle timer thread had not yet added the FAILED or done report. The
 reported first. `TheOutcomeIsReportedBeforeTheCallerIsToldTheCommandFinished` fails with the old order
 and passes with the new one.
 
+## B67 - TDV 2200: the PC Windows key does not press FUNK, as pc-keymap.json says (open)
+
+Found 8 December 2026 by Tdv2200PcKeyMapBytesTests, which presses every PC key of the shared spec's
+key map through RetroTerm's real PC key path and compares with the bytes keys.json measured. Two
+cases are red:
+
+- `ThePcKeySendsWhatTheFirmwareSent(index: 88, pcModifier: "none")`: LWin should send FUNK (G51),
+  ESC [ 42 _; RetroTerm sends nothing.
+- `ThePcKeySendsWhatTheFirmwareSent(index: 88, pcModifier: "shift")`: Shift+LWin should send
+  ESC [ 43 _; RetroTerm sends nothing.
+
+The cause: a key binding in RetroTerm is a key plus modifiers, and the Windows key is a modifier key on
+its own, so TDVKeyBindingConfiguration.SetDefaults leaves it out. Pressing it alone also opens the
+Windows Start menu when it is released, unless the app takes the key first. Whether RetroTerm should
+take the Windows key at all is not decided. The entry comes from the nd-120 terminal's map.
+
 ## B66 - TD720 board hard copy: the picture is drawn; the printer's own text, tractor paper and the main board's side are not (open)
 
 Found 8 December 2026 while building the board's hard copy (ESC ETB and ESC " 14 ; y1 ; y2 h, read in

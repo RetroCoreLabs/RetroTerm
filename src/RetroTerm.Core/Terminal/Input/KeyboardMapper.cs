@@ -849,14 +849,29 @@ public class TDV2200KeyboardMapper : BaseKeyboardMapper
         return grid != null;
     }
 
-    // The binding of the exact combination, or else, with Shift or Ctrl held and no Alt, the
-    // binding of the key alone with Shift and Ctrl passed on (pc-keymap.json modifierRule).
+    // The binding of the exact combination; or else, with Alt and Shift held (no Ctrl), the Alt
+    // binding with Shift passed on; or else, with Shift or Ctrl held and no Alt, the binding of the
+    // key alone with Shift and Ctrl passed on (pc-keymap.json modifierRule).
     private static bool TryGetBinding(int keyCode, KeyModifiers modifiers,
         out KeyBindingTarget target, out bool passShift, out bool passCtrl)
     {
         passShift = false;
         passCtrl = false;
         if (TDVKeyBindingConfiguration.Instance.TryGetTarget(keyCode, modifiers, out target)) return true;
+
+        // Alt+Shift on an Alt key of the map (the nd-120 Alt+letter keys: Alt+S is STRYK) is that key
+        // with Shift, as the spec's rule says for every mapped key: keys.json G47-B-shift measured
+        // ESC [ 11 _ where this sent nothing before 8 December 2026. Only Shift is passed on with Alt.
+        // Ctrl+Alt is how Windows reports AltGr, which types characters on Nordic layouts (AltGr+E is
+        // the euro sign, AltGr+2 the at sign); passing Ctrl on here would turn those into TDV keys.
+        if ((modifiers & KeyModifiers.Alt) != 0
+            && (modifiers & KeyModifiers.Ctrl) == 0
+            && (modifiers & KeyModifiers.Shift) != 0
+            && TDVKeyBindingConfiguration.Instance.TryGetTarget(keyCode, KeyModifiers.Alt, out target))
+        {
+            passShift = true;
+            return true;
+        }
 
         if ((modifiers & KeyModifiers.Alt) == 0
             && (modifiers & (KeyModifiers.Shift | KeyModifiers.Ctrl)) != 0
