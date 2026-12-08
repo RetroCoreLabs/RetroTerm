@@ -32,6 +32,8 @@ namespace RetroTerm.Tests.TDV.Spec;
 [Collection("TDVKeyBinding")]
 public class Tdv2200PcKeyMapBytesTests
 {
+    private const int LeftWindowsKey = 91;
+
     private static readonly object s_lock = new();
     private static Dictionary<string, byte[]?>? s_measured;
 
@@ -51,6 +53,11 @@ public class Tdv2200PcKeyMapBytesTests
         for (int i = 0; i < map.Length; i++)
         {
             if (TDV2200KeyRegistry.IsCharacterKey(map[i].Position))
+                continue;
+
+            // The left Windows key (LWin to FUNK in the map) is left to Windows by Ronny's decision
+            // of 8 December 2026: TheWindowsKeyIsLeftToWindows below.
+            if (map[i].VirtualKeyCode == LeftWindowsKey)
                 continue;
 
             data.Add(i, "none");
@@ -88,6 +95,17 @@ public class Tdv2200PcKeyMapBytesTests
 
         // hostBytes null: the keyboard sends nothing; "": the terminal sends nothing. Both mean no bytes.
         Assert.Equal(Hex(expected ?? Array.Empty<byte>()), Hex(sent));
+    }
+
+    [Fact]
+    public void TheWindowsKeyIsLeftToWindows()
+    {
+        // pc-keymap.json maps the left Windows key to FUNK (G51), from the nd-120 terminal's map.
+        // Ronny decided on 8 December 2026, asked twice: the key keeps opening the Start menu, and
+        // RetroTerm sends nothing for it. FUNK is reached with Alt+U, which the same map gives it.
+        Assert.Null(new TDV2200KeyboardMapper().MapKey(LeftWindowsKey, KeyModifiers.None, TerminalModes.None));
+        Assert.Equal(TDV2200KeyRegistry.GetSequence("G51", true, false),
+            new TDV2200KeyboardMapper().MapKey(85, KeyModifiers.Alt, TerminalModes.None));
     }
 
     [Fact]

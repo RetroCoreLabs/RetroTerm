@@ -66,7 +66,13 @@ watchdog or settle timer thread had not yet added the FAILED or done report. The
 reported first. `TheOutcomeIsReportedBeforeTheCallerIsToldTheCommandFinished` fails with the old order
 and passes with the new one.
 
-## B67 - TDV 2200: the PC Windows key does not press FUNK, as pc-keymap.json says (open)
+## B67 - TDV 2200: the PC Windows key does not press FUNK, as pc-keymap.json says (decided 8 December 2026: left to Windows)
+
+**Decided by Ronny on 8 December 2026, asked twice** (another session reported the opposite answer; he
+confirmed this one): the left Windows key is left to Windows and keeps opening the Start menu. RetroTerm
+sends nothing for it, and FUNK is reached with Alt+U, which the same map also gives it. The two cases
+below are taken out of the byte check, and Tdv2200PcKeyMapBytesTests.TheWindowsKeyIsLeftToWindows
+records the decision. What was found:
 
 Found 8 December 2026 by Tdv2200PcKeyMapBytesTests, which presses every PC key of the shared spec's
 key map through RetroTerm's real PC key path and compares with the bytes keys.json measured. Two
