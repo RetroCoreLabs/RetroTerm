@@ -347,6 +347,73 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         }
 
         /// <summary>
+        /// Finds the Norwegian main-block character key, and whether Shift is held, that sends the given
+        /// wire text on the 4580 keyboard.
+        /// </summary>
+        /// <remarks>
+        /// Used for text typed on the PC keyboard while the graphics board's cross-hair holds the
+        /// keyboard: the board takes the key's own keyboard code, so the typed character has to be
+        /// turned back into the key that makes it. Only the Norwegian layout has measured codes (layout
+        /// 531300 is the only one in ROM 965313). Numeric pad keys are left out: a PC sends the same
+        /// character for its pad and its main-row digits, so the main row is chosen. Plain is preferred
+        /// to Shift when both make the same text.
+        /// </remarks>
+        /// <param name="wireText">
+        /// The text as it goes to the host, after the 7-bit national conversion.
+        /// </param>
+        /// <param name="gridPosition">
+        /// The key's grid position when found.
+        /// </param>
+        /// <param name="shift">
+        /// True when the key makes the text with Shift held.
+        /// </param>
+        /// <returns>
+        /// True when a key makes exactly this text.
+        /// </returns>
+        public static bool TryFindNorwegianCharacterKey(string wireText, out string gridPosition, out bool shift)
+        {
+            gridPosition = string.Empty;
+            shift = false;
+            if (string.IsNullOrEmpty(wireText))
+                return false;
+
+            Dictionary<string, (string Grid, bool Shift)> map = s_norwegianTextToKey ??= BuildNorwegianTextToKey();
+            if (!map.TryGetValue(wireText, out var found))
+                return false;
+
+            gridPosition = found.Grid;
+            shift = found.Shift;
+            return true;
+        }
+
+        private static Dictionary<string, (string Grid, bool Shift)>? s_norwegianTextToKey;
+
+        private static Dictionary<string, (string Grid, bool Shift)> BuildNorwegianTextToKey()
+        {
+            var grids = new List<string>(_keys.Keys);
+            grids.Sort(StringComparer.Ordinal);   // the same answer on every run when two keys tie
+            var map = new Dictionary<string, (string Grid, bool Shift)>(StringComparer.Ordinal);
+            // Plain first, so a text both states make is found as the plain key.
+            for (int pass = 0; pass < 2; pass++)
+            {
+                bool shifted = pass == 1;
+                for (int i = 0; i < grids.Count; i++)
+                {
+                    string grid = grids[i];
+                    TDVKeyDefinition key = _keys[grid];
+                    if (!IsCharacterKey(key) || (key.Flags & TDVKeyFlags.IsNumericPad) != 0 || !Tdv4580Keyboard.HasKey(grid))
+                        continue;
+
+                    string? text = CharacterKeyText(grid, "no", shifted, capsLock: false);
+                    if (!string.IsNullOrEmpty(text))
+                        map.TryAdd(text, (grid, shifted));
+                }
+            }
+
+            return map;
+        }
+
+        /// <summary>
         /// True for a character key: a letter, digit, punctuation key, space or pad digit, which has no
         /// sequence of its own in this table and sends its printed character instead.
         /// </summary>

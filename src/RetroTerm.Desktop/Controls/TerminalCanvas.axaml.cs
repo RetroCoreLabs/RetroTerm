@@ -16,6 +16,7 @@ using Avalonia.Media.Immutable;
 using RetroTerm.Core.Clipboard;
 using RetroTerm.Core.Selection;
 using RetroTerm.Core.Terminal.Emulators;
+using RetroTerm.Core.Terminal.Emulators.TDV;
 using RetroTerm.Core.Terminal.Input;
 using RetroTerm.Desktop.Helpers;
 using RetroTerm.Desktop.Rendering;
@@ -2191,7 +2192,20 @@ public partial class TerminalCanvas : Control
             // ISO 646 conversion: national characters (ÆØÅæøå etc.) → ASCII wire bytes
             // The TDV emulator renders bytes through the active NRC, so we must send
             // the ASCII position byte (e.g. ø → '|', Æ → '[', Å → ']')
-            InputReceived?.Invoke(ApplyIso646Conversion(e.Text));
+            string wireText = ApplyIso646Conversion(e.Text);
+
+            // While the TDV 2200 graphics board's cross-hair holds the keyboard, a typed character is
+            // a pick: the key that makes it hands its keyboard code to the board and nothing goes to
+            // the host (main board U32 9794, TerminalSession.TryGiveKeyToGraphicsBoard).
+            if (TakeGraphicsBoardKey != null && _keyboardMapper is TDV2200KeyboardMapper
+                && TDV2200KeyRegistry.TryFindNorwegianCharacterKey(wireText, out string pickGrid, out bool pickShift)
+                && TakeGraphicsBoardKey(pickGrid, pickShift, false))
+            {
+                e.Handled = true;
+                return;
+            }
+
+            InputReceived?.Invoke(wireText);
             e.Handled = true;
         }
     }

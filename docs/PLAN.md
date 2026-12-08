@@ -2,7 +2,7 @@
 
 **Full path:** `docs\PLAN.md`
 **Updated:** 7 December 2026
-**Next:** T3 (how to draw the hard copy - a question for Ronny), then T1; T1 starts with finding national tables in the keyboard ROM.
+**Next:** T5 (ESC ' while the terminal has the text, main board ROM), then T3 (how to draw the hard copy - a question for Ronny).
 
 
 ## Priority order (1 December 2026)
@@ -13,7 +13,7 @@ costs to find out, and by who or what each one needs.
 
 
 ### Phase T - TDV 2200 graphics board (TD720) and the shared TDV 2200 spec (no machine; Ghidra on the NOTIS project)
-- [ ] T1. Letters typed on the PC keyboard as cross-hair picks: while the graphics board's cross-hair is up (ESC SUB), a letter typed on the PC reaches the host as text instead of going to the board as its keyboard code (the arrow, function and editing keys already go to the board). Character keys themselves are done for the one layout that has data: the 4580 keyboard ROM 965313 holds only layout 531300 (Norwegian ND), and the on-screen keyboard now sends its measured codes (TDV2200KeyRegistry.CharacterKeyText); the other eleven layouts have no ROM and keep their legends. Typed PC text already sends the typed character, which agrees. The Norwegian B0 cap shows > as its main legend while the key sends < plain; which legend is printed on the real cap is not checked
+- [ ] T9. The Norwegian on-screen B0 cap shows > as its main legend while the key sends < plain (the 4580 keyboard's code); which legend is printed on the real cap is not checked (needs a photo of the keyboard).
 - [ ] T3. Board hard copy: show it as a picture. ESC ETB, ESC " 14 ; y1 ; y2 h and the layout switches ESC " p1 ; p2 n are built (Td720HardCopy, read in board ROM 067142) and the board's exact bytes reach the print sink as one job; the print collector shows them as text because it has no Epson ESC K bit-image model (BUGS.md B66). Needs Ronny's choice of how to draw them
 - [ ] T5. ESC ' while the text is the terminal's: what the main board does with it (terminal ROM)
 - [ ] T6. ESC " 7 h hardware bit (port 0 bit 5): needs the board's schematic or a measurement
