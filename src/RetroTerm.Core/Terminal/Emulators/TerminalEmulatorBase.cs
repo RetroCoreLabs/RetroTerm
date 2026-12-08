@@ -936,7 +936,24 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
     /// True when the graphics side took the byte.
     /// </returns>
     internal bool TryConsumeAsGraphics(byte b)
-        => Parser.State == ParserState.Ground && ConsumeGraphicsByte(b);
+        => Parser.State == ParserState.Ground ? ConsumeGraphicsByte(b)
+            : Parser.State == ParserState.Escape && ConsumeByteAfterEscape(b);
+
+    /// <summary>
+    /// Offers the byte right after an ESC to the model before the parser reads it.
+    /// </summary>
+    /// <remarks>
+    /// For a terminal whose firmware reads exactly one byte after ESC where ECMA-48 would read an
+    /// intermediate and wait for a final: the TDV 2200 drops ESC ' and shows what follows (main
+    /// board ROM 2718). The model resets the parser itself when it takes the byte.
+    /// </remarks>
+    /// <param name="b">
+    /// The byte after ESC.
+    /// </param>
+    /// <returns>
+    /// True when the model took the byte and the parser must not see it.
+    /// </returns>
+    internal virtual bool ConsumeByteAfterEscape(byte b) => false;
 
     /// <summary>
     /// Feeds a chunk byte by byte, giving the graphics side first refusal on each.

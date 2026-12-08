@@ -160,7 +160,7 @@ nothing and are counted as unhandled. Pinned in NorskDataGraphicsModuleTests
 **Still open:** the blinking mark itself is not drawn. It goes into the board's own picture, which
 comes with PLAN.md T7; the blink is motion, which only Ronny can judge on screen.
 
-## B61 - TDV 2200 against the shared TDV 2200 spec: 318 of 653 host cases fail (stays red)
+## B61 - TDV 2200 against the shared TDV 2200 spec: 317 of 653 host cases fail (stays red)
 
 `src\tests\RetroTerm.Tests\TDV\Spec\Tdv2200SpecHostSequenceTests.cs` runs every host case of the
 shared TDV 2200/9 S spec (`src\tests\RetroTerm.Tests\TDV\Spec\host-sequences.json`, version 1.0.0,
@@ -918,6 +918,23 @@ sent", and the TDV 2200/9 User's Guide says "Attr. Off" makes the terminal TDV 2
 Neither states the text rule, so the TDV 1200 and TDV 2200 still carry out sequences in 2115 mode.
 Also open: 2215 section 7.9.1 says "ESC 0 will turn the Extended Control switch on", while 3.1 and
 7.9.2 say ESC Q. ESC Q is done; ESC 0 is not.
+
+**TDV 2200 main board ROM, read 8 December 2026 (U93 965090):** control byte 1Bh goes through the
+table at 2473 (3EDB) to 26D2. While 5F22 is clear, 26D9 reads the next byte: Q sets 5F22 (26E1),
+anything else goes to 2320, the ordinary byte handler, so it is shown as text and the ESC is gone.
+That is the 2215 rule, on the TDV 2200 too. 5F22 sits among the set-up bytes (5F20, 5F24, 5F2A)
+and nothing in either ROM clears it outside the set-up load; GUESS, NOT VALIDATED: it is the
+"Attr. Off/On" set-up item. Not built: RetroTerm's TDV 2200 still carries out sequences in 2115
+mode (ShowsSequencesAsTextIn2115Mode is false for it); changing that changes behaviour, so it waits
+for Ronny. With 5F22 set, 26E7 reads ONE byte after ESC and dispatches it at 2718 ([, A-L, N, O,
+P, ^, H, #); any other byte, intermediates 20h-2Fh other than # included, ends the sequence with
+nothing done. Built for ESC ' only (TDV2200Emulator.ConsumeByteAfterEscape,
+Tdv2200TextModeEscApostropheTests), which also turns the measured case B-esc-27 green (B61 now
+317). Tried the same day for every byte 20h-2Fh but #: 13 existing tests go red, among them the
+national character set choice ESC ( x (TDV2200AdvancedFeaturesTests ISO646), the ten character sets
+(TDVTerminalTestsComprehensiveTests), ESC " in text mode (Tdv2200NotisBgChartTests) and the
+Norsk Data modes report. Those features came from documents; the ROM and the measured cases B-esc-20
+and B-esc-28 say the main board drops them. Left as it is for Ronny to decide.
 
 ## B49 - TDV 1200 manual: chapter 4.4 and section 5.64 disagree about mode 7 (open, asked)
 

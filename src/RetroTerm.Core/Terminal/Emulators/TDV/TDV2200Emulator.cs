@@ -292,6 +292,33 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
                || b == 0x2F || b == 0x22 || b == 0x27 || b == 0x2A;
 
         /// <summary>
+        /// ESC ' while the text is the terminal's own: dropped, and what follows is text.
+        /// </summary>
+        /// <remarks>
+        /// Main board ROM U93 965090, read 8 December 2026: control byte 1Bh goes through the table
+        /// at 2473 to 26D2; with ESC Q given (5F22 set, 26E1) 26E7 reads ONE byte and dispatches it
+        /// at 2718, which knows [, A-L, N, O, P, ^, H and # and returns on anything else. The parser
+        /// would take the apostrophe as an intermediate and swallow the next byte as its final, so
+        /// the first character of what follows was lost. Nothing reaches the graphics board: only US
+        /// (26FA) points the byte handler at the board's forwarder 97A9. While the board has the
+        /// text or is drawing, TakeBoardEscape holds the ESC itself and the parser never sees it.
+        /// In 2115 mode (5F22 clear) 26D2 shows the byte after ESC as text; that is BUGS.md B48.
+        /// </remarks>
+        /// <param name="b">
+        /// The byte after ESC.
+        /// </param>
+        /// <returns>
+        /// True when the byte was dropped with its ESC.
+        /// </returns>
+        internal override bool ConsumeByteAfterEscape(byte b)
+        {
+            if (b != 0x27 || Is2115CompatibilityMode) return false;
+
+            Parser.Reset();
+            return true;
+        }
+
+        /// <summary>
         /// A TDV2200 is a Tektronix 4014 as well as a text terminal, so bytes go to the vector
         /// decoder first. Most real drawing traffic arrives this way rather than as ESC "
         /// sequences: vectors are what a plotting program sends, and the ND sequences are what it
