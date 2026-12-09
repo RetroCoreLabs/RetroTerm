@@ -32,6 +32,11 @@ namespace RetroTerm.Tests.Terminal;
 /// </summary>
 public class HeightResizeThroughHistoryTests
 {
+    // Every CUP here names the row AND the column (CSI r;1 H). A one-parameter CSI r H means row r
+    // on a VT, but the TDV 2200 firmware takes the last parameter as the COLUMN (main board ROM U93
+    // 3623, measured case B-cup-5H), so CSI 25 H is row 1 column 25 there. CSI r;1 H means the same
+    // on both. Changed 9 December 2026 when the TDV 2200 began moving its cursor as the ROM does.
+
     public static IEnumerable<object[]> AllEmulators()
     {
         var types = EmulatorFactory.AvailableEmulators;
@@ -69,7 +74,7 @@ public class HeightResizeThroughHistoryTests
         // The exact case from the corpus. Before this, "Line 25" — the newest content — was the
         // part thrown away.
         var emulator = Build(emulatorType, 80, 25);
-        Feed(emulator, "Top\u001b[25HLine 25\u001b[15H");
+        Feed(emulator, "Top\u001b[25;1HLine 25\u001b[15;1H");
 
         emulator.Resize(80, 20);
 
@@ -83,7 +88,7 @@ public class HeightResizeThroughHistoryTests
     public void ShrinkingPutsTheScrolledRowsIntoHistory(string emulatorType)
     {
         var emulator = Build(emulatorType, 80, 25);
-        Feed(emulator, "Top\u001b[25HLine 25\u001b[15H");
+        Feed(emulator, "Top\u001b[25;1HLine 25\u001b[15;1H");
 
         int before = emulator.GetBuffer().ScrollbackLineCount;
         emulator.Resize(80, 20);
@@ -97,7 +102,7 @@ public class HeightResizeThroughHistoryTests
     {
         // Nothing below row 9 was ever written, so nothing has to move.
         var emulator = Build(emulatorType, 80, 25);
-        Feed(emulator, "Top\u001b[10HLine 10");
+        Feed(emulator, "Top\u001b[10;1HLine 10");
 
         int before = emulator.GetBuffer().ScrollbackLineCount;
         emulator.Resize(80, 20);
@@ -114,7 +119,7 @@ public class HeightResizeThroughHistoryTests
     {
         // A cursor already near the top has nowhere to go. A negative row is how this crashed.
         var emulator = Build(emulatorType, 80, 25);
-        Feed(emulator, "\u001b[24HLine 24\r\nLine 25\u001b[H");
+        Feed(emulator, "\u001b[24;1HLine 24\r\nLine 25\u001b[H");
         Assert.Equal(0, emulator.GetCursor().Row);
 
         emulator.Resize(80, 20);
@@ -128,7 +133,7 @@ public class HeightResizeThroughHistoryTests
     {
         // Even when everything below is blank, the cursor's own line must stay on screen.
         var emulator = Build(emulatorType, 80, 25);
-        Feed(emulator, "\u001b[25HBottom");
+        Feed(emulator, "\u001b[25;1HBottom");
         Assert.Equal(24, emulator.GetCursor().Row);
 
         emulator.Resize(80, 24);
@@ -142,7 +147,7 @@ public class HeightResizeThroughHistoryTests
     public void GrowingPullsRowsBackOutOfHistory(string emulatorType)
     {
         var emulator = Build(emulatorType, 80, 25);
-        Feed(emulator, "Top\u001b[25HLine 25\u001b[15H");
+        Feed(emulator, "Top\u001b[25;1HLine 25\u001b[15;1H");
 
         emulator.Resize(80, 20);       // pushes 5 into history
         emulator.Resize(80, 25);       // and takes them back

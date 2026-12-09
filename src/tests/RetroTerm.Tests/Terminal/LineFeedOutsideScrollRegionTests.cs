@@ -31,6 +31,11 @@ namespace RetroTerm.Tests.Terminal;
 /// </summary>
 public class LineFeedOutsideScrollRegionTests
 {
+    // Every CUP here names the row AND the column (CSI r;1 H). A one-parameter CSI r H means row r
+    // on a VT, but the TDV 2200 firmware takes the last parameter as the COLUMN (main board ROM U93
+    // 3623, measured case B-cup-5H), so CSI 25 H is row 1 column 25 there. CSI r;1 H means the same
+    // on both. Changed 9 December 2026 when the TDV 2200 began moving its cursor as the ROM does.
+
     public static IEnumerable<object[]> AllEmulators()
     {
         var types = EmulatorFactory.AvailableEmulators;
@@ -53,7 +58,7 @@ public class LineFeedOutsideScrollRegionTests
         // The exact case from the corpus.
         var emulator = Build(emulatorType);
         Feed(emulator, "\u001b[1;10r");     // scrolling region = rows 0..9
-        Feed(emulator, "\u001b[20H");       // row 19, well below it
+        Feed(emulator, "\u001b[20;1H");       // row 19, well below it
 
         Feed(emulator, "\n");
 
@@ -67,7 +72,7 @@ public class LineFeedOutsideScrollRegionTests
         var emulator = Build(emulatorType);
         Feed(emulator, "\u001b[1;10r");
         Feed(emulator, "\u001b[1;1HInside");    // text on row 0, inside the region
-        Feed(emulator, "\u001b[20H");
+        Feed(emulator, "\u001b[20;1H");
         Feed(emulator, "\n");
 
         // If the region had scrolled, "Inside" would have moved off row 0.
@@ -82,7 +87,7 @@ public class LineFeedOutsideScrollRegionTests
         // Below the region the cursor walks down and simply stops — it must not run off the end.
         var emulator = Build(emulatorType);
         Feed(emulator, "\u001b[1;10r");
-        Feed(emulator, "\u001b[25H");       // last row of a 25-row screen
+        Feed(emulator, "\u001b[25;1H");       // last row of a 25-row screen
 
         Feed(emulator, "\n");
 
@@ -127,7 +132,7 @@ public class LineFeedOutsideScrollRegionTests
     {
         var emulator = Build(emulatorType);
         Feed(emulator, "\u001b[10;20r");    // region = rows 9..19
-        Feed(emulator, "\u001b[5H");        // row 4, above it
+        Feed(emulator, "\u001b[5;1H");        // row 4, above it
 
         Feed(emulator, "\u001bM");          // RI
 

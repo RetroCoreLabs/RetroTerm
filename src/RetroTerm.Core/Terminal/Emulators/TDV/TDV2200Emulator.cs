@@ -1103,6 +1103,11 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
             // CSI Ps SP q, both of which NDDLWA ('q', Delete Lines in Work Area) was swallowing
             // whole. Without this guard a 2200 silently ate them and did a work-area delete
             // instead — a wrong action, not merely a missing one.
+            if (parser.Intermediates.Length == 0 && privateMarker == 0 && HandleFirmwareCursorMove(final, parameters))
+            {
+                return;
+            }
+
             if (parser.Intermediates.Length == 0 && HandleTDV2200Sequence(final, parameters, privateMarker))
             {
                 return;
@@ -1110,6 +1115,89 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
 
             // Fall back to base TDV handling
             base.HandleCsiSequence(parser);
+        }
+
+        // The firmware's cursor-move limits, main board ROM U93 2442: a row from 1 to 25 (19h) and
+        // a column from 1 to 80 (50h). Anything outside is refused, never clamped.
+        private const int FirmwareRows = 25;
+        private const int FirmwareColumns = 80;
+
+        /// <summary>
+        /// CUU, CUD, CUF, CUB and CUP as the TDV 2200/9 S firmware does them: a move that would
+        /// leave the screen does nothing at all, the cursor is never stopped at the edge.
+        /// </summary>
+        /// <remarks>
+        /// <para><b>Read in main board ROM U93 (965090-24), 9 December 2026</b></para>
+        /// The cursor is kept 1-based (5E16 column, 5E17 row) and every move ends in 2442, which
+        /// moves the cursor only when the row is 01h-19h and the column 01h-50h, and otherwise
+        /// returns with the cursor where it was:
+        ///  - CUU (35D3) and CUD (35E8) take the FIRST parameter, 0 or none meaning 1 (39EF), drop
+        ///    the whole command when it is 19h or more, then subtract or add it to the row.
+        ///  - CUF (35FB) and CUB (360E) do the same on the column with a limit of 50h.
+        ///  - CUP (3623) starts at row 1 column 1, takes the LAST parameter as the column (39F7
+        ///    reads the parameters from the last one backwards); a last parameter of 0, or none,
+        ///    leaves 1;1. Only then is the parameter before it the row, so CSI 5 H is row 1 column
+        ///    5, and a row of 0 is refused by 2442.
+        ///  - A parameter over 255 drops the whole sequence (CSI parser 28A6, 28AE).
+        /// The finals are dispatched from the table at 34B0, which holds only 40h-5Fh; f (HVP) is
+        /// not in it and does nothing, and neither does b (REP): the lower-case finals the firmware
+        /// takes are only g, n, h, l, m and i (checked at 350D), all others go to 28B5, which does
+        /// nothing. The measured cases agree: B-cup-5H, B-move-30B, B-move-90C,
+        /// B-csi-2-41 (host-sequences.json).
+        /// </remarks>
+        /// <param name="final">
+        /// The final byte.
+        /// </param>
+        /// <param name="parameters">
+        /// The parameters, an empty one read as 0.
+        /// </param>
+        /// <returns>
+        /// True when the sequence was one of these and has been handled.
+        /// </returns>
+        private bool HandleFirmwareCursorMove(char final, ReadOnlySpan<int> parameters)
+        {
+            if (final != 'A' && final != 'B' && final != 'C' && final != 'D' && final != 'H' && final != 'f' && final != 'b')
+            {
+                return false;
+            }
+
+            for (int i = 0; i < parameters.Length; i++)
+            {
+                if (parameters[i] > 255) return true;
+            }
+
+            if (final == 'f' || final == 'b') return true;
+
+            int row = Cursor.Row + 1;
+            int column = Cursor.Column + 1;
+            if (final == 'H')
+            {
+                row = 1;
+                column = 1;
+                int last = parameters.Length > 0 ? parameters[parameters.Length - 1] : 0;
+                if (last != 0)
+                {
+                    column = last;
+                    if (parameters.Length >= 2) row = parameters[parameters.Length - 2];
+                }
+            }
+            else
+            {
+                int count = parameters.Length > 0 && parameters[0] != 0 ? parameters[0] : 1;
+                int limit = final == 'A' || final == 'B' ? 0x19 : 0x50;
+                if (count >= limit) return true;
+
+                if (final == 'A') row -= count;
+                else if (final == 'B') row += count;
+                else if (final == 'C') column += count;
+                else column -= count;
+            }
+
+            if (row < 1 || row > FirmwareRows || column < 1 || column > FirmwareColumns) return true;
+            if (row > Height || column > Width) return true;
+
+            Cursor.MoveTo(row - 1, column - 1);
+            return true;
         }
 
         /// <summary>

@@ -190,7 +190,7 @@ nothing and are counted as unhandled. Pinned in NorskDataGraphicsModuleTests
 **Still open:** the blinking mark itself is not drawn. It goes into the board's own picture, which
 comes with PLAN.md T7; the blink is motion, which only Ronny can judge on screen.
 
-## B61 - TDV 2200 against the shared TDV 2200 spec: 221 of 653 host cases fail (stays red)
+## B61 - TDV 2200 against the shared TDV 2200 spec: 209 of 654 host cases fail (stays red)
 
 `src\tests\RetroTerm.Tests\TDV\Spec\Tdv2200SpecHostSequenceTests.cs` runs every host case of the
 shared TDV 2200/9 S spec (`src\tests\RetroTerm.Tests\TDV\Spec\host-sequences.json`, version 1.0.0,
@@ -199,6 +199,16 @@ Measured 7 December 2026: **335 cases pass, 318 fail** (323 and 330 before the r
 were changed the same day). Every failing case is red under its own id,
 and the failure message prints each wrong cell, the cursor and the reply bytes. There is no skip
 list; a case goes green only when RetroTerm does what the firmware did.
+
+**Cursor moves, fixed 9 December 2026** (read in main board ROM U93, the readings first made by the
+RetroCore session and checked here byte by byte): every move ends in 2442, which moves the cursor only
+to row 1-25 and column 1-80 and otherwise leaves it where it was, never stopping it at the edge. CUU and
+CUD drop a count of 19h or more, CUF and CUB one of 50h or more (35D3-360E, count from the first
+parameter, 0 meaning 1, 39EF). CUP (3623) takes the LAST parameter as the column and the one before it
+as the row, so CSI 5 H is row 1 column 5. A parameter over 255 drops the sequence (28A6). CSI f and
+CSI b do nothing: the firmware's lower-case finals are only g n h l m i (350D). Twelve cases went green
+(B-cup-*, B-move-*, B-csi-2-41, B-csi-2-48 and the other CSI 2;4 H cases that only failed on the
+move). TDV2200Emulator.HandleFirmwareCursorMove.
 
 How to read the lists below: each observation names the case it was read from, by comparing the
 spec's expected values with what RetroTerm did. Where several cases look alike that is said as a
