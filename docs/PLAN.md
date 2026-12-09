@@ -32,7 +32,7 @@ Other bugs:
 - [ ] T8. B65: graphics text mark does not blink; the board's tick rate is unknown (blink is 20 ticks). Needs the schematic or a measurement
 Open questions:
 - [ ] T6. Graphics ESC "7;0h / ESC "7;1h set and clear bit 5 of port 00; what the bit does is unknown. Needs the schematic or a measurement
-- [ ] T9. Check the on-screen keyboard against the photos (imgur QcDRz58, ntKoTRD, tLIfMRS), including the Norwegian B0 cap legend
+- [ ] T9. Key caps (9 December 2026): the key left of Z is fixed (< plain, > shifted, as the photo, the ROM layout file and the measured codes agree). Open: the on-screen keyboard shows the NOTIS caps that the keyboard ROM's layout file names (ESC, P1-P8, MERK, FELT, AVSN, SETN, ORD, LOKAL, ANGRE, JUST ...); the photographed keyboard (imgur QcDRz58, ntKoTRD, tLIfMRS) has a different, standard cap set (DEL, P1-P8 with P9-P16 shifted, DEL LINE, INS LINE, DEL CHAR, INS CHAR, CLEAR, LINE, ER LINE, ER PAGE, PRINT, MODE, ESC, BREAK, CSI, SP, lamps L1-L4 without EXP/APP/BSY/MSG). Which cap set to show is Ronny's decision. Rendered picture: src\tests\RetroTerm.Tests\Avalonia\images\rendered\keyboard-tdv2200-no.png
 
 ### Phase B - Ronny looks (one short sitting, no machine)
 - [ ] 7. Run `src\tools\build-release.bat` so the app has the 30 November work

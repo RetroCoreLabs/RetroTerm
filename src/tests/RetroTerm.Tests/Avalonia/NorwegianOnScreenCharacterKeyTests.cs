@@ -62,6 +62,31 @@ public class NorwegianOnScreenCharacterKeyTests
     }
 
     [AvaloniaFact]
+    public void TheNorwegianKeyboardIsRenderedForComparisonWithThePhotos()
+    {
+        // Writes keyboard-tdv2200-no.png so the whole on-screen keyboard can be compared by eye
+        // with the photos of a real 4580 (T9 in docs\PLAN.md).
+        var panel = new VirtualKeyboardPanel();
+        panel.ViewModelForTesting!.SelectedLayout = NationalKeyboardLayout.Norwegian;
+        var window = new global::Avalonia.Controls.Window { Width = 1600, Height = 600, Content = panel };
+        window.Show();
+        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        panel.Measure(new global::Avalonia.Size(1600, 600));
+        panel.Arrange(new global::Avalonia.Rect(0, 0, 1600, 600));
+
+        using var target = new global::Avalonia.Media.Imaging.RenderTargetBitmap(
+            new global::Avalonia.PixelSize(1600, 600), new global::Avalonia.Vector(96, 96));
+        target.Render(panel);
+        string folder = RenderedScreenshot.ImagesFolder;
+        System.IO.Directory.CreateDirectory(folder);
+        string file = System.IO.Path.Combine(folder, "keyboard-tdv2200-no.png");
+        target.Save(file, global::Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+        window.Close();
+
+        Assert.True(new System.IO.FileInfo(file).Length > 0);
+    }
+
+    [AvaloniaFact]
     public void ALetterKeySendsTheLowerCaseLetterPlain()
     {
         Assert.Equal(new[] { "a" }, Press("C1", false).ToArray());
