@@ -40,6 +40,56 @@ public sealed class QuickConnectAlwaysNewTabTests
     [AvaloniaFact]
     public Task QuickConnectFromTheConnectionMenuTwiceToTheSameHostAndPortGivesTwoTabs() => TwiceAsync("TN3270", true);
 
+    // The tab in front lost its connection (the host hung up). Quick Connect used to connect
+    // again IN that tab; it must open a new one and leave the dead tab where it is.
+    [AvaloniaFact]
+    public async Task QuickConnectWhenTheTabInFrontHasLostItsConnectionStillOpensANewTab()
+    {
+        var server = new TcpListener(IPAddress.Loopback, 0);
+        server.Start();
+        int port = ((IPEndPoint)server.LocalEndpoint).Port;
+        TcpClient? first = null;
+        TcpClient? second = null;
+        var window = new MainWindow { Width = 1000, Height = 600 };
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            QuickConnectWindow.ForgetLastUsed();
+
+            first = await QuickConnectAsync(window, server, port, "Telnet", true);
+            TabSession firstTab = window.ActiveTabForTesting!;
+            Assert.True(firstTab.IsConnected, "the first quick connect did not connect");
+            int tabsAfterFirst = window.TabCountForTesting;
+
+            first.Close();
+            var deadline = System.DateTime.UtcNow.AddSeconds(10);
+            while (firstTab.IsConnected && System.DateTime.UtcNow < deadline)
+            {
+                Dispatcher.UIThread.RunJobs();
+                await Task.Yield();
+            }
+            Assert.False(firstTab.IsConnected, "the first tab did not see the host hang up");
+            Assert.Same(firstTab, window.ActiveTabForTesting);
+
+            second = await QuickConnectAsync(window, server, port, "Telnet", true);
+            TabSession secondTab = window.ActiveTabForTesting!;
+
+            Assert.Equal(tabsAfterFirst + 1, window.TabCountForTesting);
+            Assert.NotSame(firstTab, secondTab);
+            Assert.True(secondTab.IsConnected, "the second tab is not connected");
+        }
+        finally
+        {
+            QuickConnectWindow.ForgetLastUsed();
+            await window.CleanUpForExitForTesting();
+            window.Close();
+            first?.Close();
+            second?.Close();
+            server.Stop();
+        }
+    }
+
     private static async Task TwiceAsync(string protocol, bool fromConnectionMenu)
     {
         var server = new TcpListener(IPAddress.Loopback, 0);
