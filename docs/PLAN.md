@@ -1,8 +1,8 @@
 # RetroTerm — what is left to do
 
 **Full path:** `docs\PLAN.md`
-**Updated:** 8 December 2026
-**Next:** T6, T8 and T9 need the board schematic, a measurement or a keyboard photo; the remaining B61 host cases.
+**Updated:** 9 December 2026
+**Next:** T1 (US hides the cursor), then down Phase T in order.
 
 
 ## Priority order (1 December 2026)
@@ -12,10 +12,27 @@ the sections further down. Phases are ordered by what it costs to be wrong divid
 costs to find out, and by who or what each one needs.
 
 
-### Phase T - TDV 2200 graphics board (TD720) and the shared TDV 2200 spec (no machine; Ghidra on the NOTIS project)
-- [ ] T9. The Norwegian on-screen B0 cap shows > as its main legend while the key sends < plain (the 4580 keyboard's code); which legend is printed on the real cap is not checked (needs a photo of the keyboard).
-- [ ] T6. ESC " 7 h hardware bit (port 0 bit 5): needs the board's schematic or a measurement
-- [ ] T8. The board's NMI source, so the graphics-text mark blinks at the real rate (BUGS.md B65): needs the board's schematic or a measurement
+### Phase T - TDV 2200 (no machine; Ghidra on the NOTIS project, ROMs U93/U63; detail in docs\BUGS.md)
+B61: 146 of 654 recorded host tests still differ from the real terminal. In this order (cheapest first):
+- [ ] T1. US hides the cursor
+- [ ] T2. FS and RS on the top row do nothing (peer measured it; read it in U93 first)
+- [ ] T3. EM and GS control codes
+- [ ] T4. DLE cursor address out of range is ignored (the 2020 and 4040 cases)
+- [ ] T5. High bytes in set-up state B masked to 7 bits (DB shows the AE letter, C1 shows A)
+- [ ] T10. SGR: no bold, italic, rapid blink or strike-through; CSI 5;0 m keeps blink on
+- [ ] T11. Wrap at column 79 and row 24
+- [ ] T12. Roll with ETB and FF
+- [ ] T13. CSI editing commands: the remaining insert and delete cases
+- [ ] T14. Attribute markers: SO and bytes 80h and up as markers (9 cases)
+- [ ] T15. Double height, and the privacy line on line 25 (the ESC cases)
+- [ ] T16. National characters while another character set is shifted in (read the ROM first)
+- [ ] T17. HT: nothing unless Extended Control is on, then the tab table at 5954; the set-up bytes being FF is a GUESS, check it before coding
+Other bugs:
+- [ ] T19. B66: printer has no printer font (model unknown); every ESC command except K, A and [ is skipped
+- [ ] T8. B65: graphics text mark does not blink; the board's tick rate is unknown (blink is 20 ticks). Needs the schematic or a measurement
+Open questions:
+- [ ] T6. Graphics ESC "7;0h / ESC "7;1h set and clear bit 5 of port 00; what the bit does is unknown. Needs the schematic or a measurement
+- [ ] T9. Check the on-screen keyboard against the photos (imgur QcDRz58, ntKoTRD, tLIfMRS), including the Norwegian B0 cap legend
 
 ### Phase B - Ronny looks (one short sitting, no machine)
 - [ ] 7. Run `src\tools\build-release.bat` so the app has the 30 November work

@@ -66,7 +66,9 @@ watchdog or settle timer thread had not yet added the FAILED or done report. The
 reported first. `TheOutcomeIsReportedBeforeTheCallerIsToldTheCommandFinished` fails with the old order
 and passes with the new one.
 
-## B68 - TDV 2200: RetroTerm's ROM font differs from the 9 S character ROM in 28 glyphs (open)
+## B68 - TDV 2200: RetroTerm's ROM font differs from the 9 S character ROM in 28 glyphs (FIXED 9 December 2026)
+
+**Fixed 9 December 2026:** the 28 glyphs were rewritten from the U63 dump, dot pictures in the comments too; all 1018 glyphs of FontTDV2200 now equal U63 at 16 times n (checked against the dump, 0 differ). Tdv2200FontMatchesCharacterRomTests pins the 28 to the ROM bytes: 28 red before, 28 green after.
 
 Found 9 December 2026 by comparing FontTDV2200 glyph n with character-generator ROM U63 (965115 -2-)
 at 16 times n. They differ at 100h, 13Ch-13Fh, 17Fh, 1A2h, 1ACh, 1B3h, 1BCh and 2E0h-2F1h. Where the ROM
