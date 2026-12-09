@@ -88,7 +88,7 @@ its own, so TDVKeyBindingConfiguration.SetDefaults leaves it out. Pressing it al
 Windows Start menu when it is released, unless the app takes the key first. Whether RetroTerm should
 take the Windows key at all is not decided. The entry comes from the nd-120 terminal's map.
 
-## B66 - TD720 board hard copy: the picture is drawn; the printer's own text, tractor paper and the main board's side are not (open)
+## B66 - TD720 board hard copy: the picture is drawn; the printer's own text and the main board's side are not (open)
 
 Found 8 December 2026 while building the board's hard copy (ESC ETB and ESC " 14 ; y1 ; y2 h, read in
 board ROM 067142: 2737, 2749, 25E1, 2875, 2924; Td720HardCopy). The board sends ESC A 8, then for every
@@ -99,8 +99,12 @@ bytes to the terminal's print sink as one job. Open:
   ESC/P Reference Manual C-183, C-58, R-62, R-68) draws the dots; the picture is shown in Printed Files,
   drawn in the PDF and saved as a PNG beside the text file. The sheet is 720 x 344 dots: the board's LF
   before the first band feeds 8 rows. Still open: the printer has no font, so text bytes mixed with a
-  picture move the head and print nothing; the tractor-paper PDF does not draw the picture; any ESC
-  command but K, A and [ is skipped as ESC and one byte.
+  picture move the head and print nothing (which printer the TDV 2200 was sold with, and so its font,
+  is not known); any ESC command but K, A and [ is skipped as ESC and one byte. The board's copy
+  itself sends only ESC A, ESC K, CR and LF, so neither affects it.
+- Fixed 9 December 2026: the tractor-paper PDF and preview draw the picture too, from the first print
+  line, as ink on the paper so the pale bands show through (HardCopyPictureOutputTests, three tests;
+  two red before the fix, the band test red with the ink drawn over the paper).
 - Where the bytes leave the terminal is not fully read: the main board writes them through port 18h
   (U93 0D4E, reached from 00B2), not the host line at port 00h, and drops them while its flag 5818 is
   set. Which connector port 18h is, and what sets 5818, is not read.

@@ -120,6 +120,52 @@ public sealed class HardCopyPictureOutputTests : IDisposable
         Assert.NotNull(PrintPreviews.Find(path));
     }
 
+    // Tractor paper (continuous form paper with sprocket holes and pale bands): the board's copy is
+    // drawn on it too, as on plain paper. Until 9 December 2026 the tractor sheet drew text only
+    // and the picture was lost (docs\BUGS.md B66).
+    [Fact]
+    public void TheTractorPaperPreviewDrawsTheBox()
+    {
+        PrintJob job = HardCopyOfABox();
+        var paper = new PdfPaperOptions(null, true, null);
+        PrintPreview preview = PrintPreview.For(job, paper);
+
+        using SKBitmap sheet = preview.Render(0, 1f);
+        File.WriteAllBytes(Path.Combine(RenderedImages(), "hardcopy-preview-tractor.png"), preview.RenderPng(0, 1f));
+
+        // 12 inches of picture do not fit the 9 1/2 inch sheet, so the wide 14 7/8 inch sheet is used.
+        Assert.Equal((int)Math.Ceiling(TractorPaper.WideWidth), sheet.Width);
+        Assert.True(DarkPixels(sheet) > 1000, "the box's four sides must be drawn on tractor paper");
+    }
+
+    // The dots are ink on the paper: where there is no dot the pale band shows through, it is not
+    // painted over with white.
+    [Fact]
+    public void TheTractorPaperBandsShowThroughThePicture()
+    {
+        PrintJob job = HardCopyOfABox();
+        PrintPreview preview = PrintPreview.For(job, new PdfPaperOptions(null, true, null));
+        using SKBitmap sheet = preview.Render(0, 1f);
+
+        // One band down from the top is the first pale band; the picture starts there too.
+        int x = (int)(TractorPaper.TextLeft + 5);
+        int y = (int)(TractorPaper.BandHeight + 2);
+        Assert.Equal(TractorPaper.PaleBlue, sheet.GetPixel(x, y));
+    }
+
+    [Fact]
+    public void TheTractorPaperPdfHasThePicture()
+    {
+        PrintJob job = HardCopyOfABox();
+        string path = new PdfPrintJobOutput(_folder, new PdfPaperOptions(null, true, null), "TDV").Write(job, 1, new DateTime(2026, 12, 8, 9, 0, 0));
+        var empty = new PrintJob(new List<List<string>> { new List<string>() }, 0);
+        string emptyPath = new PdfPrintJobOutput(_folder, new PdfPaperOptions(null, true, null), "EMPTY").Write(empty, 2, new DateTime(2026, 12, 8, 9, 0, 0));
+
+        long withPicture = new FileInfo(path).Length;
+        long without = new FileInfo(emptyPath).Length;
+        Assert.True(withPicture > without + 1000, "with picture " + withPicture + ", empty sheet " + without);
+    }
+
     private static string RenderedImages()
     {
         string folder = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "Avalonia", "images", "rendered");

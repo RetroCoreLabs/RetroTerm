@@ -149,7 +149,7 @@ public sealed class PdfPrintJobOutput : IPrintJobOutput
         PrintPreviews.Remember(path, new PrintPreview(sheets, paper, pictures));
         if (paper.TractorPaper)
         {
-            WriteTractorPdf(sheets, path, paper.TractorColour);
+            WriteTractorPdf(sheets, pictures, path, paper.TractorColour);
             return;
         }
 
@@ -191,18 +191,22 @@ public sealed class PdfPrintJobOutput : IPrintJobOutput
     // Tractor paper: one PDF page per sheet, drawn by TractorPaper.Draw, the same method the tests
     // render into a bitmap. The document is closed before the file (see PdfPrintSink, "It MUST be
     // disposed", for why both are disposed and in this order).
-    private static void WriteTractorPdf(List<IReadOnlyList<string>> sheets, string path, string? colour)
+    // Each sheet's dot picture, if it has one, is drawn on the sheet above its lines (docs\BUGS.md
+    // B66: until 9 December 2026 a tractor sheet drew its text only and the picture was lost).
+    private static void WriteTractorPdf(List<IReadOnlyList<string>> sheets, List<DotPicture?>? pictures, string path, string? colour)
     {
         using var file = new FileStream(path, FileMode.Create, FileAccess.Write);
         using (SKDocument document = SKDocument.CreatePdf(file))
         {
             for (int sheet = 0; sheet < sheets.Count; sheet++)
             {
-                (float width, float height) = TractorPaper.SheetSize(sheets[sheet]);
+                DotPicture? dots = pictures != null ? pictures[sheet] : null;
+                using SKBitmap? picture = dots != null ? PdfPrintSink.ToBitmap(dots) : null;
+                (float width, float height) = TractorPaper.SheetSize(sheets[sheet], picture);
                 SKCanvas canvas = document.BeginPage(width, height);
                 try
                 {
-                    TractorPaper.Draw(canvas, width, height, sheets[sheet], colour);
+                    TractorPaper.Draw(canvas, width, height, sheets[sheet], colour, picture);
                 }
                 finally
                 {

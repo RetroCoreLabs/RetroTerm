@@ -259,10 +259,13 @@ public static class TractorPaper
     /// <param name="lines">
     /// The page's lines.
     /// </param>
+    /// <param name="picture">
+    /// The sheet's printer dot picture as PdfPrintSink.ToBitmap lays it out, or null.
+    /// </param>
     /// <returns>
     /// The width and height in points.
     /// </returns>
-    public static (float Width, float Height) SheetSize(IReadOnlyList<string> lines)
+    public static (float Width, float Height) SheetSize(IReadOnlyList<string> lines, SKBitmap? picture = null)
     {
         ArgumentNullException.ThrowIfNull(lines);
         int widest = 0;
@@ -272,6 +275,12 @@ public static class TractorPaper
         }
 
         float textRight = TextLeft + widest * ColumnWidth;
+        if (picture != null)
+        {
+            textRight = Math.Max(textRight, TextLeft + PictureWidth(picture));
+        }
+
+        int firstLine = PictureLines(picture);
         float width = textRight + StripWidth <= NarrowWidth ? NarrowWidth : WideWidth;
         if (textRight + StripWidth > width)
         {
@@ -279,7 +288,7 @@ public static class TractorPaper
         }
 
         float height = SheetHeight;
-        float needed = TopMargin + lines.Count * LineHeight + BandHeight;
+        float needed = TopMargin + (firstLine + lines.Count) * LineHeight + BandHeight;
         if (needed > height)
         {
             // Grow in whole bands so the band pattern stays whole.
@@ -300,6 +309,17 @@ public static class TractorPaper
     /// </returns>
     public static float LineTop(int line) => TopMargin + line * LineHeight;
 
+    // A picture's size on the sheet, in points: the bitmap is laid out at PdfPrintSink's picture
+    // scale, the same scale the plain sheet draws it at, so a dot has the printer's real size.
+    private static float PictureWidth(SKBitmap picture) => picture.Width * PdfPrintSink.SixelPointsPerPixelX;
+
+    private static float PictureHeight(SKBitmap picture) => picture.Height * PdfPrintSink.SixelPointsPerPixelY;
+
+    // How many print lines the picture takes, rounded up, so the text after it starts on a whole
+    // line, as a printer's head does after the picture's last band.
+    private static int PictureLines(SKBitmap? picture) =>
+        picture == null ? 0 : (int)MathF.Ceiling(PictureHeight(picture) / LineHeight);
+
     /// <summary>
     /// Draws one sheet: the paper, then the print lines on it.
     /// </summary>
@@ -318,7 +338,11 @@ public static class TractorPaper
     /// <param name="colour">
     /// One of <see cref="ConnectionFactory.TractorPaperColours"/>.
     /// </param>
-    public static void Draw(SKCanvas canvas, float width, float height, IReadOnlyList<string> lines, string? colour)
+    /// <param name="picture">
+    /// The sheet's printer dot picture as PdfPrintSink.ToBitmap lays it out, or null. It is drawn
+    /// at the first print line, and the lines follow below it.
+    /// </param>
+    public static void Draw(SKCanvas canvas, float width, float height, IReadOnlyList<string> lines, string? colour, SKBitmap? picture = null)
     {
         ArgumentNullException.ThrowIfNull(canvas);
         ArgumentNullException.ThrowIfNull(lines);
@@ -362,10 +386,25 @@ public static class TractorPaper
             }
         }
 
+        if (picture != null)
+        {
+            // The dots are ink on the paper. The bitmap is black dots on white, so it is drawn
+            // multiplied with the sheet: black stays black and white leaves the band or the white
+            // paper under it as it was. Scaled, not resized, so no dot is resampled away.
+            using var paint = new SKPaint { IsAntialias = false, BlendMode = SKBlendMode.Multiply };
+            canvas.Save();
+            canvas.Translate(TextLeft, TopMargin);
+            canvas.Scale(PdfPrintSink.SixelPointsPerPixelX, PdfPrintSink.SixelPointsPerPixelY);
+            canvas.DrawBitmap(picture, 0, 0, paint);
+            canvas.Restore();
+        }
+
         if (lines.Count == 0)
         {
             return;
         }
+
+        int firstLine = PictureLines(picture);
 
         // The same face and size as the plain PDF (PdfPrintSink): a monospaced face, the line pitch
         // less its leading. The baseline sits 3/4 of the way down the line's slot, so the capitals
@@ -375,7 +414,7 @@ public static class TractorPaper
         using var ink = new SKPaint { Color = SKColors.Black, IsAntialias = true };
         for (int i = 0; i < lines.Count; i++)
         {
-            canvas.DrawText(lines[i], TextLeft, LineTop(i) + LineHeight * 0.75f, font, ink);
+            canvas.DrawText(lines[i], TextLeft, LineTop(firstLine + i) + LineHeight * 0.75f, font, ink);
         }
     }
 }

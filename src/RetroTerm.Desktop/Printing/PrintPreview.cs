@@ -130,7 +130,7 @@ public sealed class PrintPreview
     {
         IReadOnlyList<string> lines = Lines(sheet);
         return Paper.TractorPaper
-            ? TractorPaper.SheetSize(lines)
+            ? TractorSize(sheet, lines)
             : SizeWithPicture(sheet, lines);
     }
 
@@ -154,21 +154,21 @@ public sealed class PrintPreview
         using var canvas = new SKCanvas(bitmap);
         canvas.Clear(SKColors.White);
         canvas.Scale(pixelsPerPoint);
-        if (Paper.TractorPaper)
+        List<SKBitmap> pictures = Pictures(sheet);
+        try
         {
-            TractorPaper.Draw(canvas, width, height, Lines(sheet), Paper.TractorColour);
-        }
-        else
-        {
-            List<SKBitmap> pictures = Pictures(sheet);
-            try
+            if (Paper.TractorPaper)
+            {
+                TractorPaper.Draw(canvas, width, height, Lines(sheet), Paper.TractorColour, pictures.Count > 0 ? pictures[0] : null);
+            }
+            else
             {
                 PdfPrintSink.Draw(canvas, pictures, Lines(sheet));
             }
-            finally
-            {
-                for (int i = 0; i < pictures.Count; i++) pictures[i].Dispose();
-            }
+        }
+        finally
+        {
+            for (int i = 0; i < pictures.Count; i++) pictures[i].Dispose();
         }
 
         canvas.Flush();
@@ -188,6 +188,20 @@ public sealed class PrintPreview
         }
 
         return list;
+    }
+
+    // The tractor sheet's size, grown to the sheet's picture when it has one.
+    private (float Width, float Height) TractorSize(int sheet, IReadOnlyList<string> lines)
+    {
+        List<SKBitmap> pictures = Pictures(sheet);
+        try
+        {
+            return TractorPaper.SheetSize(lines, pictures.Count > 0 ? pictures[0] : null);
+        }
+        finally
+        {
+            for (int i = 0; i < pictures.Count; i++) pictures[i].Dispose();
+        }
     }
 
     private (float Width, float Height) SizeWithPicture(int sheet, IReadOnlyList<string> lines)
