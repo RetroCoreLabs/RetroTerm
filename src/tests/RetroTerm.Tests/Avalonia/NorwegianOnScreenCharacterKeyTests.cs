@@ -50,6 +50,18 @@ public class NorwegianOnScreenCharacterKeyTests
     }
 
     [AvaloniaFact]
+    public void TheLessThanKeysCapShowsLessThanPlainAndGreaterThanShifted()
+    {
+        // The real 4580 cap (photo https://i.imgur.com/QcDRz58.jpg, checked 9 December 2026): > in
+        // the upper, shifted place and < in the lower, plain place, as the 1 key has ! over 1. The
+        // keyboard ROM's layout file names the key "< >". Until 9 December 2026 the Norwegian
+        // legend had them the other way round.
+        Assert.True(TDV2200KeyRegistry.TryGetLabel("B0", "no", out TDVKeyLabel label));
+        Assert.Equal("<", label.Primary);
+        Assert.Equal(">", label.Shifted);
+    }
+
+    [AvaloniaFact]
     public void ALetterKeySendsTheLowerCaseLetterPlain()
     {
         Assert.Equal(new[] { "a" }, Press("C1", false).ToArray());

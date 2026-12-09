@@ -1337,7 +1337,9 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
             RegLabelAllLangs("B99", "SHIFT", null, null);
 
             // B0 has national variants
-            RegLabel("B0", "no", ">", "<", null);
+            // Norwegian: < plain, > shifted, as the real 4580 cap prints them (photo checked 9 December
+            // 2026) and as the keyboard ROM measures them (5C plain gives <, 7C shifted gives >).
+            RegLabel("B0", "no", "<", ">", null);
             RegLabel("B0", "dk", ">", "<", null);
             RegLabel("B0", "sv", ">", "<", null);
             RegLabel("B0", "de", "<", ">", null);
