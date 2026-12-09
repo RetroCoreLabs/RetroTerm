@@ -240,6 +240,11 @@ public class TDV2200NationalCharacterTests
         // Arrange
         var emulator = new TDV2200Emulator(80, 24);
 
+        // Brackets stay brackets in the US ASCII nationality. Since 9 December 2026 a TDV 2200
+        // starts in Norwegian, the set-up's first choice, where [ \ ] show Æ Ø Å (Ronny: follow
+        // the ROM; main board ROM U93 2A2C).
+        emulator.Nationality = Tdv2200Nationality.UsAscii;
+
         // Act - Write brackets
         emulator.ProcessData(new byte[] { 0x5B, 0x5C, 0x5D }); // [ \ ]
 
@@ -260,6 +265,11 @@ public class TDV2200NationalCharacterTests
     {
         // Arrange
         var emulator = new TDV2200Emulator(80, 24);
+
+        // Brackets stay brackets in the US ASCII nationality. Since 9 December 2026 a TDV 2200
+        // starts in Norwegian, the set-up's first choice, where [ \ ] show Æ Ø Å (Ronny: follow
+        // the ROM; main board ROM U93 2A2C).
+        emulator.Nationality = Tdv2200Nationality.UsAscii;
 
         // Act - Write braces
         emulator.ProcessData(new byte[] { 0x7B, 0x7C, 0x7D }); // { | }

@@ -207,7 +207,11 @@ public class TDV2200AdvancedFeaturesTests
     [Fact]
     public void BitmapFont_AllCharacters_ShouldNotMap()
     {
-        // TDV with bitmap font: character codes go directly to buffer, no mapping
+        // With the US ASCII nationality every national position shows its own ASCII character.
+        // The firmware still stores it through its national table on character-generator page 1
+        // (main board ROM U93 2A2C, column 4; RetroTerm's set 3), so the character read back is
+        // the host's, not the code. Until 9 December 2026 RetroTerm kept the host's byte in set 1.
+        _emulator.Nationality = Tdv2200Nationality.UsAscii;
         _emulator.ProcessData(System.Text.Encoding.UTF8.GetBytes("[\\]@~{|}"));
 
         // All characters stored unchanged

@@ -52,12 +52,29 @@ public class TdvCharacterGeneratorTests
 
     [Theory]
     [InlineData(TdvCharacterRom.Tdv2200, 2, 0x45)]   // a rising bar
-    [InlineData(TdvCharacterRom.Tdv2200, 3, 0x3C)]   // a dot grid
+    [InlineData(TdvCharacterRom.Tdv2200, 3, 0x2C)]   // two diamonds
+    // 3C was named here as a dot grid until 9 December 2026: RetroTerm's font has one there, but
+    // the 9 S character ROM U63 has the Icelandic Ð (BUGS.md B68), see Tdv2200NationalCodes.
     [InlineData(TdvCharacterRom.Tdv2215, 2, 0x79)]   // a dot shade
     [InlineData(TdvCharacterRom.Tdv2215, 3, 0x1C)]   // lowered capital A
     public void APictureWithNoUnicodeGetsAPrivateCode(TdvCharacterRom rom, int set, int code)
     {
         uint unicode = TdvCharacterGenerator.ToUnicode(rom, (byte)set, (uint)code, 0);
         Assert.True(TdvCharacterGenerator.IsWithoutUnicode(unicode), "U+" + unicode.ToString("X4", System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    // Character set 3 is character-generator page 1, where the firmware stores the national
+    // positions (main board ROM U93 2A2C). Named from the 9 S character ROM U63 dots.
+    [Theory]
+    [InlineData(0x00, 0x0023)]   // #
+    [InlineData(0x02, 0x00C6)]   // Æ, Norwegian [
+    [InlineData(0x03, 0x00D8)]   // Ø, Norwegian     [InlineData(0x04, 0x00C5)]   // Å, Norwegian ]
+    [InlineData(0x2B, 0x0024)]   // $ in every nationality
+    [InlineData(0x2D, 0x005B)]   // [, US ASCII [
+    [InlineData(0x3C, 0x00D0)]   // Ð, Icelandic @
+    [InlineData(0x3F, 0x00FE)]   // þ, Icelandic {
+    public void Tdv2200NationalCodes(int code, int expected)
+    {
+        Assert.Equal((uint)expected, TdvCharacterGenerator.ToUnicode(TdvCharacterRom.Tdv2200, 3, (uint)code, 0));
     }
 }

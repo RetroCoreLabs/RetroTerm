@@ -115,7 +115,7 @@ public static class TdvCharacterGenerator
     // shows) have no Unicode character of that shape; 0x7C is a second pair of dots beside the
     // diaeresis at 0x7B, and which accent it is meant to be is not known.
     // ---------------------------------------------------------------------------------------
-    private static readonly uint[] Tdv2200Set3 = Build(0x21, new uint[]
+    private static readonly uint[] Tdv2200Set3 = WithNationalCodes(Build(0x21, new uint[]
     {
         0x00E3, 0x00F5, 0x017D, 0x0106, 0x010C, 0x0160, 0x017E,                 // 21-27 ã õ Ž Ć Č Š ž
         0x0107, 0x010D, 0x0161, 0,      0,      0x005B, 0x005C, 0x005D,         // 28-2F ć č š (?) (?) [ \ ]
@@ -129,7 +129,7 @@ public static class TdvCharacterGenerator
         0x00EF, 0x0144, 0x00F3, 0x00F4, 0x015B, 0x015F, 0x00FA, 0x00FB,         // 68-6F ï ń ó ô ś ş ú û
         0x0169, 0x00FD, 0x00FF, 0x017A, 0x017C, 0x0060, 0x00B4, 0x02C6,         // 70-77 ũ ý ÿ ź ż ` ´ ˆ
         0x02DC, 0x02C7, 0x02D9, 0x00A8, 0,      0x02DA, 0x00B8,                 // 78-7E ˜ ˇ ˙ ¨ (two dots, set wider) ˚ ¸
-    });
+    }));
 
     // ---------------------------------------------------------------------------------------
     // TDV 2215, character set 2 (font number 2, FontTDV2215.Charset2LineDrawing).
@@ -334,6 +334,41 @@ public static class TdvCharacterGenerator
         }
 
         return code;
+    }
+
+    // Character set 3 is character-generator page 1 (U63 1000h-17FFh), where the firmware stores
+    // the national positions (Tdv2200NationalCharacters). These are the codes its national table
+    // gives, named from the 9 S character ROM U63 (965115 -2-) dots, 9 December 2026. 2B is drawn
+    // as a dollar sign with a bar and the table gives it for $ in every nationality. 3C-3F are
+    // Ð Þ ð þ in U63, the Icelandic letters; RetroTerm's font has dot grids there (BUGS.md B68),
+    // the earlier entries of 0 above came from that font.
+    private static uint[] WithNationalCodes(uint[] table)
+    {
+        uint[] low =
+        {
+            0x0023, 0x0040, 0x00C6, 0x00D8, 0x00C5, 0x0060, 0x00E6, 0x00F8,     // 00-07 # @ Æ Ø Å ` æ ø
+            0x00E5, 0x007E, 0x00A7, 0x00C4, 0x00D6, 0x00E4, 0x00F6, 0x00DC,     // 08-0F å ~ § Ä Ö ä ö Ü
+            0x00FC, 0x00DF, 0x00A3, 0x00E0, 0x00B0, 0x00E7, 0x00E9, 0x00F9,     // 10-17 ü ß £ à ° ç é ù
+            0x00E8, 0x00A8, 0,      0,      0x00D1, 0x00F1, 0,      0x00C7,     // 18-1F è ¨ (?) (?) Ñ ñ (?) Ç
+        };
+        for (int i = 0; i < low.Length; i++)
+        {
+            table[i] = low[i];
+        }
+
+        table[0x2B] = 0x0024; // $
+
+        // 35 is the same dots as set 1's apostrophe (U63 27h), and 31 a broken bar like set 1's
+        // vertical line (U63 7Ch), which RetroTerm names ' and |. They were named by shape, ’ and
+        // ¦, before the firmware's table showed they are what every nationality uses for ' and
+        // what US ASCII uses for |.
+        table[0x31] = 0x007C; // |
+        table[0x35] = 0x0027; // '
+        table[0x3C] = 0x00D0; // Ð
+        table[0x3D] = 0x00DE; // Þ
+        table[0x3E] = 0x00F0; // ð
+        table[0x3F] = 0x00FE; // þ
+        return table;
     }
 
     private static uint FromTable(uint[] table, byte fontNumber, uint code)

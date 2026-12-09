@@ -2351,7 +2351,7 @@ public partial class MainWindow : Window
 
             if (parameters != null)
             {
-                await ConnectWithParameters(parameters);
+                await ConnectWithParameters(parameters, alwaysNewTab: true);
             }
         }
         catch (Exception ex)
@@ -2475,7 +2475,9 @@ public partial class MainWindow : Window
         return null;
     }
 
-    private async Task ConnectWithParameters(ConnectionFactory.ConnectionParameters parameters)
+    // alwaysNewTab: Quick Connect ALWAYS opens a new tab with a new connection, never the tab in
+    // front, even when that tab is not connected (Ronny, 2026-12-09).
+    private async Task ConnectWithParameters(ConnectionFactory.ConnectionParameters parameters, bool alwaysNewTab = false)
     {
         // Serial port exclusivity — shared with the MCP open path, see SerialPortAlreadyInUse.
         var portClash = SerialPortAlreadyInUse(parameters);
@@ -2493,7 +2495,9 @@ public partial class MainWindow : Window
         parameters.EmulatorType = ConnectionFactory.EmulatorTypeFor(parameters.Protocol, parameters.EmulatorType);
 
         // Determine which tab to use — same rule for UI and MCP connects.
-        var (tab, _) = GetOrCreateTabForNewConnection(parameters.EmulatorType, parameters.Width, parameters.Height);
+        TabSession tab = alwaysNewTab
+            ? CreateTab(parameters.EmulatorType, parameters.Width, parameters.Height)
+            : GetOrCreateTabForNewConnection(parameters.EmulatorType, parameters.Width, parameters.Height).Tab;
 
         if (parameters.Protocol == ConnectionFactory.ProtocolType.Gateway)
             await ConnectGatewayAsync(tab, parameters);
@@ -4271,6 +4275,14 @@ public partial class MainWindow : Window
         if (tab?.Session?.Emulator is not TDVEmulatorBase tdv)
             return;
         tdv.CharacterSetVariant = (int)LanguageToVariant(language);
+
+        // The TDV 2200 stores national characters through its firmware's own table, which has
+        // all twelve set-up nationalities (Tdv2200NationalCharacters); nothing set is Norwegian,
+        // the set-up's first choice (Ronny, 9 December 2026: follow the ROM).
+        if (tdv is TDV2200Emulator tdv2200)
+        {
+            tdv2200.Nationality = Tdv2200NationalCharacters.FromLanguage(language);
+        }
     }
 
     private static TDV2200ISO646Variant LanguageToVariant(string? language)

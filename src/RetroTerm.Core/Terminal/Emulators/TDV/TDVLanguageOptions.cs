@@ -101,6 +101,23 @@ public static class TDVLanguageOptions
             "DS 2089 is its own set; a TDV has no Danish variant, so the Norwegian one is the closest available."),
         new LanguageOption("German", "de", TDV2200ISO646Variant.German, "DIN 66003."),
         new LanguageOption("English", "en", TDV2200ISO646Variant.International, "US ASCII, no substitutions."),
+
+        // The TDV 2200/9 S set-up has twelve nationalities, and its firmware's national table
+        // covers them all (Tdv2200NationalCharacters, added 9 December 2026). These are the ones
+        // the list above did not have. Other TDV models have no such set and show US ASCII.
+        new LanguageOption("US ASCII", "us", TDV2200ISO646Variant.International, "US ASCII, no substitutions."),
+        new LanguageOption("British", "gb", TDV2200ISO646Variant.International,
+            "The TDV 2200 set-up's ENGLISH: # shows £. Other TDV models show US ASCII."),
+        new LanguageOption("French", "fr", TDV2200ISO646Variant.International,
+            "TDV 2200 only; other TDV models show US ASCII."),
+        new LanguageOption("Swiss", "ch", TDV2200ISO646Variant.International,
+            "TDV 2200 only; other TDV models show US ASCII."),
+        new LanguageOption("Icelandic", "is", TDV2200ISO646Variant.International,
+            "TDV 2200 only; other TDV models show US ASCII."),
+        new LanguageOption("FAO", "fao", TDV2200ISO646Variant.International,
+            "TDV 2200 only; other TDV models show US ASCII."),
+        new LanguageOption("SDS", "sds", TDV2200ISO646Variant.International,
+            "TDV 2200 only; other TDV models show US ASCII."),
     };
 
     /// <summary>

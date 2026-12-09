@@ -174,12 +174,20 @@ namespace RetroTerm.Tests.Avalonia
                 for (int column = 0; column < emulator.Buffer.Width; column++)
                 {
                     TerminalCell cell = emulator.Buffer.GetCell(row, column);
+                    // Code 00 is left as it is: in the old form a codepoint of 0 is an empty cell,
+                    // so no cell was ever stored that way. It exists since 9 December 2026, when
+                    // the TDV 2200 began storing national positions as character-generator page 1
+                    // codes and # in Norwegian became set 3 code 00 (Tdv2200NationalCharacters).
                     if (TdvCharacterGenerator.HasRomCode(cell))
+                    {
+                        marked++;
+                    }
+
+                    if (TdvCharacterGenerator.HasRomCode(cell) && TdvCharacterGenerator.RomCode(cell) != 0)
                     {
                         cell.Codepoint = TdvCharacterGenerator.RomCode(cell);
                         cell.CharacterSet = 0;
                         emulator.Buffer.SetCell(row, column, cell);
-                        marked++;
                     }
                 }
             }
@@ -187,7 +195,21 @@ namespace RetroTerm.Tests.Avalonia
             emulator.PublishFrame();
             using RenderedScreenshot before = RenderedScreenshot.Capture(emulator);
             Assert.True(marked >= 3 * 94, "only " + marked + " cells carried a ROM code");
-            Assert.Equal(0.0, now.FractionDifferentFrom(before, tolerance: 0));
+            // Name the cells that differ, so a failure says which codes changed.
+            var differing = new StringBuilder();
+            for (int row = 0; row < emulator.Buffer.Height; row++)
+            {
+                for (int column = 0; column < emulator.Buffer.Width; column++)
+                {
+                    if (now.InkPixelsInCell(row, column) != before.InkPixelsInCell(row, column))
+                    {
+                        TerminalCell cell = emulator.Buffer.GetCell(row, column);
+                        differing.Append(" r" + row + "c" + column + " set " + cell.FontNumber + " code " + cell.Codepoint.ToString("X2"));
+                    }
+                }
+            }
+
+            Assert.True(now.FractionDifferentFrom(before, tolerance: 0) == 0.0, "differs at" + differing);
         }
 
         [AvaloniaFact]

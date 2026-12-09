@@ -573,6 +573,19 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
                 }
             }
 
+            // The 16 national positions (# $ % & ' @ [ \ ] ^ _ ` { | } ~) of character set 1 are
+            // stored as the firmware stores them: the code its national table gives for the
+            // nationality in force, on character-generator page 1, which is RetroTerm's set 3
+            // (U93 2320 -> U32 94AB -> 2B2C; Tdv2200NationalCharacters). Only set 1 is looked up
+            // here: what the firmware does with a national position while another set is shifted
+            // in is not read yet (docs\BUGS.md B61).
+            if (fontNum == 0 && codepoint < 0x80
+                && Tdv2200NationalCharacters.TryMap((byte)codepoint, _nationalColumn, out byte pageOneCode))
+            {
+                fontNum = 3;
+                codepoint = pageOneCode;
+            }
+
             // The base writes the code as it came; the cell is completed below.
             base.HandleCharacter(codepoint);
 
@@ -914,6 +927,31 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         private byte _reportEnd1 = 0x0D;
         private byte _reportEnd2 = 0xFF;
 
+        // The set-up's Terminal Nationality (5F36 on the main board) and the nationality in force
+        // (5821), which start-up copies from it and CSI n U changes. See Tdv2200NationalCharacters.
+        private Tdv2200Nationality _nationality = Tdv2200Nationality.Norwegian;
+        private int _nationalColumn = (int)Tdv2200Nationality.Norwegian;
+
+        /// <summary>
+        /// Gets or sets the set-up's Terminal Nationality. Setting it also makes it the nationality
+        /// in force, as the terminal's start-up does (U93 21B2).
+        /// </summary>
+        public Tdv2200Nationality Nationality
+        {
+            get => _nationality;
+            set
+            {
+                _nationality = value;
+                _nationalColumn = (int)value;
+            }
+        }
+
+        /// <summary>
+        /// Gets the nationality in force (the firmware's 5821), 0 to 15: the set-up value, or what
+        /// the host last chose with CSI n U.
+        /// </summary>
+        public int NationalColumn => _nationalColumn;
+
         /// <summary>
         /// Reset TDV 2200 to initial state
         /// </summary>
@@ -946,6 +984,9 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
             _g2CharacterSet = TDVCharacterSets.TDVCharacterSetType.GraphicsI;
             _g3CharacterSet = TDVCharacterSets.TDVCharacterSetType.GraphicsII;
             _invokedCharacterSet = 0;
+
+            // Start-up copies the set-up nationality into the one in force (U93 21B2).
+            _nationalColumn = (int)_nationality;
 
             // Reset component handlers (may be null during base constructor call)
             CompatibilityHandler?.Reset();
@@ -1103,6 +1144,12 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
             // CSI Ps SP q, both of which NDDLWA ('q', Delete Lines in Work Area) was swallowing
             // whole. Without this guard a 2200 silently ate them and did a work-area delete
             // instead — a wrong action, not merely a missing one.
+            if (parser.Intermediates.Length == 0 && privateMarker == 0 && final == 'U')
+            {
+                SelectNationality(parameters);
+                return;
+            }
+
             if (parser.Intermediates.Length == 0 && privateMarker == 0 && HandleFirmwareCursorMove(final, parameters))
             {
                 return;
@@ -1198,6 +1245,35 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
 
             Cursor.MoveTo(row - 1, column - 1);
             return true;
+        }
+
+        /// <summary>
+        /// CSI n U: chooses the nationality in force, as U93 34F0 does.
+        /// </summary>
+        /// <remarks>
+        /// The count is the first parameter, 0 or none meaning 1 (39EF). 20 puts back the set-up
+        /// nationality (3504: 5F36 into 5821), 17 or more otherwise does nothing (28B5), and 1 to
+        /// 16 choose column n - 1 of the national table.
+        /// </remarks>
+        /// <param name="parameters">
+        /// The parameters.
+        /// </param>
+        private void SelectNationality(ReadOnlySpan<int> parameters)
+        {
+            for (int i = 0; i < parameters.Length; i++)
+            {
+                if (parameters[i] > 255) return;
+            }
+
+            int n = parameters.Length > 0 && parameters[0] != 0 ? parameters[0] : 1;
+            if (n == 20)
+            {
+                _nationalColumn = (int)_nationality;
+                return;
+            }
+
+            if (n >= 17) return;
+            _nationalColumn = n - 1;
         }
 
         /// <summary>

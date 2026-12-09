@@ -66,6 +66,15 @@ watchdog or settle timer thread had not yet added the FAILED or done report. The
 reported first. `TheOutcomeIsReportedBeforeTheCallerIsToldTheCommandFinished` fails with the old order
 and passes with the new one.
 
+## B68 - TDV 2200: RetroTerm's ROM font differs from the 9 S character ROM in 28 glyphs (open)
+
+Found 9 December 2026 by comparing FontTDV2200 glyph n with character-generator ROM U63 (965115 -2-)
+at 16 times n. They differ at 100h, 13Ch-13Fh, 17Fh, 1A2h, 1ACh, 1B3h, 1BCh and 2E0h-2F1h. Where the ROM
+has a letter or a symbol the font has a placeholder grid of dots: 13C-13F are the Icelandic Ð Þ ð þ in
+the ROM, which the Icelandic nationality uses for @ [ ` {, so those show as grids. 100h (# on page 1,
+used for # in Norwegian) sits one row lower in the font. Where the font came from is not known; the fix
+is to take those glyphs from U63.
+
 ## B67 - TDV 2200: the PC Windows key does not press FUNK, as pc-keymap.json says (decided 8 December 2026: left to Windows)
 
 **Decided by Ronny on 8 December 2026, asked twice** (another session reported the opposite answer; he
@@ -190,7 +199,7 @@ nothing and are counted as unhandled. Pinned in NorskDataGraphicsModuleTests
 **Still open:** the blinking mark itself is not drawn. It goes into the board's own picture, which
 comes with PLAN.md T7; the blink is motion, which only Ronny can judge on screen.
 
-## B61 - TDV 2200 against the shared TDV 2200 spec: 209 of 654 host cases fail (stays red)
+## B61 - TDV 2200 against the shared TDV 2200 spec: 146 of 654 host cases fail (stays red)
 
 `src\tests\RetroTerm.Tests\TDV\Spec\Tdv2200SpecHostSequenceTests.cs` runs every host case of the
 shared TDV 2200/9 S spec (`src\tests\RetroTerm.Tests\TDV\Spec\host-sequences.json`, version 1.0.0,
@@ -209,6 +218,15 @@ as the row, so CSI 5 H is row 1 column 5. A parameter over 255 drops the sequenc
 CSI b do nothing: the firmware's lower-case finals are only g n h l m i (350D). Twelve cases went green
 (B-cup-*, B-move-*, B-csi-2-41, B-csi-2-48 and the other CSI 2;4 H cases that only failed on the
 move). TDV2200Emulator.HandleFirmwareCursorMove.
+
+**National characters, fixed 9 December 2026** (Ronny: follow the ROM). Every byte 20h-7Eh goes
+from the ordinary byte handler (U93 2320) to U32 94AB and 2B2C, which turns the 16 national positions
+# $ % & ' @ [ \ ] ^ _ ` { | } ~ into a page 1 code from the table at 2A2C, one column per set-up
+nationality (5821, copied from the set-up's 5F36 at 21B2, changed by CSI n U at 34F0). RetroTerm now
+stores them the same way, in character set 3 (U63 page 1, glyph for glyph), with a Nationality setting
+that defaults to Norwegian (Tdv2200NationalCharacters). The spec test reads set 3 and 4 back as page 1
+(attribute 40h). 63 cases went green. Not read yet: what the firmware does with a national position
+while character set 2 or 3 is shifted in; RetroTerm looks it up only in set 1.
 
 How to read the lists below: each observation names the case it was read from, by comparing the
 spec's expected values with what RetroTerm did. Where several cases look alike that is said as a

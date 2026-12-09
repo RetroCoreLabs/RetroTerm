@@ -155,7 +155,9 @@ public class TDV2200RenderingTests
         var emulator = new TDV2200Emulator(80, 24);
 
         emulator.ProcessData(new byte[] { 0x1B, (byte)'(', (byte)'1' });
-        emulator.ProcessData(Encoding.UTF8.GetBytes("`"));
+        // 'a', not '`': since 9 December 2026 ` is a national position, stored in set 3 whatever
+        // the shift state (main board ROM U93 2A2C), so it cannot show a font switch.
+        emulator.ProcessData(Encoding.UTF8.GetBytes("a"));
 
         Assert.Equal((uint)'1', emulator.Buffer.GetCell(0, 0).Codepoint);
         Assert.Equal(0, emulator.Buffer.GetCell(0, 1).FontNumber);

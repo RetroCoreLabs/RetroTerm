@@ -91,4 +91,28 @@ public class LanguageOptionsTests
         Assert.Equal(TDV2200ISO646Variant.International, TDVLanguageOptions.ToVariant(""));
         Assert.Equal(TDV2200ISO646Variant.International, TDVLanguageOptions.ToVariant("Klingon"));
     }
+
+    // Every name the connection dialog offers chooses a TDV 2200 nationality by that name, and
+    // all twelve of the set-up's nationalities can be chosen (Tdv2200NationalCharacters).
+    [Fact]
+    public void EveryTdv2200NationalityCanBeChosen()
+    {
+        var all = TDVLanguageOptions.All;
+        var reached = new bool[12];
+        for (int i = 0; i < all.Length; i++)
+        {
+            Tdv2200Nationality byName = Tdv2200NationalCharacters.FromLanguage(all[i].DisplayName);
+            Assert.Equal(byName, Tdv2200NationalCharacters.FromLanguage(all[i].Code));
+            reached[(int)byName] = true;
+        }
+
+        for (int n = 0; n < reached.Length; n++)
+        {
+            Assert.True(reached[n], ((Tdv2200Nationality)n) + " is not in the connection dialog's list");
+        }
+
+        Assert.Equal(Tdv2200Nationality.Norwegian, Tdv2200NationalCharacters.FromLanguage(null));
+        Assert.Equal(Tdv2200Nationality.UsAscii, Tdv2200NationalCharacters.FromLanguage("English"));
+        Assert.Equal(Tdv2200Nationality.English, Tdv2200NationalCharacters.FromLanguage("British"));
+    }
 }

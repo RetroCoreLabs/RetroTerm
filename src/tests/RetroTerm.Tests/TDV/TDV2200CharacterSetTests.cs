@@ -86,6 +86,7 @@ public class TDV2200CharacterSetTests
         var emulator = new TDV2200Emulator(80, 24, 10000);
         // Set ISO646 variant to International to test pure ASCII behavior without national character mapping
         emulator.CharacterSetVariant = (int)TDV2200ISO646Variant.International;
+        emulator.Nationality = Tdv2200Nationality.UsAscii;
 
         // Act - Process first 80 printable ASCII characters (0x20 to 0x6F)
         // Testing all 95 chars would overflow the 80-column width
@@ -101,7 +102,10 @@ public class TDV2200CharacterSetTests
         int col = 0;
         for (int i = 0x20; i < 0x20 + 80; i++)
         {
-            Assert.Equal(0, emulator.Buffer[0, col].FontNumber);
+            // The 16 national positions go through the firmware's national table to page 1, set 3
+            // here, even in US ASCII, where they show their own character (U93 2A2C, column 4).
+            int expectedFont = Tdv2200NationalCharacters.Row((byte)i) >= 0 ? 3 : 0;
+            Assert.Equal(expectedFont, emulator.Buffer[0, col].FontNumber);
             Assert.Equal((uint)i, emulator.Buffer[0, col].Codepoint);
             col++;
         }

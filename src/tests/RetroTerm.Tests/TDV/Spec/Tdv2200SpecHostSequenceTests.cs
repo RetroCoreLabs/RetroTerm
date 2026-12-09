@@ -34,27 +34,34 @@ namespace RetroTerm.Tests.TDV.Spec;
 /// back as:
 ///  - the code: the host's 7-bit code when the cell has one, otherwise the code point when it is
 ///    FFh or less; anything larger cannot be a stored code and is printed as U+ in the failure.
-///  - the font number, when it is not 0, printed after the code: nothing says yet which of the
-///    terminal's character banks (the attribute's upper four bits) a RetroTerm font is, so such a
-///    cell can never compare equal.
+///  - the character set: RetroTerm's TDV 2200 font holds the character-generator ROM U63 in its
+///    own order (glyph n is U63 at 16 times n), and set n starts at glyph 0, 0, 80h, 100h, 180h
+///    for n = 0 to 4. The attribute's bits 6-7 choose the 256-glyph page of U63 (main board ROM
+///    U93 94B3 stores a national position with page 1; the RetroCore session's U63 page note).
+///    So set 0 or 1 code c is page 0 code c, set 2 is page 0 code 80h + c, set 3 is page 1 code
+///    c, and set 4 is page 1 code 80h + c: the code read back is the page's code and the page
+///    goes into the attribute's bits 6-7 (checked glyph by glyph, 9 December 2026).
 ///  - the attribute's low four bits, the ones the U55 attribute PROM reads (spec README): 1
 ///    inverse, 2 low intensity, 4 underline, 8 blink, E double width, F invisible.
-///  - the attribute's upper four bits: RetroTerm keeps nothing that corresponds to them (the
-///    spec says their meaning is not decoded), so they read as 0, and a case that expects them
-///    set fails.
+///  - the attribute's bits 4-5: RetroTerm keeps nothing that corresponds to them, so they read
+///    as 0, and a case that expects them set fails.
 /// Any RetroTerm flag the terminal has no bit for (bold, for example) is printed beside the
 /// attribute, so it fails the comparison instead of disappearing.
 /// <para><b>Set-up states</b></para>
 /// State B (SGR rendition, Extended Control on) is where RetroTerm's TDV 2200 starts, and the
 /// owner's chosen default (spec README, 7 December 2026). State A (attribute rendition, Extended
 /// Control off) is reached the way a host reaches it, with RM 62 and RM 66. Both states have the
-/// nationality set to Norwegian, so RetroTerm's national variant is set to Norwegian too, as a
+/// nationality set to Norwegian, so RetroTerm's set-up nationality is set to Norwegian too, as a
 /// tab's language setting does.
 /// </remarks>
 public class Tdv2200SpecHostSequenceTests
 {
     private const int Rows = 25;
     private const int Columns = 80;
+
+    // Where RetroTerm's TDV 2200 character sets 0 to 4 start among the font's glyphs
+    // (FontTDV2200.fontNumOffset), which are U63's characters in ROM order.
+    private static readonly int[] FontStart = { 0, 0, 0x80, 0x100, 0x180 };
 
     /// <summary>
     /// The id of every host case.
@@ -88,6 +95,7 @@ public class Tdv2200SpecHostSequenceTests
         Tdv2200Spec.HostCase c = Tdv2200Spec.Host(id);
         var emulator = new TDV2200Emulator(Columns, Rows);
         emulator.CharacterSetVariant = (int)TDV2200ISO646Variant.Norwegian;
+        emulator.Nationality = Tdv2200Nationality.Norwegian;
         var sent = new List<byte>();
         emulator.DataToSend += data => sent.AddRange(data);
 
@@ -176,9 +184,22 @@ public class Tdv2200SpecHostSequenceTests
     {
         emulator.Buffer.TryGetCell(row, column, out TerminalCell cell);
         uint code = TdvCharacterGenerator.HasRomCode(cell) ? TdvCharacterGenerator.RomCode(cell) : cell.Codepoint;
-        string text = code <= 0xFF ? code.ToString("X2") : "U+" + code.ToString("X4");
-        if (cell.FontNumber != 0) text += "(font " + cell.FontNumber + ")";
-        return (text, Attribute(cell.Attributes));
+        int page = 0;
+        string text;
+        if (TdvCharacterGenerator.HasRomCode(cell) && cell.FontNumber <= 4)
+        {
+            // The glyph's place in U63, then its page and its code on that page.
+            int glyph = FontStart[cell.FontNumber] + (int)code;
+            page = glyph >> 8;
+            text = (glyph & 0xFF).ToString("X2");
+        }
+        else
+        {
+            text = code <= 0xFF ? code.ToString("X2") : "U+" + code.ToString("X4");
+            if (cell.FontNumber != 0) text += "(font " + cell.FontNumber + ")";
+        }
+
+        return (text, Attribute(cell.Attributes, page));
     }
 
     private static string Describe(string code, string attr) => code + "/" + attr;
@@ -187,7 +208,7 @@ public class Tdv2200SpecHostSequenceTests
     /// The attribute byte as the terminal would store it, with any RetroTerm flag it has no bit
     /// for written after it so that it can never compare equal.
     /// </summary>
-    private static string Attribute(CharacterAttributes a)
+    private static string Attribute(CharacterAttributes a, int page)
     {
         int low;
         if ((a & CharacterAttributes.Hidden) != 0)
@@ -211,7 +232,7 @@ public class Tdv2200SpecHostSequenceTests
             | CharacterAttributes.Reverse | CharacterAttributes.Dim | CharacterAttributes.Underline
             | CharacterAttributes.Blink;
         CharacterAttributes other = a & ~known;
-        string text = low.ToString("X2");
+        string text = ((page << 6) | low).ToString("X2");
         return other == CharacterAttributes.None ? text : text + "+" + other;
     }
 
