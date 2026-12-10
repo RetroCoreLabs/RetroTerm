@@ -900,6 +900,9 @@ public class TerminalRenderer
             // an idle session from carrying a megabyte of transparent pixels through every frame.
             _graphicsBitmap?.Dispose();
             _graphicsBitmap = null;
+
+            // Tektronix text with no vectors yet (a host labelling before it draws) still shows.
+            DrawTektronixText(context, destination, composite.Width, composite.Height);
             return;
         }
 
@@ -950,6 +953,71 @@ public class TerminalRenderer
         }
 
         context.DrawImage(bitmap, new Rect(0, 0, targetWidth, targetHeight), destination);
+        DrawTektronixText(context, destination, composite.Width, composite.Height);
+    }
+
+    // Cell height of each Tektronix size in 4096 x 3072 units (xterm 406 TekChar), large first.
+    private static readonly int[] TektronixCellHeight = { 88, 82, 53, 48 };
+
+    private RetroTerm.Core.Terminal.Graphics.TektronixCharacter[] _tektronixTextCopy =
+        new RetroTerm.Core.Terminal.Graphics.TektronixCharacter[64];
+
+    /// <summary>
+    /// Draws the text written in Tektronix alpha mode into the picture, each character at its cell's
+    /// lower-left corner, in the tab's own font scaled to the cell height of its size, in the
+    /// picture's colour (decided 10 December 2026; TektronixTextLayer).
+    /// </summary>
+    /// <param name="context">
+    /// Where to draw.
+    /// </param>
+    /// <param name="destination">
+    /// Where the picture is drawn, in device pixels.
+    /// </param>
+    /// <param name="compositeWidth">
+    /// The picture's width in its own pixels.
+    /// </param>
+    /// <param name="compositeHeight">
+    /// The picture's height in its own pixels.
+    /// </param>
+    private void DrawTektronixText(DrawingContext context, Rect destination, int compositeWidth, int compositeHeight)
+    {
+        var layer = _emulator.TektronixText;
+        if (layer == null || compositeWidth <= 0 || compositeHeight <= 0) return;
+
+        int count = layer.CopyTo(ref _tektronixTextCopy);
+        if (count == 0) return;
+
+        // The same mapping the plotter draws vectors with: 1024 x 780, 0 at the bottom, onto the
+        // picture; then the picture onto the destination.
+        var viewport = new RetroTerm.Core.Terminal.Graphics.GraphicsViewport(1024, 780, compositeWidth, compositeHeight);
+        double toDestX = destination.Width / compositeWidth;
+        double toDestY = destination.Height / compositeHeight;
+        var typeface = _fontRenderer is SystemFontRenderer system
+            ? system.Typeface
+            : new Typeface(SystemFontRenderer.DefaultFontFamily);
+
+        Span<char> one = stackalloc char[2];
+        for (int i = 0; i < count; i++)
+        {
+            var c = _tektronixTextCopy[i];
+            int size = c.Size < 0 || c.Size > 3 ? 0 : c.Size;
+
+            viewport.ToSurface(c.X >> 2, c.Y >> 2, out int left, out int bottom);
+            viewport.ToSurface(c.X >> 2, (c.Y + TektronixCellHeight[size]) >> 2, out _, out int top);
+            double cellHeight = (bottom - top) * toDestY;
+            if (cellHeight < 1) continue;
+
+            if (!System.Text.Rune.IsValid((int)c.Codepoint)) continue;
+            int length = new System.Text.Rune((int)c.Codepoint).EncodeToUtf16(one);
+            var text = new FormattedText(new string(one.Slice(0, length)),
+                System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                typeface, cellHeight * 0.8, _defaultForeground);
+
+            // Bottom of the glyph box on the cell's lower edge.
+            double x = destination.X + (left * toDestX);
+            double y = destination.Y + (bottom * toDestY) - text.Height;
+            context.DrawText(text, new Point(x, y));
+        }
     }
 
     /// <summary>

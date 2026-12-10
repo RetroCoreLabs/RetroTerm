@@ -106,8 +106,14 @@ in the base class. ESC ETX is xterm's own; a real 4014 ignores it (same document
   `DecTekVttestGridTests.EscEnqInTektronixModeAnswersWithFiveBytes`, red without the answer. Which
   position belongs in the answer (the beam or the cross-hair) is NOT verified, for either terminal.
 
-**Still open:** in DECTEK mode, ESC 8 to ESC ; (character sizes), ESC ETB, ESC CAN
-and ESC / 0-2 d (writing modes) are still not done.
+**Character sizes done, 10 December 2026:** text written in DECTEK mode goes into the picture at
+the alpha cursor (TektronixAlphaCursor, TektronixTextLayer), in the size in force, drawn with the
+tab's own font scaled to the cell height (Ronny's choice that day; the 4014's own character shapes
+are not available). PAGE and the VT340's erase-all clear it with the vectors.
+TektronixTextLayerTests and TektronixGinMouseTests.TheFourTektronixSizesAreDrawnIntoThePicture
+(dectek-text-four-sizes.png looked at). **Still open:** ESC ETB, ESC CAN and ESC / 0-2 d (writing
+modes); the Tektronix 4014 terminal (Tek4014Emulator) still lays text into its grid at one size
+at a time.
 
 ## B71 - Tektronix: GS BEL xy moved instead of drawing, so vttest's grid was empty (fixed 10 December 2026)
 

@@ -837,6 +837,12 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
     private Graphics.TektronixAlphaCursor? _tektronixAlpha;
 
     /// <summary>
+    /// Gets the text written in Tektronix alpha mode, drawn into the picture by the renderer; null
+    /// until the terminal first enters Tektronix mode.
+    /// </summary>
+    public Graphics.TektronixTextLayer? TektronixText { get; private set; }
+
+    /// <summary>
     /// The name the Tektronix plane is registered under.
     /// </summary>
     private const string TektronixPlaneId = "dectek";
@@ -925,6 +931,7 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
             _tektronixPlotter.Vectors.BellDrawsNextVector = true;   // GS BEL xy draws (070-5141-01 page 7-13)
             _tektronixGin = new Graphics.GinRouter(viewport) { ReportAsNorskData = false };
             _tektronixAlpha = new Graphics.TektronixAlphaCursor();
+            TektronixText = new Graphics.TektronixTextLayer();
 
             // One beam, one colour. The plot follows the theme for the same reason the text does -
             // no single-phosphor machine can show amber text beside a green graph, and this program
@@ -1183,6 +1190,7 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
                 }
 
                 _tektronixAlpha?.Page();
+                TektronixText?.Clear();
 
                 Buffer.Clear();
                 Cursor.Home();
@@ -2051,9 +2059,22 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
 
     protected virtual void HandleCharacter(uint codepoint)
     {
-        // DECTEK: a printed character (SP included) steps the 4014 alpha cursor on (xterm
-        // CASE_PRINT and CASE_SP, TCursorForward).
-        if (TektronixMode && _tektronixAlpha != null) _tektronixAlpha.Forward();
+        // DECTEK: a printed character goes INTO THE PICTURE at the alpha cursor, at the size in
+        // force, and the cursor steps on (xterm CASE_PRINT and CASE_SP, TCursorForward). It no
+        // longer goes into the VT text grid: on a 4014 the beam writes text onto the same screen as
+        // the vectors (decided 10 December 2026, TektronixTextLayer). A space only steps.
+        if (TektronixMode && _tektronixAlpha != null && TektronixText != null)
+        {
+            if (codepoint > 0x20)
+            {
+                TektronixText.Add(new Graphics.TektronixCharacter(
+                    codepoint, _tektronixAlpha.X, _tektronixAlpha.Y, _tektronixAlpha.Size));
+            }
+
+            _tektronixAlpha.Forward();
+            OnInvalidated();
+            return;
+        }
 
         // A COMBINING MARK takes no column of its own — it modifies the character already on the
         // screen. Writing it into a cell consumed one that belonged to the next character, so
@@ -6167,7 +6188,13 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
     /// Wipes the graphics planes. Called by a full-screen erase, because on a real VT340
     /// the text and the picture share one bitmap and clearing takes both.
     /// </summary>
-    protected void ClearGraphicsPlanes() => Graphics?.ClearAllPlanes();
+    protected void ClearGraphicsPlanes()
+    {
+        Graphics?.ClearAllPlanes();
+
+        // Tektronix text is part of the picture (TektronixTextLayer), so it goes with it.
+        TektronixText?.Clear();
+    }
 
     protected virtual void ScrollUp()
     {

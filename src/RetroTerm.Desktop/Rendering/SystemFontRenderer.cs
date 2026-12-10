@@ -208,6 +208,11 @@ public class SystemFontRenderer : IFontRenderer
     internal bool DrawsIbm3191 => _ibm3191;
 
     /// <summary>
+    /// Gets the typeface this renderer draws with; Tektronix text is drawn in it, scaled.
+    /// </summary>
+    internal Typeface Typeface => _typeface;
+
+    /// <summary>
     /// Gets or sets the scale the screen is drawn at (TerminalRenderer.Render's fit-to-window
     /// scale), so the underline can be snapped to whole device pixels. 1 until the renderer sets it.
     /// </summary>

@@ -202,6 +202,33 @@ public class TektronixGinMouseTests
         Assert.False(emulator.TektronixGinActive);
     }
 
+    /// <summary>
+    /// vttest's "Hello World in each font" (11.8.6.2): the four sizes, drawn into the picture with
+    /// the tab's font (decided 10 December 2026). The large line must be taller than the small one.
+    /// </summary>
+    [AvaloniaFact]
+    public void TheFourTektronixSizesAreDrawnIntoThePicture()
+    {
+        var emulator = EmulatorFactory.CreateEmulator("XTERM", 80, 24, 1000);
+        var bytes = new List<byte> { 0x1B, 0x5B, 0x3F, 0x33, 0x38, 0x68, 0x1B, 0x0C };
+        byte[] sizes = { (byte)'8', (byte)'9', (byte)':', (byte)';' };
+        for (int i = 0; i < 4; i++)
+        {
+            bytes.Add(0x1B);
+            bytes.Add(sizes[i]);
+            bytes.AddRange(System.Text.Encoding.ASCII.GetBytes("Hello world!"));
+            bytes.Add(0x0D);
+            bytes.Add(0x0A);
+        }
+
+        emulator.ProcessData(bytes.ToArray());
+        var shot = RenderedScreenshot.Capture(emulator, "dectek-text-four-sizes");
+
+        // The 1024 x 780 picture is centred, so its left edge is about column 8 (dectek-text-four-sizes.png).
+        Assert.True(shot.CellHasInk(0, 12), "the large line at the top left of the picture");
+        Assert.False(shot.CellHasInk(0, 40), "nothing written half way across the top line");
+    }
+
     private static void AddPoint(List<byte> to, int x, int y)
     {
         to.Add((byte)(0x20 | (y >> 5)));

@@ -71,6 +71,11 @@ public sealed class TektronixAlphaCursor
     public bool InSecondMargin { get; private set; }
 
     /// <summary>
+    /// Gets the character size in force, 0 (large) to 3 (small).
+    /// </summary>
+    public int Size => _size;
+
+    /// <summary>
     /// Gets the X position as a 10-bit address, as ESC ENQ reports it (xterm TekEnq shifts by 2).
     /// </summary>
     public int ReportX => X >> 2;
