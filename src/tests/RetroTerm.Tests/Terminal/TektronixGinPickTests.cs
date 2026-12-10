@@ -97,14 +97,22 @@ public class TektronixGinPickTests
     }
 
     [Fact]
-    public void AStatusRequestDoesNotCancelAWaitingPick()
+    public void OnXtermAStatusRequestEndsAWaitingPickWithTheCrossHairPosition()
     {
+        // Until 10 December 2026 this was AStatusRequestDoesNotCancelAWaitingPick, a choice nobody
+        // had checked. xterm 406 Tekproc.c CASE_REPORT: with GIN on, ESC ENQ turns GIN off and sends
+        // the cross-hair position with no status byte (TekEnqMouse with 0; TekEnq leaves byte 0
+        // out). BUGS.md B75.
         var emulator = EmulatorFactory.CreateEmulator("XTERM", 80, 24, 1000);
+        var sent = new System.Collections.Generic.List<byte[]>();
+        emulator.DataToSend += data => sent.Add(data);
         emulator.ProcessData(EnterDecTekAndGin);
 
         emulator.ProcessData(new byte[] { 0x1B, 0x05 });   // ESC ENQ
 
-        Assert.True(emulator.TektronixGinActive);
+        Assert.False(emulator.TektronixGinActive);
+        Assert.Single(sent);
+        Assert.Equal(4, sent[0].Length);
     }
 
     [Fact]

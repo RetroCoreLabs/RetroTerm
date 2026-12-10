@@ -1058,6 +1058,21 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
     private const byte TektronixStatusByte = 0x68;
 
     /// <summary>
+    /// The status byte for ESC ENQ on this terminal.
+    /// </summary>
+    /// <returns>
+    /// On XTERM, 34h ("has hard copy unit", 064 octal) with 02h added in margin 2, as xterm 406
+    /// Tekproc.c CASE_REPORT builds it. Elsewhere <see cref="TektronixStatusByte"/>: the VT330/VT340
+    /// manual says the answer carries "status information" but does not give the byte, so the
+    /// VT340's is NOT verified (BUGS.md B75).
+    /// </returns>
+    private byte CurrentTektronixStatusByte()
+    {
+        if (!ReferenceEquals(Profile, TerminalProfile.Xterm)) return TektronixStatusByte;
+        return (byte)(_tektronixAlpha != null && _tektronixAlpha.InSecondMargin ? 0x36 : 0x34);
+    }
+
+    /// <summary>
     /// ESC and a C0 code while DECTEK is in force.
     /// </summary>
     /// <remarks>
@@ -1107,12 +1122,29 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
                 if (_tektronixAlpha != null && (_tektronixGin == null || !_tektronixGin.IsArmed))
                 {
                     Span<byte> beam = stackalloc byte[TektronixGinEncoder.NorskDataReportLength];
-                    int beamLength = TektronixGinEncoder.Encode(beam, TektronixStatusByte,
+                    int beamLength = TektronixGinEncoder.Encode(beam, CurrentTektronixStatusByte(),
                         _tektronixAlpha.ReportX, _tektronixAlpha.ReportY);
                     SendResponse(beam.Slice(0, beamLength));
                 }
+                else if (_tektronixGin != null && ReferenceEquals(Profile, TerminalProfile.Xterm))
+                {
+                    // xterm, a pick waiting: the pick ends and the cross-hair position goes back with
+                    // no status byte (CASE_REPORT: TekGINoff, then TekEnqMouse(tw, 0); TekEnq leaves
+                    // byte 0 out when the status is 0). xterm 406 Tekproc.c, read 10 December 2026.
+                    Span<byte> reply = stackalloc byte[TektronixGinEncoder.NorskDataReportLength];
+                    if (_tektronixGin.TryBuildReport(0, reply, out int length))
+                    {
+                        SendResponse(reply.Slice(1, length - 1));
+                    }
+
+                    DrawDecTekCrosshair(visible: false);
+                }
                 else if (_tektronixGin != null)
                 {
+                    // VT340, a pick waiting. The VT330/VT340 manual (EK-VT3XX-GP-002 pages 212 and
+                    // 220) says that in GIN mode the terminal holds all host input back until the
+                    // pick ends, and only then acts on it; that holding back is not built (BUGS.md
+                    // B75), so this still answers at once and keeps the pick.
                     // Building a report disarms GIN. A pick the host asked for with ESC SUB must
                     // still be waiting after a status request, so the arming is put back.
                     bool pickWaiting = _tektronixGin.IsArmed;

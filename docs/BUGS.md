@@ -129,9 +129,12 @@ own position back). The fault was ESC ENQ: vttest works out its scale from ESC E
 after ESC FF LF (tek4014.c, tek_get_screensize); RetroTerm reported the cross-hair, x 0 y 779, to both,
 so vttest used scale 1 and drew 10-bit clicks as 12-bit points. Now the answer is the 4014 beam and
 alpha cursor (TektronixAlphaCursor, xterm 406 Tekproc.c rules): live, vttest logs "screensize 726,1022",
-"scale 4.2", as on xterm. Still open: what ESC ENQ answers while a pick is waiting (xterm ends the pick
-and reports the mouse with no status byte); xterm's status byte is 34h (36h in margin 2), RetroTerm sends
-68h; the 4014 manual's own margin rules are not checked (no text layer).
+"scale 4.2", as on xterm. Also done the same day, XTERM only, from xterm 406 Tekproc.c CASE_REPORT: the
+status byte is 34h (36h in margin 2), and ESC ENQ while a pick is waiting ends the pick and sends the
+cross-hair position with no status byte. Still open: on the VT340, the status byte (EK-VT3XX-GP-002
+page 212 says "status information" without giving it; 68h is kept, unverified) and GIN, during which
+the manual says all host input is held back until the pick ends (pages 212 and 220; not built, ESC ENQ
+still answers at once); the 4014 manual's own margin rules (no text layer).
 
 ## B74 - XTERM terminal: the Tektronix picture is erased by a VT erase; on a real xterm it is a separate window (open, found 10 December 2026)
 

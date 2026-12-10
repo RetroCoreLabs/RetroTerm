@@ -145,7 +145,9 @@ public class DecTekVttestGridTests
     {
         // A second live run (10 December 2026) went differently: vttest sent CSI ? 38 h, ESC FF,
         // BS, ESC ENQ and then WAITED for the answer before drawing. With no answer the window
-        // stayed empty. The answer is the 4014 terminal's: status 68h and a four-byte position.
+        // stayed empty. The answer is a status byte and a four-byte position. On XTERM the status
+        // is xterm's: 34h, plus 02h in margin 2, where BS from home has just put the cursor (xterm 406
+        // Tekproc.c CASE_REPORT and TCursorBack; BUGS.md B75).
         var emulator = EmulatorFactory.CreateEmulator("XTERM", 80, 24, 1000);
         byte[]? sent = null;
         emulator.DataToSend += data => sent = data;
@@ -158,7 +160,7 @@ public class DecTekVttestGridTests
 
         Assert.NotNull(sent);
         Assert.Equal(5, sent!.Length);
-        Assert.Equal(0x68, sent[0]);
+        Assert.Equal(0x36, sent[0]);
     }
 
     [Fact]
