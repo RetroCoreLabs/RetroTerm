@@ -226,6 +226,13 @@ public sealed class NorskDataGraphicsModule
                 HandleReset(mode);
                 return;
 
+            case 'q':
+                // ESC " p q: board 0394 stores p in F0A9 through 1BC6, only when it is 0 or 1 (read
+                // in Ghidra 10 December 2026; the dispatch at 0379 sends 71h there). 1 selects the
+                // light pen for ESC SUB (02E4), 0 the keyboard cross-hair. BUGS.md B69.
+                if (mode == 0 || mode == 1) LightPenSelected = mode == 1;
+                return;
+
             case 'n':
             // ESC " p1 ; p2 ; p3 ; p4 n: board 03F8 stores p1 in F0AB and p2 in F0AC, each only
             // when it is 0 or 1 (read 8 December 2026). They choose the hard copy's layout
@@ -1456,6 +1463,81 @@ public sealed class NorskDataGraphicsModule
         /// Ended; send nothing (host CR, 1CE1).
         /// </summary>
         EndedQuietly,
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether ESC SUB starts the light pen rather than the keyboard
+    /// cross-hair (F0A9, set by ESC " 1 q).
+    /// </summary>
+    public bool LightPenSelected { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the board waits for a light pen hit (1EB1).
+    /// </summary>
+    /// <remarks>
+    /// While it waits the board draws no cross-hair, sends no 81h (so the keys still go to the host)
+    /// and reads no host bytes: its loop 1F1C only watches the pen. Only a hit ends it. In RetroTerm
+    /// a mouse click on the picture is the hit (Ronny, 5 December 2026).
+    /// </remarks>
+    public bool LightPenWaiting { get; private set; }
+
+    /// <summary>
+    /// ESC SUB with the light pen selected: 1EB1. The pen is taken as fitted (0D99, IN 20h bit 4
+    /// low), because the mouse is the pen; the text point F014/F016 is pushed (1EBE-1EC5).
+    /// </summary>
+    public void StartLightPen()
+    {
+        LightPenWaiting = true;
+        _crossSavedTextX = _textX;
+        _crossSavedTextY = _textY;
+    }
+
+    /// <summary>
+    /// After a pen hit has been reported (1EF6-1F19): F059 set by 080B so the following printable
+    /// bytes are skipped, the text point back (1C70) and alpha mode (0280 with 00FA).
+    /// </summary>
+    /// <remarks>
+    /// Not modelled: with ESC " 16 ; 1 h (F060) the board draws a line through 0811 after the
+    /// report; where that line starts is not read (BUGS.md B69).
+    /// </remarks>
+    public void EndLightPen()
+    {
+        LightPenWaiting = false;
+        SkipTextAfterReply = true;
+        _textX = _crossSavedTextX;
+        _textY = _crossSavedTextY;
+        _plotter.Vectors.Consume(0x1F);
+        BoardTakesText = true;
+        _markTicks = TicksToFirstFlip;
+    }
+
+    /// <summary>
+    /// The board dot under a point of the graphics surface: the reverse of PaintDot, so a click on a
+    /// drawn dot gives that dot.
+    /// </summary>
+    /// <param name="surfaceX">
+    /// Column on the surface.
+    /// </param>
+    /// <param name="surfaceY">
+    /// Row on the surface.
+    /// </param>
+    /// <returns>
+    /// The dot, 0-719 across and 0-335 up.
+    /// </returns>
+    public (int X, int Y) SurfaceToDot(int surfaceX, int surfaceY)
+    {
+        _viewport.ToLogical(surfaceX, surfaceY, out int tekX, out int tekY);
+        return (DotCovering(tekX, Td720Picture.Width, isX: true), DotCovering(tekY, Td720Picture.Height, isX: false));
+    }
+
+    // The dot d with ToTek(d) <= tek < ToTek(d + 1).
+    private static int DotCovering(int tek, int dots, bool isX)
+    {
+        int d = isX ? tek * 719 / 1023 : tek * 335 / 779;
+        if (d > dots - 1) d = dots - 1;
+        while (d > 0 && (isX ? ToTekX(d) : ToTekY(d)) > tek) d--;
+        while (d < dots - 1 && (isX ? ToTekX(d + 1) : ToTekY(d + 1)) <= tek) d++;
+        return d;
     }
 
     /// <summary>

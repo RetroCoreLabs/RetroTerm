@@ -45,6 +45,14 @@ public class TDVInputProcessor
     {
         for (int i = 0; i < data.Length; i++)
         {
+            // A TDV 2200 board waiting for a light pen hit reads no host bytes (board loop 1F1C,
+            // BUGS.md B69): the rest of the block is held and read after the hit.
+            if (_emulator.TektronixGinActive)
+            {
+                _emulator.HoldWhileLightPenWaits(data.Slice(i));
+                return;
+            }
+
             // PRIVACY MESSAGE (TDV 2215 sections 8.5 and 7.9.2). Between PM and ST the bytes are
             // the message; from ST until the CLEAR key every byte is held unprocessed - "not be
             // processed until after the message has been cleared" - so this comes before

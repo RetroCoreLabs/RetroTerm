@@ -1881,6 +1881,16 @@ public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.
     // cannot belong to one of them. A 1200 or a 2215 still inherits the "no graphics" default and
     // goes on treating every byte as text.
 
+    /// <summary>
+    /// Keeps host bytes that arrive while a light pen hit is awaited; only the TDV 2200 has one.
+    /// </summary>
+    /// <param name="data">
+    /// The bytes not yet read.
+    /// </param>
+    internal virtual void HoldWhileLightPenWaits(ReadOnlySpan<byte> data)
+    {
+    }
+
     public override void ProcessInput(ReadOnlySpan<byte> data)
     {
         // This class overrides ProcessData to come straight here, so the base never gets a chance

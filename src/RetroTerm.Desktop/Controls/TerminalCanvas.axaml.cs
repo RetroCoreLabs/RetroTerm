@@ -2272,7 +2272,7 @@ public partial class TerminalCanvas : Control
         // A key ends a waiting Tektronix GIN pick: the key travels as the first byte of the report
         // ("char:key-pressed", 070-5141-01 page 7-335) and goes no further.
         if (_emulator != null && e.Text is { Length: 1 } ginKey && ginKey[0] < 0x80
-            && _emulator.TektronixGinActive)
+            && _emulator.TektronixGinActive && _emulator.TektronixGinKeysEndPick)
         {
             _emulator.SendTektronixGinPick((byte)ginKey[0]);
             e.Handled = true;

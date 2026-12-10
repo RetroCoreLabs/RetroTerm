@@ -180,6 +180,28 @@ public class TektronixGinMouseTests
             $"drawn at ({tekX},{tekY}), seen at window ({p.X:F1},{p.Y:F1}), click reported ({rx},{ry})");
     }
 
+    /// <summary>
+    /// The TDV 2200 light pen (BUGS.md B69): with ESC " 1 q and ESC SUB the board waits for a hit,
+    /// and a mouse click on the picture is the hit (Ronny, 5 December 2026). The report starts with
+    /// '@' whatever button was used.
+    /// </summary>
+    [AvaloniaFact]
+    public void OnATdv2200AClickIsTheLightPenHit()
+    {
+        var emulator = new RetroTerm.Core.Terminal.Emulators.TDV.TDV2200Emulator(80, 25);
+        var (window, canvas, sent) = Build(emulator, new byte[] { 0x1F, 0x1B, 0x22, 0x31, 0x71, 0x1B, 0x1A });
+        Assert.True(emulator.TektronixGinActive);
+
+        Point p = canvas.TranslatePoint(canvas.CellCentreForTesting(12, 40), window)!.Value;
+        window.MouseDown(p, MouseButton.Right);
+        window.MouseUp(p, MouseButton.Right);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Single(sent);
+        Assert.Equal(0x40, sent[0][0]);
+        Assert.False(emulator.TektronixGinActive);
+    }
+
     private static void AddPoint(List<byte> to, int x, int y)
     {
         to.Add((byte)(0x20 | (y >> 5)));

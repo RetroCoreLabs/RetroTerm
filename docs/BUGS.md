@@ -227,7 +227,17 @@ but nothing in `src\RetroTerm.Desktop` calls them (searched for every caller of 
 `TryBuildReport(`: the only report built is the ESC ENQ status reply). So a host that asks for a GIN
 pick (ESC SUB on a 4014) waits for ever: the mouse does not move the cross-hair and no pick is sent.
 
-## B69 - TDV 2200 graphics board: the light pen, read in board ROM 067141 (open, not built)
+## B69 - TDV 2200 graphics board: the light pen, read in board ROM 067141 (built 10 December 2026; two parts open)
+
+**Built 10 December 2026**, the ROM read again first (0379 sends final 71h to 0394, which stores p in
+F0A9 through 1BC6 only when it is 0 or 1; 02E4 picks 1EB1 when F0A9 is not 0; 1EF6-1F19 the report;
+1C70 the text point back). ESC " 1 q selects the pen, ESC SUB waits for a hit with no cross-hair, the
+keys still go to the host, host bytes are held and read after the hit, and a mouse click on the
+picture is the hit: '@', x, y (Tektronix units, or dots with ESC " 5 ; 1 h), the end bytes.
+Td720LightPenTests (3, the hit test red with ESC " 1 q not stored) and
+TektronixGinMouseTests.OnATdv2200AClickIsTheLightPenHit. Still open: the line drawn after a hit with
+ESC " 16 ; 1 h (0811, start point not read), and tracking, which the firmware does not do (a host
+follows the pen by sending ESC SUB again); a test-server page.
 
 Read in Ghidra on 10 December 2026 (program /TDV2200-graphics, U61). What the HOST sees:
 

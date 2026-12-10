@@ -961,6 +961,12 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
     public virtual bool TektronixGinClickEndsPick => true;
 
     /// <summary>
+    /// Gets a value indicating whether a key ends a waiting pick (true on the 4014 and xterm). The
+    /// TDV 2200's light pen leaves the keys to the host (BUGS.md B69).
+    /// </summary>
+    public virtual bool TektronixGinKeysEndPick => true;
+
+    /// <summary>
     /// Moves the GIN cross-hair to a point on the graphics surface and draws it there.
     /// </summary>
     /// <param name="surfaceX">

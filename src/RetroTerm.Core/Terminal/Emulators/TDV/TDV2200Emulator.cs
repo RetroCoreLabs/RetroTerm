@@ -659,13 +659,18 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
                     break;
 
                 case 0x1A: // SUB
-                    // ESC SUB is the TD720 board's cross-hair (02C5 -> 02E4). With F0A9 = 0, which
-                    // nothing in RetroTerm changes (ESC " q, the light pen, is not modelled), the
-                    // board runs the keyboard cross-hair 1BF7. Only while the board reads the bytes:
-                    // after US or GS.
+                    // ESC SUB is the TD720 board's cross-hair (02C5 -> 02E4): with F0A9 = 0 the
+                    // keyboard cross-hair 1BF7, with F0A9 = 1 (ESC " 1 q) the light pen 1EB1
+                    // (BUGS.md B69). Only while the board reads the bytes: after US or GS.
                     if (Parser.State == Parsing.ParserState.Escape && GraphicsBoardFitted && _graphicsModule != null
                         && (_graphicsModule.BoardTakesText || _graphicsModule.InGraphicsMode))
                     {
+                        if (_graphicsModule.LightPenSelected)
+                        {
+                            _graphicsModule.StartLightPen();
+                            return;
+                        }
+
                         _graphicsModule.StartBoardCrosshair();
                         Graphics?.Composite();
                         OnInvalidated();
@@ -844,6 +849,95 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
             sink.Write(array);
             sink.EndJob();
         }
+
+        /// <summary>
+        /// True while the board waits for a light pen hit; a mouse click on the picture is the hit.
+        /// </summary>
+        public override bool TektronixGinActive => GraphicsBoardFitted && _graphicsModule != null && _graphicsModule.LightPenWaiting;
+
+        /// <summary>
+        /// The light pen does not take the keyboard: keys still go to the host (no 81h, 1EB1).
+        /// </summary>
+        public override bool TektronixGinKeysEndPick => false;
+
+        /// <summary>
+        /// Where the mouse is over the picture, kept for the hit.
+        /// </summary>
+        /// <param name="surfaceX">
+        /// Column on the graphics surface.
+        /// </param>
+        /// <param name="surfaceY">
+        /// Row on the graphics surface.
+        /// </param>
+        public override void MoveTektronixCrosshair(int surfaceX, int surfaceY)
+        {
+            _penSurfaceX = surfaceX;
+            _penSurfaceY = surfaceY;
+        }
+
+        /// <summary>
+        /// A light pen hit at the last mouse position (1EF6-1F19): '@' (F324, always 40h), the dot as
+        /// x then y through 0741 (Tektronix units unless ESC " 5 ; 1 h), the end bytes (0764), then the
+        /// text point back and alpha mode; the host bytes held while waiting are then read.
+        /// </summary>
+        /// <param name="key">
+        /// Ignored: the pen report always starts with '@'.
+        /// </param>
+        /// <returns>
+        /// False when no hit was awaited.
+        /// </returns>
+        public override bool SendTektronixGinPick(byte key)
+        {
+            var module = _graphicsModule;
+            if (!TektronixGinActive || module == null) return false;
+
+            (int x, int y) = module.SurfaceToDot(_penSurfaceX, _penSurfaceY);
+            if (!module.CoordinatesAreDots)
+            {
+                x = ScaleRounded(x, TekMaxX, BoardMaxDotX);
+                y = ScaleRounded(y, TekMaxY, BoardMaxDotY);
+            }
+
+            Span<byte> reply = stackalloc byte[7];
+            int n = 0;
+            reply[n++] = 0x40;
+            reply[n++] = (byte)(((x >> 5) & 0x1F) + 0x20);
+            reply[n++] = (byte)((x & 0x1F) + 0x20);
+            reply[n++] = (byte)(((y >> 5) & 0x1F) + 0x20);
+            reply[n++] = (byte)((y & 0x1F) + 0x20);
+            if (_reportEnd1 != 0xFF) reply[n++] = _reportEnd1;
+            if (_reportEnd2 != 0xFF) reply[n++] = _reportEnd2;
+            SendResponse(reply.Slice(0, n));
+            module.EndLightPen();
+
+            // The board's loop 1F1C read no host bytes while it waited; they are read now, in order.
+            if (_penHeld.Count > 0)
+            {
+                byte[] held = _penHeld.ToArray();
+                _penHeld.Clear();
+                ProcessData(held);
+            }
+
+            Graphics?.Composite();
+            OnInvalidated();
+            return true;
+        }
+
+        /// <summary>
+        /// Keeps host bytes that arrive while the board waits for a light pen hit; they are read
+        /// after the hit (board loop 1F1C reads none).
+        /// </summary>
+        /// <param name="data">
+        /// The bytes not yet read.
+        /// </param>
+        internal override void HoldWhileLightPenWaits(ReadOnlySpan<byte> data)
+        {
+            for (int i = 0; i < data.Length; i++) _penHeld.Add(data[i]);
+        }
+
+        private readonly System.Collections.Generic.List<byte> _penHeld = new();
+        private int _penSurfaceX;
+        private int _penSurfaceY;
 
         /// <summary>
         /// Sends what the board sends when its cross-hair ends, and repaints.
