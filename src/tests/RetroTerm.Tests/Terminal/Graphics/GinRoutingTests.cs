@@ -72,11 +72,9 @@ public class GinRoutingTests
         Assert.Equal(5, tekLength);
         Assert.Equal(7, ndLength);
 
-        // The first five are identical - the ND is 4014-compatible, not a different protocol.
-        for (int i = 0; i < 5; i++)
-        {
-            Assert.Equal(tek[i], nd[i]);
-        }
+        // Both lead with the same byte. Whether the ND's four position bytes are laid out like the
+        // 4010 report is NOT settled (BUGS.md B73), so this test no longer claims they are.
+        Assert.Equal(tek[0], nd[0]);
     }
 
     [Fact]
@@ -113,17 +111,19 @@ public class GinRoutingTests
     }
 
     [Fact]
-    public void TheTagBitsSeparateTheFourCoordinateBytes()
+    public void TheReportSendsXFirstWithEveryByteInTheFiguresColumn()
     {
         // The tags are the only thing telling a host which byte is which. Getting X's and Y's low
         // tags the same way round would put the crosshair on the diagonal and look almost right.
         Span<byte> report = stackalloc byte[TektronixGinEncoder.StandardReportLength];
         TektronixGinEncoder.Encode(report, 0x68, 512, 390);
 
-        Assert.Equal(0x20, report[1] & 0xE0);   // Hi Y
-        Assert.Equal(0x60, report[2] & 0xE0);   // Lo Y
-        Assert.Equal(0x20, report[3] & 0xE0);   // Hi X
-        Assert.Equal(0x40, report[4] & 0xE0);   // Lo X
+        // 070-5141-01 page 7-335: HiX LoX HiY LoY, "all seven-bit ASCII characters with
+        // high-order bits "01"". Order, not tags, tells a host which byte is which (BUGS.md B73).
+        Assert.Equal(0x20 | (512 >> 5), report[1]);   // Hi X
+        Assert.Equal(0x20 | (512 & 0x1F), report[2]); // Lo X
+        Assert.Equal(0x20 | (390 >> 5), report[3]);   // Hi Y
+        Assert.Equal(0x20 | (390 & 0x1F), report[4]); // Lo Y
     }
 
     [Fact]

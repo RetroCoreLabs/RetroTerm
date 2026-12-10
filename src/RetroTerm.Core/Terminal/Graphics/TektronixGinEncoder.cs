@@ -83,11 +83,17 @@ public static class TektronixGinEncoder
         int x = Clamp10Bit(logicalX);
         int y = Clamp10Bit(logicalY);
 
+        // The 4010 GIN report: "4010-xy-report = HiX-report LoX-report HiY-report LoY-report", and
+        // "These are all seven-bit ASCII characters with high-order bits "01"" (070-5141-01 page
+        // 7-335). X FIRST, every byte 20h-3Fh. Until 10 December 2026 this sent HiY LoY HiX LoX with
+        // the vector tags 60h and 40h; vttest decoded a cross-hair at the top-left as (779, 0), the
+        // opposite corner, because it reads x from bytes 1-2 and y from bytes 3-4 (vttest
+        // tek4014.c, tek_coord). The TDV 2200 board's light-pen report is X first too. BUGS.md B73.
         destination[0] = lead;
-        destination[1] = (byte)(0x20 | ((y >> 5) & 0x1F));   // Hi Y
-        destination[2] = (byte)(0x60 | (y & 0x1F));          // Lo Y
-        destination[3] = (byte)(0x20 | ((x >> 5) & 0x1F));   // Hi X
-        destination[4] = (byte)(0x40 | (x & 0x1F));          // Lo X
+        destination[1] = (byte)(0x20 | ((x >> 5) & 0x1F));   // Hi X
+        destination[2] = (byte)(0x20 | (x & 0x1F));          // Lo X
+        destination[3] = (byte)(0x20 | ((y >> 5) & 0x1F));   // Hi Y
+        destination[4] = (byte)(0x20 | (y & 0x1F));          // Lo Y
 
         return StandardReportLength;
     }
@@ -145,7 +151,17 @@ public static class TektronixGinEncoder
                 $"An ND GIN report needs {NorskDataReportLength} bytes.", nameof(destination));
         }
 
-        Encode(destination, lead, logicalX, logicalY);
+        // The ND form keeps the layout nd-graphic-terminal-analysis.md gives for the ND graphic
+        // terminal: HiY LoY HiX LoX with the vector tags. It is NOT the 4010 report the standard
+        // Encode now sends, and it is NOT verified (the analysis's example was written, not
+        // recorded, and the Y-first reading of the ND test program is another session's). BUGS.md B73.
+        int x = Clamp10Bit(logicalX);
+        int y = Clamp10Bit(logicalY);
+        destination[0] = lead;
+        destination[1] = (byte)(0x20 | ((y >> 5) & 0x1F));   // Hi Y
+        destination[2] = (byte)(0x60 | (y & 0x1F));          // Lo Y
+        destination[3] = (byte)(0x20 | ((x >> 5) & 0x1F));   // Hi X
+        destination[4] = (byte)(0x40 | (x & 0x1F));          // Lo X
 
         // The receiving end ANDs each with 0x7F, so anything in the top bit is lost in transit.
         // Masking here means what we send is what a host will read back.
@@ -161,8 +177,17 @@ public static class TektronixGinEncoder
     /// Here so the encoding is stated once. A test that decoded with its own copy of the bit
     /// arithmetic would agree with a wrong encoder just as happily as with a right one.
     /// </summary>
+    /// <param name="report">
+    /// A standard 4010 GIN report, as Encode writes it: lead, HiX, LoX, HiY, LoY.
+    /// </param>
+    /// <param name="logicalX">
+    /// The X read back.
+    /// </param>
+    /// <param name="logicalY">
+    /// The Y read back.
+    /// </param>
     /// <returns>
-    /// False if the report is too short or its tag bits are not what they should be.
+    /// False if the report is too short or a position byte is outside 20h-3Fh.
     /// </returns>
     public static bool TryDecode(ReadOnlySpan<byte> report, out int logicalX, out int logicalY)
     {
@@ -171,8 +196,40 @@ public static class TektronixGinEncoder
 
         if (report.Length < StandardReportLength) return false;
 
-        // The tags are the only thing that says which byte is which, so a report that fails them
-        // is not a report - it is something else that happened to arrive.
+        // All four position bytes carry high-order bits 01 (070-5141-01 page 7-335).
+        for (int i = 1; i < StandardReportLength; i++)
+        {
+            if ((report[i] & 0xE0) != 0x20) return false;
+        }
+
+        logicalX = ((report[1] & 0x1F) << 5) | (report[2] & 0x1F);
+        logicalY = ((report[3] & 0x1F) << 5) | (report[4] & 0x1F);
+        return true;
+    }
+
+    /// <summary>
+    /// Reads a coordinate back out of a Norsk Data report, as EncodeNorskData writes it: lead,
+    /// HiY, LoY (tag 60h), HiX, LoX (tag 40h). NOT verified against hardware; BUGS.md B73.
+    /// </summary>
+    /// <param name="report">
+    /// The report.
+    /// </param>
+    /// <param name="logicalX">
+    /// The X read back.
+    /// </param>
+    /// <param name="logicalY">
+    /// The Y read back.
+    /// </param>
+    /// <returns>
+    /// False if the report is too short or its tag bits are not the ND ones.
+    /// </returns>
+    public static bool TryDecodeNorskData(ReadOnlySpan<byte> report, out int logicalX, out int logicalY)
+    {
+        logicalX = 0;
+        logicalY = 0;
+
+        if (report.Length < StandardReportLength) return false;
+
         if ((report[1] & 0xE0) != 0x20) return false;   // Hi Y
         if ((report[2] & 0xE0) != 0x60) return false;   // Lo Y
         if ((report[3] & 0xE0) != 0x20) return false;   // Hi X

@@ -282,6 +282,13 @@ public partial class TerminalCanvas : Control
             return;
         }
 
+        // Tektronix GIN (ESC SUB) has the same claim: the host is waiting for one pick.
+        if (HandleTektronixGinPointer(e.GetPosition(this), properties, e.KeyModifiers, pressed: true))
+        {
+            e.Handled = true;
+            return;
+        }
+
         // The host gets first refusal on the pointer, ahead of selection AND of the right-click
         // copy - a program tracking the mouse expects its own context menu on button 3.
         if (TryReportMouseToHost(e.GetPosition(this), e.KeyModifiers, MouseEventKind.Press,
@@ -376,6 +383,14 @@ public partial class TerminalCanvas : Control
         // decides whether this particular movement is reported: mode 1002 wants it only while a
         // button is held, 1003 wants all of it, and the modes below them want none.
         var moved = e.GetCurrentPoint(this);
+
+        // While a Tektronix pick waits, the cross-hair follows the pointer, as in xterm.
+        if (HandleTektronixGinPointer(e.GetPosition(this), moved.Properties, e.KeyModifiers, pressed: false))
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (TryReportMouseToHost(e.GetPosition(this), e.KeyModifiers, MouseEventKind.Motion,
                 ToMouseButton(moved.Properties)))
         {
@@ -2121,8 +2136,92 @@ public partial class TerminalCanvas : Control
     /// </remarks>
     private bool HandleRegisGraphicsInputPointer(Point point)
     {
+        if (!TryPointToGraphicsPlane(point, RetroTerm.Core.Terminal.Graphics.RegisGraphicsInputMode.OneShot,
+                out int graphicsX, out int graphicsY))
+            return false;
+
+        // SetRegisInputCursor clamps, so a click in the letterbox margin pins to the nearest edge
+        // rather than being thrown away or wrapping to the far side.
+        return _emulator!.SetRegisInputCursor(graphicsX, graphicsY);
+    }
+
+    /// <summary>
+    /// Sends the pointer to a waiting Tektronix GIN pick: a move drives the cross-hair, and a
+    /// button press, where the terminal takes one (xterm), ends the pick with l, m or r.
+    /// </summary>
+    /// <param name="point">
+    /// Pointer position in control coordinates.
+    /// </param>
+    /// <param name="properties">
+    /// Which buttons are down.
+    /// </param>
+    /// <param name="modifiers">
+    /// Shift makes the letter upper case, as xterm's gin-press bindings do.
+    /// </param>
+    /// <param name="pressed">
+    /// True for a button press, false for a move.
+    /// </param>
+    /// <returns>
+    /// True when a pick was waiting and the pointer went to it.
+    /// </returns>
+    /// <remarks>
+    /// xterm manual, "Tektronix Pointer": "Pressing button one, two, or three will return the
+    /// letters "l", "m", and "r", respectively. If the "shift" key is pressed when a pointer button
+    /// is pressed, the corresponding upper case letter is sent. To distinguish a pointer button from
+    /// a key, the high bit of the character is set". BUGS.md B70.
+    /// </remarks>
+    private bool HandleTektronixGinPointer(Point point, PointerPointProperties properties,
+        Avalonia.Input.KeyModifiers modifiers, bool pressed)
+    {
+        if (_emulator == null || !_emulator.TektronixGinActive) return false;
+        if (!TryPointToGraphicsPlane(point, null, out int x, out int y)) return false;
+
+        var output = _emulator.Graphics!.Output!;
+        if (x < 0) x = 0;
+        if (y < 0) y = 0;
+        if (x > output.Width - 1) x = output.Width - 1;
+        if (y > output.Height - 1) y = output.Height - 1;
+
+        _emulator.MoveTektronixCrosshair(x, y);
+        if (!pressed || !_emulator.TektronixGinClickEndsPick) return true;
+
+        char letter;
+        if (properties.IsLeftButtonPressed) letter = 'l';
+        else if (properties.IsMiddleButtonPressed) letter = 'm';
+        else if (properties.IsRightButtonPressed) letter = 'r';
+        else return true;
+
+        if ((modifiers & Avalonia.Input.KeyModifiers.Shift) != 0) letter = char.ToUpperInvariant(letter);
+        _emulator.SendTektronixGinPick((byte)(letter | 0x80));
+        return true;
+    }
+
+    /// <summary>
+    /// Turns a pointer position into a pixel on the graphics composite.
+    /// </summary>
+    /// <param name="point">
+    /// Pointer position in control coordinates.
+    /// </param>
+    /// <param name="requiredRegisMode">
+    /// When set, the ReGIS input mode that must be running; null for none.
+    /// </param>
+    /// <param name="graphicsX">
+    /// Column on the composite, not clamped.
+    /// </param>
+    /// <param name="graphicsY">
+    /// Row on the composite, not clamped.
+    /// </param>
+    /// <returns>
+    /// False when there is no emulator, renderer or composite to map onto.
+    /// </returns>
+    private bool TryPointToGraphicsPlane(Point point,
+        RetroTerm.Core.Terminal.Graphics.RegisGraphicsInputMode? requiredRegisMode,
+        out int graphicsX, out int graphicsY)
+    {
+        graphicsX = 0;
+        graphicsY = 0;
         if (_emulator == null || _renderer == null) return false;
-        if (_emulator.RegisInputMode != RetroTerm.Core.Terminal.Graphics.RegisGraphicsInputMode.OneShot)
+        if (requiredRegisMode.HasValue && _emulator.RegisInputMode != requiredRegisMode.Value)
             return false;
 
         var graphics = _emulator.Graphics;
@@ -2140,12 +2239,9 @@ public partial class TerminalCanvas : Control
         double x = (point.X - _offsetX) / _scale;
         double y = (point.Y - _offsetY) / _scale;
 
-        int graphicsX = (int)(x / surfaceWidth * composite.Width);
-        int graphicsY = (int)(y / surfaceHeight * composite.Height);
-
-        // SetRegisInputCursor clamps, so a click in the letterbox margin pins to the nearest edge
-        // rather than being thrown away or wrapping to the far side.
-        return _emulator.SetRegisInputCursor(graphicsX, graphicsY);
+        graphicsX = (int)(x / surfaceWidth * composite.Width);
+        graphicsY = (int)(y / surfaceHeight * composite.Height);
+        return true;
     }
 
     /// <summary>
@@ -2169,6 +2265,16 @@ public partial class TerminalCanvas : Control
             && _emulator.RegisInputMode == RetroTerm.Core.Terminal.Graphics.RegisGraphicsInputMode.OneShot)
         {
             _emulator.SendRegisInputReport(e.Text);
+            e.Handled = true;
+            return;
+        }
+
+        // A key ends a waiting Tektronix GIN pick: the key travels as the first byte of the report
+        // ("char:key-pressed", 070-5141-01 page 7-335) and goes no further.
+        if (_emulator != null && e.Text is { Length: 1 } ginKey && ginKey[0] < 0x80
+            && _emulator.TektronixGinActive)
+        {
+            _emulator.SendTektronixGinPick((byte)ginKey[0]);
             e.Handled = true;
             return;
         }

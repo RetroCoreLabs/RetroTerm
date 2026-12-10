@@ -59,7 +59,7 @@ public partial class TestServerApp
     {
         await BeginTestAsync(session, "TDV 2200 drawing demo, page " + title);
         await session.WriteAsync(explanation);
-        await session.WriteAsync("\r\n\r\nThe text is hidden while the picture is shown.\r\n");
+        await session.WriteAsync("\r\n\r\nThe picture is drawn over the text, as on the real terminal.\r\n");
         await session.WriteAsync("Press Enter to draw, then Enter again for the next page...");
         await session.WaitForEnterAsync();
 
@@ -105,6 +105,11 @@ public partial class TestServerApp
     {
         int[] heights = { 180, 320, 260, 560, 420, 640 };
         var plot = new StringBuilder();
+
+        // US first: the TDV 2200 drops ESC " in its own text and shows the rest as characters
+        // (main board ROM U93 2718, decided 8 December 2026), so the first box was printed as
+        // "8;120;80;210;260h" and never filled. NOTIS-BG also starts with US (1F 1B 22 ...).
+        plot.Append('\x1f');
         for (int i = 0; i < heights.Length; i++)
         {
             int left = 120 + (i * 140);

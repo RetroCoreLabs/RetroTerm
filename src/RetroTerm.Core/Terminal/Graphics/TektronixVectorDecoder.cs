@@ -100,6 +100,25 @@ public sealed class TektronixVectorDecoder
     public bool NextPointStartsAFigure { get; private set; } = true;
 
     /// <summary>
+    /// Whether a BEL in graph mode makes the next point DRAW instead of move.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Tektronix 4110/4120 Series Command Reference (070-5141-01, page 7-13, BEL character): "A BEL
+    /// in vector mode sets the move/draw flag to draw, so that GS BEL xy causes a vector to be drawn
+    /// from the current position to the specified xy coordinate." vttest's Tektronix grid sends every
+    /// line as GS, start, GS, BEL, end; without this rule both points are moves and nothing shows
+    /// (found 10 December 2026, BUGS.md B71).
+    /// </para>
+    /// <para>
+    /// Off by default, because the TDV 2200's TD720 board does NOT do it: its drawing loop sends BEL
+    /// to 0EF9, which only passes link byte 85h (the bell) to the main board (board ROM 067141,
+    /// 0252). The Tektronix 4014 and the xterm-style Tektronix mode turn it on.
+    /// </para>
+    /// </remarks>
+    public bool BellDrawsNextVector { get; set; }
+
+    /// <summary>
     /// Last completed point, in the terminal's own space.
     /// </summary>
     public int LastX { get; private set; }
@@ -169,6 +188,14 @@ public sealed class TektronixVectorDecoder
         // the terminal in graph mode with the host talking text at it.
         if (b < 0x20)
         {
+            // GS BEL xy draws (see BellDrawsNextVector). The BEL still goes on to the caller,
+            // which rings the bell: the manual says it does both.
+            if (b == 0x07 && BellDrawsNextVector && Mode == TektronixMode.Graph)
+            {
+                NextPointStartsAFigure = false;
+                return false;
+            }
+
             if (b == 0x18)   // CAN
             {
                 Mode = TektronixMode.Alpha;

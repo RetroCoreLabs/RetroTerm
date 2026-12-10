@@ -66,6 +66,180 @@ watchdog or settle timer thread had not yet added the FAILED or done report. The
 reported first. `TheOutcomeIsReportedBeforeTheCallerIsToldTheCommandFinished` fails with the old order
 and passes with the new one.
 
+## B72 - xterm/VT340 Tektronix mode (DECTEK): no Tektronix ESC command worked, and ESC c reset the terminal (partly fixed 10 December 2026)
+
+Found 10 December 2026 from the same vttest grid trace (ubuntu18, xterm tab). In DECTEK mode
+`TerminalEmulatorBase.ConsumeGraphicsByte` hands only the coordinate stream to the shared plotter;
+every ESC sequence goes to the ordinary VT parser. So:
+
+- ESC c (Tektronix short-dash line style, sent between vttest's grid lines) runs RIS
+  (`TerminalEmulatorBase.cs` line 2182 -> `ResetToInitialState`, which sets TektronixMode false at
+  line 1541): the terminal resets and leaves Tektronix mode in the middle of a picture.
+- ESC ETX (xterm: "Switch to VT100 Mode", `docs\spec\DEC\xterm-ctlseqs.txt` line 3312), which vttest
+  sends to come back to its menu, is logged as unrecognised, so the menu is written to the Tektronix
+  screen and the window stays blank.
+- ESC FF (erase), ESC ` and ESC a-g (line styles), ESC 8 to ESC ; (character sizes), ESC ENQ, ESC SUB,
+  ESC ETB and ESC / 0-2 d do nothing or the VT thing. `Tek4014Emulator.HandleExecute` (lines 206-261)
+  and `HandleEscapeSequence` (351-409) have all of them, but only for the 4014 terminal.
+
+The fix belongs in one place shared by both (CLAUDE.md "one behaviour, one place"), not a second copy
+in the base class. ESC ETX is xterm's own; a real 4014 ignores it (same document, line 3295), so the
+4014 terminal must not take it.
+
+**Fixed 10 December 2026:**
+
+- ESC ` and ESC a-g are the vector patterns in DECTEK mode too (DEC VT330/VT340 Graphics Programming,
+  EK-VT3XX-GP-002, "Select Vector Patterns", page 215). The table is `TektronixEscapeTable`, now used
+  by both terminals. `DecTekModeTests.AHardResetTakesTheModeWithIt` said ESC c resets in this mode;
+  the manual says it is short dash, and the test is rewritten to it
+  (`InTektronixModeEscCIsTheShortDashPatternNotAReset`).
+- ESC FF erases the Tektronix screen; ESC ETX goes back to the VT terminal (xterm only).
+- A fourth fault found on the way: CSI ? 38 h in the middle of a network block left the rest of the
+  block to the text parser, so the coordinates that followed were never drawn. Entering the mode now
+  stops the parser, as printer controller mode does.
+- `DecTekVttestGridTests`, built from the recorded vttest bytes: each of the three behaviours, taken
+  out on its own, turns its tests red.
+
+- ESC ENQ answers in DECTEK mode, exactly as the 4014 terminal does (status 68h, then the GIN
+  position, through the same GinRouter). A second live run showed vttest sends CSI ? 38 h, ESC FF, BS,
+  ESC ENQ and waits for that answer before it draws; without it the window stayed empty.
+  `DecTekVttestGridTests.EscEnqInTektronixModeAnswersWithFiveBytes`, red without the answer. Which
+  position belongs in the answer (the beam or the cross-hair) is NOT verified, for either terminal.
+
+**Still open:** in DECTEK mode, ESC 8 to ESC ; (character sizes), ESC ETB, ESC CAN
+and ESC / 0-2 d (writing modes) are still not done.
+
+## B71 - Tektronix: GS BEL xy moved instead of drawing, so vttest's grid was empty (fixed 10 December 2026)
+
+Found driving vttest 20251205 (menu 11.8.6, "Draw a grid") on ubuntu18 in an xterm tab: the screen
+stayed empty. The wire trace showed every grid line as GS, start, GS, BEL, end. Tektronix 4110/4120
+Command Reference (070-5141-01, page 7-13): "A BEL in vector mode sets the move/draw flag to draw, so
+that GS BEL xy causes a vector to be drawn". RetroTerm passed BEL on as a bell only, so both points
+were moves. Fixed in TektronixVectorDecoder.BellDrawsNextVector, on for Tek4014Emulator and the
+xterm-style Tektronix mode (TerminalEmulatorBase), OFF for the TDV 2200 board, whose drawing loop
+only passes BEL on as the bell (board ROM 067141, 0252 -> 0EF9, link byte 85h). TektronixBellDrawsTests,
+built from the recorded vttest bytes: red with the draw line removed, green with it.
+
+## B74 - XTERM terminal: the Tektronix picture is erased by a VT erase; on a real xterm it is a separate window (open, found 10 December 2026)
+
+Live, 10 December 2026: vttest 11.8.6 test 5 draws its grid, then at once sends US, ESC ETX, CSI 2 J and
+its menu. RetroTerm draws the Tektronix picture under the text for every terminal, and erase-all
+(HandleEraseInDisplay mode 2) clears the planes, so the grid is gone a moment after it was drawn.
+
+- **VT340: right.** Text and graphics are one bitmap on a VT340, and erase-all takes both.
+  `DecTekVttestGridTests.OnAVt340CsiTwoJAfterEscEtxErasesTheGridWithTheText` pins it.
+- **XTERM: wrong.** xterm manual, DESCRIPTION: the VT and Tektronix screens "each have their own window
+  so that you can edit text in one and look at graphics in the other", and "both windows may be
+  displayed at the same time"; "The active window can be chosen through escape sequences". The Tek
+  window is erased by ESC FF (PAGE) or the tek-page and tek-reset actions (ctlseqs, "Tektronix 4014 Mode";
+  manual, MENUS). Nothing in CSI 2 J (ctlseqs, ED) mentions the Tek window.
+
+Seen by Ronny, 10 December 2026: gnuplot (~/gnu.sh on ubuntu18) in a real xterm, run from WSL over SSH,
+opened a SEPARATE window titled "tektronix(Tek)" holding the plot, beside the VT window. Decided the
+same day: XTERM tabs get the picture beside or over the text, kept until the host erases it in
+Tektronix mode. The TDV 2200 is different and stays so: the physical terminal has no room for a
+second window; it switches to graphics, draws what is sent, and waits for a key before going back to
+text (Ronny, same day).
+
+NOT VERIFIED, and needed before building: whether xterm keeps the Tek window on screen after ESC ETX
+makes the VT window active (neither page states it; the manual's KEY BINDINGS > Actions text for
+set-visibility was not read word for word), and how RetroTerm should show two windows for one tab.
+
+## B73 - Tektronix GIN reports: the four position bytes were in the wrong order with the wrong tags (fixed for the 4014 and xterm/VT340 report 10 December 2026; ND form open)
+
+**Fixed, 10 December 2026.** Settled live with vttest 11.8.6 test 3 on ubuntu18: the cross-hair at the
+top-left, a key pressed, vttest printed "key: 120 (0,779)". vttest's tek4014.c reads x from bytes 1-2
+and y from bytes 3-4 (`new_x = tek_coord(report, 1); new_y = tek_coord(report, 3);`, five bits each)
+and prints `(new_y, new_x)`, so it had decoded x=779, y=0: the opposite corner. `TektronixGinEncoder.Encode`
+now sends lead, HiX, LoX, HiY, LoY, every byte 20h-3Fh, as the manual says. Three sources agree: the
+4110 manual, vttest/xterm and the TDV 2200 board ROM. `TektronixGinPickTests.ACrossHairAtTheTopLeftDecodesAsVttestReadsIt`
+is red with the old order and green with the new. `GinRoutingTests` were changed to the manual's layout.
+
+**Still open:** `EncodeNorskData` (the ND graphic terminal's seven-byte answer) keeps the old layout,
+HiY LoY HiX LoX with tags 60h/40h, because nothing verified says what an ND sends. The 4014 user
+manual's GIN section, once OCR'd, and the ND test program's parser read first-hand, decide it.
+
+The original finding:
+
+`TektronixGinEncoder.Encode` sends lead, HiY, LoY, HiX, LoX, with LoY tagged 60h and LoX 40h (the
+host-to-terminal vector order). Two primary sources read on 10 December 2026 say otherwise:
+
+- 4110/4120 Series Command Reference (070-5141-01, page 7-335), the 4010 GIN report: "4010-xy-report
+  = HiX-report LoX-report HiY-report LoY-report", and "These are all seven-bit ASCII characters with
+  high-order bits "01"", so X FIRST and every byte 20h-3Fh.
+- TDV 2200 graphics board ROM 067141 (B69): the light-pen report sends x then y, each as bits 5-9
+  plus 20h and bits 0-4 plus 20h.
+
+What the encoder is pinned to: `docs\spec\Tektronix\nd-graphic-terminal-analysis.md`. Its "Encoding
+example (cursor at X=512, Y=390)" was WRITTEN by the analysis, not recorded, and the ND test program's
+parser it describes masks each byte with 1Fh, so the tags never mattered to it. Its claim that the
+host reads Y first comes from another session's Ghidra reading of graphic-term-b00.test and has NOT
+been checked here. The 4014 user manual (070-1647, `docs\spec\Tektronix\4014-um.pdf`) is a scan with no
+text; Ronny is OCR'ing it, and its GIN section decides what the 4014 terminal sends.
+
+Affects every GIN report: the ESC ENQ status reply and the B70 picks on the 4014 terminal and in DECTEK
+mode, and the ND graphics module. Not changed until the order is settled.
+
+## B70 - Tektronix GIN: no mouse click or key ever reaches the cross-hair (mostly fixed 10 December 2026)
+
+Fixed 10 December 2026:
+- The 4014 terminal: while ESC SUB waits, the cross-hair follows the mouse, a click moves it (a real
+  4014 has no mouse), and a typed key ends the pick: the key, then four position bytes, then the
+  cross-hair comes down. No end mark follows, xterm's default ("ginTerminator ... The default is
+  "none"", xterm manual).
+- xterm/VT340 Tektronix mode (DECTEK): ESC SUB arms GIN and draws a cross-hair on its own plane; the
+  cross-hair follows the mouse; buttons one, two and three end the pick with l, m and r (L, M, R with
+  Shift), high bit set, as the xterm manual's "Tektronix Pointer" section and gin-press bindings say;
+  a key ends it too. ESC ENQ no longer cancels a waiting pick; leaving the mode does.
+- `TektronixGinPickTests` (7) and `TektronixGinMouseTests` (4, through the real canvas, with the PNG
+  `dectek-gin-crosshair.png`): 4 and 3 red without the ESC SUB case and the click hook.
+
+Still open:
+- The position bytes' order: fixed under B73 (X first).
+- After a pick the 4110 moves the beam to the cross-hair and enters alpha mode (070-5141-01 page 7-71);
+  not modelled (the vector decoder has no way to set the beam from outside).
+- The VT340 holds back host characters while GIN is up (EK-VT3XX-GP-002 page 227); not modelled.
+- What a VT340 sends for a mouse button in Tektronix GIN is not verified; DECTEK follows xterm.
+- `NorskDataGraphicsModule.ShowCrosshair` (the ND graphics terminal) is still not wired to the mouse.
+
+Original finding:
+
+Found 10 December 2026 while preparing vttest's Tektronix menu, whose two mouse tests need it.
+`Tek4014Emulator.EnterGinMode` and `MoveCrosshair` and `NorskDataGraphicsModule.ShowCrosshair` exist,
+but nothing in `src\RetroTerm.Desktop` calls them (searched for every caller of `MoveCrosshair(` and
+`TryBuildReport(`: the only report built is the ESC ENQ status reply). So a host that asks for a GIN
+pick (ESC SUB on a 4014) waits for ever: the mouse does not move the cross-hair and no pick is sent.
+
+## B69 - TDV 2200 graphics board: the light pen, read in board ROM 067141 (open, not built)
+
+Read in Ghidra on 10 December 2026 (program /TDV2200-graphics, U61). What the HOST sees:
+
+- **Choosing it:** ESC " 1 q stores 1 in F0A9 (0394; 0 or 1). ESC SUB then runs 1EB1 instead of the
+  keyboard cross-hair 1BF7 (02E4-02F0). RetroTerm ignores ESC " q today (TDV2200Emulator, ESC SUB
+  case).
+- **No pen fitted:** 1EB1 first calls 0D99 (IN 20h, bit 4). When that bit is 1 it jumps to 1BF7, so
+  a board with no pen gives the keyboard cross-hair.
+- **While waiting:** no cross-hair is drawn, no 81h is sent (so the keys still go to the host), and the
+  loop 1F1C reads no host bytes, so CR, ESC ENQ and ESC FF do not end it. Only a pen hit does.
+  1F7E writes 40h to port C0h; 1F31-1F7D follow the pen switch (IN 20h bit 2) with 10-tick timers and
+  set and clear port 00 bit 6 (0D89, 0D91). What bit 6 drives is not known.
+- **A hit:** 0DB0 (IN 20h bit 3) reads the 6845 light-pen address (R16, R17 through ports E0h/E1h)
+  and port 60h, and 1F93-20A4 turn them into a board dot (F005 x, F007 y). 1EC6-1EF4 take two
+  readings and start again unless both are equal.
+- **The report to the host (1EF6-1F19):** 0D91; 080B (F059 set: the following printable bytes are
+  skipped, as after every reply); the byte at F324, which only 1F8C writes, always 40h ('@'); then
+  0741: x and y, each as (bits 5-9) + 20h and (bits 0-4) + 20h, in Tektronix units through 0B65/0B9B
+  unless ESC " 5 ; 1 h is in force (then dots); then 0764, the end bytes F0A7 and F0A8 (CR and nothing
+  after a reset). So: 40h XH XL YH YL CR, the keyboard pick's form with '@' as the key.
+- **After it:** the hit point goes into F018/F01A; with ESC " 16 ; 1 h (F060) 0811 draws a line (from
+  where is not read); 1C70 puts the board's text point F014/F016 back and returns to the idle loop.
+
+Not read: the x and y arithmetic in 1F93-20E5 in full (not needed when the mouse gives the dot
+directly), the start point of the F060 line, and what the write of 0 to address 0000 at 1EBB does.
+Ronny, 5 December 2026: a mouse click on the picture is the pen hit. To build: ESC " q, the
+1EB1 branch, a click on the picture handed to the board as a dot, the report above, a unit test from
+these bytes, and a test-server entry that sends ESC " 1 q ESC SUB and shows the reply.
+
 ## B68 - TDV 2200: RetroTerm's ROM font differs from the 9 S character ROM in 28 glyphs (FIXED 9 December 2026)
 
 **Fixed 9 December 2026:** the 28 glyphs were rewritten from the U63 dump, dot pictures in the comments too; all 1018 glyphs of FontTDV2200 now equal U63 at 16 times n (checked against the dump, 0 differ). Tdv2200FontMatchesCharacterRomTests pins the 28 to the ROM bytes: 28 red before, 28 green after.

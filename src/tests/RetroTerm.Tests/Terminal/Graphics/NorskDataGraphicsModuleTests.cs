@@ -258,7 +258,7 @@ public class NorskDataGraphicsModuleTests
 
         // Seven bytes, not five: this is an ND, and that is how a host tells.
         Assert.Equal(7, length);
-        Assert.True(TektronixGinEncoder.TryDecode(report, out int x, out int y));
+        Assert.True(TektronixGinEncoder.TryDecodeNorskData(report, out int x, out int y));
         Assert.Equal(512, x);
         Assert.Equal(390, y);                       // 779 - 389, the Y flip
     }

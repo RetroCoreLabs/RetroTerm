@@ -126,6 +126,7 @@ public sealed class Tek4014Emulator : TerminalEmulatorBase
         _crosshair.IsVisible = false;
 
         _plotter = new TektronixPlotter(_drawing, viewport);
+        _plotter.Vectors.BellDrawsNextVector = true;   // GS BEL xy draws (070-5141-01 page 7-13)
 
         // A plain 4014, so five bytes and no model identification. The two extra bytes are the
         // Norsk Data extension and sending them here would make this terminal claim to be one.
@@ -351,34 +352,20 @@ public sealed class Tek4014Emulator : TerminalEmulatorBase
     {
         if (parser.Intermediates.Length == 0)
         {
-            switch ((char)parser.FinalByte)
+            // Character sizes and Select Vector Patterns. The tables live in TektronixEscapeTable,
+            // shared with the DECTEK mode of the VT340 and xterm (BUGS.md B72); the comments on
+            // which sequences Digital does and does not recommend are there.
+            int size = TektronixEscapeTable.CharacterSizeIndex(parser.FinalByte);
+            if (size >= 0)
             {
-                // The four Digital recommends.
-                case '8': SelectCharacterSize(CharacterSize.Size1); return;
-                case '9': SelectCharacterSize(CharacterSize.Size2); return;
-                case ':': SelectCharacterSize(CharacterSize.Size3); return;
-                case ';': SelectCharacterSize(CharacterSize.Size4); return;
+                SelectCharacterSize((CharacterSize)size);
+                return;
+            }
 
-                // And the four it does not: "Digital does not recommend using ESC 0, ESC 1, ESC 2,
-                // and ESC 3. These sequences are not standard Tektronix sequences, and may not be
-                // supported in future terminals." They are honoured anyway, because a terminal that
-                // ignores a documented sequence is worse than one that discourages it, and the
-                // manual prints what each of them does.
-                case '0': SelectCharacterSize(CharacterSize.Size4); return;
-                case '1':
-                case '2':
-                case '3': SelectCharacterSize(CharacterSize.Size1); return;
-
-                // Select Vector Patterns. The manual lists eight sequences and five distinct
-                // patterns - e, f and g are solid again, which is not a mistake in the table.
-                case '`': _plotter.Pattern = LinePattern.Solid; return;
-                case 'a': _plotter.Pattern = LinePattern.Dotted; return;
-                case 'b': _plotter.Pattern = LinePattern.DotDash; return;
-                case 'c': _plotter.Pattern = LinePattern.ShortDash; return;
-                case 'd': _plotter.Pattern = LinePattern.LongDash; return;
-                case 'e':
-                case 'f':
-                case 'g': _plotter.Pattern = LinePattern.Solid; return;
+            if (TektronixEscapeTable.TryGetPattern(parser.FinalByte, out LinePattern pattern))
+            {
+                _plotter.Pattern = pattern;
+                return;
             }
         }
 
@@ -644,6 +631,44 @@ public sealed class Tek4014Emulator : TerminalEmulatorBase
 
         Graphics?.Composite();
         OnInvalidated();
+    }
+
+    /// <inheritdoc/>
+    public override bool TektronixGinActive => Gin.IsArmed;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// A real 4014 has no mouse. The pick is ended by a key; a click only moves the cross-hair.
+    /// </remarks>
+    public override bool TektronixGinClickEndsPick => false;
+
+    /// <inheritdoc/>
+    public override void MoveTektronixCrosshair(int surfaceX, int surfaceY)
+    {
+        if (!Gin.IsArmed) return;
+        MoveCrosshair(surfaceX, surfaceY);
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// The key and the four position bytes, the same five-byte shape the identification reply
+    /// uses (TektronixGinEncoder.Encode), then the cross-hair comes down. The end mark (none, CR,
+    /// or CR and EOT) is a strap on a real 4014; none is sent here, as xterm's default. BUGS.md B70.
+    /// </remarks>
+    public override bool SendTektronixGinPick(byte key)
+    {
+        if (!Gin.IsArmed) return false;
+
+        Span<byte> report = stackalloc byte[TektronixGinEncoder.NorskDataReportLength];
+        if (!Gin.TryBuildReport(key, report, out int length)) return false;
+
+        SendResponse(report.Slice(0, length));
+
+        _crosshair.Clear();
+        _crosshair.IsVisible = false;
+        Graphics?.Composite();
+        OnInvalidated();
+        return true;
     }
 
     /// <summary>

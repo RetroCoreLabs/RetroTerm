@@ -821,9 +821,25 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
     private Graphics.TektronixPlotter? _tektronixPlotter;
 
     /// <summary>
+    /// The GIN position and report builder for DECTEK mode, made with the plotter.
+    /// </summary>
+    /// <remarks>
+    /// The same GinRouter the 4014 terminal uses, with the same settings, so ESC ENQ answers the
+    /// same five bytes on both (BUGS.md B72).
+    /// </remarks>
+    private Graphics.GinRouter? _tektronixGin;
+
+    /// <summary>
     /// The name the Tektronix plane is registered under.
     /// </summary>
     private const string TektronixPlaneId = "dectek";
+
+    /// <summary>
+    /// The plane the DECTEK GIN cross-hair is drawn on, above the drawing, so taking the
+    /// cross-hair away can never touch the picture (the 4014 terminal keeps its cross-hair on its
+    /// own plane for the same reason).
+    /// </summary>
+    private const string TektronixCrosshairPlaneId = "dectek-crosshair";
 
     /// <summary>
     /// The 4014's own coordinate space, which is what the byte stream is written in.
@@ -863,9 +879,24 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
             // tube - only an explicit erase does - and a host that plots, drops to alpha and writes
             // a caption expects to still see its plot underneath.
             _tektronixPlotter?.Vectors.Reset();
+
+            // A pick still waiting goes with the mode: there is no cross-hair on the VT screen.
+            if (_tektronixGin != null && _tektronixGin.IsArmed)
+            {
+                _tektronixGin.Disarm();
+                DrawDecTekCrosshair(visible: false);
+            }
+
             OnInvalidated();
             return;
         }
+
+        // Stop the parser HERE, as printer controller mode does. The rest of the chunk is a
+        // drawing and must go through ProcessDataWithGraphics; a parser that ran on to the end of
+        // the chunk would print the coordinates as text. vttest sends CSI ? 38 h and its whole grid
+        // in one block, and the grid vanished (BUGS.md B72).
+        Parser.StopRequested = true;
+        _parserStoppedEarly = true;
 
         var compositor = Graphics;
         if (compositor == null)
@@ -884,6 +915,8 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
                 GraphicsPlaneWidth, GraphicsPlaneHeight);
 
             _tektronixPlotter = new Graphics.TektronixPlotter(plane, viewport);
+            _tektronixPlotter.Vectors.BellDrawsNextVector = true;   // GS BEL xy draws (070-5141-01 page 7-13)
+            _tektronixGin = new Graphics.GinRouter(viewport) { ReportAsNorskData = false };
 
             // One beam, one colour. The plot follows the theme for the same reason the text does -
             // no single-phosphor machine can show amber text beside a green graph, and this program
@@ -893,6 +926,212 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
         }
 
         OnInvalidated();
+    }
+
+    /// <summary>
+    /// True while a Tektronix GIN pick is waiting: the host sent ESC SUB and no pick has been
+    /// sent back yet.
+    /// </summary>
+    /// <remarks>
+    /// The window reads this to send pointer moves to the cross-hair and to turn a key or a click
+    /// into the pick. The 4014 terminal answers from its own GIN state.
+    /// </remarks>
+    public virtual bool TektronixGinActive =>
+        TektronixMode && _tektronixGin != null && _tektronixGin.IsArmed;
+
+    /// <summary>
+    /// True when a mouse button press ends a GIN pick, as in xterm, where buttons one, two and
+    /// three send the letters l, m and r (L, M and R with Shift) with the high bit set (xterm
+    /// manual, "Tektronix Pointer" and the gin-press bindings).
+    /// </summary>
+    /// <remarks>
+    /// A real 4014 has no mouse: its pick is ended by a key, and the 4014 terminal answers false,
+    /// so a click there only moves the cross-hair. What a VT340 sends for a mouse button in
+    /// Tektronix GIN is NOT verified (its manual describes keys for 4010 GIN and locator codes
+    /// for ReGIS only); this mode follows xterm. BUGS.md B70.
+    /// </remarks>
+    public virtual bool TektronixGinClickEndsPick => true;
+
+    /// <summary>
+    /// Moves the GIN cross-hair to a point on the graphics surface and draws it there.
+    /// </summary>
+    /// <param name="surfaceX">
+    /// Column on the graphics surface, in plane pixels, 0 at the left.
+    /// </param>
+    /// <param name="surfaceY">
+    /// Row on the graphics surface, in plane pixels, 0 at the top.
+    /// </param>
+    public virtual void MoveTektronixCrosshair(int surfaceX, int surfaceY)
+    {
+        if (!TektronixGinActive || _tektronixGin == null || _tektronixPlotter == null) return;
+
+        _tektronixGin.MoveCrosshair(surfaceX, surfaceY);
+        DrawDecTekCrosshair(visible: true);
+    }
+
+    /// <summary>
+    /// Ends a waiting GIN pick: sends the key, then the cross-hair position as HiX LoX HiY LoY,
+    /// and takes the cross-hair away.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The shape is the 4010 GIN report: "char:key-pressed, point-report, EOM-indicator"
+    /// (4110/4120 Series Command Reference, 070-5141-01, page 7-335). The end mark is a terminal
+    /// setting; xterm's default is none ("ginTerminator ... The default is "none"", xterm manual),
+    /// so nothing follows the four position bytes.
+    /// </para>
+    /// <para>
+    /// Not done (BUGS.md B70): the 4110 manual (page 7-71) also moves the beam to the cross-hair
+    /// and enters alpha mode after the report, and the VT340 holds back host characters while
+    /// GIN is up (EK-VT3XX-GP-002 page 227). Neither is modelled yet.
+    /// </para>
+    /// </remarks>
+    /// <param name="key">
+    /// The key that ended the pick: the typed character, or for a mouse button the xterm letter.
+    /// </param>
+    /// <returns>
+    /// True when a pick was waiting and the report was sent.
+    /// </returns>
+    public virtual bool SendTektronixGinPick(byte key)
+    {
+        if (!TektronixGinActive || _tektronixGin == null) return false;
+
+        Span<byte> report = stackalloc byte[TektronixGinEncoder.NorskDataReportLength];
+        if (!_tektronixGin.TryBuildReport(key, report, out int length)) return false;
+
+        SendResponse(report.Slice(0, length));
+        DrawDecTekCrosshair(visible: false);
+        return true;
+    }
+
+    /// <summary>
+    /// ESC SUB in DECTEK mode: arm GIN and show the cross-hair where it last was.
+    /// </summary>
+    private void EnterDecTekGin()
+    {
+        if (_tektronixGin == null) return;
+
+        _tektronixGin.Arm();
+        DrawDecTekCrosshair(visible: true);
+    }
+
+    /// <summary>
+    /// Draws the DECTEK cross-hair on its own plane at the GIN position, or clears that plane.
+    /// </summary>
+    /// <param name="visible">
+    /// False takes the cross-hair away.
+    /// </param>
+    private void DrawDecTekCrosshair(bool visible)
+    {
+        var compositor = Graphics;
+        if (compositor == null || _tektronixGin == null || _tektronixPlotter == null) return;
+
+        var plane = compositor.FindPlane(TektronixCrosshairPlaneId)
+            ?? compositor.AddPlane(TektronixCrosshairPlaneId);
+        plane.Clear();
+        plane.IsVisible = visible;
+
+        if (visible)
+        {
+            int x = _tektronixGin.CrosshairSurfaceX;
+            int y = _tektronixGin.CrosshairSurfaceY;
+            plane.Surface.DrawLine(0, y, plane.Width - 1, y, _tektronixPlotter.DrawColour);
+            plane.Surface.DrawLine(x, 0, x, plane.Height - 1, _tektronixPlotter.DrawColour);
+        }
+
+        compositor.Composite();
+        OnInvalidated();
+    }
+
+    /// <summary>
+    /// The status byte that leads the ESC ENQ answer in DECTEK mode: the 4014 terminal's
+    /// (Tek4014Emulator.IdentificationStatusByte, 68h: bit 7 clear, bit 6 set).
+    /// </summary>
+    private const byte TektronixStatusByte = 0x68;
+
+    /// <summary>
+    /// ESC and a C0 code while DECTEK is in force.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// ESC FF erases the Tektronix screen and homes the cursor, as the 4014 terminal's EraseScreen
+    /// does (the drawing, the text and the beam).
+    /// </para>
+    /// <para>
+    /// ESC ETX goes back to the VT terminal: xterm's "Switch to VT100 Mode"
+    /// (docs\spec\DEC\xterm-ctlseqs.txt line 3312). vttest sends it to come back to its menu. The
+    /// same document says a real 4014 ignores it, so only this mode takes it, never the 4014
+    /// terminal. The drawing stays, as it does when CSI ? 38 l leaves.
+    /// </para>
+    /// <para>
+    /// ESC ENQ answers as the 4014 terminal does (see the case below).
+    /// </para>
+    /// <para>
+    /// ESC SUB arms GIN and raises the cross-hair (BUGS.md B70); a key or a click ends the pick
+    /// through SendTektronixGinPick.
+    /// </para>
+    /// <para>
+    /// Not yet here (BUGS.md B72): ESC ETB and ESC CAN.
+    /// </para>
+    /// </remarks>
+    /// <param name="control">
+    /// The C0 code that followed the ESC.
+    /// </param>
+    /// <returns>
+    /// True when the code was taken.
+    /// </returns>
+    private bool TryHandleTektronixControl(byte control)
+    {
+        switch (control)
+        {
+            case 0x05: // ESC ENQ - status and position
+                // vttest's Tektronix tests send ESC ENQ after entering the mode and WAIT for the
+                // answer before they draw; with no answer its grid never came (recorded on ubuntu18,
+                // 10 December 2026). The answer is the 4014 terminal's own, built the same way:
+                // status byte 68h, then the GIN position, five bytes (Tek4014Emulator
+                // .SendIdentificationReply). Which position a real 4014 or xterm puts in it (the
+                // beam or the cross-hair) is NOT verified for either terminal; BUGS.md B72.
+                if (_tektronixGin != null)
+                {
+                    // Building a report disarms GIN. A pick the host asked for with ESC SUB must
+                    // still be waiting after a status request, so the arming is put back.
+                    bool pickWaiting = _tektronixGin.IsArmed;
+                    Span<byte> reply = stackalloc byte[TektronixGinEncoder.NorskDataReportLength];
+                    _tektronixGin.Arm();
+                    if (_tektronixGin.TryBuildReport(TektronixStatusByte, reply, out int length))
+                    {
+                        SendResponse(reply.Slice(0, length));
+                    }
+
+                    if (pickWaiting) _tektronixGin.Arm();
+                }
+
+                return true;
+
+            case 0x1A: // ESC SUB - GIN: raise the cross-hair and wait for a pick (BUGS.md B70)
+                EnterDecTekGin();
+                return true;
+
+            case 0x03: // ESC ETX - back to the VT terminal (xterm)
+                SetTektronixMode(false);
+                return true;
+
+            case 0x0C: // ESC FF - erase
+                if (_tektronixPlotter != null)
+                {
+                    var plane = Graphics?.FindPlane(TektronixPlaneId);
+                    plane?.Clear();
+                    _tektronixPlotter.Reset();
+                }
+
+                Buffer.Clear();
+                Cursor.Home();
+                Graphics?.Composite();
+                OnInvalidated();
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -2056,6 +2295,14 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
 
     protected virtual void HandleExecute(byte control)
     {
+        // DECTEK: the C0 codes that mean something else after an ESC while the terminal is a 4014.
+        // A C0 inside an escape sequence executes without ending it, which is what makes the ESC
+        // readable here (the 4014 terminal reads it the same way). BUGS.md B72.
+        if (TektronixMode && Parser.State == ParserState.Escape && TryHandleTektronixControl(control))
+        {
+            return;
+        }
+
         // A control ENDS the run of graphic characters, so REP has nothing left to repeat. The
         // t0040-REP fixture pins this: a CSI 3 b at the start of a line, after the CR LF that ended
         // the line before, repeats nothing at all.
@@ -2117,6 +2364,17 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
         // An escape sequence ends the run of graphic characters, the same way a control does, so
         // REP has nothing to repeat afterwards. See _lastGraphicCharacter.
         _lastGraphicCharacter = NoCharacterToRepeat;
+
+        // DECTEK: while the terminal is a 4014 the Tektronix meanings win. Without this ESC c, the
+        // 4014's short-dash line style, ran the VT reset and threw the terminal out of Tektronix
+        // mode in the middle of vttest's grid (BUGS.md B72). The table is the one the 4014
+        // terminal uses, so the two cannot drift apart.
+        if (TektronixMode && _tektronixPlotter != null && parser.Intermediates.Length == 0
+            && TektronixEscapeTable.TryGetPattern(parser.FinalByte, out LinePattern tekPattern))
+        {
+            _tektronixPlotter.Pattern = tekPattern;
+            return;
+        }
 
         // In VT52 mode the escapes mean something else entirely - ESC A is cursor up, not an
         // unknown ANSI sequence - so they are read first and the ANSI meanings never apply.

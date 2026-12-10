@@ -61,6 +61,26 @@ public class Tdv2200DrawingDemoTests
         // Inside the tallest bar (x 820-910, y 80-720) and in the gap beside it.
         Assert.True(Ink(emulator, 865, 400), "the bar must be filled");
         Assert.False(Ink(emulator, 940, 400), "the gap between the bars must be empty");
+
+        // EVERY bar, not only the last one. Found driving the real window on 10 December 2026:
+        // the first ESC " 8 came before any US or GS, the TDV 2200 drops ESC " in its own text
+        // (U93 2718), so the first bar stayed empty and "8;120;80;210;260h" was printed as text.
+        // Bar i spans x 120 + 140i to 210 + 140i, y 80 to 80 + its height; its middle at y 150
+        // is inside every bar.
+        for (int i = 0; i < 6; i++)
+        {
+            Assert.True(Ink(emulator, 165 + (i * 140), 150), "bar " + (i + 1) + " must be filled");
+        }
+
+        // And none of the commands may land on the text screen as characters.
+        for (int row = 0; row < 25; row++)
+        {
+            for (int col = 0; col < 80; col++)
+            {
+                uint code = emulator.Buffer.GetCell(row, col).Codepoint;
+                Assert.True(code == 0 || code == ' ', "text screen row " + row + " column " + col + " holds '" + (char)code + "'");
+            }
+        }
     }
 
     [AvaloniaFact]

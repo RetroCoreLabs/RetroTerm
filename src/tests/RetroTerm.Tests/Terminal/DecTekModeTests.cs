@@ -217,10 +217,15 @@ public class DecTekModeTests
     }
 
     [Fact]
-    public void AHardResetTakesTheModeWithIt()
+    public void InTektronixModeEscCIsTheShortDashPatternNotAReset()
     {
-        // Leaving a terminal in 4014 mode across a reset would mean the next thing the host printed
-        // came out as coordinates.
+        // Until 10 December 2026 this test was AHardResetTakesTheModeWithIt and said ESC c in 4014
+        // mode is RIS. DEC says otherwise: VT330/VT340 Graphics Programming (EK-VT3XX-GP-002,
+        // docs\spec\DEC), "Select Vector Patterns", page 215, lists ESC ` and ESC a, b, c
+        // (1/11 6/0 to 6/3) as vector patterns while the terminal is in 4010/4014 mode, so ESC c
+        // is short dash. vttest's Tektronix grid sends it between lines, and the reset threw the
+        // terminal out of the mode in the middle of the picture (BUGS.md B72). The way out of the
+        // mode is CSI ? 38 l (page 218), or ESC ETX on xterm.
         var emulator = NewVt340();
 
         emulator.ProcessData(Encoding.ASCII.GetBytes(Escape + "[?38h"));
@@ -228,7 +233,7 @@ public class DecTekModeTests
 
         emulator.ProcessData(Encoding.ASCII.GetBytes(Escape + "c"));
 
-        Assert.False(emulator.TektronixMode);
+        Assert.True(emulator.TektronixMode);
     }
 
     [Fact]
