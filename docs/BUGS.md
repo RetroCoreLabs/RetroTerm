@@ -139,7 +139,8 @@ opened a SEPARATE window titled "tektronix(Tek)" holding the plot, beside the VT
 same day: XTERM tabs get the picture beside or over the text, kept until the host erases it in
 Tektronix mode. The TDV 2200 is different and stays so: the physical terminal has no room for a
 second window; it switches to graphics, draws what is sent, and waits for a key before going back to
-text (Ronny, same day).
+text (Ronny, same day). The wait is NOTIS-BG's, not the terminal's: TDV2200-GRAPHIC-OPTION-TD720.md,
+"Switching between text and a chart" (wire captures, 5 December 2026).
 
 NOT VERIFIED, and needed before building: whether xterm keeps the Tek window on screen after ESC ETX
 makes the VT window active (neither page states it; the manual's KEY BINDINGS > Actions text for

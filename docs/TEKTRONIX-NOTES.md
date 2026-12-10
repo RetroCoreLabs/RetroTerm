@@ -42,8 +42,12 @@ source. Lines marked NOT VERIFIED are open questions, not facts.
 - xterm: a separate "tektronix(Tek)" window beside the VT window ("each have their own window",
   xterm manual; seen live with gnuplot on 10 December 2026). A VT erase cannot touch it. BUGS.md B74.
 - VT340: one bitmap; CSI 2 J erases text and picture together.
-- TDV 2200: no second window; it switches to graphics, draws, and waits for a key before going back
-  to text (Ronny, 10 December 2026).
+- TDV 2200: no second window. Ronny, 10 December 2026: it switches to graphics, draws, and waits for
+  a key before going back to text. The waiting is the HOST's: NOTIS-BG captures (5 December 2026,
+  docs/spec/TDV2200/TDV2200-GRAPHIC-OPTION-TD720.md, "Switching between text and a chart") show
+  nothing on the line after the last vector; a key from the terminal brings BG back, and BG sends
+  US ESC FF CAN (erases picture and text) and redraws its text. Neither firmware hides the text
+  (partly unverified there); RetroTerm overlays them, decided by Ronny 5 December 2026.
 
 ## Status and GIN (graphic input)
 
