@@ -93,6 +93,12 @@ public sealed class WireScanner : IProtocolTraceDecoder
     private ScanState _state = ScanState.Ground;
 
     /// <summary>
+    /// True between CSI ? 38 h and CSI ? 38 l or ESC ETX: the stream is in 4010/4014 mode, and ESC
+    /// and one byte take their Tektronix meanings (EscapeSequenceDecoder.TryDecodeTektronixEscape).
+    /// </summary>
+    private bool _tektronix;
+
+    /// <summary>
     /// Reads the current time, or null to use the system clock.
     /// </summary>
     private readonly Func<DateTime>? _clock;
@@ -379,6 +385,16 @@ public sealed class WireScanner : IProtocolTraceDecoder
             return;
         }
 
+        // In Tektronix mode ESC and one byte (a control included) mean something else.
+        if (_tektronix && _intermediateCount == 0
+            && EscapeSequenceDecoder.TryDecodeTektronixEscape(b, out var tek))
+        {
+            if (b == 0x03) _tektronix = false;   // ESC ETX: back to VT
+            EmitDecoded(TraceKind.Sequence, tek, SequenceBytes());
+            ReturnToGround();
+            return;
+        }
+
         // Anything else is the final byte of a plain escape sequence.
         var decoded = EscapeSequenceDecoder.DecodeEscape(
             new ReadOnlySpan<byte>(_intermediates, 0, _intermediateCount), b);
@@ -433,6 +449,15 @@ public sealed class WireScanner : IProtocolTraceDecoder
                 new ReadOnlySpan<int>(_params, 0, _paramCount),
                 b,
                 _tdvMeanings);
+
+            // DECTEK on and off (CSI ? 38 h / l), so the ESC sequences after it are read rightly.
+            if (_privateMarker == (byte)'?' && (b == (byte)'h' || b == (byte)'l'))
+            {
+                for (int i = 0; i < _paramCount; i++)
+                {
+                    if (_params[i] == 38) _tektronix = b == (byte)'h';
+                }
+            }
 
             EmitDecoded(TraceKind.Sequence, decoded, SequenceBytes());
             ReturnToGround();

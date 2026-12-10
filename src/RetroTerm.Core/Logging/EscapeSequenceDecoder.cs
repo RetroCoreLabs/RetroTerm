@@ -294,6 +294,62 @@ public static class EscapeSequenceDecoder
     }
 
     /// <summary>
+    /// Decodes ESC and one byte by its Tektronix meaning, for a stream in 4010/4014 mode (DECTEK on
+    /// a VT340 or xterm, CSI ? 38 h). Without this the monitor showed ESC 8, a character size, as
+    /// "Restore Cursor" and ESC c, a line style, as "Reset to Initial State".
+    /// </summary>
+    /// <param name="finalByte">
+    /// The byte after ESC; a control byte (ENQ, FF, SUB, ETX ...) counts.
+    /// </param>
+    /// <param name="decoded">
+    /// The description when the byte has a Tektronix meaning.
+    /// </param>
+    /// <returns>
+    /// True when the byte has one. Sizes and line styles come from TektronixEscapeTable, the table
+    /// the emulator itself uses.
+    /// </returns>
+    public static bool TryDecodeTektronixEscape(byte finalByte, out DecodedSequence decoded)
+    {
+        string rendered = finalByte < 0x20 ? "ESC " + ControlName(finalByte) : "ESC " + Printable(finalByte);
+        switch (finalByte)
+        {
+            case 0x03: decoded = Known("TEK", "Leave Tektronix mode", "back to VT (xterm)", rendered); return true;
+            case 0x05: decoded = Known("TEK", "Request Terminal Status", "status and position", rendered); return true;
+            case 0x0C: decoded = Known("TEK", "PAGE", "erase, alpha mode, home", rendered); return true;
+            case 0x17: decoded = Known("TEK", "Hard Copy", string.Empty, rendered); return true;
+            case 0x18: decoded = Known("TEK", "Bypass", string.Empty, rendered); return true;
+            case 0x1A: decoded = Known("TEK", "GIN mode", "cross-hair, wait for a pick", rendered); return true;
+            case 0x1C: decoded = Known("TEK", "Point Plot mode", string.Empty, rendered); return true;
+        }
+
+        int size = RetroTerm.Core.Terminal.Graphics.TektronixEscapeTable.CharacterSizeIndex(finalByte);
+        if (size >= 0)
+        {
+            decoded = Known("TEK", "Character Size", $"size {size + 1} of 4", rendered);
+            return true;
+        }
+
+        if (RetroTerm.Core.Terminal.Graphics.TektronixEscapeTable.TryGetPattern(finalByte, out var pattern))
+        {
+            decoded = Known("TEK", "Vector Pattern", pattern.ToString(), rendered);
+            return true;
+        }
+
+        decoded = default;
+        return false;
+    }
+
+    private static string ControlName(byte control)
+    {
+        string[] names =
+        {
+            "NUL", "SOH", "STX", "ETX", "EOT", "ENQ", "ACK", "BEL", "BS", "HT", "LF", "VT", "FF", "CR", "SO", "SI",
+            "DLE", "DC1", "DC2", "DC3", "DC4", "NAK", "SYN", "ETB", "CAN", "EM", "SUB", "ESC", "FS", "GS", "RS", "US",
+        };
+        return names[control & 0x1F];
+    }
+
+    /// <summary>
     /// Decodes a C0 control character (0x00-0x1F) or DEL (0x7F).
     /// </summary>
     /// <param name="control">
