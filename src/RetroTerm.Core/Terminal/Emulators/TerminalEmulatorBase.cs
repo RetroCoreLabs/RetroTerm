@@ -784,6 +784,9 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
 
         if (!_tektronixPlotter.ConsumeVectorByte(b)) return false;
 
+        // A plotted point moves the beam, which is the alpha cursor too (xterm TekMove/TekDraw).
+        _tektronixAlpha?.MoveTo(_tektronixPlotter.Vectors.LastX, _tektronixPlotter.Vectors.LastY);
+
         // LEAVING GRAPH MODE PUTS THE TEXT CURSOR AT THE LAST PLOTTED POINT, exactly as on the
         // real 4014 half of this program. It is how a host labels a plot: move the beam to where
         // the text belongs, drop to alpha, print. Getting this wrong is what once put every gnuplot
@@ -828,6 +831,10 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
     /// same five bytes on both (BUGS.md B72).
     /// </remarks>
     private Graphics.GinRouter? _tektronixGin;
+
+    // The 4014 beam and alpha cursor, one position, as xterm keeps it. ESC ENQ reports it; vttest
+    // works out the screen size from it (TektronixAlphaCursor explains).
+    private Graphics.TektronixAlphaCursor? _tektronixAlpha;
 
     /// <summary>
     /// The name the Tektronix plane is registered under.
@@ -917,6 +924,7 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
             _tektronixPlotter = new Graphics.TektronixPlotter(plane, viewport);
             _tektronixPlotter.Vectors.BellDrawsNextVector = true;   // GS BEL xy draws (070-5141-01 page 7-13)
             _tektronixGin = new Graphics.GinRouter(viewport) { ReportAsNorskData = false };
+            _tektronixAlpha = new Graphics.TektronixAlphaCursor();
 
             // One beam, one colour. The plot follows the theme for the same reason the text does -
             // no single-phosphor machine can show amber text beside a green graph, and this program
@@ -1091,7 +1099,19 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
                 // status byte 68h, then the GIN position, five bytes (Tek4014Emulator
                 // .SendIdentificationReply). Which position a real 4014 or xterm puts in it (the
                 // beam or the cross-hair) is NOT verified for either terminal; BUGS.md B72.
-                if (_tektronixGin != null)
+                // With no pick waiting the answer is the beam and alpha cursor position, as xterm
+                // gives it (TekEnq with cur_X, cur_Y; xterm 406 Tekproc.c CASE_REPORT). vttest moves
+                // that position with ESC FF, BS and LF and works out its scale from the answers;
+                // the cross-hair's position here made it draw every line a quarter of the way to
+                // the click (Ronny's report, 10 December 2026).
+                if (_tektronixAlpha != null && (_tektronixGin == null || !_tektronixGin.IsArmed))
+                {
+                    Span<byte> beam = stackalloc byte[TektronixGinEncoder.NorskDataReportLength];
+                    int beamLength = TektronixGinEncoder.Encode(beam, TektronixStatusByte,
+                        _tektronixAlpha.ReportX, _tektronixAlpha.ReportY);
+                    SendResponse(beam.Slice(0, beamLength));
+                }
+                else if (_tektronixGin != null)
                 {
                     // Building a report disarms GIN. A pick the host asked for with ESC SUB must
                     // still be waiting after a status request, so the arming is put back.
@@ -1123,6 +1143,8 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
                     plane?.Clear();
                     _tektronixPlotter.Reset();
                 }
+
+                _tektronixAlpha?.Page();
 
                 Buffer.Clear();
                 Cursor.Home();
@@ -1991,6 +2013,10 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
 
     protected virtual void HandleCharacter(uint codepoint)
     {
+        // DECTEK: a printed character (SP included) steps the 4014 alpha cursor on (xterm
+        // CASE_PRINT and CASE_SP, TCursorForward).
+        if (TektronixMode && _tektronixAlpha != null) _tektronixAlpha.Forward();
+
         // A COMBINING MARK takes no column of its own — it modifies the character already on the
         // screen. Writing it into a cell consumed one that belonged to the next character, so
         // "e" followed by a combining acute over "0123" swallowed the "1". It must attach and
@@ -2308,6 +2334,18 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
         // the line before, repeats nothing at all.
         _lastGraphicCharacter = NoCharacterToRepeat;
 
+        // DECTEK: the 4014 beam and alpha cursor move too (xterm CASE_BS, CASE_LF, CASE_UP, CASE_CR).
+        if (TektronixMode && _tektronixAlpha != null)
+        {
+            switch (control)
+            {
+                case 0x08: _tektronixAlpha.Back(); break;
+                case 0x0A: _tektronixAlpha.Down(); break;
+                case 0x0B: _tektronixAlpha.Up(); break;
+                case 0x0D: _tektronixAlpha.CarriageReturn(); break;
+            }
+        }
+
         switch (control)
         {
             case 0x07: // BEL
@@ -2374,6 +2412,18 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
         {
             _tektronixPlotter.Pattern = tekPattern;
             return;
+        }
+
+        // DECTEK character sizes (ESC 8 to ESC ;). Only the alpha cursor's step changes so far: the
+        // text itself is still drawn in the VT grid at one size (BUGS.md B72).
+        if (TektronixMode && _tektronixAlpha != null && parser.Intermediates.Length == 0)
+        {
+            int tekSize = TektronixEscapeTable.CharacterSizeIndex(parser.FinalByte);
+            if (tekSize >= 0)
+            {
+                _tektronixAlpha.SetSize(tekSize);
+                return;
+            }
         }
 
         // In VT52 mode the escapes mean something else entirely - ESC A is cursor up, not an

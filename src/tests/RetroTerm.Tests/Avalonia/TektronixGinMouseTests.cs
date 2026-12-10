@@ -122,4 +122,69 @@ public class TektronixGinMouseTests
         Assert.True(shot.CellHasInk(12, 3) || shot.CellHasInk(11, 3), "horizontal hair at the left");
         Assert.True(shot.CellHasInk(12, 76) || shot.CellHasInk(11, 76), "horizontal hair at the right");
     }
+
+    /// <summary>
+    /// A click lands where the host drew. Ronny's report, 10 December 2026: in NOTIS-BG, lines drawn
+    /// between two clicks were in the wrong place. The host draws a small cross at Tektronix (x, y);
+    /// the test finds the cross's lit pixels in the real rendered window, clicks on their middle,
+    /// and the pick must report (x, y) back within a few units.
+    /// </summary>
+    /// <param name="tekX">
+    /// Tektronix X of the cross, 0-1023.
+    /// </param>
+    /// <param name="tekY">
+    /// Tektronix Y of the cross, 0-779, 0 at the bottom.
+    /// </param>
+    [AvaloniaTheory]
+    [InlineData(100, 700)]
+    [InlineData(512, 390)]
+    [InlineData(900, 80)]
+    public void AClickOnADrawnPointReportsThatPoint(int tekX, int tekY)
+    {
+        var emulator = EmulatorFactory.CreateEmulator("XTERM", 80, 24, 1000);
+        var (window, canvas, sent) = Build(emulator, new byte[] { 0x1B, 0x5B, 0x3F, 0x33, 0x38, 0x68 });   // CSI ? 38 h
+        var before = RenderedScreenshot.CaptureWindow(window)!;   // the cursor block, to leave out
+
+        var draw = new List<byte> { 0x1D }; AddPoint(draw, tekX - 20, tekY); AddPoint(draw, tekX + 20, tekY);
+        draw.Add(0x1D); AddPoint(draw, tekX, tekY - 20); AddPoint(draw, tekX, tekY + 20);
+        emulator.ProcessData(draw.ToArray());
+        Dispatcher.UIThread.RunJobs();
+        window.CaptureRenderedFrame();
+        Dispatcher.UIThread.RunJobs();
+
+        var shot = RenderedScreenshot.CaptureWindow(window, $"tek-gin-click-{tekX}-{tekY}")!;
+        long sumX = 0, sumY = 0, count = 0;
+        for (int y = 0; y < shot.Height; y++)
+        {
+            for (int x = 0; x < shot.Width; x++)
+            {
+                var c = shot.PixelAt(x, y);
+                var b = before.PixelAt(x, y);
+                if (c.Red + c.Green + c.Blue > 300 && b.Red + b.Green + b.Blue <= 300) { sumX += x; sumY += y; count++; }
+            }
+        }
+
+        Assert.True(count > 0, "the cross was drawn");
+        var p = new Point((double)sumX / count, (double)sumY / count);
+
+        emulator.ProcessData(new byte[] { 0x1B, 0x1A });   // ESC SUB
+        window.MouseDown(p, MouseButton.Left);
+        window.MouseUp(p, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Single(sent);
+        byte[] r = sent[0];
+        int rx = ((r[1] & 31) << 5) | (r[2] & 31);
+        int ry = ((r[3] & 31) << 5) | (r[4] & 31);
+        Assert.True(System.Math.Abs(rx - tekX) <= 4 && System.Math.Abs(ry - tekY) <= 4,
+            $"drawn at ({tekX},{tekY}), seen at window ({p.X:F1},{p.Y:F1}), click reported ({rx},{ry})");
+    }
+
+    private static void AddPoint(List<byte> to, int x, int y)
+    {
+        to.Add((byte)(0x20 | (y >> 5)));
+        to.Add((byte)(0x60 | (y & 31)));
+        to.Add((byte)(0x20 | (x >> 5)));
+        to.Add((byte)(0x40 | (x & 31)));
+    }
 }

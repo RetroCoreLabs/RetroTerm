@@ -120,6 +120,19 @@ xterm-style Tektronix mode (TerminalEmulatorBase), OFF for the TDV 2200 board, w
 only passes BEL on as the bell (board ROM 067141, 0252 -> 0EF9, link byte 85h). TektronixBellDrawsTests,
 built from the recorded vttest bytes: red with the draw line removed, green with it.
 
+## B75 - xterm/VT340 Tektronix mode: lines drawn between mouse clicks landed a quarter of the way to the click (fixed 10 December 2026)
+
+Ronny's report, through the RetroCore session: vttest 11.8.6.4 (mouse clicks, drawing lines between) on
+ubuntu18 drew in the wrong place. The click itself was right (TektronixGinMouseTests
+.AClickOnADrawnPointReportsThatPoint finds a drawn cross in the rendered window, clicks it and gets its
+own position back). The fault was ESC ENQ: vttest works out its scale from ESC ENQ after ESC FF BS and
+after ESC FF LF (tek4014.c, tek_get_screensize); RetroTerm reported the cross-hair, x 0 y 779, to both,
+so vttest used scale 1 and drew 10-bit clicks as 12-bit points. Now the answer is the 4014 beam and
+alpha cursor (TektronixAlphaCursor, xterm 406 Tekproc.c rules): live, vttest logs "screensize 726,1022",
+"scale 4.2", as on xterm. Still open: what ESC ENQ answers while a pick is waiting (xterm ends the pick
+and reports the mouse with no status byte); xterm's status byte is 34h (36h in margin 2), RetroTerm sends
+68h; the 4014 manual's own margin rules are not checked (no text layer).
+
 ## B74 - XTERM terminal: the Tektronix picture is erased by a VT erase; on a real xterm it is a separate window (open, found 10 December 2026)
 
 Live, 10 December 2026: vttest 11.8.6 test 5 draws its grid, then at once sends US, ESC ETX, CSI 2 J and
