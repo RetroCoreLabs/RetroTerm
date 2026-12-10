@@ -415,6 +415,29 @@ public class TerminalRenderer
     /// </param>
     public void Render(DrawingContext context, Size availableSize, int scrollOffset = 0, double scale = 1.0)
     {
+        // Hold the published frame for the whole draw, so the pump cannot rewrite it under us
+        // (TerminalEmulatorBase.AcquireFrame; the crash it stops is in FrameHandoffTests). Every
+        // part of the draw reads this one frame.
+        _heldFrame = _emulator.AcquireFrame();
+        try
+        {
+            RenderHeld(context, availableSize, scrollOffset, scale);
+        }
+        finally
+        {
+            _emulator.ReleaseFrame(_heldFrame);
+            _heldFrame = null;
+        }
+    }
+
+    // The frame the current Render holds; null outside a draw.
+    private ScreenFrame? _heldFrame;
+
+    // The frame a part of the draw reads: the held one during Render, the published one otherwise.
+    private ScreenFrame? DrawFrame => _heldFrame ?? _emulator.LatestFrame;
+
+    private void RenderHeld(DrawingContext context, Size availableSize, int scrollOffset, double scale)
+    {
         _drawScale = scale > 0 ? scale : 1.0;
 
         // The system font snaps its underline to device pixels with the same scale
@@ -493,7 +516,7 @@ public class TerminalRenderer
         }
 
         int row = ruled.RuleAboveRow;
-        ScreenFrame? frame = _emulator.LatestFrame;
+        ScreenFrame? frame = DrawFrame;
         if (row <= 0 || frame == null)
         {
             return;
@@ -563,7 +586,7 @@ public class TerminalRenderer
             return;
         }
 
-        ScreenFrame? frame = _emulator.LatestFrame;
+        ScreenFrame? frame = DrawFrame;
         if (frame == null)
         {
             return;
@@ -642,7 +665,7 @@ public class TerminalRenderer
     /// </remarks>
     private void DrawRowAboveTop(DrawingContext context, double scale)
     {
-        var frame = _emulator.LatestFrame;
+        var frame = DrawFrame;
         if (frame == null || !frame.HasRowAboveTop) return;
 
         using (context.PushTransform(Matrix.CreateScale(scale, scale)))
@@ -735,7 +758,7 @@ public class TerminalRenderer
     {
         SyncFontVariant();
 
-        var frame = _emulator.LatestFrame;
+        var frame = DrawFrame;
         if (frame == null || frame.Width <= 0 || frame.Height <= 0)
         {
             // Nothing published yet. The direct path asks for a frame and paints the background.
@@ -1483,7 +1506,7 @@ public class TerminalRenderer
         //
         // The reference is taken once and used for the whole draw, so the picture is internally
         // consistent even if the pump publishes again mid-frame.
-        var frame = _emulator.LatestFrame;
+        var frame = DrawFrame;
         if (frame == null)
         {
             // Nothing has been published yet (a brand-new emulator that has processed no data).

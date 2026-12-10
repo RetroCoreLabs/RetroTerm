@@ -1656,6 +1656,21 @@ public partial class TerminalCanvas : Control
             return;
         }
 
+        // A waiting Tektronix pick: the arrow keys move the cross-hair, one pixel, ten with shift,
+        // and go no further (VT330/VT340 manual EK-VT3XX-GP-002 pages 227-228). Live on ubuntu18,
+        // 10 December 2026, they went to vttest as cursor keys instead and spoiled its picks.
+        if (_emulator != null && e.Key is Key.Left or Key.Right or Key.Up or Key.Down)
+        {
+            int step = e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Shift) ? 10 : 1;
+            int dx = e.Key == Key.Left ? -step : e.Key == Key.Right ? step : 0;
+            int dy = e.Key == Key.Up ? -step : e.Key == Key.Down ? step : 0;
+            if (_emulator.NudgeTektronixCrosshair(dx, dy))
+            {
+                e.Handled = true;
+                return;
+            }
+        }
+
         // 0b. A block-mode terminal (the IBM 3270) edits its own screen: typing, cursor keys and
         //     Tab stay local, and only Enter / PF / PA / Clear send anything. It gets every key
         //     first and the mapper never sees one it takes. It never takes Ctrl+Shift, so the
@@ -1974,6 +1989,17 @@ public partial class TerminalCanvas : Control
         RaiseEvent(new KeyEventArgs
         {
             RoutedEvent = InputElement.KeyDownEvent,
+            Key = key,
+            KeyModifiers = modifiers,
+            Source = this
+        });
+
+        // And let it go, as a finger does. Without the release a second press of the same key looks
+        // like the key held down, and with auto-repeat off (DECARM reset, which vttest sends) it was
+        // dropped: driven live on 10 December 2026, twenty arrow presses moved a cross-hair once.
+        RaiseEvent(new KeyEventArgs
+        {
+            RoutedEvent = InputElement.KeyUpEvent,
             Key = key,
             KeyModifiers = modifiers,
             Source = this

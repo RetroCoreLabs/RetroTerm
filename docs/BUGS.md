@@ -126,6 +126,21 @@ xterm-style Tektronix mode (TerminalEmulatorBase), OFF for the TDV 2200 board, w
 only passes BEL on as the bell (board ROM 067141, 0252 -> 0EF9, link byte 85h). TektronixBellDrawsTests,
 built from the recorded vttest bytes: red with the draw line removed, green with it.
 
+## B76 - RetroTerm crashed drawing the screen when vttest started its Tektronix test (fixed 10 December 2026)
+
+crash.log, twice: IndexOutOfRangeException in TerminalRenderer.StoreCells, the moment vttest 11.8.6
+sent its screen-size requests on an ubuntu18 VT340 tab. The renderer holds one of three published
+frames for a whole draw; the pump skipped only the frame last published, so two publishes during one
+draw (a resize, then output) rewrote the frame being drawn at the new size. FrameHandoffTests showed
+it (the held frame went from 80 to 132 columns) before the fix. Now a reader holds its frame
+(AcquireFrame, ReleaseFrame), the pump skips held frames and adds one when all are held. The same
+vttest run live did not crash afterwards. Not proved: that this was the only cause.
+
+Found in the same live runs and fixed: on a VT340 the arrow keys in a pick went to the host instead of
+moving the cross-hair (EK-VT3XX-GP-002 page 228, one pixel, ten with shift), and the cross-hair did
+not start at the centre (page 227); and LOCALKEY pressed keys without releasing them, so with
+auto-repeat off (vttest sends CSI ? 8 l) every repeated press was dropped.
+
 ## B75 - xterm/VT340 Tektronix mode: lines drawn between mouse clicks landed a quarter of the way to the click (fixed 10 December 2026)
 
 Ronny's report, through the RetroCore session: vttest 11.8.6.4 (mouse clicks, drawing lines between) on

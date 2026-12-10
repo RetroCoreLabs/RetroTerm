@@ -31,6 +31,12 @@ namespace RetroTerm.Core.Terminal.Rendering;
 public sealed class ScreenFrame
 {
     /// <summary>
+    /// How many readers hold this frame (TerminalEmulatorBase.AcquireFrame). The pump never writes
+    /// a frame whose count is above zero.
+    /// </summary>
+    internal int Readers;
+
+    /// <summary>
     /// Cells in row-major order, Width * Height of them.
     /// </summary>
     private TerminalCell[] _cells = Array.Empty<TerminalCell>();

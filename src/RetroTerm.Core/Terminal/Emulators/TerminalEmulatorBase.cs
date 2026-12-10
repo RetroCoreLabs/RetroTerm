@@ -432,7 +432,15 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
     // renderer may still be reading; with three the pump has to get two whole publishes ahead of
     // a draw before it could catch up with the reader. Frames are reused rather than allocated,
     // so a steady stream of output does not hand the GC a screen-sized array per update.
-    private readonly ScreenFrame[] _framePool = { new ScreenFrame(), new ScreenFrame(), new ScreenFrame() };
+    //
+    // NOT enough on its own, measured 10 December 2026: the published RetroTerm crashed twice in
+    // TerminalRenderer.StoreCells with an index outside the array when vttest started its Tektronix
+    // test on an ubuntu18 VT340 tab. Two publishes during one draw (a resize, then output) came
+    // round to the frame the renderer was reading and rewrote it at the new size under it
+    // (FrameHandoffTests). So a reader now holds its frame (AcquireFrame and ReleaseFrame), the pump
+    // skips every held frame, and when all of them are held it adds one more.
+    private readonly System.Collections.Generic.List<ScreenFrame> _framePool =
+        new System.Collections.Generic.List<ScreenFrame> { new ScreenFrame(), new ScreenFrame(), new ScreenFrame() };
     private int _nextFrameIndex;
     private ScreenFrame? _publishedFrame;
 
@@ -469,19 +477,67 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
     {
         // Never write into the frame the renderer is most likely holding.
         var published = System.Threading.Volatile.Read(ref _publishedFrame);
-        ScreenFrame target;
-        do
+        ScreenFrame? target = null;
+        for (int tried = 0; tried < _framePool.Count; tried++)
         {
-            target = _framePool[_nextFrameIndex];
-            _nextFrameIndex = (_nextFrameIndex + 1) % _framePool.Length;
+            var candidate = _framePool[_nextFrameIndex];
+            _nextFrameIndex = (_nextFrameIndex + 1) % _framePool.Count;
+            if (ReferenceEquals(candidate, published)) continue;
+            if (System.Threading.Volatile.Read(ref candidate.Readers) != 0) continue;
+            target = candidate;
+            break;
         }
-        while (ReferenceEquals(target, published));
+
+        if (target == null)
+        {
+            // Every frame is published or being read: one more, kept for next time.
+            target = new ScreenFrame();
+            _framePool.Add(target);
+        }
 
         target.CaptureFrom(Buffer, Cursor, ViewScrollOffset, ReverseVideoMode,
             ImageTextForeground, ImageTextBackground,
             captureRowAboveTop: SmoothScrollMode,
             displayLagLines: SmoothScrollMode ? SmoothScrollBacklog : 0);
         System.Threading.Volatile.Write(ref _publishedFrame, target);
+    }
+
+    /// <summary>
+    /// Takes the published frame for reading, so the pump will not write it until
+    /// <see cref="ReleaseFrame"/>. Any thread; every call must be matched by a release.
+    /// </summary>
+    /// <returns>
+    /// The frame, or null if nothing has been published yet.
+    /// </returns>
+    /// <remarks>
+    /// A reader may take the published frame just as the pump publishes another and comes round to
+    /// this one; so the count is raised first and the frame checked to be still the published one
+    /// afterwards, and taken again if it is not. The pump only writes a frame that is not published,
+    /// and a frame that stays published after the count is raised can no longer be chosen.
+    /// </remarks>
+    public ScreenFrame? AcquireFrame()
+    {
+        while (true)
+        {
+            var frame = System.Threading.Volatile.Read(ref _publishedFrame);
+            if (frame == null) return null;
+
+            System.Threading.Interlocked.Increment(ref frame.Readers);
+            if (ReferenceEquals(frame, System.Threading.Volatile.Read(ref _publishedFrame))) return frame;
+
+            System.Threading.Interlocked.Decrement(ref frame.Readers);
+        }
+    }
+
+    /// <summary>
+    /// Gives back a frame taken with <see cref="AcquireFrame"/>.
+    /// </summary>
+    /// <param name="frame">
+    /// The frame; null is ignored.
+    /// </param>
+    public void ReleaseFrame(ScreenFrame? frame)
+    {
+        if (frame != null) System.Threading.Interlocked.Decrement(ref frame.Readers);
     }
 
     /// <summary>
@@ -991,6 +1047,39 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
     }
 
     /// <summary>
+    /// Moves the cross-hair of a waiting xterm/VT340 Tektronix pick by a number of picture pixels,
+    /// stopping at the edges ("If you try to move the crosshair cursor past a screen boundary, the
+    /// cursor stops at the boundary", EK-VT3XX-GP-002 page 228).
+    /// </summary>
+    /// <param name="dx">
+    /// Pixels right, negative for left.
+    /// </param>
+    /// <param name="dy">
+    /// Pixels down, negative for up.
+    /// </param>
+    /// <returns>
+    /// True when a pick was waiting and the key was used; false lets the key go its ordinary way.
+    /// </returns>
+    public bool NudgeTektronixCrosshair(int dx, int dy)
+    {
+        if (!TektronixMode || _tektronixGin == null || !_tektronixGin.IsArmed) return false;
+
+        var output = Graphics?.Output;
+        if (output == null) return false;
+
+        int x = _tektronixGin.CrosshairSurfaceX + dx;
+        int y = _tektronixGin.CrosshairSurfaceY + dy;
+        if (x < 0) x = 0;
+        if (y < 0) y = 0;
+        if (x > output.Width - 1) x = output.Width - 1;
+        if (y > output.Height - 1) y = output.Height - 1;
+        _tektronixGin.MoveCrosshair(x, y);
+        DrawDecTekCrosshair(visible: true);
+        OnInvalidated();
+        return true;
+    }
+
+    /// <summary>
     /// Ends a waiting GIN pick: sends the key, then the cross-hair position as HiX LoX HiY LoY,
     /// and takes the cross-hair away.
     /// </summary>
@@ -1033,6 +1122,16 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
         if (_tektronixGin == null) return;
 
         _tektronixGin.Arm();
+
+        // VT340: "the initial cursor position is at the center of the screen" (EK-VT3XX-GP-002
+        // page 227). Live on ubuntu18, 10 December 2026, it started where the last pick ended.
+        // xterm's cross-hair is the mouse pointer, so it is left where the pointer put it.
+        var output = Graphics?.Output;
+        if (output != null && !ReferenceEquals(Profile, TerminalProfile.Xterm))
+        {
+            _tektronixGin.MoveCrosshair(output.Width / 2, output.Height / 2);
+        }
+
         DrawDecTekCrosshair(visible: true);
     }
 

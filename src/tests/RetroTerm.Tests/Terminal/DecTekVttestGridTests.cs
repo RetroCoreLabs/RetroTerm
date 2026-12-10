@@ -4,6 +4,14 @@
 // RetroCore Labs — https://github.com/RetroCoreLabs/RetroTerm
 // RetroTerm — Connecting today's machines to yesterday's systems
 //
+
+using System.Collections.Generic;
+//
+// SPDX-License-Identifier: MIT
+// Copyright (c) 1985-2026 Ronny Hansen
+// RetroCore Labs — https://github.com/RetroCoreLabs/RetroTerm
+// RetroTerm — Connecting today's machines to yesterday's systems
+//
 using System.Text;
 using RetroTerm.Core.Configuration;
 using RetroTerm.Core.Terminal.Emulators;
@@ -161,6 +169,78 @@ public class DecTekVttestGridTests
         Assert.NotNull(sent);
         Assert.Equal(5, sent!.Length);
         Assert.Equal(0x36, sent[0]);
+    }
+
+    [Theory]
+    [InlineData("XTERM")]
+    [InlineData("VT340")]
+    public void VttestWorksOutTheSameScreenSizeOnEveryTerminal(string terminal)
+    {
+        // vttest tek_clear: CSI ? 38 h, ESC FF BS ESC ENQ (width), ESC FF LF ESC ENQ (height),
+        // scale = max(4096 / width, 3072 / height). Ronny, 10 December 2026, on a VT340 tab: the
+        // lines between his clicks on the four corners came out a fraction of the window.
+        var emulator = EmulatorFactory.CreateEmulator(terminal, 80, 24, 1000);
+        var replies = new List<byte[]>();
+        emulator.DataToSend += data => replies.Add(data);
+
+        emulator.ProcessData(new byte[]
+        {
+            0x1B, 0x5B, 0x3F, 0x33, 0x38, 0x68,
+            0x1B, 0x0C, 0x08, 0x1B, 0x05,
+            0x1B, 0x0C, 0x0A, 0x1B, 0x05,
+        });
+
+        Assert.Equal(2, replies.Count);
+        int width = ((replies[0][1] & 0x1F) << 5) | (replies[0][2] & 0x1F);
+        int height = ((replies[1][3] & 0x1F) << 5) | (replies[1][4] & 0x1F);
+        Assert.True(width > 0 && height > 0, $"{terminal}: width {width}, height {height}");
+        Assert.Equal(1022, width);
+        Assert.Equal(726, height);
+    }
+
+    [Theory]
+    [InlineData("XTERM")]
+    [InlineData("VT340")]
+    public void EscEtxAfterALineAndAPickGoesBackToText(string terminal)
+    {
+        // vttest 11.8.6 "drawing lines between", as run on ubuntu18 on 10 December 2026: a line in
+        // vector mode, ESC SUB, the pick, and at the end ESC ETX straight after (tek_enable(0)) with
+        // no US. The VT340 tab stayed in Tektronix mode and the shell prompt went into the picture.
+        var emulator = EmulatorFactory.CreateEmulator(terminal, 80, 24, 1000);
+        emulator.ProcessData(new byte[]
+        {
+            0x1B, 0x5B, 0x3F, 0x33, 0x38, 0x68,
+            0x1D, 0x20, 0x60, 0x60, 0x20, 0x40, 0x1D, 0x07, 0x2A, 0x60, 0x60, 0x2A, 0x40,
+            0x1B, 0x1A,
+        });
+        emulator.SendTektronixGinPick((byte)'a');
+        emulator.ProcessData(new byte[] { 0x1B, 0x03, (byte)'o', (byte)'k' });
+
+        Assert.False(emulator.TektronixMode, terminal + " is still in Tektronix mode");
+    }
+
+    [Fact]
+    public void OnAVt340APickStartsInTheMiddleAndTheArrowsMoveIt()
+    {
+        // EK-VT3XX-GP-002 pages 227-228: the cross-hair starts at the centre; an arrow moves it one
+        // pixel, shift-arrow ten, and it stops at the edge. Live, 10 December 2026, it started at
+        // the right edge and the arrows went to the host.
+        var emulator = NewVt340();
+        var sent = new List<byte[]>();
+        emulator.DataToSend += data => sent.Add(data);
+        emulator.ProcessData(new byte[] { 0x1B, 0x5B, 0x3F, 0x33, 0x38, 0x68, 0x1B, 0x1A });
+
+        Assert.True(emulator.SendTektronixGinPick((byte)'a'));
+        int x = ((sent[0][1] & 31) << 5) | (sent[0][2] & 31);
+        int y = ((sent[0][3] & 31) << 5) | (sent[0][4] & 31);
+        Assert.InRange(x, 500, 524);
+        Assert.InRange(y, 378, 402);
+
+        emulator.ProcessData(new byte[] { 0x1B, 0x1A });
+        for (int i = 0; i < 1000; i++) Assert.True(emulator.NudgeTektronixCrosshair(-10, 0));
+        Assert.True(emulator.SendTektronixGinPick((byte)'b'));
+        Assert.Equal(0, ((sent[1][1] & 31) << 5) | (sent[1][2] & 31));
+        Assert.False(emulator.NudgeTektronixCrosshair(1, 0), "no pick waiting: the arrow goes to the host");
     }
 
     [Fact]

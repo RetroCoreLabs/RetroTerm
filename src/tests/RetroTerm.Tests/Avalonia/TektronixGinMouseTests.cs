@@ -181,6 +181,130 @@ public class TektronixGinMouseTests
     }
 
     /// <summary>
+    /// What Ronny did on 10 December 2026 in a VT340 tab, on every terminal that has DECTEK: vttest
+    /// 11.8.6 "drawing lines between". vttest asks the screen size (tek_clear), then for each click
+    /// sends ESC SUB, reads the report, scales it by max(4096 / width, 3072 / height) and draws a
+    /// line from the last click to this one with 12-bit points (vttest tek4014.c tek_point). The
+    /// line must lie under the clicks. Before this test, only XTERM had been checked, and only by
+    /// vttest's log.
+    /// </summary>
+    /// <param name="terminal">
+    /// The terminal type.
+    /// </param>
+    [AvaloniaTheory]
+    [InlineData("XTERM")]
+    [InlineData("VT340")]
+    public void VttestLinesBetweenClicksLieUnderTheClicks(string terminal)
+    {
+        var emulator = EmulatorFactory.CreateEmulator(terminal, 80, 24, 1000);
+        var (window, canvas, sent) = Build(emulator, new byte[] { 0x1B, 0x5B, 0x3F, 0x33, 0x38, 0x68 });
+
+        emulator.ProcessData(new byte[] { 0x1B, 0x0C, 0x08, 0x1B, 0x05, 0x1B, 0x0C, 0x0A, 0x1B, 0x05, 0x1B, 0x0C });
+        Assert.Equal(2, sent.Count);
+        int width = ((sent[0][1] & 31) << 5) | (sent[0][2] & 31);
+        int height = ((sent[1][3] & 31) << 5) | (sent[1][4] & 31);
+        float scale = System.Math.Max(4096f / width, 3072f / height);
+        sent.Clear();
+        Dispatcher.UIThread.RunJobs();
+        window.CaptureRenderedFrame();
+        Dispatcher.UIThread.RunJobs();
+        var before = RenderedScreenshot.CaptureWindow(window)!;
+
+        // Two clicks a quarter of the way in from the bottom-left and the top-right of the canvas.
+        var a = canvas.TranslatePoint(new Point(canvas.Bounds.Width * 0.25, canvas.Bounds.Height * 0.75), window)!.Value;
+        var b = canvas.TranslatePoint(new Point(canvas.Bounds.Width * 0.75, canvas.Bounds.Height * 0.25), window)!.Value;
+        int[] xs = new int[2], ys = new int[2];
+        Point[] clicks = { a, b };
+        for (int i = 0; i < 2; i++)
+        {
+            emulator.ProcessData(new byte[] { 0x1B, 0x1A });
+            window.MouseDown(clicks[i], MouseButton.Left);
+            window.MouseUp(clicks[i], MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(sent.Count == i + 1, $"{terminal}: click {i + 1} sent a report");
+            xs[i] = ((sent[i][1] & 31) << 5) | (sent[i][2] & 31);
+            ys[i] = ((sent[i][3] & 31) << 5) | (sent[i][4] & 31);
+        }
+
+        var line = new List<byte>();
+        VttestPoint(line, false, (int)(ys[0] * scale), (int)(xs[0] * scale));
+        VttestPoint(line, true, (int)(ys[1] * scale), (int)(xs[1] * scale));
+        emulator.ProcessData(line.ToArray());
+        Dispatcher.UIThread.RunJobs();
+        window.CaptureRenderedFrame();
+        Dispatcher.UIThread.RunJobs();
+        var shot = RenderedScreenshot.CaptureWindow(window, "vttest-lines-" + terminal.ToLowerInvariant())!;
+
+        string where = $"{terminal}: screen {width}x{height} scale {scale:F2}, clicks ({xs[0]},{ys[0]}) ({xs[1]},{ys[1]})";
+        for (int k = 1; k <= 3; k++)
+        {
+            // The capture is in device pixels (twice the window's units in the test app).
+            double f = shot.Width / window.Bounds.Width;
+            double px = (a.X + ((b.X - a.X) * k / 4.0)) * f, py = (a.Y + ((b.Y - a.Y) * k / 4.0)) * f;
+            bool ink = false;
+            for (int dy = -4; dy <= 4 && !ink; dy++)
+            {
+                for (int dx = -4; dx <= 4 && !ink; dx++)
+                {
+                    int x = (int)px + dx, y = (int)py + dy;
+                    if (x < 0 || y < 0 || x >= shot.Width || y >= shot.Height) continue;
+                    var c = shot.PixelAt(x, y);
+                    var o = before.PixelAt(x, y);
+                    // A thin vector is drawn faint (antialiased), so compare with the frame before.
+                    ink = (c.Red + c.Green + c.Blue) - (o.Red + o.Green + o.Blue) > 60;
+                }
+            }
+
+            Assert.True(ink, $"{where}: no line at {k}/4 of the way between the clicks, window ({px:F0},{py:F0})");
+        }
+    }
+
+    /// <summary>
+    /// VT340: in a pick the arrow keys move the cross-hair, shift-arrow ten pixels (EK-VT3XX-GP-002
+    /// page 228). Driven live on ubuntu18, 10 December 2026, twenty shift-lefts moved the pick only
+    /// 16 units.
+    /// </summary>
+    [AvaloniaFact]
+    public void OnAVt340ShiftArrowsMoveTheCrossHairTenPixelsEach()
+    {
+        var emulator = EmulatorFactory.CreateEmulator("VT340", 80, 24, 1000);
+        // CSI ? 8 l first: vttest turns auto-repeat off, and that is what dropped the presses.
+        var (window, canvas, sent) = Build(emulator, new byte[]
+        {
+            0x1B, 0x5B, 0x3F, 0x38, 0x6C, 0x1B, 0x5B, 0x3F, 0x33, 0x38, 0x68, 0x1B, 0x1A,
+        });
+
+        // One shift-left alone gives the size of a step in Tektronix units on this picture.
+        canvas.DeliverLocalKey(Key.Left, KeyModifiers.Shift);
+        canvas.DeliverLocalText("a");
+        Dispatcher.UIThread.RunJobs();
+        emulator.ProcessData(new byte[] { 0x1B, 0x1A });
+        for (int i = 0; i < 20; i++) canvas.DeliverLocalKey(Key.Left, KeyModifiers.Shift);
+        canvas.DeliverLocalText("b");
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(2, sent.Count);
+        int one = ((sent[0][1] & 31) << 5) | (sent[0][2] & 31);
+        int twenty = ((sent[1][1] & 31) << 5) | (sent[1][2] & 31);
+        int start = 512;
+        Assert.True(start - one > 0, $"one shift-left moved it ({one})");
+        Assert.True(System.Math.Abs((start - twenty) - (20 * (start - one))) <= 20,
+            $"one press moved {start - one} units, twenty moved {start - twenty}");
+    }
+
+    // vttest tek4014.c tek_point: GS (BEL for a drawn point), then hi-y, extra, lo-y, hi-x, lo-x.
+    private static void VttestPoint(List<byte> o, bool pen, int y, int x)
+    {
+        o.Add(0x1D);
+        if (pen) o.Add(0x07);
+        o.Add((byte)(0x20 | ((y & (31 << 7)) >> 7)));
+        o.Add((byte)(0x60 | ((y & 3) << 2) | (x & 3)));
+        o.Add((byte)(0x60 | ((y & (31 << 2)) >> 2)));
+        o.Add((byte)(0x20 | ((x & (31 << 7)) >> 7)));
+        o.Add((byte)(0x40 | ((x & (31 << 2)) >> 2)));
+    }
+
+    /// <summary>
     /// The TDV 2200 light pen (BUGS.md B69): with ESC " 1 q and ESC SUB the board waits for a hit,
     /// and a mouse click on the picture is the hit (Ronny, 5 December 2026). The report starts with
     /// '@' whatever button was used.
