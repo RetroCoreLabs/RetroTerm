@@ -66,6 +66,27 @@ public sealed class PageTabsLookTests
         Assert.Null(MainWindow.TabDetailFor(ConnectionStatus.Disconnected, false, null));
     }
 
+    /// <summary>
+    /// One tab list at the end of the row, not two (Ronny, 10 December 2026): the strip's own arrow,
+    /// which lists only docked tabs, is off; RetroTerm's list, which has popped-out windows too, stays.
+    /// </summary>
+    [AvaloniaFact]
+    public void TheRowHasOneTabListButton()
+    {
+        var window = new MainWindow { Width = 1000, Height = 600 };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(window.FindPageTabsPart<Button>("TabList")!.IsVisible, "the strip's own arrow is still shown");
+            Assert.True(window.FindPageTabsPart<Control>("TabListButton")!.IsVisible, "RetroTerm's list button is gone");
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaFact]
     public void EveryTabShowsAnIconAndTheWelcomeTabHasOneLine()
     {

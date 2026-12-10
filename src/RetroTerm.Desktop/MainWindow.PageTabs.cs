@@ -164,6 +164,10 @@ public partial class MainWindow
         _tabListButton.Click += OnTabListClick;
         _pageTabs.Tools = _tabListButton;
 
+        // One tab list, not two (Ronny, 10 December 2026): the strip's own arrow lists only the
+        // docked tabs; ours lists the popped-out windows too, so the strip's is turned off.
+        _pageTabs.ShowTabListButton = false;
+
         // A tab dragged along the strip moves there; the window's own tab order (Ctrl+Tab, the
         // side panel, ui.tab.switch by number) follows the strip.
         if (FindPageTabsPart<StackPanel>("TabRow") is StackPanel row)
