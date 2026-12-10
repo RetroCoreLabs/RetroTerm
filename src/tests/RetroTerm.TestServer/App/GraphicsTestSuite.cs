@@ -94,6 +94,10 @@ public partial class TestServerApp
                 await RunGfx_TdvLightPenAsync(session);
                 await WriteMenuAsync(session);
                 break;
+            case 'C':
+                await RunGfx_TektronixClicksAsync(session);
+                await WriteMenuAsync(session);
+                break;
         }
     }
 
@@ -117,6 +121,7 @@ public partial class TestServerApp
         writer.AppendLine("L. TDV 2200 - NOTIS-BG line chart, as captured (NOTIS-BG sent no curve)");
         writer.AppendLine("D. TDV 2200 - drawing demo: line styles, filled boxes, board dots, a curve");
         writer.AppendLine("K. TDV 2200 - light pen: ESC \"1q ESC SUB, click the picture three times");
+        writer.AppendLine("C. Tektronix - mouse clicks: five picks drawn as crosses where they were reported");
         writer.AppendLine("0/B. Back to Main Menu");
     }
 
