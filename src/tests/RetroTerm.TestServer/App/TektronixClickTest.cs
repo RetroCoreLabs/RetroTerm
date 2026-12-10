@@ -16,7 +16,7 @@ namespace RetroTerm.TestServer.App;
 /// Tektronix mouse clicks, checked with sums we control. vttest's "lines between clicks" test
 /// multiplies every click by 3072 / 726 (it takes the second text line for the screen height) and
 /// wraps anything above 4095, so it draws a squashed box on a real xterm too (10 December 2026).
-/// This page asks for five picks with ESC SUB, reads each GIN report (key, HiX, LoX, HiY, LoY; no
+/// This page asks for picks with ESC SUB until two in a row are at the same point, reads each GIN report (key, HiX, LoX, HiY, LoY; no
 /// end mark, xterm's default) and draws a cross at exactly the reported 10-bit point, the same
 /// space the frame is drawn in. A cross that lands under the click proves the report is right.
 /// </summary>
@@ -29,10 +29,10 @@ public partial class TestServerApp
     {
         await BeginTestAsync(session, "Tektronix - mouse clicks land where you click");
         await session.WriteAsync(
-            "The page enters Tektronix mode (CSI ? 38 h on XTERM and VT340), draws a frame with\r\n" +
-            "marks at the corners and centre, then asks for five picks. Click (or move the\r\n" +
-            "cross-hair and press a key) on the marks; each pick is drawn as a cross at the\r\n" +
-            "reported point. Every cross should sit under where you picked.\r\n\r\n" +
+            "The page enters Tektronix mode (CSI ? 38 h on XTERM and VT340) and draws a frame with\r\n" +
+            "five small squares. Click anywhere, as often as you like: each click is drawn as a\r\n" +
+            "cross at the point the terminal reported, with the numbers beside it. A cross should\r\n" +
+            "sit under the mouse. Click two times in the same place to finish.\r\n\r\n" +
             "Press Enter to start...");
         await session.WaitForEnterAsync();
 
@@ -50,35 +50,44 @@ public partial class TestServerApp
             AppendBox(frame, targetX[i], targetY[i], 12);
         }
 
-        frame.Append('\x1f');
+        // The instruction, as Tektronix text at the top left (GS move, then US for alpha).
+        frame.Append('\x1d').Append(TekPoint(20, 740)).Append('\x1f');
+        frame.Append("Click two times the same place to exit");
         await session.WriteAsync(frame.ToString());
 
-        var results = new StringBuilder();
-        for (int pick = 1; pick <= 5; pick++)
+        int lastX = -1;
+        int lastY = -1;
+        int picks = 0;
+        while (picks < 200)
         {
             await session.WriteAsync("\x1f" + Esc + (char)0x1A);
-            string reply = await ReadGinReplyAsync(session, 5);
-            if (reply.Length == 5)
-            {
-                int x = ((reply[1] & 0x1F) << 5) | (reply[2] & 0x1F);
-                int y = ((reply[3] & 0x1F) << 5) | (reply[4] & 0x1F);
-                results.Append($"Pick {pick}: key '{reply[0]}', x {x}, y {y}\r\n");
-                var mark = new StringBuilder("\x1d");
-                mark.Append(TekPoint(x - 20, y)).Append(TekPoint(x + 20, y)).Append('\x1d');
-                mark.Append(TekPoint(x, y - 20)).Append(TekPoint(x, y + 20)).Append('\x1f');
-                await session.WriteAsync(mark.ToString());
-            }
-            else
-            {
-                results.Append($"Pick {pick}: no GIN report (got {reply.Length} characters)\r\n");
-            }
+            string reply = await ReadGinReplyAsync(session);
+
+            // The report ends with HiX LoX HiY LoY (no end mark, xterm's default). The key in front
+            // of them is one byte, but a mouse button's has the top bit set and the server's input
+            // reader may turn it into more than one character, so count the four from the end.
+            if (reply.Length < 5) break;
+            int n = reply.Length;
+            int x = ((reply[n - 4] & 0x1F) << 5) | (reply[n - 3] & 0x1F);
+            int y = ((reply[n - 2] & 0x1F) << 5) | (reply[n - 1] & 0x1F);
+            picks++;
+
+            var mark = new StringBuilder("\x1d");
+            mark.Append(TekPoint(x - 20, y)).Append(TekPoint(x + 20, y)).Append('\x1d');
+            mark.Append(TekPoint(x, y - 20)).Append(TekPoint(x, y + 20));
+            mark.Append('\x1d').Append(TekPoint(x + 8, y + 8)).Append('\x1f');
+            mark.Append(x).Append(',').Append(y);
+            await session.WriteAsync(mark.ToString());
+
+            if (x == lastX && y == lastY) break;
+            lastX = x;
+            lastY = y;
         }
 
-        await session.WriteAsync("\x1f" + Esc + (char)0x03);
-        await session.WriteAsync("\r\n" + results + "Targets: (100,100) (923,100) (923,679) (100,679) (512,390)\r\n");
+        await session.WriteAsync("\x1f" + Esc + (char)0x03 + "\x1b[2J\x1b[H");
+        await session.WriteAsync($"{picks} clicks. Targets were (100,100) (923,100) (923,679) (100,679) (512,390).\r\n");
         await session.WriteAsync("\r\nPress Enter for the menu...");
         await session.WaitForEnterAsync();
-        await session.WriteAsync("\x1b[2J\x1b[H");
     }
 
     /// <summary>
@@ -93,14 +102,18 @@ public partial class TestServerApp
     }
 
     /// <summary>
-    /// Reads a GIN report of a known length, or what came within a minute.
+    /// Reads one GIN report: everything that arrives until the line has been quiet for 300 ms, or
+    /// nothing if no pick comes within ten minutes.
     /// </summary>
-    private static async Task<string> ReadGinReplyAsync(TelnetSession session, int length)
+    private static async Task<string> ReadGinReplyAsync(TelnetSession session)
     {
         var reply = new StringBuilder();
-        while (reply.Length < length)
+        ParsedInput? first = await session.TryReadInputAsync(600000);
+        if (first == null) return string.Empty;
+        reply.Append(first.Value.Value);
+        while (true)
         {
-            ParsedInput? input = await session.TryReadInputAsync(60000);
+            ParsedInput? input = await session.TryReadInputAsync(300);
             if (input == null) break;
             reply.Append(input.Value.Value);
         }
