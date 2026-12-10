@@ -90,6 +90,10 @@ public partial class TestServerApp
                 await RunGfx_TdvDrawingDemoAsync(session);
                 await WriteMenuAsync(session);
                 break;
+            case 'K':
+                await RunGfx_TdvLightPenAsync(session);
+                await WriteMenuAsync(session);
+                break;
         }
     }
 
@@ -112,6 +116,7 @@ public partial class TestServerApp
         writer.AppendLine("P. TDV 2200 - NOTIS-BG pie chart, as captured");
         writer.AppendLine("L. TDV 2200 - NOTIS-BG line chart, as captured (NOTIS-BG sent no curve)");
         writer.AppendLine("D. TDV 2200 - drawing demo: line styles, filled boxes, board dots, a curve");
+        writer.AppendLine("K. TDV 2200 - light pen: ESC \"1q ESC SUB, click the picture three times");
         writer.AppendLine("0/B. Back to Main Menu");
     }
 
