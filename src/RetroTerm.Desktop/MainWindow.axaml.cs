@@ -3083,6 +3083,23 @@ public partial class MainWindow : Window
                 return;
             }
 
+            // A user name and no password: try the user's own SSH key files first, as OpenSSH's
+            // ssh does (SshDefaultKeys; the same rule CONNECT and terminal_open get through
+            // SSHConnection). Only when the host refuses them does the password prompt below show.
+            if (!string.IsNullOrEmpty(parameters.Username)
+                && RetroTerm.Core.Protocols.Net.SshDefaultKeys.Find().Count > 0)
+            {
+                try
+                {
+                    await FinishSSHConnectAsync(tab, parameters, parameters.Username, string.Empty);
+                    return;
+                }
+                catch (Exception keyFailure)
+                {
+                    tab.Session.WriteToTerminal($"  Key login refused ({keyFailure.Message}).\r\n");
+                }
+            }
+
             // In-terminal login prompt
             tab.Session.WriteToTerminal($"\r\n  SSH Login to {parameters.Host}:{parameters.Port}\r\n");
             tab.Session.WriteToTerminal("  ─────────────────────────────\r\n\r\n");

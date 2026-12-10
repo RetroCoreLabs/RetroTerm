@@ -95,6 +95,61 @@ public class SSHConnection : IConnection
     }
 
     /// <summary>
+    /// The folder the default key files are looked for in when there is no password; null means
+    /// the user's own .ssh folder (SshDefaultKeys.DefaultFolder). Tests point it elsewhere.
+    /// </summary>
+    public string? DefaultKeyFolder { get; set; }
+
+    /// <summary>
+    /// True when the user has default key files this connection can offer instead of a password.
+    /// </summary>
+    /// <remarks>
+    /// The window reads this to try a key login before it shows its password prompt.
+    /// </remarks>
+    public bool HasDefaultKeys => TryLoadDefaultKeys(out _);
+
+    /// <summary>
+    /// Loads the default key files that can be opened without a passphrase.
+    /// </summary>
+    /// <param name="keys">
+    /// The keys that loaded, in offering order.
+    /// </param>
+    /// <returns>
+    /// True when at least one key loaded.
+    /// </returns>
+    /// <remarks>
+    /// A key that needs a passphrase, or a file SSH.NET cannot read, is left out, as OpenSSH
+    /// leaves out a key it cannot use; if none is left the caller falls back to a password.
+    /// </remarks>
+    private bool TryLoadDefaultKeys(out PrivateKeyFile[] keys)
+    {
+        var paths = SshDefaultKeys.Find(DefaultKeyFolder);
+        var loaded = new System.Collections.Generic.List<PrivateKeyFile>(paths.Count);
+        for (int i = 0; i < paths.Count; i++)
+        {
+            try
+            {
+                loaded.Add(new PrivateKeyFile(paths[i]));
+            }
+            catch (SshPassPhraseNullOrEmptyException)
+            {
+                // Needs a passphrase, which there is no way to ask for here.
+            }
+            catch (SshException)
+            {
+                // A format SSH.NET does not read.
+            }
+            catch (InvalidOperationException)
+            {
+                // A file SSH.NET does not recognise as a key.
+            }
+        }
+
+        keys = loaded.ToArray();
+        return keys.Length > 0;
+    }
+
+    /// <summary>
     /// Creates an SSH connection with key-based authentication
     /// </summary>
     public SSHConnection(string host, int port, string username, string privateKeyPath, string? passphrase)
@@ -166,6 +221,12 @@ public class SSHConnection : IConnection
                     ? new PrivateKeyFile(_privateKeyPath, _password)
                     : new PrivateKeyFile(_privateKeyPath);
                 authMethod = new PrivateKeyAuthenticationMethod(_username, keyFile);
+            }
+            else if (string.IsNullOrEmpty(_password) && TryLoadDefaultKeys(out var defaultKeys))
+            {
+                // No password: the user's own key files, as OpenSSH's ssh offers them
+                // (SshDefaultKeys). SSH.NET tries each key in turn.
+                authMethod = new PrivateKeyAuthenticationMethod(_username, defaultKeys);
             }
             else
             {
