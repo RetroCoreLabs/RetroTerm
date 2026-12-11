@@ -931,6 +931,15 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
     public bool TektronixMode { get; private set; }
 
     /// <summary>
+    /// True when CSI ? 38 h (DECTEK) turns this terminal into a Tektronix 4014.
+    /// </summary>
+    /// <remarks>
+    /// A DEC terminal has the 4014 built in as a second mode. A terminal that already is a
+    /// Tektronix answers false: it has nothing to switch into.
+    /// </remarks>
+    protected virtual bool HasDecTekMode => true;
+
+    /// <summary>
     /// Turns Tektronix mode on or off, building the plane the first time it is needed.
     /// </summary>
     /// <param name="enable">
@@ -4377,7 +4386,17 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
                      // 2026, nothing listened, and the plot bytes printed as text across the screen.
                      // A real VT240/VT330/VT340 has 4014 emulation built in and a host is entitled
                      // to ask for it.
-                SetTektronixMode(enable);
+                     //
+                     // A terminal that already IS a Tektronix (the 4014) has no such mode: its own
+                     // plotter draws, and switching this one on as well split the screen in two.
+                     // Text then went into this mode's text layer at a cursor only this mode's
+                     // plotter moves, so every label after the first ran along the top line
+                     // (test server click page, 11 December 2026).
+                if (HasDecTekMode)
+                {
+                    SetTektronixMode(enable);
+                }
+
                 break;
 
             case 66: // DECNKM - application keypad. The SAME state DECKPAM (ESC =) sets, reached by

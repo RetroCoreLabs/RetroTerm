@@ -157,6 +157,13 @@ public sealed class Tek4014Emulator : TerminalEmulatorBase
     protected override bool HasGraphicsInput => true;
 
     /// <inheritdoc/>
+    /// <remarks>
+    /// A 4014 is always a Tektronix, so DECTEK has nothing to switch on. Letting it in ran a
+    /// second plotter and text layer beside this terminal's own (11 December 2026).
+    /// </remarks>
+    protected override bool HasDecTekMode => false;
+
+    /// <inheritdoc/>
     protected override void OnDisplayColoursChanged()
     {
         // A storage tube has one beam. When the screen becomes amber, so does everything drawn on

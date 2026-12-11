@@ -27,6 +27,53 @@ public class TektronixGinPickTests
         0x1B, 0x1A,                           // ESC SUB
     };
 
+    // A Tektronix point as hi-y, lo-y, hi-x, lo-x (the four-byte form, no extra byte).
+    private static void TekPoint(List<byte> o, int x, int y)
+    {
+        o.Add((byte)(0x20 | (y >> 5)));
+        o.Add((byte)(0x60 | (y & 31)));
+        o.Add((byte)(0x20 | (x >> 5)));
+        o.Add((byte)(0x40 | (x & 31)));
+    }
+
+    [Fact]
+    public void OnA4014TextAfterAPickStartsAtTheLastPointDrawn()
+    {
+        // Test server click page on a TEK4014 tab, 11 December 2026: the label after each pick
+        // (GS to the point, US, the numbers) ran on after the title on the top line instead of
+        // beside the cross. The title itself, drawn the same way before any pick, was placed right.
+        var emulator = new Tek4014Emulator();
+        // The page starts with CSI ? 38 h (DECTEK), as it does for an xterm; a 4014 already IS a
+        // Tektronix terminal and the stream must mean the same with it as without it.
+        var o = new List<byte> { 0x1B, 0x5B, 0x3F, 0x33, 0x38, 0x68, 0x1B, 0x0C, 0x1D };
+        TekPoint(o, 20, 740);
+        o.Add(0x1F);
+        o.AddRange(System.Text.Encoding.ASCII.GetBytes("Title"));
+        o.Add(0x1F);
+        o.Add(0x1B);
+        o.Add(0x1A);
+        emulator.ProcessData(o.ToArray());
+        Assert.True(emulator.TektronixGinActive);
+
+        emulator.MoveTektronixCrosshair(10, 10);
+        Assert.True(emulator.SendTektronixGinPick((byte)'a'));
+
+        // The label: GS, move to (100,100) - near the bottom left - US, then text.
+        var label = new List<byte> { 0x1D };
+        TekPoint(label, 100, 100);
+        label.Add(0x1F);
+        label.AddRange(System.Text.Encoding.ASCII.GetBytes("101,100"));
+        emulator.ProcessData(label.ToArray());
+
+        int expectedRow = (780 - 1 - 100) * emulator.Height / 780;
+        Assert.Equal(expectedRow, emulator.Cursor.Row);
+
+        // And the text really went there: into the 4014's own character cells, not into the
+        // xterm-style Tektronix text layer, whose cursor this terminal's plotter never moves.
+        Assert.True(emulator.TektronixText == null || emulator.TektronixText.Count == 0,
+            "the 4014's text went to the xterm Tektronix text layer");
+    }
+
     [Fact]
     public void EscSubInDecTekModeWaitsForAPick()
     {
