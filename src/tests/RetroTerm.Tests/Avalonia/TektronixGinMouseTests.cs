@@ -418,6 +418,23 @@ public class TektronixGinMouseTests
         Assert.Single(sent);
         Assert.Equal(0x40, sent[0][0]);
         Assert.False(emulator.TektronixGinActive);
+
+        // And WHERE: a click near the middle of the screen is a hit near the middle of the picture.
+        // Until 11 December 2026 this test checked only the '@', and every hit live reported 0,779,
+        // the top-left corner, wherever the click was.
+        int x = ((sent[0][1] - 0x20) << 5) | (sent[0][2] - 0x20);
+        int y = ((sent[0][3] - 0x20) << 5) | (sent[0][4] - 0x20);
+        Assert.InRange(x, 300, 724);
+        Assert.InRange(y, 200, 580);
+
+        // The same click through MOUSECLICK's path must give the same hit.
+        var scripted = new RetroTerm.Core.Terminal.Emulators.TDV.TDV2200Emulator(80, 25);
+        var (_, scriptedCanvas, scriptedSent) = Build(scripted, new byte[] { 0x1F, 0x1B, 0x22, 0x31, 0x71, 0x1B, 0x1A });
+        Assert.Null(scriptedCanvas.DeliverLocalClick(canvas.CellCentreForTesting(12, 40), MouseButton.Right,
+            global::Avalonia.Input.KeyModifiers.None));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Single(scriptedSent);
+        Assert.Equal(sent[0], scriptedSent[0]);
     }
 
     /// <summary>
