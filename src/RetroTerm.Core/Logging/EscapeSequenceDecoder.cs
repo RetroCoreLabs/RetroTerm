@@ -287,6 +287,13 @@ public static class EscapeSequenceDecoder
                 case (byte)'c': return Known("RIS", "Reset to Initial State", "full terminal reset", rendered);
                 case (byte)'\\': return Known("ST", "String Terminator", string.Empty, rendered);
                 case (byte)']': return Known("OSC", "Operating System Command", "start", rendered);
+
+                // Tektronix 4010/4014: ESC followed by a control code. The meanings are the ones
+                // Tek4014Emulator.HandleExecute and its class comment carry out.
+                case 0x05: return Known("TEKENQ", "Tektronix Status Request", "report status and beam position", rendered);
+                case 0x0C: return Known("TEKERASE", "Tektronix Erase", "erase the screen, back to alpha mode", rendered);
+                case 0x18: return Known("TEKBYPASS", "Tektronix Bypass", "ignore text until alpha mode", rendered);
+                case 0x1A: return Known("TEKGIN", "Tektronix Graphic Input", "raise the cross-hair and wait for a pick", rendered);
             }
         }
 

@@ -214,6 +214,21 @@ public class EscapeSequenceDecoderTests
 
     // ---- Plain escape sequences ----
 
+    [Theory]
+    [InlineData(0x05, "TEKENQ")]
+    [InlineData(0x0C, "TEKERASE")]
+    [InlineData(0x1A, "TEKGIN")]
+    [InlineData(0x18, "TEKBYPASS")]
+    public void DecodeEscape_TektronixControls_AreNamed(byte final, string mnemonic)
+    {
+        // The 4014's ESC + control codes. ESC SUB, the pick request, showed in the protocol
+        // monitor as "Unrecognised sequence" on 11 December 2026.
+        var decoded = EscapeSequenceDecoder.DecodeEscape(ReadOnlySpan<byte>.Empty, final);
+
+        Assert.True(decoded.IsKnown);
+        Assert.Equal(mnemonic, decoded.Mnemonic);
+    }
+
     [Fact]
     public void DecodeEscape_Ris_IsNamed()
     {
