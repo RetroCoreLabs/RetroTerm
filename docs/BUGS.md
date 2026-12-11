@@ -198,6 +198,11 @@ second window; it switches to graphics, draws what is sent, and waits for a key 
 text (Ronny, same day). The wait is NOTIS-BG's, not the terminal's: TDV2200-GRAPHIC-OPTION-TD720.md,
 "Switching between text and a chart" (wire captures, 5 December 2026).
 
+Partly fixed 11 December 2026: on an XTERM tab a VT erase-all (CSI 2 J) no longer wipes the
+Tektronix picture or its text; Sixel and ReGIS planes are still wiped. The picture stays under the
+text until ESC FF. `OnAnXtermCsiTwoJAfterEscEtxKeepsTheGrid` red without it. Still open: a window of
+its own for the picture.
+
 NOT VERIFIED, and needed before building: whether xterm keeps the Tek window on screen after ESC ETX
 makes the VT window active (neither page states it; the manual's KEY BINDINGS > Actions text for
 set-visibility was not read word for word), and how RetroTerm should show two windows for one tab.

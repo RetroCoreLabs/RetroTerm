@@ -6337,7 +6337,26 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
     /// </summary>
     protected void ClearGraphicsPlanes()
     {
-        Graphics?.ClearAllPlanes();
+        var compositor = Graphics;
+
+        // xterm keeps its Tektronix picture in a window of its own, erased only by ESC FF or
+        // the tek-page and tek-reset actions; a VT erase does not reach it (xterm manual and
+        // ctlseqs, BUGS.md B74). So on an XTERM tab the Tektronix planes and their text stay,
+        // and every other plane (Sixel, ReGIS) is wiped as before.
+        if (ReferenceEquals(Profile, TerminalProfile.Xterm) && compositor != null)
+        {
+            for (int i = 0; i < compositor.PlaneCount; i++)
+            {
+                var plane = compositor.PlaneAt(i);
+                if (string.Equals(plane.Id, TektronixPlaneId, StringComparison.Ordinal)) continue;
+                if (string.Equals(plane.Id, TektronixCrosshairPlaneId, StringComparison.Ordinal)) continue;
+                plane.Clear();
+            }
+
+            return;
+        }
+
+        compositor?.ClearAllPlanes();
 
         // Tektronix text is part of the picture (TektronixTextLayer), so it goes with it.
         TektronixText?.Clear();

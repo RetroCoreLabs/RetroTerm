@@ -137,6 +137,23 @@ public class DecTekVttestGridTests
     }
 
     [Fact]
+    public void OnAnXtermCsiTwoJAfterEscEtxKeepsTheGrid()
+    {
+        // BUGS.md B74. xterm's Tektronix picture is its own window, erased by ESC FF or the
+        // tek-page and tek-reset actions; nothing in CSI 2 J mentions it (xterm manual and
+        // ctlseqs). Decided 10 December 2026: on an XTERM tab the picture stays until the host
+        // erases it in Tektronix mode.
+        var emulator = EmulatorFactory.CreateEmulator("XTERM", 80, 24, 1000);
+
+        emulator.ProcessData(RecordedStart());
+        int drawn = LitPixels(emulator);
+        Assert.True(drawn > 100, "the grid is drawn first");
+
+        emulator.ProcessData(RecordedEnd());
+        Assert.Equal(drawn, LitPixels(emulator));
+    }
+
+    [Fact]
     public void TheWholeRecordedGridDrawsOnAnXtermToo()
     {
         // The live run was in an XTERM tab, not a VT340 one: same class, another profile.
