@@ -24,6 +24,7 @@ internal sealed class UnusedUiHost : IUiHost
     public Task<CommandResult> SwitchTabAsync(string tab) => throw new InvalidOperationException("never asked");
 
     public Task<CommandResult> PopOutAsync(string? tab) => throw new InvalidOperationException("never asked");
+    public Task<CommandResult> TektronixWindowAsync(string? tab, bool open) => throw new InvalidOperationException("never asked");
 
     public Task<CommandResult> PutBackAsync(string? tab) => throw new InvalidOperationException("never asked");
 

@@ -61,7 +61,8 @@ public class DecTekVttestGridTests
 
     private static int LitPixels(TerminalEmulatorBase emulator)
     {
-        var plane = emulator.Graphics!.FindPlane("dectek");
+        // The Tektronix picture: the terminal's own on a VT340, a window of its own on an XTERM.
+        var plane = emulator.TektronixGraphics!.FindPlane("dectek");
         Assert.NotNull(plane);
         int lit = 0;
         for (int y = 0; y < plane!.Height; y++)

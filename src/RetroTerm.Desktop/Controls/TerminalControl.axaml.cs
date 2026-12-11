@@ -34,6 +34,7 @@ public partial class TerminalControl : UserControl
                 TerminalResizeRequested?.Invoke(columns, rows);
             _canvas.ZoomChanged += percent => ZoomChanged?.Invoke(percent);
             _canvas.RegisGraphicsInputChanged += mode => RegisGraphicsInputChanged?.Invoke(mode);
+            _canvas.TektronixWindowWanted += () => TektronixWindowWanted?.Invoke();
         }
     }
 
@@ -55,6 +56,11 @@ public partial class TerminalControl : UserControl
     /// Fired when the scroll offset changes. Parameter is the new offset (0 = live).
     /// </summary>
     public event Action<int>? ScrollOffsetChanged;
+
+    /// <summary>
+    /// Raised on the UI thread when an XTERM tab enters Tektronix mode (BUGS.md B74).
+    /// </summary>
+    public event Action? TektronixWindowWanted;
 
     /// <summary>
     /// The canvas has been given a new size and this many whole character cells now fit.
@@ -296,7 +302,23 @@ public partial class TerminalControl : UserControl
     /// <summary>
     /// Applies a presentation theme to this terminal's screen.
     /// </summary>
-    public void SetTheme(RetroTerm.Core.Terminal.Buffer.TerminalTheme theme) => _canvas?.SetTheme(theme);
+    public void SetTheme(RetroTerm.Core.Terminal.Buffer.TerminalTheme theme)
+    {
+        _canvas?.SetTheme(theme);
+        CurrentTheme = theme;
+        ThemeApplied?.Invoke(theme);
+    }
+
+    /// <summary>
+    /// The theme last given to <see cref="SetTheme"/>, or null before the first.
+    /// </summary>
+    public RetroTerm.Core.Terminal.Buffer.TerminalTheme? CurrentTheme { get; private set; }
+
+    /// <summary>
+    /// Raised after <see cref="SetTheme"/>, so a window drawing the same session (the Tektronix
+    /// window, BUGS.md B74) can take the same colours.
+    /// </summary>
+    public event Action<RetroTerm.Core.Terminal.Buffer.TerminalTheme>? ThemeApplied;
 
     /// <summary>
     /// Gets the current default foreground color, or null if no renderer.

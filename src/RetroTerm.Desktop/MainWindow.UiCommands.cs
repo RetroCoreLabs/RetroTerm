@@ -398,6 +398,23 @@ public partial class MainWindow
             return CommandResult.Ok("popped out: " + found.Title);
         });
 
+public Task<CommandResult> TektronixWindowAsync(string? tab, bool open) => OnUiThread(() =>
+        {
+            TabSession? found = string.IsNullOrEmpty(tab) ? _window._activeTab : _window.FindTab(tab);
+            if (found == null)
+                return CommandResult.Fail("no tab " + (tab ?? "active") + "; ui.state lists them");
+            if (!found.Session.Emulator.TektronixHasOwnWindow)
+                return CommandResult.Fail(found.Title + " has no Tektronix window: only an XTERM tab that has entered Tektronix mode (CSI ? 38 h) has one");
+            if (open)
+            {
+                _window.ShowTektronixWindow(found);
+                return CommandResult.Ok("Tektronix window open: " + found.Title);
+            }
+
+            _window.TektronixWindowOf(found)?.Close();
+            return CommandResult.Ok("Tektronix window closed: " + found.Title);
+        });
+
         public Task<CommandResult> PutBackAsync(string? tab) => OnUiThread(() => _window.PutBack(tab));
 
         public Task<CommandResult> SetThemeAsync(string theme) => OnUiThread(() =>

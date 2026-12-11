@@ -250,5 +250,12 @@ public sealed class TabSession : IDisposable
         }
 
         Session.Dispose();
+        Disposed?.Invoke();
     }
+
+    /// <summary>
+    /// Raised once the tab and its session are disposed, so a window that belongs to the tab (its
+    /// Tektronix window, BUGS.md B74) closes with it, whichever of the closing paths ran.
+    /// </summary>
+    public event Action? Disposed;
 }

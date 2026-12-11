@@ -77,6 +77,21 @@ public interface IUiHost
     Task<CommandResult> PopOutAsync(string? tab);
 
     /// <summary>
+    /// Opens or closes the Tektronix window of an XTERM tab (BUGS.md B74), the window a real xterm
+    /// shows its Tektronix screen in.
+    /// </summary>
+    /// <param name="tab">
+    /// The tab, as for <see cref="SwitchTabAsync"/>; null or empty for the active tab.
+    /// </param>
+    /// <param name="open">
+    /// True to open (or bring forward) the window, false to close it.
+    /// </param>
+    /// <returns>
+    /// What happened.
+    /// </returns>
+    Task<CommandResult> TektronixWindowAsync(string? tab, bool open);
+
+    /// <summary>
     /// Puts a popped-out tab back into the main window, as its window's Put back button does.
     /// </summary>
     /// <param name="tab">
@@ -486,6 +501,19 @@ public static class UiCommands
                     "The tab's number or name; the active tab when left out"),
             },
             (h, a) => h.PopOutAsync(a.Contains("tab") ? (a.GetString("tab") ?? string.Empty) : null)));
+
+        registry.Register(new UiCommand(host, "ui.tab.tektronix",
+            "Open or close the Tektronix window of an XTERM tab, where xterm draws its Tektronix graphics",
+            "ui.tab.tektronix open=true",
+            new[]
+            {
+                new CommandParameter("tab", CommandParameterType.String, required: false, defaultValue: null,
+                    "The tab's number or name; the active tab when left out"),
+                new CommandParameter("open", CommandParameterType.Bool, required: false, defaultValue: "true",
+                    "true opens the window or brings it forward, false closes it"),
+            },
+            (h, a) => h.TektronixWindowAsync(a.Contains("tab") ? (a.GetString("tab") ?? string.Empty) : null,
+                a.GetBool("open", true))));
 
         registry.Register(new UiCommand(host, "ui.tab.putback",
             "Put a popped-out tab back into the main window, as its Put back button does",

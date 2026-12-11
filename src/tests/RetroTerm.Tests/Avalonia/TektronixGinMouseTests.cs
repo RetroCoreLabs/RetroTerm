@@ -37,11 +37,16 @@ public class TektronixGinMouseTests
         0x1B, 0x1A,                           // ESC SUB
     };
 
+    private static bool IsXterm(TerminalEmulatorBase emulator)
+        => ReferenceEquals(emulator.Profile, RetroTerm.Core.Terminal.Profiles.TerminalProfile.Xterm);
+
     private static (Window Window, TerminalCanvas Canvas, List<byte[]> Sent) Build(TerminalEmulatorBase emulator,
         byte[] start)
     {
         var window = new Window { Width = 1000, Height = 700 };
-        var canvas = new TerminalCanvas();
+        // On an XTERM the picture and its picks are in the tab's Tektronix window, a canvas with
+        // ShowsTektronixWindow on (BUGS.md B74); every other terminal picks on the tab's own canvas.
+        var canvas = new TerminalCanvas { ShowsTektronixWindow = IsXterm(emulator) };
         window.Content = canvas;
         window.Show();
 
@@ -93,7 +98,7 @@ public class TektronixGinMouseTests
         // left and 78 up - exactly that offset - while a canvas filling the window hid it.
         var scripted = EmulatorFactory.CreateEmulator("XTERM", 80, 24, 1000);
         var scriptedWindow = new Window { Width = 1240, Height = 778 };
-        var scriptedCanvas = new TerminalCanvas { Margin = new Thickness(240, 78, 0, 0) };
+        var scriptedCanvas = new TerminalCanvas { Margin = new Thickness(240, 78, 0, 0), ShowsTektronixWindow = true };
         scriptedWindow.Content = scriptedCanvas;
         scriptedWindow.Show();
         scriptedCanvas.SetEmulator(scripted);
@@ -204,10 +209,11 @@ public class TektronixGinMouseTests
     {
         var emulator = EmulatorFactory.CreateEmulator("XTERM", 80, 24, 1000);
         emulator.ProcessData(EnterDecTekAndGin);
-        var output = emulator.Graphics!.Output!;
+        var output = emulator.TektronixGraphics!.Output!;
         emulator.MoveTektronixCrosshair(output.Width / 2, output.Height / 2);
 
-        var shot = RenderedScreenshot.Capture(emulator, "dectek-gin-crosshair");
+        var shot = RenderedScreenshot.Capture(emulator, "dectek-gin-crosshair",
+            configureCanvas: c => c.ShowsTektronixWindow = true);   // XTERM: the Tektronix window (BUGS.md B74)
 
         // The vertical hair runs through column 40 from top to bottom, the horizontal one through
         // the middle row from side to side.
@@ -457,7 +463,8 @@ public class TektronixGinMouseTests
         }
 
         emulator.ProcessData(bytes.ToArray());
-        var shot = RenderedScreenshot.Capture(emulator, "dectek-text-four-sizes");
+        var shot = RenderedScreenshot.Capture(emulator, "dectek-text-four-sizes",
+            configureCanvas: c => c.ShowsTektronixWindow = true);   // XTERM: the Tektronix window (BUGS.md B74)
 
         // The 1024 x 780 picture is centred, so its left edge is about column 8 (dectek-text-four-sizes.png).
         Assert.True(shot.CellHasInk(0, 12), "the large line at the top left of the picture");

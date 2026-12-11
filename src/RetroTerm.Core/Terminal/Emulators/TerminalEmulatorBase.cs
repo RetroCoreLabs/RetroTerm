@@ -694,8 +694,21 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
             return;
         }
 
-        Graphics?.Composite();
+        CompositeAllPictures();
         OnInvalidated();
+    }
+
+    /// <summary>
+    /// Rebuilds the terminal's picture, and the Tektronix window's picture when it has one of its
+    /// own (an XTERM, BUGS.md B74).
+    /// </summary>
+    private void CompositeAllPictures()
+    {
+        Graphics?.Composite();
+        if (TektronixHasOwnWindow)
+        {
+            TektronixGraphics!.Composite();
+        }
     }
 
     /// <summary>
@@ -748,7 +761,7 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
         if (_invalidateBatchDepth == 0 && _compositePending)
         {
             _compositePending = false;
-            Graphics?.Composite();
+            CompositeAllPictures();
         }
 
         if (_invalidateBatchDepth == 0 && _invalidatePending)
@@ -950,6 +963,22 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
     protected virtual bool HasDecTekMode => true;
 
     /// <summary>
+    /// The picture the DECTEK Tektronix drawing is on, or null before Tektronix mode was entered.
+    /// </summary>
+    /// <remarks>
+    /// On an XTERM this is a picture of its own: a real xterm shows the Tektronix screen in a
+    /// window of its own, and a VT clear-screen does not reach it (BUGS.md B74). On every other
+    /// terminal it is the same object as <see cref="Graphics"/>, since a VT340 has one bitmap.
+    /// </remarks>
+    public Graphics.GraphicsCompositor? TektronixGraphics { get; private set; }
+
+    /// <summary>
+    /// True when the Tektronix drawing is shown in a window of its own (an XTERM after DECTEK).
+    /// </summary>
+    public bool TektronixHasOwnWindow
+        => TektronixGraphics != null && !ReferenceEquals(TektronixGraphics, Graphics);
+
+    /// <summary>
     /// Turns Tektronix mode on or off, building the plane the first time it is needed.
     /// </summary>
     /// <param name="enable">
@@ -986,11 +1015,27 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
         Parser.StopRequested = true;
         _parserStoppedEarly = true;
 
-        var compositor = Graphics;
+        var compositor = TektronixGraphics;
         if (compositor == null)
         {
-            compositor = new Graphics.GraphicsCompositor(GraphicsPlaneWidth, GraphicsPlaneHeight);
-            Graphics = compositor;
+            if (ReferenceEquals(Profile, TerminalProfile.Xterm))
+            {
+                // xterm: the Tektronix screen is a window of its own (xterm manual, DESCRIPTION:
+                // "each have their own window"), so it gets a picture of its own (BUGS.md B74).
+                compositor = new Graphics.GraphicsCompositor(GraphicsPlaneWidth, GraphicsPlaneHeight);
+            }
+            else
+            {
+                // A VT340 has one bitmap: the Tektronix drawing shares the text's picture.
+                compositor = Graphics;
+                if (compositor == null)
+                {
+                    compositor = new Graphics.GraphicsCompositor(GraphicsPlaneWidth, GraphicsPlaneHeight);
+                    Graphics = compositor;
+                }
+            }
+
+            TektronixGraphics = compositor;
         }
 
         var plane = compositor.FindPlane(TektronixPlaneId) ?? compositor.AddPlane(TektronixPlaneId);
@@ -1083,7 +1128,7 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
     {
         if (!TektronixMode || _tektronixGin == null || !_tektronixGin.IsArmed) return false;
 
-        var output = Graphics?.Output;
+        var output = TektronixGraphics?.Output;
         if (output == null) return false;
 
         int x = _tektronixGin.CrosshairSurfaceX + dx;
@@ -1150,7 +1195,7 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
         // VT340: "the initial cursor position is at the center of the screen" (EK-VT3XX-GP-002
         // page 227). Live on ubuntu18, 10 December 2026, it started where the last pick ended.
         // xterm's cross-hair is the mouse pointer, so it is left where the pointer put it.
-        var output = Graphics?.Output;
+        var output = TektronixGraphics?.Output;
         if (output != null && !ReferenceEquals(Profile, TerminalProfile.Xterm))
         {
             _tektronixGin.MoveCrosshair(output.Width / 2, output.Height / 2);
@@ -1176,7 +1221,7 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
     /// </param>
     private void DrawDecTekCrosshair(bool visible)
     {
-        var compositor = Graphics;
+        var compositor = TektronixGraphics;
         if (compositor == null || _tektronixGin == null || _tektronixPlotter == null) return;
 
         var plane = compositor.FindPlane(TektronixCrosshairPlaneId)
@@ -1318,7 +1363,7 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
             case 0x0C: // ESC FF - erase
                 if (_tektronixPlotter != null)
                 {
-                    var plane = Graphics?.FindPlane(TektronixPlaneId);
+                    var plane = TektronixGraphics?.FindPlane(TektronixPlaneId);
                     plane?.Clear();
                     _tektronixPlotter.Reset();
                 }
@@ -1326,9 +1371,15 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
                 _tektronixAlpha?.Page();
                 TektronixText?.Clear();
 
-                Buffer.Clear();
-                Cursor.Home();
-                Graphics?.Composite();
+                // On a VT340 the text and the picture are one screen, so the page takes both. On an
+                // XTERM the Tektronix window is erased and the VT window is not (BUGS.md B74).
+                if (!TektronixHasOwnWindow)
+                {
+                    Buffer.Clear();
+                    Cursor.Home();
+                }
+
+                TektronixGraphics?.Composite();
                 OnInvalidated();
                 return true;
         }
@@ -6347,26 +6398,12 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
     /// </summary>
     protected void ClearGraphicsPlanes()
     {
-        var compositor = Graphics;
+        Graphics?.ClearAllPlanes();
 
-        // xterm keeps its Tektronix picture in a window of its own, erased only by ESC FF or
-        // the tek-page and tek-reset actions; a VT erase does not reach it (xterm manual and
-        // ctlseqs, BUGS.md B74). So on an XTERM tab the Tektronix planes and their text stay,
-        // and every other plane (Sixel, ReGIS) is wiped as before.
-        if (ReferenceEquals(Profile, TerminalProfile.Xterm) && compositor != null)
-        {
-            for (int i = 0; i < compositor.PlaneCount; i++)
-            {
-                var plane = compositor.PlaneAt(i);
-                if (string.Equals(plane.Id, TektronixPlaneId, StringComparison.Ordinal)) continue;
-                if (string.Equals(plane.Id, TektronixCrosshairPlaneId, StringComparison.Ordinal)) continue;
-                plane.Clear();
-            }
-
-            return;
-        }
-
-        compositor?.ClearAllPlanes();
+        // xterm keeps its Tektronix picture in a window of its own (TektronixGraphics), erased
+        // only by ESC FF or the tek-page and tek-reset actions; a VT erase does not reach it
+        // (xterm manual and ctlseqs, BUGS.md B74). So its text stays too.
+        if (TektronixHasOwnWindow) return;
 
         // Tektronix text is part of the picture (TektronixTextLayer), so it goes with it.
         TektronixText?.Clear();

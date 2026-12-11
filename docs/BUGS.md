@@ -176,7 +176,7 @@ page 212 says "status information" without giving it; 68h is kept, unverified) a
 the manual says all host input is held back until the pick ends (pages 212 and 220; not built, ESC ENQ
 still answers at once); the 4014 manual's own margin rules (no text layer).
 
-## B74 - XTERM terminal: the Tektronix picture is erased by a VT erase; on a real xterm it is a separate window (open, found 10 December 2026)
+## B74 - XTERM terminal: the Tektronix picture is erased by a VT erase; on a real xterm it is a separate window (fixed 11 December 2026)
 
 Live, 10 December 2026: vttest 11.8.6 test 5 draws its grid, then at once sends US, ESC ETX, CSI 2 J and
 its menu. RetroTerm draws the Tektronix picture under the text for every terminal, and erase-all
@@ -198,15 +198,19 @@ second window; it switches to graphics, draws what is sent, and waits for a key 
 text (Ronny, same day). The wait is NOTIS-BG's, not the terminal's: TDV2200-GRAPHIC-OPTION-TD720.md,
 "Switching between text and a chart" (wire captures, 5 December 2026).
 
-Partly fixed 11 December 2026: on an XTERM tab a VT erase-all (CSI 2 J) no longer wipes the
-Tektronix picture or its text; Sixel and ReGIS planes are still wiped. The picture stays under the
-text until ESC FF. `OnAnXtermCsiTwoJAfterEscEtxKeepsTheGrid` red without it. Still open: a window of
-its own for the picture.
+**Fixed, 11 December 2026 (Ronny chose "Separate pop-out window").** An XTERM tab that enters
+Tektronix mode (CSI ? 38 h) draws the Tektronix picture and its text on a picture of its own
+(`TerminalEmulatorBase.TektronixGraphics`), shown in a window of its own titled "<tab> - Tektronix"
+(`Views/TektronixWindow.cs`). The window opens the first time the tab enters the mode, takes the
+tab's colours, sends its keys to the same session, holds the cross-hair and mouse picks, and closes
+with the tab. The tab draws only its VT text. ESC FF erases the Tektronix window and leaves the VT
+text; CSI 2 J erases the VT text and leaves the Tektronix window. Script and MCP:
+`ui.tab.tektronix open=true|false`. A VT340 is unchanged: one screen for text and picture.
+`TektronixWindowTests` (6 tests, four of them red with the split or the theme hookup broken, the
+open-on-entry one red with its check broken).
 
-NOT VERIFIED, and needed before building: whether xterm keeps the Tek window on screen after ESC ETX
-makes the VT window active (neither page states it; the manual's KEY BINDINGS > Actions text for
-set-visibility was not read word for word), and how RetroTerm should show two windows for one tab.
-
+Not verified: whether a real xterm shows the Tek window again by itself when the host re-enters
+Tektronix mode after the user closed it. RetroTerm opens it again on each entry into the mode.
 ## B73 - Tektronix GIN reports: the four position bytes were in the wrong order with the wrong tags (fixed for the 4014 and xterm/VT340 report 10 December 2026; ND form open)
 
 **Fixed, 10 December 2026.** Settled live with vttest 11.8.6 test 3 on ubuntu18: the cross-hair at the

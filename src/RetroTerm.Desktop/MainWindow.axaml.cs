@@ -704,6 +704,7 @@ public partial class MainWindow : Window
         control.KeyMirrored += (vk, mods, pressed) => OnTabKeyMirrored(tab, vk, mods, pressed);
         control.ScrollOffsetChanged += (offset) => OnTabScrollOffsetChanged(tab, offset);
         control.RegisGraphicsInputChanged += (mode) => OnTabRegisGraphicsInputChanged(tab, mode);
+        control.TektronixWindowWanted += () => ShowTektronixWindow(tab);
 
         // The window drives the terminal size: wired in the TabSession constructor, which links
         // the control to its session (moved there 28 November 2026 so a headless test drives the

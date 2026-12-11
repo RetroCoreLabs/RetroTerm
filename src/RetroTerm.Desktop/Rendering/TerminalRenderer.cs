@@ -436,9 +436,26 @@ public class TerminalRenderer
     // The frame a part of the draw reads: the held one during Render, the published one otherwise.
     private ScreenFrame? DrawFrame => _heldFrame ?? _emulator.LatestFrame;
 
+    /// <summary>
+    /// True when this renderer draws the Tektronix window of an XTERM tab: the Tektronix picture
+    /// and its text only, no character cells and no text cursor (BUGS.md B74).
+    /// </summary>
+    /// <remarks>
+    /// xterm shows the Tektronix screen in a window of its own beside the VT window. RetroTerm
+    /// gives that window a second canvas on the same session with this switched on; the tab's own
+    /// canvas leaves the Tektronix picture out.
+    /// </remarks>
+    public bool ShowsTektronixWindow { get; set; }
+
     private void RenderHeld(DrawingContext context, Size availableSize, int scrollOffset, double scale)
     {
         _drawScale = scale > 0 ? scale : 1.0;
+
+        if (ShowsTektronixWindow)
+        {
+            RenderTektronixWindow(context, availableSize, scale);
+            return;
+        }
 
         // The system font snaps its underline to device pixels with the same scale
         // (SystemFontRenderer.DeviceScale), as PaintRowBackgrounds does for the backgrounds.
@@ -910,8 +927,21 @@ public class TerminalRenderer
     private void DrawGraphicsPlanes(DrawingContext context, Rect destination,
         RetroTerm.Core.Terminal.Rendering.ScreenFrame frame)
     {
-        var graphics = _emulator.Graphics;
-        if (graphics == null) return;
+        // The Tektronix window draws the Tektronix picture; every other canvas the terminal's own.
+        var graphics = ShowsTektronixWindow ? _emulator.TektronixGraphics : _emulator.Graphics;
+        if (graphics == null)
+        {
+            // An XTERM tab that has drawn nothing but Tektronix text still has text to show
+            // in its Tektronix window.
+            if (ShowsTektronixWindow)
+            {
+                DrawTektronixText(context, destination,
+                    RetroTerm.Core.Terminal.Emulators.TerminalEmulatorBase.GraphicsPlaneWidth,
+                    RetroTerm.Core.Terminal.Emulators.TerminalEmulatorBase.GraphicsPlaneHeight);
+            }
+
+            return;
+        }
 
         // Reading the published surface once: it is double buffered, so this reference stays valid
         // even if the pump composites again while the blit is in flight.
@@ -925,7 +955,7 @@ public class TerminalRenderer
             _graphicsBitmap = null;
 
             // Tektronix text with no vectors yet (a host labelling before it draws) still shows.
-            DrawTektronixText(context, destination, composite.Width, composite.Height);
+            if (DrawsTektronixText) DrawTektronixText(context, destination, composite.Width, composite.Height);
             return;
         }
 
@@ -976,7 +1006,38 @@ public class TerminalRenderer
         }
 
         context.DrawImage(bitmap, new Rect(0, 0, targetWidth, targetHeight), destination);
-        DrawTektronixText(context, destination, composite.Width, composite.Height);
+        if (DrawsTektronixText) DrawTektronixText(context, destination, composite.Width, composite.Height);
+    }
+
+    /// <summary>
+    /// True when this canvas shows the Tektronix text: the Tektronix window always, a tab's own
+    /// canvas only while the Tektronix drawing shares its picture (every terminal but an XTERM).
+    /// </summary>
+    private bool DrawsTektronixText => ShowsTektronixWindow || !_emulator.TektronixHasOwnWindow;
+
+    /// <summary>
+    /// Draws an XTERM tab's Tektronix window: the background, then the Tektronix picture and its
+    /// text over the same area the character cells would take, so a pointer maps the same way
+    /// on both canvases.
+    /// </summary>
+    /// <param name="context">
+    /// Where to draw.
+    /// </param>
+    /// <param name="availableSize">
+    /// The size of the character grid at natural size.
+    /// </param>
+    /// <param name="scale">
+    /// The magnification to draw at.
+    /// </param>
+    private void RenderTektronixWindow(DrawingContext context, Size availableSize, double scale)
+    {
+        var whole = new Rect(0, 0, Math.Ceiling(availableSize.Width * scale), Math.Ceiling(availableSize.Height * scale));
+        context.FillRectangle(_defaultBackground, whole);
+
+        var frame = DrawFrame;
+        if (frame == null) return;
+
+        DrawGraphicsPlanes(context, whole, frame);
     }
 
     // Cell height of each Tektronix size in 4096 x 3072 units (xterm 406 TekChar), large first.

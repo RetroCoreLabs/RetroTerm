@@ -641,7 +641,7 @@ public partial class TerminalCanvas : Control
         _emulator.RegisInputModeChanged += OnRegisInputModeChanged;
         _emulator.SmoothScrollLineScrolled += OnSmoothScrollLineScrolled;
         _emulator.FontChanged += OnEmulatorFontChanged;
-        _renderer = new TerminalRenderer(_emulator);
+        _renderer = new TerminalRenderer(_emulator) { ShowsTektronixWindow = _showsTektronixWindow };
         _renderer.BlinkStateChanged += OnBlinkStateChanged;
 
         // Initialize selection manager
@@ -686,6 +686,31 @@ public partial class TerminalCanvas : Control
     /// The renderer, or null.
     /// </returns>
     public TerminalRenderer? GetRenderer() => _renderer;
+
+    private bool _showsTektronixWindow;
+
+    /// <summary>
+    /// True when this canvas is an XTERM tab's Tektronix window: it draws only the Tektronix
+    /// picture and takes the Tektronix picks (BUGS.md B74).
+    /// </summary>
+    public bool ShowsTektronixWindow
+    {
+        get => _showsTektronixWindow;
+        set
+        {
+            _showsTektronixWindow = value;
+            if (_renderer != null) _renderer.ShowsTektronixWindow = value;
+            InvalidateVisual();
+        }
+    }
+
+    /// <summary>
+    /// The picture a pointer position maps onto: the Tektronix window's own on that window, the
+    /// terminal's on every other canvas.
+    /// </summary>
+    private RetroTerm.Core.Terminal.Graphics.GraphicsCompositor? PointerGraphics
+        => _emulator == null ? null
+            : _showsTektronixWindow ? _emulator.TektronixGraphics : _emulator.Graphics;
 
     public SelectionManager? GetSelectionManager() => _selectionManager;
     public ClipboardManager? GetClipboardManager() => _clipboardManager;
@@ -775,9 +800,31 @@ public partial class TerminalCanvas : Control
             Avalonia.Threading.Dispatcher.UIThread.Post(InvalidateMeasure);
         }
 
+        // AN XTERM ENTERING TEKTRONIX MODE OPENS ITS TEKTRONIX WINDOW (BUGS.md B74). Raised on the
+        // change into the mode, so a window the user closed stays closed until the host draws
+        // again. Only the tab's own canvas asks; the Tektronix window's canvas is that window.
+        if (emulator != null && !_showsTektronixWindow)
+        {
+            bool inOwnWindowMode = emulator.TektronixMode && emulator.TektronixHasOwnWindow;
+            if (inOwnWindowMode && !_lastSawTektronixWindowMode)
+            {
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => TektronixWindowWanted?.Invoke());
+            }
+
+            _lastSawTektronixWindowMode = inOwnWindowMode;
+        }
+
         // Request redraw on UI thread
         Avalonia.Threading.Dispatcher.UIThread.Post(InvalidateVisual);
     }
+
+    /// <summary>
+    /// Raised on the UI thread when an XTERM tab enters Tektronix mode, so the window can show its
+    /// Tektronix window (BUGS.md B74).
+    /// </summary>
+    public event Action? TektronixWindowWanted;
+
+    private bool _lastSawTektronixWindowMode;
 
     /// <summary>
     /// The grid size this control last saw, so a host-driven change can be noticed.
@@ -2357,9 +2404,12 @@ public partial class TerminalCanvas : Control
         Avalonia.Input.KeyModifiers modifiers, bool pressed)
     {
         if (_emulator == null || !_emulator.TektronixGinActive) return false;
+
+        // On an XTERM the pick is made in the Tektronix window, not in the tab (BUGS.md B74).
+        if (_emulator.TektronixHasOwnWindow && !ShowsTektronixWindow) return false;
         if (!TryPointToGraphicsPlane(point, null, out int x, out int y)) return false;
 
-        var output = _emulator.Graphics!.Output!;
+        var output = PointerGraphics!.Output!;
         if (x < 0) x = 0;
         if (y < 0) y = 0;
         if (x > output.Width - 1) x = output.Width - 1;
@@ -2407,7 +2457,7 @@ public partial class TerminalCanvas : Control
         if (requiredRegisMode.HasValue && _emulator.RegisInputMode != requiredRegisMode.Value)
             return false;
 
-        var graphics = _emulator.Graphics;
+        var graphics = PointerGraphics;
         if (graphics == null) return false;
 
         var composite = graphics.Output;
