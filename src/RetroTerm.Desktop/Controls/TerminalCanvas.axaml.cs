@@ -7,9 +7,11 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
@@ -266,6 +268,8 @@ public partial class TerminalCanvas : Control
         // Ensure focus when clicked
         Focus();
 
+        PointerPosition = e.GetPosition(this);
+
         if (_emulator == null || _renderer == null) return;
 
         // Handle right-click: copy selected text if clicking within selection
@@ -383,6 +387,9 @@ public partial class TerminalCanvas : Control
         // decides whether this particular movement is reported: mode 1002 wants it only while a
         // button is held, 1003 wants all of it, and the modes below them want none.
         var moved = e.GetCurrentPoint(this);
+
+        // Remembered for MOUSECLICK with no x and y, and as the start of a slow MOUSEMOVE.
+        PointerPosition = e.GetPosition(this);
 
         // While a Tektronix pick waits, the cross-hair follows the pointer, as in xterm.
         if (HandleTektronixGinPointer(e.GetPosition(this), moved.Properties, e.KeyModifiers, pressed: false))
@@ -2004,6 +2011,156 @@ public partial class TerminalCanvas : Control
             KeyModifiers = modifiers,
             Source = this
         });
+    }
+
+    /// <summary>
+    /// The pointer a scripted click comes from: one mouse, kept for the canvas's lifetime so a press
+    /// and its release belong to the same pointer, as with a real mouse.
+    /// </summary>
+    private readonly Pointer _scriptedMouse = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, isPrimary: true);
+
+    /// <summary>
+    /// Clicks the mouse AT THE TERMINAL, through the canvas's real pointer path.
+    /// </summary>
+    /// <param name="at">
+    /// Where, in this canvas's own pixels (the picture SCREENSHOT area=terminal saves); null clicks
+    /// where the pointer is.
+    /// </param>
+    /// <param name="button">
+    /// The button pressed and let go.
+    /// </param>
+    /// <param name="modifiers">
+    /// The keys held during the click.
+    /// </param>
+    /// <returns>
+    /// Null when the click was delivered, or a sentence saying why it was not.
+    /// </returns>
+    /// <remarks>
+    /// <para><b>It raises the real events, as DeliverLocalKey does</b></para>
+    /// A move to the point, a press and a release, each raised on this canvas, so the ordinary
+    /// handlers decide everything: ReGIS graphics input, the Tektronix pick (which also needs the
+    /// move, because the cross-hair follows the pointer there as in xterm), the host's mouse
+    /// tracking, the 3270 cursor and the light pen. Copying their routing here would give a second
+    /// answer that agrees with nothing.
+    /// <para><b>Added 11 December 2026</b></para>
+    /// For MOUSECLICK, asked for by Ronny after testing the Tektronix click page by hand.
+    /// </remarks>
+    public string? DeliverLocalClick(Point? at, global::Avalonia.Input.MouseButton button,
+        Avalonia.Input.KeyModifiers modifiers)
+    {
+        // No point: click where the pointer is (Ronny, 11 December 2026: MOUSECLICK with x and y
+        // left out). Before the pointer has been over the canvas there is no such place.
+        if (!at.HasValue && !PointerPosition.HasValue)
+        {
+            return "the pointer has not been over the terminal area yet - give x and y";
+        }
+
+        Point point = at ?? PointerPosition!.Value;
+        var outside = OutsideProblem(point);
+        if (outside != null) return outside;
+
+        RawInputModifiers held = RawInputModifiers.None;
+        if ((modifiers & Avalonia.Input.KeyModifiers.Shift) != 0) held |= RawInputModifiers.Shift;
+        if ((modifiers & Avalonia.Input.KeyModifiers.Control) != 0) held |= RawInputModifiers.Control;
+        if ((modifiers & Avalonia.Input.KeyModifiers.Alt) != 0) held |= RawInputModifiers.Alt;
+
+        RawInputModifiers buttonHeld;
+        PointerUpdateKind pressKind;
+        PointerUpdateKind releaseKind;
+        switch (button)
+        {
+            case global::Avalonia.Input.MouseButton.Middle:
+                buttonHeld = RawInputModifiers.MiddleMouseButton;
+                pressKind = PointerUpdateKind.MiddleButtonPressed;
+                releaseKind = PointerUpdateKind.MiddleButtonReleased;
+                break;
+            case global::Avalonia.Input.MouseButton.Right:
+                buttonHeld = RawInputModifiers.RightMouseButton;
+                pressKind = PointerUpdateKind.RightButtonPressed;
+                releaseKind = PointerUpdateKind.RightButtonReleased;
+                break;
+            default:
+                buttonHeld = RawInputModifiers.LeftMouseButton;
+                pressKind = PointerUpdateKind.LeftButtonPressed;
+                releaseKind = PointerUpdateKind.LeftButtonReleased;
+                break;
+        }
+
+        ulong now = (ulong)Environment.TickCount64;
+
+        // The event carries the point in the WINDOW's coordinates, with the window as its root, as
+        // a real mouse event does; GetPosition(this) then turns it back into the canvas's own. Handing
+        // the canvas point over with the canvas as root was read as a window point: live on
+        // 11 December 2026 every click landed 240 pixels left and 78 up, the canvas's place in the
+        // window (side panel, tab row).
+        Visual root = TopLevel.GetTopLevel(this) ?? (Visual)this;
+        Point rootPoint = this.TranslatePoint(point, root) ?? point;
+
+        // The move first: the pointer arrives before it presses, as a hand does.
+        RaiseEvent(new PointerEventArgs(InputElement.PointerMovedEvent, this, _scriptedMouse, root, rootPoint, now,
+            new PointerPointProperties(held, PointerUpdateKind.Other), modifiers));
+
+        RaiseEvent(new PointerPressedEventArgs(this, _scriptedMouse, root, rootPoint, now,
+            new PointerPointProperties(held | buttonHeld, pressKind), modifiers, 1));
+
+        RaiseEvent(new PointerReleasedEventArgs(this, _scriptedMouse, root, rootPoint, now,
+            new PointerPointProperties(held, releaseKind), modifiers, button));
+
+        return null;
+    }
+
+    /// <summary>
+    /// Where the pointer last was over this canvas, in its own pixels, from a real mouse or a
+    /// scripted move or click; null before it has been here.
+    /// </summary>
+    public Point? PointerPosition { get; private set; }
+
+    /// <summary>
+    /// Says why a point cannot be used, or null when it is on the terminal area.
+    /// </summary>
+    /// <param name="point">
+    /// The point, in this canvas's own pixels.
+    /// </param>
+    /// <returns>
+    /// The sentence, or null.
+    /// </returns>
+    private string? OutsideProblem(Point point)
+    {
+        if (point.X >= 0 && point.Y >= 0 && point.X < Bounds.Width && point.Y < Bounds.Height)
+        {
+            return null;
+        }
+
+        return "the point " + point.X.ToString(CultureInfo.InvariantCulture) + ","
+            + point.Y.ToString(CultureInfo.InvariantCulture) + " is outside the terminal area, which is "
+            + ((int)Bounds.Width).ToString(CultureInfo.InvariantCulture) + " by "
+            + ((int)Bounds.Height).ToString(CultureInfo.InvariantCulture) + " pixels";
+    }
+
+    /// <summary>
+    /// Moves the pointer over the terminal to one point, as one real mouse movement, no button held.
+    /// </summary>
+    /// <param name="point">
+    /// Where, in this canvas's own pixels.
+    /// </param>
+    /// <returns>
+    /// Null when delivered, or why not.
+    /// </returns>
+    /// <remarks>
+    /// One step of MOUSEMOVE (11 December 2026); a slow move is many of these, paced in Core. The
+    /// event goes through <c>OnPointerMoved</c>, so whatever follows a real pointer follows this one.
+    /// </remarks>
+    public string? DeliverLocalMove(Point point)
+    {
+        var outside = OutsideProblem(point);
+        if (outside != null) return outside;
+
+        Visual root = TopLevel.GetTopLevel(this) ?? (Visual)this;
+        Point rootPoint = this.TranslatePoint(point, root) ?? point;
+        RaiseEvent(new PointerEventArgs(InputElement.PointerMovedEvent, this, _scriptedMouse, root, rootPoint,
+            (ulong)Environment.TickCount64, new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.Other),
+            Avalonia.Input.KeyModifiers.None));
+        return null;
     }
 
     /// <summary>

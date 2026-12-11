@@ -120,7 +120,10 @@ public class EveryRegisteredCommandReachesMcpTests : IDisposable
         LocalInputCommands.RegisterAll(registry,
             (TerminalSession session, string key, bool shift) => null,
             LocalZoomStub,
-            (TerminalSession session, string? text) => null);
+            (TerminalSession session, string? text) => null,
+            (TerminalSession session, int? x, int? y, string button, bool shift) => null,
+            (TerminalSession session, double x, double y) => null,
+            LocalPointerStub);
 
         RetroTerm.Core.Commands.Builtin.UiCommands.RegisterAll(registry, new RetroTerm.Tests.Commands.UnusedUiHost());
 
@@ -149,6 +152,28 @@ public class EveryRegisteredCommandReachesMcpTests : IDisposable
     {
         nowPercent = 100;
         return null;
+    }
+
+    /// <summary>
+    /// A stub for the pointer-position delegate, which has out parameters.
+    /// </summary>
+    /// <param name="session">
+    /// Ignored.
+    /// </param>
+    /// <param name="x">
+    /// Always 0.
+    /// </param>
+    /// <param name="y">
+    /// Always 0.
+    /// </param>
+    /// <returns>
+    /// Always false: no pointer yet.
+    /// </returns>
+    private static bool LocalPointerStub(TerminalSession session, out double x, out double y)
+    {
+        x = 0;
+        y = 0;
+        return false;
     }
 
     /// <summary>

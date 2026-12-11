@@ -132,6 +132,204 @@ public class LocalInputCommandTests
     }
 
     // ─────────────────────────────────────────────────────────────
+    // MOUSECLICK
+    // ─────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void AClickIsHandedToTheWindowWithItsPointButtonAndShift()
+    {
+        int seenX = -1, seenY = -1;
+        string? seenButton = null;
+        bool seenShift = false;
+
+        var command = new MouseClickCommand((session, x, y, button, shift) =>
+        {
+            seenX = x ?? -1;
+            seenY = y ?? -1;
+            seenButton = button;
+            seenShift = shift;
+            return null;
+        });
+
+        var result = Run(command, new Dictionary<string, string>
+        {
+            ["x"] = "400",
+            ["y"] = "300",
+            ["button"] = "Right",
+            ["shift"] = "true"
+        });
+
+        Assert.True(result.Success, result.Error);
+        Assert.Equal(400, seenX);
+        Assert.Equal(300, seenY);
+        Assert.Equal("right", seenButton);
+        Assert.True(seenShift);
+    }
+
+    [Fact]
+    public void TheButtonDefaultsToLeft()
+    {
+        string? seenButton = null;
+        var command = new MouseClickCommand((session, x, y, button, shift) => { seenButton = button; return null; });
+
+        var result = Run(command, new Dictionary<string, string> { ["x"] = "1", ["y"] = "2" });
+
+        Assert.True(result.Success, result.Error);
+        Assert.Equal("left", seenButton);
+    }
+
+    [Fact]
+    public void AnUnknownButtonIsRefusedBeforeTheWindowIsTouched()
+    {
+        bool delivered = false;
+        var command = new MouseClickCommand((session, x, y, button, shift) => { delivered = true; return null; });
+
+        var result = Run(command, new Dictionary<string, string> { ["x"] = "1", ["y"] = "2", ["button"] = "fourth" });
+
+        Assert.False(result.Success);
+        Assert.Contains("fourth", result.Error!);
+        Assert.False(delivered);
+    }
+
+    [Fact]
+    public void AClickWithNoPointIsHandedOnAsWhereThePointerIs()
+    {
+        int? seenX = 5, seenY = 5;
+        var command = new MouseClickCommand((session, x, y, button, shift) => { seenX = x; seenY = y; return null; });
+
+        var result = Run(command, new Dictionary<string, string> { ["button"] = "middle" });
+
+        Assert.True(result.Success, result.Error);
+        Assert.Null(seenX);
+        Assert.Null(seenY);
+    }
+
+    [Fact]
+    public void AClickWithXButNoYIsRefused()
+    {
+        var command = new MouseClickCommand((session, x, y, button, shift) => null);
+
+        var result = Run(command, new Dictionary<string, string> { ["x"] = "10" });
+
+        Assert.False(result.Success);
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // MOUSEMOVE
+    // ─────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// A pointer-position stub: no pointer yet.
+    /// </summary>
+    /// <param name="session">
+    /// Ignored.
+    /// </param>
+    /// <param name="x">
+    /// Always 0.
+    /// </param>
+    /// <param name="y">
+    /// Always 0.
+    /// </param>
+    /// <returns>
+    /// False.
+    /// </returns>
+    private static bool NoPointer(TerminalSession session, out double x, out double y)
+    {
+        x = 0;
+        y = 0;
+        return false;
+    }
+
+    /// <summary>
+    /// A pointer-position stub: the pointer is at 100,100.
+    /// </summary>
+    /// <param name="session">
+    /// Ignored.
+    /// </param>
+    /// <param name="x">
+    /// Always 100.
+    /// </param>
+    /// <param name="y">
+    /// Always 100.
+    /// </param>
+    /// <returns>
+    /// True.
+    /// </returns>
+    private static bool PointerAt100(TerminalSession session, out double x, out double y)
+    {
+        x = 100;
+        y = 100;
+        return true;
+    }
+
+    [Fact]
+    public void AMoveWithNoTimeIsOneJump()
+    {
+        var steps = new List<(double X, double Y)>();
+        var command = new MouseMoveCommand((session, x, y) => { steps.Add((x, y)); return null; }, NoPointer);
+
+        var result = Run(command, new Dictionary<string, string> { ["x"] = "400", ["y"] = "300" });
+
+        Assert.True(result.Success, result.Error);
+        Assert.Single(steps);
+        Assert.Equal((400.0, 300.0), steps[0]);
+    }
+
+    [Fact]
+    public void ATimedMoveGoesInEvenStepsAlongTheLineAndEndsOnThePoint()
+    {
+        // 160 ms at one step per 16 ms is ten steps; at an even speed each covers a tenth of the
+        // way from 100,100 to 300,200.
+        var steps = new List<(double X, double Y)>();
+        var command = new MouseMoveCommand((session, x, y) => { steps.Add((x, y)); return null; }, PointerAt100);
+
+        var result = Run(command, new Dictionary<string, string> { ["x"] = "300", ["y"] = "200", ["time"] = "160" });
+
+        Assert.True(result.Success, result.Error);
+        Assert.Equal(10, steps.Count);
+        Assert.Equal(120.0, steps[0].X, 6);
+        Assert.Equal(110.0, steps[0].Y, 6);
+        Assert.Equal(200.0, steps[4].X, 6);
+        Assert.Equal((300.0, 200.0), steps[9]);
+    }
+
+    [Fact]
+    public void ASlowMoveBeforeThePointerHasBeenThereIsRefused()
+    {
+        bool moved = false;
+        var command = new MouseMoveCommand((session, x, y) => { moved = true; return null; }, NoPointer);
+
+        var result = Run(command, new Dictionary<string, string> { ["x"] = "300", ["y"] = "200", ["time"] = "100" });
+
+        Assert.False(result.Success);
+        Assert.False(moved);
+    }
+
+    [Fact]
+    public void AMoveAsAPersonStartsAndEndsSlowlyAndTakesLongerForLongerMoves()
+    {
+        // Slow at the ends, fastest in the middle.
+        double first = MouseMoveCommand.Progress(0.1, likeAPerson: true);
+        double middle = MouseMoveCommand.Progress(0.55, likeAPerson: true) - MouseMoveCommand.Progress(0.45, likeAPerson: true);
+        Assert.True(first < 0.1, "the first tenth of the time covers less than a tenth of the way");
+        Assert.True(middle > 0.1, "the middle tenth covers more than a tenth");
+        Assert.Equal(1.0, MouseMoveCommand.Progress(1.0, likeAPerson: true));
+
+        Assert.True(MouseMoveCommand.HumanMoveMilliseconds(1300) > MouseMoveCommand.HumanMoveMilliseconds(300));
+        Assert.Equal(0, MouseMoveCommand.HumanMoveMilliseconds(0));
+    }
+
+    [Fact]
+    public void TimeBelowMinusOneIsRefused()
+    {
+        var command = new MouseMoveCommand((session, x, y) => null, PointerAt100);
+
+        var result = Run(command, new Dictionary<string, string> { ["x"] = "3", ["y"] = "2", ["time"] = "-5" });
+
+        Assert.False(result.Success);
+    }
+
+    // ─────────────────────────────────────────────────────────────
     // ZOOM
     // ─────────────────────────────────────────────────────────────
 
@@ -270,7 +468,10 @@ public class LocalInputCommandTests
         LocalInputCommands.RegisterAll(registry,
             (session, key, shift) => null,
             (TerminalSession session, int? percent, int step, out int now) => { now = 100; return null; },
-            (session, text) => null);
+            (session, text) => null,
+            (session, x, y, button, shift) => null,
+            (session, x, y) => null,
+            NoPointer);
 
         Assert.True(registry.TryGet("PASTE", out var paste));
         Assert.NotNull(paste);
@@ -295,9 +496,16 @@ public class LocalInputCommandTests
         LocalInputCommands.RegisterAll(registry,
             (session, key, shift) => null,
             (TerminalSession session, int? percent, int step, out int now) => { now = 100; return null; },
-            (session, text) => null);
+            (session, text) => null,
+            (session, x, y, button, shift) => null,
+            (session, x, y) => null,
+            NoPointer);
 
         Assert.True(registry.TryGet("LOCALKEY", out var localKey));
+        Assert.True(registry.TryGet("MOUSECLICK", out var mouseClick));
+        Assert.True(registry.TryGet("MOUSEMOVE", out var mouseMove));
+        Assert.NotNull(mouseClick);
+        Assert.NotNull(mouseMove);
         Assert.True(registry.TryGet("ZOOM", out var zoom));
         Assert.True(registry.TryGet("PASTE", out var paste));
 

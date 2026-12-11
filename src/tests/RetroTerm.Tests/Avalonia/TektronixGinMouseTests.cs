@@ -75,6 +75,100 @@ public class TektronixGinMouseTests
     }
 
     [AvaloniaFact]
+    public void AScriptedClickSendsTheSamePickAsARealClick()
+    {
+        // MOUSECLICK (11 December 2026) raises its own press and release on the canvas. Whatever a
+        // real click at the same point sends, the scripted one must send byte for byte, button and
+        // shift included - otherwise a script tests a path no mouse takes.
+        var real = EmulatorFactory.CreateEmulator("XTERM", 80, 24, 1000);
+        var (realWindow, realCanvas, realSent) = Build(real, EnterDecTekAndGin);
+        Point cell = realCanvas.CellCentreForTesting(7, 55);
+        Point p = realCanvas.TranslatePoint(cell, realWindow)!.Value;
+        realWindow.MouseDown(p, MouseButton.Right, RawInputModifiers.Shift);
+        realWindow.MouseUp(p, MouseButton.Right, RawInputModifiers.Shift);
+        Dispatcher.UIThread.RunJobs();
+
+        // The scripted canvas sits away from the window's corner, as it does in RetroTerm (side panel
+        // on the left, tab row above). Live on 11 December 2026 every scripted click landed 240 pixels
+        // left and 78 up - exactly that offset - while a canvas filling the window hid it.
+        var scripted = EmulatorFactory.CreateEmulator("XTERM", 80, 24, 1000);
+        var scriptedWindow = new Window { Width = 1240, Height = 778 };
+        var scriptedCanvas = new TerminalCanvas { Margin = new Thickness(240, 78, 0, 0) };
+        scriptedWindow.Content = scriptedCanvas;
+        scriptedWindow.Show();
+        scriptedCanvas.SetEmulator(scripted);
+        var scriptedSent = new List<byte[]>();
+        scripted.DataToSend += data => scriptedSent.Add(data);
+        scripted.ProcessData(EnterDecTekAndGin);
+        Dispatcher.UIThread.RunJobs();
+        scriptedWindow.CaptureRenderedFrame();
+        Dispatcher.UIThread.RunJobs();
+
+        var problem = scriptedCanvas.DeliverLocalClick(cell, MouseButton.Right,
+            global::Avalonia.Input.KeyModifiers.Shift);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Null(problem);
+        Assert.Single(realSent);
+        Assert.Single(scriptedSent);
+        Assert.Equal(realSent[0], scriptedSent[0]);
+        Assert.Equal((byte)('R' | 0x80), scriptedSent[0][0]);
+    }
+
+    [AvaloniaFact]
+    public void AScriptedMoveDrawsTheCrossHairThereAndAClickWithNoPointPicksThere()
+    {
+        // MOUSEMOVE then MOUSECLICK with no x and y (11 December 2026): the cross-hair follows the
+        // moved pointer as it does a real one, and the click lands where the move left it - the
+        // same report as a real click on that spot.
+        var real = EmulatorFactory.CreateEmulator("XTERM", 80, 24, 1000);
+        var (realWindow, realCanvas, realSent) = Build(real, EnterDecTekAndGin);
+        Point cell = realCanvas.CellCentreForTesting(15, 20);
+        Point p = realCanvas.TranslatePoint(cell, realWindow)!.Value;
+        realWindow.MouseDown(p, MouseButton.Left);
+        realWindow.MouseUp(p, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+
+        var scripted = EmulatorFactory.CreateEmulator("XTERM", 80, 24, 1000);
+        var (_, canvas, sent) = Build(scripted, EnterDecTekAndGin);
+
+        Assert.Null(canvas.DeliverLocalMove(cell));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Empty(sent);
+        Assert.Equal(cell, canvas.PointerPosition);
+
+        Assert.Null(canvas.DeliverLocalClick(null, MouseButton.Left, global::Avalonia.Input.KeyModifiers.None));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Single(sent);
+        Assert.Equal(realSent[0], sent[0]);
+    }
+
+    [AvaloniaFact]
+    public void AClickWithNoPointBeforeThePointerHasBeenThereIsRefused()
+    {
+        var emulator = EmulatorFactory.CreateEmulator("XTERM", 80, 24, 1000);
+        var (_, canvas, sent) = Build(emulator, EnterDecTekAndGin);
+
+        Assert.NotNull(canvas.DeliverLocalClick(null, MouseButton.Left, global::Avalonia.Input.KeyModifiers.None));
+        Assert.Empty(sent);
+    }
+
+    [AvaloniaFact]
+    public void AScriptedClickOutsideTheTerminalAreaIsRefused()
+    {
+        var emulator = EmulatorFactory.CreateEmulator("XTERM", 80, 24, 1000);
+        var (_, canvas, sent) = Build(emulator, EnterDecTekAndGin);
+
+        var problem = canvas.DeliverLocalClick(new Point(5000, 10), MouseButton.Left,
+            global::Avalonia.Input.KeyModifiers.None);
+
+        Assert.NotNull(problem);
+        Assert.Contains("outside", problem);
+        Assert.Empty(sent);
+    }
+
+    [AvaloniaFact]
     public void AShiftedRightClickSendsCapitalR()
     {
         var emulator = EmulatorFactory.CreateEmulator("XTERM", 80, 24, 1000);

@@ -37,6 +37,68 @@ namespace RetroTerm.Core.Commands.Builtin;
 public delegate string? LocalKeyDelivery(TerminalSession session, string key, bool shift);
 
 /// <summary>
+/// Gives one mouse click to the terminal WINDOW, at a point on its terminal area.
+/// </summary>
+/// <param name="session">
+/// The session whose window should receive the click.
+/// </param>
+/// <param name="x">
+/// Pixels from the left edge of the terminal area, as SCREENSHOT area=terminal draws it; null
+/// clicks where the pointer is now.
+/// </param>
+/// <param name="y">
+/// Pixels from the top edge of the terminal area; null with <paramref name="x"/>.
+/// </param>
+/// <param name="button">
+/// left, middle or right, already checked by the command.
+/// </param>
+/// <param name="shift">
+/// Whether shift is held during the click.
+/// </param>
+/// <returns>
+/// Null when the click was delivered, or a sentence saying why it was not.
+/// </returns>
+/// <remarks>
+/// A named delegate supplied by the desktop layer, for the same reason as
+/// <see cref="LocalKeyDelivery"/>: only the desktop owns a window with a pointer path in it.
+/// </remarks>
+public delegate string? LocalClickDelivery(TerminalSession session, int? x, int? y, string button, bool shift);
+
+/// <summary>
+/// Moves the pointer over the terminal WINDOW to one point, as one movement of a real mouse.
+/// </summary>
+/// <param name="session">
+/// The session whose window the pointer moves over.
+/// </param>
+/// <param name="x">
+/// Pixels from the left edge of the terminal area.
+/// </param>
+/// <param name="y">
+/// Pixels from the top edge of the terminal area.
+/// </param>
+/// <returns>
+/// Null when the move was delivered, or a sentence saying why it was not.
+/// </returns>
+public delegate string? LocalPointerStep(TerminalSession session, double x, double y);
+
+/// <summary>
+/// Says where the pointer is over the terminal WINDOW, as the last move or click left it.
+/// </summary>
+/// <param name="session">
+/// The session whose window to ask.
+/// </param>
+/// <param name="x">
+/// Pixels from the left edge of the terminal area.
+/// </param>
+/// <param name="y">
+/// Pixels from the top edge of the terminal area.
+/// </param>
+/// <returns>
+/// False when the pointer has not been over the terminal area yet.
+/// </returns>
+public delegate bool LocalPointerPosition(TerminalSession session, out double x, out double y);
+
+/// <summary>
 /// Reads, sets or steps the display zoom of one session's view.
 /// </summary>
 /// <param name="session">
@@ -194,6 +256,351 @@ public sealed class LocalKeyCommand : ISessionCommand
     {
         if (registry == null) throw new ArgumentNullException(nameof(registry));
         registry.Register(new LocalKeyCommand(deliver));
+    }
+}
+
+/// <summary>
+/// MOUSECLICK - a mouse click on the terminal window at given coordinates, with a given button.
+/// </summary>
+/// <remarks>
+/// <para><b>Why this exists, 11 December 2026</b></para>
+/// Asked for by Ronny after checking the Tektronix click page by hand: a Tektronix pick (ESC SUB)
+/// on an XTERM tab answers with the button that was pressed (l, m or r), the TDV 2200 light pen
+/// is the right button, a 3270 places its cursor with the left one, and a host tracking the mouse
+/// gets every button. None of that could be driven from a script or over MCP; LOCALKEY only
+/// reaches what the keyboard reaches.
+/// <para><b>The coordinates</b></para>
+/// Pixels on the terminal area, counted from its top-left corner, the same picture SCREENSHOT
+/// area=terminal saves. So a point read off a screenshot can be clicked as it is.
+/// <para><b>Press and release</b></para>
+/// The desktop raises a real press and then a real release on the canvas, so every handler the
+/// mouse goes through runs unchanged.
+/// </remarks>
+public sealed class MouseClickCommand : ISessionCommand
+{
+    private readonly LocalClickDelivery _deliver;
+
+    /// <summary>
+    /// Builds the command around the desktop's pointer path.
+    /// </summary>
+    /// <param name="deliver">
+    /// What actually hands the click to the window.
+    /// </param>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="deliver"/> is null.
+    /// </exception>
+    public MouseClickCommand(LocalClickDelivery deliver)
+    {
+        _deliver = deliver ?? throw new ArgumentNullException(nameof(deliver));
+    }
+
+    /// <summary>
+    /// The command's name in the script DSL.
+    /// </summary>
+    public string Name => "MOUSECLICK";
+
+    /// <summary>
+    /// A click acts on the tab like typing does.
+    /// </summary>
+    public bool TypesIntoTheTab => true;
+
+    /// <summary>
+    /// One line for the generated help.
+    /// </summary>
+    public string Summary => "Click the mouse AT THE TERMINAL at x,y (pixels on the terminal area, as "
+        + "SCREENSHOT area=terminal saves it) with the left, middle or right button";
+
+    /// <summary>
+    /// A usable example for the generated help.
+    /// </summary>
+    public string Example => "MOUSECLICK x=400 y=300 button=left";
+
+    /// <summary>
+    /// Whether the command writes a line of output.
+    /// </summary>
+    public bool ProducesOutput => true;
+
+    /// <summary>
+    /// The parameters, read by the script parser and the MCP tool list alike.
+    /// </summary>
+    public IReadOnlyList<CommandParameter> Parameters { get; } = new[]
+    {
+        new CommandParameter("x", CommandParameterType.Int, required: false, defaultValue: null,
+            "Pixels from the left edge of the terminal area (the picture SCREENSHOT area=terminal saves); "
+            + "leave x and y out to click where the pointer is now"),
+        new CommandParameter("y", CommandParameterType.Int, required: false, defaultValue: null,
+            "Pixels from the top edge of the terminal area; leave out with x"),
+        new CommandParameter("button", CommandParameterType.String, required: false, defaultValue: "left",
+            "Which button: left, middle or right"),
+        new CommandParameter("shift", CommandParameterType.Bool, required: false, defaultValue: "false",
+            "Hold shift during the click - a shifted pick on an XTERM Tektronix screen sends L, M or R")
+    };
+
+    /// <summary>
+    /// Hands the click to the window.
+    /// </summary>
+    /// <param name="session">
+    /// The session whose window receives it.
+    /// </param>
+    /// <param name="args">
+    /// The parsed arguments.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// Not used - a click is immediate.
+    /// </param>
+    /// <returns>
+    /// What was clicked, or why it could not be.
+    /// </returns>
+    public Task<CommandResult> ExecuteAsync(TerminalSession session, CommandArgs args,
+        CancellationToken cancellationToken)
+    {
+        // Both given, or neither (Ronny, 11 December 2026: leaving them out clicks where the pointer
+        // is). One without the other is a mistake, and guessing the other would hide it.
+        bool hasX = args.Contains("x");
+        bool hasY = args.Contains("y");
+        if (hasX != hasY)
+        {
+            return Task.FromResult(CommandResult.Fail(
+                "give both x and y, or neither to click where the pointer is now"));
+        }
+
+        int? x = hasX ? args.GetInt("x", -1) : null;
+        int? y = hasY ? args.GetInt("y", -1) : null;
+        if (x < 0 || y < 0)
+        {
+            return Task.FromResult(CommandResult.Fail("x and y must be 0 or more"));
+        }
+
+        var button = (args.GetString("button") ?? "left").ToLowerInvariant();
+        if (button != "left" && button != "middle" && button != "right")
+        {
+            return Task.FromResult(CommandResult.Fail(
+                "unknown button '" + button + "' - use left, middle or right"));
+        }
+
+        bool shift = args.GetBool("shift", false);
+
+        var problem = _deliver(session, x, y, button, shift);
+        if (problem != null)
+        {
+            return Task.FromResult(CommandResult.Fail(problem));
+        }
+
+        return Task.FromResult(CommandResult.Ok("clicked " + (shift ? "shift+" : "") + button + " "
+            + (x.HasValue
+                ? "at " + x.Value.ToString(CultureInfo.InvariantCulture) + "," + y!.Value.ToString(CultureInfo.InvariantCulture)
+                : "where the pointer is")));
+    }
+}
+
+/// <summary>
+/// MOUSEMOVE - move the pointer over the terminal window to x,y: at once, in a given time, or as a
+/// person would.
+/// </summary>
+/// <remarks>
+/// <para><b>Why this exists, 11 December 2026</b></para>
+/// Asked for by Ronny, to test that what is drawn follows the pointer - the Tektronix cross-hair
+/// on an XTERM tab follows the mouse, and a host tracking all motion (mode 1003) is sent every
+/// move. A click alone jumps; only a move in steps shows the following.
+/// <para><b>How long it takes - Ronny's choice</b></para>
+/// <c>time</c> in milliseconds: he chose it because a person knows how long a move should take
+/// even when they do not know how many pixels it covers. Left out, the pointer jumps in one move.
+/// <c>time=-1</c> moves as a person would: see <see cref="HumanMoveMilliseconds"/>.
+/// <para><b>The steps</b></para>
+/// One move every <see cref="StepMilliseconds"/>, about one screen refresh, so each step can be
+/// drawn. The command returns when the pointer has arrived, so a SCREENSHOT after it shows the end.
+/// </remarks>
+public sealed class MouseMoveCommand : ISessionCommand
+{
+    /// <summary>
+    /// Time between two steps of a slow move: about one refresh of a 60 Hz screen.
+    /// </summary>
+    public const int StepMilliseconds = 16;
+
+    private readonly LocalPointerStep _step;
+    private readonly LocalPointerPosition _where;
+
+    /// <summary>
+    /// Builds the command around the desktop's pointer path.
+    /// </summary>
+    /// <param name="step">
+    /// What moves the pointer one step.
+    /// </param>
+    /// <param name="where">
+    /// What says where the pointer is.
+    /// </param>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when either is null.
+    /// </exception>
+    public MouseMoveCommand(LocalPointerStep step, LocalPointerPosition where)
+    {
+        _step = step ?? throw new ArgumentNullException(nameof(step));
+        _where = where ?? throw new ArgumentNullException(nameof(where));
+    }
+
+    /// <summary>
+    /// The command's name in the script DSL.
+    /// </summary>
+    public string Name => "MOUSEMOVE";
+
+    /// <summary>
+    /// A move acts on the tab like typing does.
+    /// </summary>
+    public bool TypesIntoTheTab => true;
+
+    /// <summary>
+    /// One line for the generated help.
+    /// </summary>
+    public string Summary => "Move the mouse AT THE TERMINAL to x,y (pixels on the terminal area): at once, "
+        + "in time milliseconds, or with time=-1 as a person would";
+
+    /// <summary>
+    /// A usable example for the generated help.
+    /// </summary>
+    public string Example => "MOUSEMOVE x=400 y=300 time=2000";
+
+    /// <summary>
+    /// Whether the command writes a line of output.
+    /// </summary>
+    public bool ProducesOutput => true;
+
+    /// <summary>
+    /// The parameters, read by the script parser and the MCP tool list alike.
+    /// </summary>
+    public IReadOnlyList<CommandParameter> Parameters { get; } = new[]
+    {
+        new CommandParameter("x", CommandParameterType.Int, required: true, defaultValue: null,
+            "Pixels from the left edge of the terminal area (the picture SCREENSHOT area=terminal saves)"),
+        new CommandParameter("y", CommandParameterType.Int, required: true, defaultValue: null,
+            "Pixels from the top edge of the terminal area"),
+        new CommandParameter("time", CommandParameterType.Int, required: false, defaultValue: null,
+            "How long the move takes in milliseconds; leave out to jump there at once; -1 moves as a "
+            + "person would (slow start and finish, longer for a longer move)")
+    };
+
+    /// <summary>
+    /// How long a person takes to move the pointer a distance, in milliseconds.
+    /// </summary>
+    /// <param name="distance">
+    /// The distance in pixels.
+    /// </param>
+    /// <returns>
+    /// The time.
+    /// </returns>
+    /// <remarks>
+    /// Fitts's law (Fitts, 1954), the usual model for pointing: time = a + b * log2(distance /
+    /// width + 1). The constants here are CHOSEN, not measured: a = 100 ms, b = 150 ms per bit and a
+    /// 20 pixel target, which give about 0.6 s across a 300 pixel gap and 0.9 s across 1300. Change
+    /// them if a measured hand says otherwise.
+    /// </remarks>
+    public static int HumanMoveMilliseconds(double distance)
+    {
+        if (distance <= 0) return 0;
+        return (int)Math.Round(100.0 + 150.0 * Math.Log(distance / 20.0 + 1.0, 2.0));
+    }
+
+    /// <summary>
+    /// How far along the line the pointer is at a fraction of the move's time.
+    /// </summary>
+    /// <param name="t">
+    /// The fraction of the time gone, 0 to 1.
+    /// </param>
+    /// <param name="likeAPerson">
+    /// True for a slow start and finish (smoothstep, 3t² - 2t³), as a hand speeds up and then
+    /// slows onto the target; false for an even speed.
+    /// </param>
+    /// <returns>
+    /// The fraction of the distance covered, 0 to 1.
+    /// </returns>
+    public static double Progress(double t, bool likeAPerson)
+    {
+        if (t <= 0) return 0;
+        if (t >= 1) return 1;
+        return likeAPerson ? t * t * (3.0 - 2.0 * t) : t;
+    }
+
+    /// <summary>
+    /// Moves the pointer.
+    /// </summary>
+    /// <param name="session">
+    /// The session whose window the pointer moves over.
+    /// </param>
+    /// <param name="args">
+    /// The parsed arguments.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// Stops a slow move part way.
+    /// </param>
+    /// <returns>
+    /// Where the pointer went and how long it took, or why it could not.
+    /// </returns>
+    public async Task<CommandResult> ExecuteAsync(TerminalSession session, CommandArgs args,
+        CancellationToken cancellationToken)
+    {
+        int x = args.GetInt("x", -1);
+        int y = args.GetInt("y", -1);
+        if (x < 0 || y < 0)
+        {
+            return CommandResult.Fail("x and y must be 0 or more");
+        }
+
+        string at = x.ToString(CultureInfo.InvariantCulture) + "," + y.ToString(CultureInfo.InvariantCulture);
+
+        if (!args.Contains("time"))
+        {
+            var jumpProblem = _step(session, x, y);
+            return jumpProblem != null ? CommandResult.Fail(jumpProblem) : CommandResult.Ok("moved to " + at);
+        }
+
+        int time = args.GetInt("time", 0);
+        if (time < -1)
+        {
+            return CommandResult.Fail("time must be 0 or more milliseconds, or -1 to move as a person would");
+        }
+
+        // A slow move needs a start. Before the pointer has ever been over the terminal area there is
+        // none, and inventing one (the centre, the corner) would draw a path nobody asked for.
+        if (!_where(session, out double fromX, out double fromY))
+        {
+            return CommandResult.Fail("the pointer has not been over the terminal area yet - "
+                + "jump there first with MOUSEMOVE and no time, or click");
+        }
+
+        bool likeAPerson = time == -1;
+        double dx = x - fromX;
+        double dy = y - fromY;
+        if (likeAPerson)
+        {
+            time = HumanMoveMilliseconds(Math.Sqrt(dx * dx + dy * dy));
+        }
+
+        int steps = Math.Max(1, (time + StepMilliseconds - 1) / StepMilliseconds);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        for (int i = 1; i <= steps; i++)
+        {
+            double p = Progress((double)i / steps, likeAPerson);
+            var problem = _step(session, fromX + dx * p, fromY + dy * p);
+            if (problem != null)
+            {
+                return CommandResult.Fail(problem);
+            }
+
+            if (i < steps)
+            {
+                // Wait for this step's place on the clock, not a fixed delay, so time spent drawing
+                // does not add up into a move that runs long.
+                long due = (long)i * time / steps;
+                long wait = due - clock.ElapsedMilliseconds;
+                if (wait > 0)
+                {
+                    await Task.Delay((int)wait, cancellationToken).ConfigureAwait(false);
+                }
+            }
+        }
+
+        return CommandResult.Ok("moved to " + at + " in " + steps.ToString(CultureInfo.InvariantCulture)
+            + " steps over " + clock.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture) + " ms"
+            + (likeAPerson ? " (as a person, " + time.ToString(CultureInfo.InvariantCulture) + " ms planned)" : ""));
     }
 }
 
@@ -450,7 +857,7 @@ public sealed class PasteCommand : ISessionCommand
 public static class LocalInputCommands
 {
     /// <summary>
-    /// Adds LOCALKEY, ZOOM and PASTE to a registry.
+    /// Adds LOCALKEY, ZOOM, PASTE, MOUSECLICK and MOUSEMOVE to a registry.
     /// </summary>
     /// <param name="registry">
     /// The registry to add to.
@@ -464,16 +871,28 @@ public static class LocalInputCommands
     /// <param name="paste">
     /// The desktop's paste path.
     /// </param>
+    /// <param name="click">
+    /// The desktop's pointer path, for MOUSECLICK.
+    /// </param>
+    /// <param name="step">
+    /// The desktop's one-step pointer move, for MOUSEMOVE.
+    /// </param>
+    /// <param name="where">
+    /// Where the desktop's pointer is, for MOUSEMOVE.
+    /// </param>
     /// <exception cref="ArgumentNullException">
     /// Thrown when <paramref name="registry"/> is null.
     /// </exception>
     public static void RegisterAll(CommandRegistry registry, LocalKeyDelivery deliver,
-        DisplayZoomChange zoom, LocalPaste paste)
+        DisplayZoomChange zoom, LocalPaste paste, LocalClickDelivery click,
+        LocalPointerStep step, LocalPointerPosition where)
     {
         if (registry == null) throw new ArgumentNullException(nameof(registry));
 
         LocalKeyCommand.RegisterAll(registry, deliver);
         ZoomCommand.RegisterAll(registry, zoom);
         PasteCommand.RegisterAll(registry, paste);
+        registry.Register(new MouseClickCommand(click));
+        registry.Register(new MouseMoveCommand(step, where));
     }
 }

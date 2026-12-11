@@ -240,6 +240,42 @@ public partial class TerminalControl : UserControl
         => _canvas?.DeliverLocalKey(key, modifiers);
 
     /// <summary>
+    /// Clicks the mouse at the terminal, at a point on the terminal area.
+    /// </summary>
+    /// <param name="point">
+    /// The point, in the terminal area's own pixels; null clicks where the pointer is.
+    /// </param>
+    /// <param name="button">
+    /// The button.
+    /// </param>
+    /// <param name="modifiers">
+    /// The modifiers held during the click.
+    /// </param>
+    /// <returns>
+    /// Null when delivered, or why not.
+    /// </returns>
+    public string? DeliverLocalClick(Avalonia.Point? point, Avalonia.Input.MouseButton button,
+        Avalonia.Input.KeyModifiers modifiers)
+        => _canvas == null ? "the tab has no terminal area" : _canvas.DeliverLocalClick(point, button, modifiers);
+
+    /// <summary>
+    /// Moves the pointer over the terminal to one point, as one real mouse movement.
+    /// </summary>
+    /// <param name="point">
+    /// The point, in the terminal area's own pixels.
+    /// </param>
+    /// <returns>
+    /// Null when delivered, or why not.
+    /// </returns>
+    public string? DeliverLocalMove(Avalonia.Point point)
+        => _canvas == null ? "the tab has no terminal area" : _canvas.DeliverLocalMove(point);
+
+    /// <summary>
+    /// Where the pointer last was over the terminal area, or null.
+    /// </summary>
+    public Avalonia.Point? PointerPosition => _canvas?.PointerPosition;
+
+    /// <summary>
     /// Types text at the terminal rather than sending it to the host.
     /// </summary>
     /// <param name="text">

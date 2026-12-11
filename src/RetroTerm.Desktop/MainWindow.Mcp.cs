@@ -81,7 +81,8 @@ public partial class MainWindow
             // terminal decides for itself - the ReGIS graphics input cursor, the magnification and
             // the paste path. Same shape again: Core declares them, the desktop supplies the doing.
             Core.Commands.Builtin.LocalInputCommands.RegisterAll(
-                _commandRegistry, DeliverLocalKey, ChangeSessionZoom, PasteIntoSession);
+                _commandRegistry, DeliverLocalKey, ChangeSessionZoom, PasteIntoSession, DeliverLocalClick,
+                DeliverLocalMove, PointerPositionOf);
 
             // SENDALL types into every tab of this window (PLAN.md item 23). Core declares it and
             // does the typing (BroadcastInput); the window only knows which tabs there are.
@@ -208,6 +209,104 @@ public partial class MainWindow
             tab.Control.DeliverLocalKey(parsed, modifiers);
             return null;
         });
+    }
+
+    /// <summary>
+    /// Clicks the mouse at a session's terminal, at a point on its terminal area.
+    /// </summary>
+    /// <param name="session">
+    /// The session whose terminal receives the click.
+    /// </param>
+    /// <param name="x">
+    /// Pixels from the left of the terminal area.
+    /// </param>
+    /// <param name="y">
+    /// Pixels from the top of the terminal area.
+    /// </param>
+    /// <param name="button">
+    /// left, middle or right.
+    /// </param>
+    /// <param name="shift">
+    /// Whether shift is held.
+    /// </param>
+    /// <returns>
+    /// Null when the click was delivered, or a sentence saying why it was not.
+    /// </returns>
+    /// <remarks>
+    /// On the UI thread, as <see cref="DeliverLocalKey"/> is: raising a routed event walks the
+    /// visual tree, and this is called from the MCP server's thread.
+    /// </remarks>
+    private string? DeliverLocalClick(TerminalSession session, int? x, int? y, string button, bool shift)
+    {
+        if (session == null) return "no session";
+
+        var avaloniaButton = button switch
+        {
+            "middle" => global::Avalonia.Input.MouseButton.Middle,
+            "right" => global::Avalonia.Input.MouseButton.Right,
+            _ => global::Avalonia.Input.MouseButton.Left,
+        };
+
+        return Dispatcher.UIThread.Invoke(() =>
+        {
+            var tab = FindTabForSession(session);
+            if (tab == null) return "that session has no tab in this window";
+
+            global::Avalonia.Point? at = x.HasValue && y.HasValue ? new global::Avalonia.Point(x.Value, y.Value) : null;
+            return tab.Control.DeliverLocalClick(at, avaloniaButton,
+                shift ? global::Avalonia.Input.KeyModifiers.Shift : global::Avalonia.Input.KeyModifiers.None);
+        });
+    }
+
+    /// <summary>
+    /// Moves the pointer over a session's terminal to one point: one step of MOUSEMOVE.
+    /// </summary>
+    /// <param name="session">
+    /// The session whose terminal the pointer moves over.
+    /// </param>
+    /// <param name="x">
+    /// Pixels from the left of the terminal area.
+    /// </param>
+    /// <param name="y">
+    /// Pixels from the top of the terminal area.
+    /// </param>
+    /// <returns>
+    /// Null when delivered, or why not.
+    /// </returns>
+    private string? DeliverLocalMove(TerminalSession session, double x, double y)
+    {
+        if (session == null) return "no session";
+
+        return Dispatcher.UIThread.Invoke(() =>
+        {
+            var tab = FindTabForSession(session);
+            if (tab == null) return "that session has no tab in this window";
+            return tab.Control.DeliverLocalMove(new global::Avalonia.Point(x, y));
+        });
+    }
+
+    /// <summary>
+    /// Says where the pointer is over a session's terminal, for the start of a slow MOUSEMOVE.
+    /// </summary>
+    /// <param name="session">
+    /// The session to ask about.
+    /// </param>
+    /// <param name="x">
+    /// Pixels from the left of the terminal area.
+    /// </param>
+    /// <param name="y">
+    /// Pixels from the top of the terminal area.
+    /// </param>
+    /// <returns>
+    /// False when the pointer has not been over that terminal area yet.
+    /// </returns>
+    private bool PointerPositionOf(TerminalSession session, out double x, out double y)
+    {
+        global::Avalonia.Point? at = session == null ? null : Dispatcher.UIThread.Invoke(() =>
+            FindTabForSession(session)?.Control.PointerPosition);
+        x = at?.X ?? 0;
+        y = at?.Y ?? 0;
+        return at.HasValue;
     }
 
     /// <summary>
