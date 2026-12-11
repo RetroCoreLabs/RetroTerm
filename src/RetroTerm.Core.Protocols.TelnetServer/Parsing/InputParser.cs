@@ -163,6 +163,14 @@ public class InputParser
             var name = IdentifyControlChar(b);
             _outputQueue.Enqueue(new ParsedInput(InputType.Control, ((char)b).ToString(), isComplete: true, name));
         }
+        else if (b >= 0x80)
+        {
+            // Bytes from 128 up are passed on as one character each, with the byte's own value
+            // (no UTF-8 decoding here). Until 11 December 2026 they were dropped without a word,
+            // so an xterm mouse pick - the button letter with the top bit set - arrived with no
+            // button at all.
+            _outputQueue.Enqueue(new ParsedInput(InputType.Character, ((char)b).ToString(), isComplete: true, "Byte with the top bit set"));
+        }
     }
 
     /// <summary>

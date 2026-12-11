@@ -29,6 +29,22 @@ public class InputParserTests
     }
 
     [Fact]
+    public void AByteWithTheTopBitSetIsPassedOnNotDropped()
+    {
+        // An xterm mouse button in a Tektronix pick is sent as 'l' with the top bit set (0xEC).
+        // The parser dropped every byte from 128 up, so the click page saw four position
+        // characters and no button (11 December 2026).
+        var parser = new InputParser();
+        parser.Feed(new byte[] { 0xEC, 0x41 });
+
+        Assert.True(parser.TryGetNext(out var button));
+        Assert.Equal(InputType.Character, button.Type);
+        Assert.Equal("ì", button.Value);
+        Assert.True(parser.TryGetNext(out var a));
+        Assert.Equal("A", a.Value);
+    }
+
+    [Fact]
     public void MultipleCharacters_ShouldReturnEachSeparately()
     {
         var parser = new InputParser();

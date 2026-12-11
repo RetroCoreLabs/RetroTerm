@@ -64,9 +64,9 @@ public partial class TestServerApp
             string reply = await ReadGinReplyAsync(session);
 
             // The report ends with HiX LoX HiY LoY (no end mark, xterm's default). The key in front
-            // of them is one byte, but a mouse button's has the top bit set, and the server's input
-            // reader drops every byte from 128 up (InputParser.ProcessNormal), so a click arrives as
-            // the four position characters alone. Count the four from the end.
+            // of them is one byte (a mouse button's has the top bit set; the server's input reader
+            // dropped those until 11 December 2026). Count the four from the end, which works
+            // whatever comes in front.
             if (reply.Length == 0) break;
             if (reply.Length < 4) continue;
             int n = reply.Length;
