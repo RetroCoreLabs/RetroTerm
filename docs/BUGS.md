@@ -66,6 +66,25 @@ watchdog or settle timer thread had not yet added the FAILED or done report. The
 reported first. `TheOutcomeIsReportedBeforeTheCallerIsToldTheCommandFinished` fails with the old order
 and passes with the new one.
 
+## B77 - TDV 2200 light pen: one tab reported every hit at the top-left corner (open, found 11 December 2026)
+
+Test server, graphics menu K, on a TDV 2200 tab opened over MCP, hits made with MOUSECLICK (right
+button) at three points across the picture. All three reports were `@  8+` on the wire (trace ids
+62456, 62471, 62486), that is x 0, y 779: the top-left corner, the place a pointer at surface 0,0
+gives. Three later runs of the same steps on new TDV 2200 tabs reported the right points
+(132,644 / 512,388 / 894,109), with and without screenshots taken before the clicks, so it is not
+reproduced and the cause is not known. The tab that failed was later cut off by a test server
+restart, so it could not be tried again.
+
+Not known (a guess, not checked): whether the failing tab differed in having been opened while
+another tab was selected, or in its canvas not yet being laid out when the pen started. Earlier the
+same night an RetroTerm process ended with no crash.log entry and no Windows event (around 01:10);
+nothing ties the two together.
+
+`OnATdv2200AClickIsTheLightPenHit` now checks the position of the hit, by a real click and by
+MOUSECLICK, so a wrong place fails it; it passes, which matches the later runs, not the first.
+Next step when it is seen again: TRACEREAD on that tab, and read the canvas's scale and offset.
+
 ## B72 - xterm/VT340 Tektronix mode (DECTEK): no Tektronix ESC command worked, and ESC c reset the terminal (partly fixed 10 December 2026)
 
 Found 10 December 2026 from the same vttest grid trace (ubuntu18, xterm tab). In DECTEK mode
