@@ -107,6 +107,24 @@ public class TektronixGinPickTests
     }
 
     [Fact]
+    public void AVt340HidesTheTextCursorWhileItDrawsLines()
+    {
+        // Ronny's decision, 11 December 2026: the VT340 manual does not say, and the text cursor
+        // is hidden in graph mode (GS) and shown again in alpha mode (US).
+        var emulator = EmulatorFactory.CreateEmulator("VT340", 80, 24, 1000);
+        var o = new List<byte> { 0x1B, 0x5B, 0x3F, 0x33, 0x38, 0x68, 0x1D };
+        TekPoint(o, 100, 100);
+        TekPoint(o, 200, 200);
+        emulator.ProcessData(o.ToArray());
+
+        Assert.False(emulator.LatestFrame!.CursorVisible, "the cursor shows in graph mode");
+        Assert.True(emulator.Cursor.Visible, "the host's own cursor setting was changed");
+
+        emulator.ProcessData(new byte[] { 0x1F });
+        Assert.True(emulator.LatestFrame!.CursorVisible, "the cursor stays hidden in alpha mode");
+    }
+
+    [Fact]
     public void AnXtermDoesNotHoldHostInputBackDuringAPick()
     {
         // The hold-back is the VT340's (manual page 220). xterm's is not verified, so xterm keeps

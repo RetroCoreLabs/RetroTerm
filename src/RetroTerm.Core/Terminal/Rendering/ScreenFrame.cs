@@ -325,4 +325,16 @@ public sealed class ScreenFrame
         CursorVisible = cursor.Visible;
         CursorStyle = cursor.Style;
     }
+
+    /// <summary>
+    /// Leaves the text cursor out of this frame without touching the host's own cursor setting.
+    /// </summary>
+    /// <remarks>
+    /// For a terminal that hides its cursor in a mode of its own, such as a VT340 drawing lines in
+    /// Tektronix graph mode. Call after <see cref="CaptureFrom"/>.
+    /// </remarks>
+    public void HideCursor()
+    {
+        CursorVisible = false;
+    }
 }

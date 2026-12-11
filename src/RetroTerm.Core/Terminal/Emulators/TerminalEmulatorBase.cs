@@ -499,6 +499,16 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
             ImageTextForeground, ImageTextBackground,
             captureRowAboveTop: SmoothScrollMode,
             displayLagLines: SmoothScrollMode ? SmoothScrollBacklog : 0);
+
+        // A VT340 drawing lines in Tektronix graph mode shows no text cursor (Ronny's decision,
+        // 11 December 2026; the VT330/VT340 manual does not say). Only the frame loses it: the
+        // host's own cursor setting is kept for when alpha mode comes back.
+        if (TektronixMode && _tektronixPlotter != null && _tektronixPlotter.InGraphicsMode
+            && ReferenceEquals(Profile, TerminalProfile.VT340))
+        {
+            target.HideCursor();
+        }
+
         System.Threading.Volatile.Write(ref _publishedFrame, target);
     }
 
