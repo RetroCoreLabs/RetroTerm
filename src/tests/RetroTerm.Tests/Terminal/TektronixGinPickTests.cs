@@ -75,6 +75,53 @@ public class TektronixGinPickTests
     }
 
     [Fact]
+    public void AVt340HoldsHostInputBackUntilThePickEnds()
+    {
+        // "In GIN mode, the terminal buffers all host input until you leave GIN mode. You can only
+        // leave GIN mode from the keyboard." EK-VT3XX-GP-002 page 220 (BUGS.md B70).
+        var emulator = EmulatorFactory.CreateEmulator("VT340", 80, 24, 1000);
+        var sent = new List<byte[]>();
+        emulator.DataToSend += data => sent.Add(data);
+
+        // ESC SUB and text after it in ONE chunk: the rest of the chunk must be held too.
+        var chunk = new List<byte>(EnterDecTekAndGin);
+        chunk.AddRange(System.Text.Encoding.ASCII.GetBytes("held"));
+        chunk.Add(0x1B);
+        chunk.Add(0x05);   // ESC ENQ - a status request, held like the rest
+        emulator.ProcessData(chunk.ToArray());
+        emulator.ProcessData(System.Text.Encoding.ASCII.GetBytes("more"));
+
+        Assert.True(emulator.TektronixGinActive);
+        Assert.True(emulator.TektronixText == null || emulator.TektronixText.Count == 0,
+            "text was shown while the pick was waiting");
+        Assert.Empty(sent);
+
+        emulator.MoveTektronixCrosshair(100, 100);
+        Assert.True(emulator.SendTektronixGinPick((byte)'a'));
+
+        // The pick report first, then the held status request's answer, then the held text.
+        Assert.Equal(2, sent.Count);
+        Assert.Equal((byte)'a', sent[0][0]);
+        Assert.NotNull(emulator.TektronixText);
+        Assert.Equal(8, emulator.TektronixText!.Count);
+    }
+
+    [Fact]
+    public void AnXtermDoesNotHoldHostInputBackDuringAPick()
+    {
+        // The hold-back is the VT340's (manual page 220). xterm's is not verified, so xterm keeps
+        // acting on host data at once, as it did before.
+        var emulator = EmulatorFactory.CreateEmulator("XTERM", 80, 24, 1000);
+        var chunk = new List<byte>(EnterDecTekAndGin);
+        chunk.AddRange(System.Text.Encoding.ASCII.GetBytes("now"));
+        emulator.ProcessData(chunk.ToArray());
+
+        Assert.True(emulator.TektronixGinActive);
+        Assert.NotNull(emulator.TektronixText);
+        Assert.Equal(3, emulator.TektronixText!.Count);
+    }
+
+    [Fact]
     public void EscSubInDecTekModeWaitsForAPick()
     {
         var emulator = EmulatorFactory.CreateEmulator("XTERM", 80, 24, 1000);

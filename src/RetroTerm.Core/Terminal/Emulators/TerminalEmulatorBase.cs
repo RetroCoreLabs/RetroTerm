@@ -1101,8 +1101,9 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
     /// </para>
     /// <para>
     /// Not done (BUGS.md B70): the 4110 manual (page 7-71) also moves the beam to the cross-hair
-    /// and enters alpha mode after the report, and the VT340 holds back host characters while
-    /// GIN is up (EK-VT3XX-GP-002 page 227). Neither is modelled yet.
+    /// and enters alpha mode after the report; that is not modelled yet. The VT340's holding back
+    /// of host data while GIN is up (EK-VT3XX-GP-002 page 220) is: the held bytes are acted on
+    /// here, after the report.
     /// </para>
     /// </remarks>
     /// <param name="key">
@@ -1120,6 +1121,10 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
 
         SendResponse(report.Slice(0, length));
         DrawDecTekCrosshair(visible: false);
+
+        // A VT340 held the host's data back while the pick waited; it is acted on now, after
+        // the report (IsTektronixGinHoldingHostData).
+        DrainSuspendedHostData();
         return true;
     }
 
@@ -1142,6 +1147,15 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
         }
 
         DrawDecTekCrosshair(visible: true);
+
+        // A VT340 holds back everything the host sends from here until the pick ends, the rest
+        // of this chunk included, so the parser stops after the ESC SUB and ProcessData puts the
+        // rest in the hold buffer (IsTektronixGinHoldingHostData).
+        if (IsTektronixGinHoldingHostData)
+        {
+            Parser.StopRequested = true;
+            _parserStoppedEarly = true;
+        }
     }
 
     /// <summary>
@@ -1264,8 +1278,10 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
                 {
                     // VT340, a pick waiting. The VT330/VT340 manual (EK-VT3XX-GP-002 pages 212 and
                     // 220) says that in GIN mode the terminal holds all host input back until the
-                    // pick ends, and only then acts on it; that holding back is not built (BUGS.md
-                    // B75), so this still answers at once and keeps the pick.
+                    // pick ends, and that is built (IsTektronixGinHoldingHostData), so an ESC ENQ
+                    // sent during a pick is held and answered after it. This branch is reached
+                    // only when the request and the ESC SUB come from somewhere that skips the
+                    // hold; it answers at once and keeps the pick.
                     // Building a report disarms GIN. A pick the host asked for with ESC SUB must
                     // still be waiting after a status request, so the arming is put back.
                     bool pickWaiting = _tektronixGin.IsArmed;
@@ -1424,6 +1440,19 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
     /// </summary>
     public bool IsRegisInputSuspended
         => _regisDecoder != null && _regisDecoder.IsHostDataSuspended;
+
+    /// <summary>
+    /// True while a VT340 in Tektronix mode waits for a pick and holds the host's data back.
+    /// </summary>
+    /// <remarks>
+    /// "In GIN mode, the terminal buffers all host input until you leave GIN mode. You can only
+    /// leave GIN mode from the keyboard." (EK-VT3XX-GP-002 page 220.) The same buffer as ReGIS
+    /// graphics input mode holds the bytes. xterm is left out: what xterm does with host data
+    /// during a pick has not been checked, and it acted on it at once before this was built.
+    /// </remarks>
+    public bool IsTektronixGinHoldingHostData
+        => TektronixMode && _tektronixGin != null && _tektronixGin.IsArmed
+            && !ReferenceEquals(Profile, TerminalProfile.Xterm);
 
     /// <summary>
     /// Which ReGIS graphics input mode is running, if any.
@@ -1659,7 +1688,7 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
                 // data received from the application in this mode." Checked before the printer, and
                 // before the parser, because it holds back EVERYTHING - the point is that the screen
                 // stops changing while the operator aims the crosshair.
-                if (IsRegisInputSuspended)
+                if (IsRegisInputSuspended || IsTektronixGinHoldingHostData)
                 {
                     BufferSuspendedHostData(data);
                     break;

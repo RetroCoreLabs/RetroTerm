@@ -255,7 +255,10 @@ Still open:
 - The position bytes' order: fixed under B73 (X first).
 - After a pick the 4110 moves the beam to the cross-hair and enters alpha mode (070-5141-01 page 7-71);
   not modelled (the vector decoder has no way to set the beam from outside).
-- The VT340 holds back host characters while GIN is up (EK-VT3XX-GP-002 page 227); not modelled.
+- Fixed 11 December 2026: the VT340 holds back all host data while GIN is up ("the terminal buffers
+  all host input until you leave GIN mode", EK-VT3XX-GP-002 page 220) and acts on it after the pick
+  report. `AVt340HoldsHostInputBackUntilThePickEnds` red without it. xterm still acts on host data at
+  once: what a real xterm does is not checked.
 - What a VT340 sends for a mouse button in Tektronix GIN is not verified; DECTEK follows xterm.
 - `NorskDataGraphicsModule.ShowCrosshair` (the ND graphics terminal) is still not wired to the mouse.
 
