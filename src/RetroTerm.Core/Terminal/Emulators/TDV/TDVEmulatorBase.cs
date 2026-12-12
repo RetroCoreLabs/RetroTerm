@@ -859,7 +859,8 @@ public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.
     /// terminal will not react to the SGR code", and section 8.7, SGR, "This code has effect only
     /// if the GRM switch (4.2.3) is set to SGR." False here because neither the TDV 1200 manual
     /// (ND-12054-1 5.67, SGR; 5.64 gives mode 62 only two positions, ATTRIBUTE and UNDERLINE) nor
-    /// the TDV 2200/9 S User's Guide states the rule (BUGS.md B50).
+    /// the TDV 2200/9 S User's Guide states the rule (BUGS.md B50). The TDV 2200 overrides it to
+    /// true from its ROM (csi_m, U93 3B3A, read 12 December 2026).
     /// </remarks>
     public virtual bool ObeysSgrOnlyInSgrPosition => false;
 

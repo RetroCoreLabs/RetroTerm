@@ -578,6 +578,126 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         /// </summary>
         protected override void HandleCharacter(uint codepoint)
         {
+            // In the attribute loop every byte 20h-7Eh is an attribute byte Y, not a character
+            // (U93 25C2 -> 25F2); 7Fh is skipped (25FC).
+            if (AttributeShiftOut && GraphicRenditionMode == TDVGraphicRenditionMode.Attribute)
+            {
+                if (codepoint >= 0x20 && codepoint < 0x7F) WriteAttributeMark((byte)codepoint);
+                return;
+            }
+
+            if (GraphicRenditionMode == TDVGraphicRenditionMode.Attribute)
+            {
+                WriteCharacterUnderAttributeMarks(codepoint);
+                return;
+            }
+
+            WriteCharacter(codepoint);
+        }
+
+        private void WriteCharacterUnderAttributeMarks(uint codepoint)
+        {
+            // ATTR. mode: a character takes the attribute of the mark before it, which the main
+            // loop has already painted into its cell (U93 2251). If it lands on a mark, that mark
+            // is gone and the cells after it are repainted.
+            ResolveDeferredWrap();
+            ref var before = ref Buffer[Cursor.Row, Cursor.Column];
+            bool wasMark = IsAttributeMark(before);
+            CharacterAttributes kept = wasMark ? CharacterAttributes.None : before.Attributes;
+            int row = Cursor.Row;
+            int col = Cursor.Column;
+            WriteCharacter(codepoint);
+            Buffer[row, col].Attributes = kept;
+            if (wasMark) RepaintAttributeMarks();
+        }
+
+        /// <summary>
+        /// Writes the invisible attribute mark for attribute byte Y at the cursor and steps on.
+        /// </summary>
+        /// <param name="y">
+        /// The 7-bit attribute byte, 20h to 7Eh.
+        /// </param>
+        /// <remarks>
+        /// U93 25F2, so_byte_to_attribute_mark: Y 20h-2Fh low intensity (V 2), 30h-3Fh blink (8),
+        /// 40h-4Fh inverse (1), 50h-5Fh underline (4), 60h-6Fh invisible (0Fh), 70h-7Eh normal (0).
+        /// The cell holds code V OR 10h with attribute 0Fh (invisible), then
+        /// margin_bell_and_advance_cursor (94C8). The main loop (2251) then gives every cell up
+        /// to the next mark the attribute V.
+        /// </remarks>
+        internal void WriteAttributeMark(byte y)
+        {
+            int v;
+            if (y < 0x30) v = 0x02;
+            else if (y < 0x40) v = 0x08;
+            else if (y < 0x50) v = 0x01;
+            else if (y < 0x60) v = 0x04;
+            else if (y < 0x70) v = 0x0F;
+            else v = 0x00;
+
+            ResolveDeferredWrap();
+            int row = Cursor.Row;
+            int col = Cursor.Column;
+
+            // A space takes the position and steps the cursor exactly as a character does; the
+            // cell is then made the mark.
+            base.HandleCharacter(' ');
+            ref var cell = ref Buffer[row, col];
+            cell.Codepoint = (uint)(v | 0x10);
+            cell.CharacterSet = 0;
+            cell.FontNumber = 0;
+            cell.Attributes = CharacterAttributes.Hidden;
+            RepaintAttributeMarks();
+        }
+
+        /// <summary>
+        /// True while SO has started the attribute loop in Graphic Rendition Mode ATTR.
+        /// </summary>
+        internal bool AttributeShiftOut { get; private set; }
+
+        private static bool IsAttributeMark(in TerminalCell cell) =>
+            (cell.Attributes & CharacterAttributes.Hidden) != 0 && cell.Codepoint >= 0x10 && cell.Codepoint < 0x20;
+
+        private static CharacterAttributes AttributesOf(int v)
+        {
+            if (v == 0x0F) return CharacterAttributes.Hidden;
+            CharacterAttributes a = CharacterAttributes.None;
+            if ((v & 1) != 0) a |= CharacterAttributes.Reverse;
+            if ((v & 2) != 0) a |= CharacterAttributes.Dim;
+            if ((v & 4) != 0) a |= CharacterAttributes.Underline;
+            if ((v & 8) != 0) a |= CharacterAttributes.Blink;
+            return a;
+        }
+
+        /// <summary>
+        /// Gives every cell the attribute of the last mark before it, as the main loop does
+        /// (U93 2251-2297): it walks the screen, a cell with code 10h-1Fh and no page bits is a
+        /// mark and sets V to its low four bits, any other cell is given V.
+        /// </summary>
+        private void RepaintAttributeMarks()
+        {
+            CharacterAttributes current = CharacterAttributes.None;
+            bool any = false;
+            for (int r = 0; r < Height; r++)
+            {
+                for (int c = 0; c < Width; c++)
+                {
+                    ref var cell = ref Buffer[r, c];
+                    if (IsAttributeMark(cell))
+                    {
+                        current = AttributesOf((int)(cell.Codepoint & 0x0F));
+                        any = true;
+                        continue;
+                    }
+
+                    if (any) cell.Attributes = current;
+                }
+            }
+
+            OnInvalidated();
+        }
+
+        private void WriteCharacter(uint codepoint)
+        {
             // Perform a wrap the previous character deferred FIRST, so the position read below
             // is the one the base really writes to. Without this a character that wrapped got
             // its font number on the last column of the line above. The base's own call is then
@@ -647,18 +767,43 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         /// </summary>
 
         /// <summary>
+        /// The TDV 2200 obeys SGR only in Graphic Rendition Mode SGR: csi_m (U93 3B3A) reads
+        /// 5F24 and, unless it is 2, ends the sequence at 28B5 without acting on it.
+        /// </summary>
+        public override bool ObeysSgrOnlyInSgrPosition => true;
+
+        /// <summary>
         /// Override HandleExecute to intercept SI/SO control codes and properly manage
         /// character set invocation. SI (0x0F) and SO (0x0E) need to update _invokedCharacterSet
         /// to ensure correct FontNumber is used after LS2/LS3 locking shifts.
         /// </summary>
         protected override void HandleExecute(byte control)
         {
+            // Any other control ends the attribute loop and runs as that control (U93 25D3 ->
+            // 232D). SO and SI are handled below; ESC never arrives here while the loop is on
+            // (TDVInputProcessor drops it, 25CE).
+            if (control != 0x0E && control != 0x0F) AttributeShiftOut = false;
+
             switch (control)
             {
                 case 0x0E: // SO - Shift Out to G1
+                    // Graphic Rendition Mode ATTR. (5F24 = 0, state A): SO starts the attribute
+                    // loop (U93 25AB -> 25C2) instead of a character-set shift.
+                    if (GraphicRenditionMode == TDVGraphicRenditionMode.Attribute)
+                    {
+                        AttributeShiftOut = true;
+                        return;
+                    }
+
                     InvokeCharacterSet(1);
                     return;
                 case 0x0F: // SI - Shift In to G0
+                    if (GraphicRenditionMode == TDVGraphicRenditionMode.Attribute)
+                    {
+                        AttributeShiftOut = false;
+                        return;
+                    }
+
                     InvokeCharacterSet(0);
                     return;
 

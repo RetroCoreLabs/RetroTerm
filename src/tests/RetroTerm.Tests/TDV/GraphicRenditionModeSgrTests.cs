@@ -71,9 +71,10 @@ public class GraphicRenditionModeSgrTests
         Assert.Equal(CharacterAttributes.Reverse, AttributesOfFirstCell(emulator) & CharacterAttributes.Reverse);
     }
 
+    // The TDV 2200 left this list on 12 December 2026: its ROM ignores SGR outside the SGR
+    // position (csi_m, U93 3B3A), as the 2215 does. Its own test is in TdvGraphicRenditionModeTests.
     [Theory]
     [InlineData("TDV1200")]
-    [InlineData("TDV2200")]
     public void TheOtherModelsStillObeySgrInAttr(string type)
     {
         var emulator = EmulatorFactory.CreateEmulator(type, 80, 25, 100);

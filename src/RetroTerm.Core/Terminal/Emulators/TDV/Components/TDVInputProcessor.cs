@@ -88,7 +88,7 @@ public class TDVInputProcessor
             // back to the ordinary byte handler as the 7-bit byte (2367 -> 2320), so 9Bh is an
             // ESC and E1h an 'a'; in attribute mode 7Fh is dropped and a control byte runs as that
             // control (25F2 -> 2361 -> 232D). A 7-bit byte 20h-7Eh in attribute mode writes an
-            // attribute mark (25F2), which RetroTerm does not do yet (BUGS.md B61, A-high-*).
+            // attribute mark (25F2), below.
             // Spec cases B-high-*, A/B-high-FF, A-high-9B.
             if ((byte)c >= 0x7F
                 && _emulator.Model == TdvModels.Tdv2200
@@ -104,6 +104,23 @@ public class TDVInputProcessor
                     ProcessInput(stackalloc byte[] { seven });
                     continue;
                 }
+
+                // Attribute mode, 20h-7Eh: the byte is an attribute byte Y, as after SO
+                // (U93 235A -> 25F2), whether or not SO came first.
+                if (attribute && _emulator is TDV2200Emulator tdv2200)
+                {
+                    tdv2200.WriteAttributeMark(seven);
+                    continue;
+                }
+            }
+
+            // TDV 2200 attribute loop (after SO in ATTR. mode): ESC is skipped (U93 25CE).
+            if ((byte)c == 0x1B
+                && _emulator is TDV2200Emulator inLoop
+                && inLoop.AttributeShiftOut
+                && _emulator.GetParser().State == Parsing.ParserState.Ground)
+            {
+                continue;
             }
 
             // DLE introducer. Handled here rather than inside ProcessTDV2115ControlCharacter

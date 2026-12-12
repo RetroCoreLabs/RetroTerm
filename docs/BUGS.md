@@ -491,7 +491,7 @@ nothing and are counted as unhandled. Pinned in NorskDataGraphicsModuleTests
 **Still open:** the blinking mark itself is not drawn. It goes into the board's own picture, which
 comes with PLAN.md T7; the blink is motion, which only Ronny can judge on screen.
 
-## B61 - TDV 2200 against the shared TDV 2200 spec: 113 of 654 host cases fail (stays red)
+## B61 - TDV 2200 against the shared TDV 2200 spec: 104 of 654 host cases fail (stays red)
 
 `src\tests\RetroTerm.Tests\TDV\Spec\Tdv2200SpecHostSequenceTests.cs` runs every host case of the
 shared TDV 2200/9 S spec (`src\tests\RetroTerm.Tests\TDV\Spec\host-sequences.json`, version 1.0.0,
@@ -500,6 +500,15 @@ Measured 7 December 2026: **335 cases pass, 318 fail** (323 and 330 before the r
 were changed the same day). Every failing case is red under its own id,
 and the failure message prints each wrong cell, the cursor and the reply bytes. There is no skip
 list; a case goes green only when RetroTerm does what the firmware did.
+
+**Attribute marks in ATTR. mode, fixed 12 December 2026** (U93, read in Ghidra). In Graphic
+Rendition Mode ATTR. (state A) SO starts the attribute loop (25AB -> 25C2): every byte 20h-7Eh is an
+attribute byte Y written as an invisible mark (25F2: code V OR 10h, attribute 0Fh), SI ends it, ESC
+is skipped, any other control ends it and runs. A host byte 80h and up whose 7-bit value is 20h-7Eh
+does the same without SO (235A). The main loop (2251) gives every cell after a mark its V up to the
+next mark; RetroTerm repaints the screen the same way after each mark. SGR is ignored outside the SGR
+position (csi_m 3B3A reads 5F24), as on the 2215; two tests that pinned SGR working in ATTR. on the
+2200 now follow the ROM. 113 to 104.
 
 **DLE, EOT, EM and high bytes, fixed 12 December 2026** (U93, read in Ghidra). DLE (266A) takes each
 coordinate byte AND 7Fh and moves only when row 1-25 and column 1-80 are both on the screen (2442),

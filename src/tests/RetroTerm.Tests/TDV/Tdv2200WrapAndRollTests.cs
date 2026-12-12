@@ -142,6 +142,26 @@ public class Tdv2200WrapAndRollTests
     }
 
     [Fact]
+    public void InAttributeModeSoYSiWritesAMarkThatGovernsTheCellsAfterIt()
+    {
+        // U93 25AB -> 25C2 -> 25F2: SO starts the attribute loop, Y 40h-4Fh is inverse (V 1), the
+        // mark is code 11h with attribute 0Fh, and the main loop (2251) gives the cells after it
+        // V. Spec case A-so-si.
+        var emulator = Build();
+        emulator.ProcessData(System.Text.Encoding.ASCII.GetBytes("\u001b[62l\u001b[66l"));
+        emulator.ProcessData(new byte[] { 0x19, (byte)'A', 0x0E, (byte)'B', 0x0F, (byte)'C' });
+
+        emulator.Buffer.TryGetCell(0, 1, out var mark);
+        Assert.Equal(0x11u, mark.Codepoint);
+        Assert.Equal(CharacterAttributes.Hidden, mark.Attributes);
+        emulator.Buffer.TryGetCell(0, 2, out var c);
+        Assert.Equal('C', (char)c.Codepoint);
+        Assert.Equal(CharacterAttributes.Reverse, c.Attributes);
+        emulator.Buffer.TryGetCell(5, 40, out var later);
+        Assert.Equal(CharacterAttributes.Reverse, later.Attributes);
+    }
+
+    [Fact]
     public void FormFeedRollsTheScreenUpAndLeavesTheCursor()
     {
         var emulator = Build();

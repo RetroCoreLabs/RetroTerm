@@ -250,6 +250,11 @@ public class TDV2115CompatibilityHandler
                 return true;
 
             // Attributes
+            // The TDV 2200 in ATTR. mode runs its attribute loop on SO and SI (U93 25AB, 265D),
+            // not the 2115 underline: left to TDV2200Emulator.HandleExecute.
+            case 0x0E when is2200 && _emulator.GraphicRenditionMode == TDVEmulatorBase.TDVGraphicRenditionMode.Attribute:
+            case 0x0F when is2200 && _emulator.GraphicRenditionMode == TDVEmulatorBase.TDVGraphicRenditionMode.Attribute:
+                return false;
             case 0x0E: // SO - Underline
                 if (_videoOn)
                 {

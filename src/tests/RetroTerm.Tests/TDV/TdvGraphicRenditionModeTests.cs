@@ -145,15 +145,14 @@ public class TdvGraphicRenditionModeTests
     }
 
     /// <summary>
-    /// TODAY, SGR still works in the ATTR position - and on a real 2215 it would not.
+    /// The TDV 2200 ignores SGR in the ATTR position.
     /// </summary>
     /// <remarks>
-    /// THIS TEST PINS A KNOWN SHORTFALL, not a behaviour worth keeping. Section 4.2.3: "In the
-    /// ATTR. state the terminal will not react to the SGR code." When that is built, this test
-    /// SHOULD fail, and whoever builds it should replace it rather than work around it.
+    /// This test used to pin the opposite as a known shortfall. The TDV 2200's own ROM settles it:
+    /// csi_m (U93 3B3A) reads Graphic Rendition Mode and ends the sequence unless it is SGR.
     /// </remarks>
     [Fact]
-    public void SgrStillWorksInAttributeMode_WhichARealTerminalWouldNotDo()
+    public void Tdv2200IgnoresSgrInAttributeMode()
     {
         var emulator = new TDV2200Emulator(80, 24);
 
@@ -161,9 +160,8 @@ public class TdvGraphicRenditionModeTests
         Feed(emulator, "[1m");                        // bold
         emulator.ProcessData(Encoding.ASCII.GetBytes("X"));
 
-        Assert.True((emulator.Buffer.GetCell(0, 0).Attributes & CharacterAttributes.Bold) != 0,
-            "bold did not reach the cell at all - this test is about SGR being honoured, so "
-            + "something else broke");
+        Assert.True((emulator.Buffer.GetCell(0, 0).Attributes & CharacterAttributes.Bold) == 0);
+        Assert.Equal('X', (char)emulator.Buffer.GetCell(0, 0).Codepoint);
     }
 
     /// <summary>
