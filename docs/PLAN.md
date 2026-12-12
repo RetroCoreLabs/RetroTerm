@@ -2,7 +2,7 @@
 
 **Full path:** `docs\PLAN.md`
 **Updated:** 12 December 2026
-**Next:** Phase T is down to the 77 B61 cases that wait on Ronny's tab-stop source, the FS/GS/RS/US wiring or are kept on purpose; next is R3/R5/R7/R9 in Ghidra, then C2.
+**Next:** Phase T is down to the 77 B61 cases that wait on Ronny's tab-stop source, the FS/GS/RS/US wiring or are kept on purpose; next is R3/R5/R7/R9 in Ghidra.
 
 
 ## Priority order (1 December 2026)
@@ -86,8 +86,6 @@ It names port 8089; the Ghidra in use here is 8090. Read only: no ROM file is ch
 2200/9 S findings listed in that file came from a plain disassembler: each is checked in Ghidra
 before it is used.
 - [ ] C1. TDV 1200: written in ghidra-command-lists.md (control codes, ESC, CSI, answers, device strings, settings, rectangle commands absent); left: 80186 or 80188 (needs the chip seen, with A3) and the meaning of the settings bytes in set-up menu words
-- [ ] C2. TDV 2200/9 S: lists written; left: what each CSI final's handler does (table at 34B0), the
-  control-code handlers 02-1D, and proving "menu choice order = stored value" for 5F24 and 5F28
 - [ ] C3. TDV 2215: new Ghidra program (8085; U31 at 0000, U32 at 2000, U33 at 4000, folder
   `TDV-2200 Base Unit TDV-2215`), the same lists. Blocked: this Ghidra server has no import tool
 - [ ] C4. The grid is written for the 1200 and the 2200/9 S; the 2215 column waits for C3

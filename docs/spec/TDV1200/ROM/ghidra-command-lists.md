@@ -362,8 +362,9 @@ So the 2200/9 S gives **no answer to CSI c** and has no `CSI r` scroll margins, 
      after 009D selects the character set held in 581D (the set chosen by SO, case 3).
    - 5F24 = 2 or more: FFh is dropped; the 7-bit byte is handled exactly as if it had been
      received, so 80h-9Fh act as C0 controls and A0h-FEh print as 20h-7Eh.
-   So with Extended Control off, a byte C1h shows `A` when 5F24 is 2 or more. What value
-   of 5F24 each set-up menu choice gives is not read yet.
+   So with Extended Control off, a byte C1h shows `A` when 5F24 is 2 or more. Which menu
+   choice gives which value of 5F24: Attr. = 0, Underline = 1, SGR = 2 (validated, see the
+   set-up menu section below).
 
 ### Set-up menu (TDV 2200/9 S, strings read from the ROM)
 
@@ -424,8 +425,13 @@ for the commands (setting number = RAM 5F00h + n, validated):
 
 Choice order = stored value: checked for 5F2F, where the print-screen code (9923) sends a
 form feed before when bit 0 is set and after when bit 1 is set, matching None=0, Before=1,
-After=2, Both=3. For the other lines the same order is a GUESS, NOT VALIDATED.
-If it holds: CSI i is ignored with Printer Mode = Log (5F28 = 2); ESC # works only with
+After=2, Both=3. **VALIDATED for every line, 12 December 2026** (menu_draw_choice_row,
+19F0-1A53): the choice cursor C runs 1 to the number of choices (5E39), the arrow keys (B3h /
+B4h / B8h) move it, and ENTER (EDh) stores C - 1 through the pointer to 5F00h + n kept at 5E35
+(1A41-1A45); drawing a line shows choice (value + 1) (1A60-1A65). So the stored value is the
+choice's place in the table counted from 0: 5F24 Attr. = 0, Underline = 1, SGR = 2; 5F28
+Local/Rem. = 0, Remote = 1, Log = 2; and so on for every line.
+So: CSI i is ignored with Printer Mode = Log (5F28 = 2); ESC # works only with
 Graphic Rendition Mode = SGR (5F24 = 2); SO's graphic loop runs with
 Graphic Rendition Mode = Attr. (0); and 80h-FFh print as 7-bit text with SGR.
 Item rule (read from the bytes): a token word is a whole choice by itself, a plain text choice
