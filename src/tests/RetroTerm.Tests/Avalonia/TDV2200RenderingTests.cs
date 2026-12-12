@@ -601,7 +601,8 @@ public class TDV2200RenderingTests
 
         // Assert - All three attributes should be set
         var cell = emulator.Buffer.GetCell(0, 0);
-        Assert.True((cell.Attributes & CharacterAttributes.Bold) != 0, "Should have Bold");
+        // The TDV 2200 has no bold: its SGR table (csi_m, U93 3BA1) skips parameter 1 (B61, 12 December 2026).
+        Assert.True((cell.Attributes & CharacterAttributes.Bold) == 0, "The TDV 2200 has no bold");
         Assert.True((cell.Attributes & CharacterAttributes.Underline) != 0, "Should have Underline");
         Assert.True((cell.Attributes & CharacterAttributes.Reverse) != 0, "Should have Reverse");
     }
@@ -618,7 +619,8 @@ public class TDV2200RenderingTests
 
         // Verify attributes are set
         var cell1 = emulator.Buffer.GetCell(0, 0);
-        Assert.True((cell1.Attributes & CharacterAttributes.Bold) != 0);
+        // The TDV 2200 has no bold: its SGR table (csi_m, U93 3BA1) skips parameter 1 (B61, 12 December 2026).
+        Assert.True((cell1.Attributes & CharacterAttributes.Underline) != 0);
 
         // Act - Reset with SGR 0
         emulator.ProcessData(new byte[] { 0x1B, (byte)'[', (byte)'0', (byte)'m' });

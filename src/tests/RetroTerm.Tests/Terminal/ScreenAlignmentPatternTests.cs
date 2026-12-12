@@ -42,12 +42,12 @@ public class ScreenAlignmentPatternTests
     private static TerminalEmulatorBase Build(string type) => WrapOn(EmulatorFactory.CreateEmulator(type, 20, 6, 100));
 
     // The TDV 2200 stops at column 80 (set-up End of Line Wrap = Stop, U32 94E3); these tests are
-    // about wrapping, so it gets wrap on the way a host turns it on: NDELWM, CSI > 2 h.
+    // about wrapping, so it gets wrap on the way a host turns it on: CSI 36 h, mode 36 in the TDV 2200 ROM's mode table (U32 91BA -> set-up byte 5F23).
     private static TerminalEmulatorBase WrapOn(TerminalEmulatorBase emulator)
     {
         if (emulator is RetroTerm.Core.Terminal.Emulators.TDV.TDV2200Emulator)
         {
-            emulator.ProcessData(System.Text.Encoding.ASCII.GetBytes("\u001b[>2h"));
+            emulator.ProcessData(System.Text.Encoding.ASCII.GetBytes("\u001b[36h"));
         }
 
         return emulator;

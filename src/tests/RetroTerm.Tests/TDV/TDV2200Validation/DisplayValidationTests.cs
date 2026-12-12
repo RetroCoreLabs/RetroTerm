@@ -225,7 +225,8 @@ public class DisplayValidationTests : TDV2200ValidationTestBase
         Assert.NotNull(cell);
         if (cell.HasValue)
         {
-            Assert.True(cell.Value.Attributes.HasAttribute(CharacterAttributes.Bold));
+            // The TDV 2200 has no bold: its SGR table (csi_m, U93 3BA1) skips parameter 1 (B61, 12 December 2026).
+            Assert.False(cell.Value.Attributes.HasAttribute(CharacterAttributes.Bold));
         }
     }
 

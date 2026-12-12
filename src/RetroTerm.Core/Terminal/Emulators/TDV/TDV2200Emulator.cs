@@ -767,6 +767,71 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         /// </summary>
 
         /// <summary>
+        /// SGR as the TDV 2200/9 S firmware does it (csi_m, U93 3B3A).
+        /// </summary>
+        /// <param name="parameters">
+        /// The SGR parameters, as parsed.
+        /// </param>
+        /// <remarks>
+        /// The firmware starts from 0 and ORs in one value per parameter from its table at 3BA1:
+        /// 0 gives 0, 2 low intensity (2), 4 underline (4), 5 blink (8), 7 inverse (1). Any other
+        /// parameter is skipped (bold, italic, rapid blink, strike-through, colours). So 0 resets
+        /// only when it stands alone, and "5;0" is blink. 8 makes the result invisible (0Fh) at
+        /// once (3B7C). A result of 0Eh or 0Fh from the table is thrown away (3B63-3B6A), so the
+        /// attribute in force is unchanged. Parameter 50 goes to its own routine (3B81) and is left
+        /// to the base handling here, as before.
+        /// </remarks>
+        protected override void HandleSgr(ReadOnlySpan<int> parameters)
+        {
+            if (GraphicRenditionMode != TDVGraphicRenditionMode.Sgr)
+            {
+                return;
+            }
+
+            int v = 0;
+            for (int i = 0; i < parameters.Length; i++)
+            {
+                int p = parameters[i];
+                if (p == 50)
+                {
+                    base.HandleSgr(parameters);
+                    return;
+                }
+
+                if (p == 8)
+                {
+                    v = 0x0F;
+                    break;
+                }
+
+                if (p == 2) v |= 0x02;
+                else if (p == 4) v |= 0x04;
+                else if (p == 5) v |= 0x08;
+                else if (p == 7) v |= 0x01;
+            }
+
+            if (v == 0x0F && !ContainsEight(parameters)) return;
+            if (v == 0x0E) return;
+
+            CurrentAttributes = (CurrentAttributes & ~SgrBits) | AttributesOf(v);
+        }
+
+        private const CharacterAttributes SgrBits = CharacterAttributes.Reverse | CharacterAttributes.Dim
+            | CharacterAttributes.Underline | CharacterAttributes.Blink | CharacterAttributes.Hidden
+            | CharacterAttributes.Bold | CharacterAttributes.Italic | CharacterAttributes.RapidBlink
+            | CharacterAttributes.Strikethrough;
+
+        private static bool ContainsEight(ReadOnlySpan<int> parameters)
+        {
+            for (int i = 0; i < parameters.Length; i++)
+            {
+                if (parameters[i] == 8) return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
         /// The TDV 2200 obeys SGR only in Graphic Rendition Mode SGR: csi_m (U93 3B3A) reads
         /// 5F24 and, unless it is 2, ends the sequence at 28B5 without acting on it.
         /// </summary>

@@ -551,7 +551,8 @@ public class TDV2200AvaloniaTests : IDisposable
 
         // Assert
         Assert.Equal('B', (char)cell.Codepoint);
-        Assert.True(cell.Attributes.HasAttribute(CharacterAttributes.Bold), "First character should be bold");
+        // The TDV 2200 has no bold: its SGR table (csi_m, U93 3BA1) skips parameter 1 (B61, 12 December 2026).
+        Assert.False(cell.Attributes.HasAttribute(CharacterAttributes.Bold), "The TDV 2200 has no bold");
         _output.WriteLine($"Bold attribute test: Codepoint='{(char)cell.Codepoint}', Bold={cell.Attributes.HasAttribute(CharacterAttributes.Bold)}");
     }
 

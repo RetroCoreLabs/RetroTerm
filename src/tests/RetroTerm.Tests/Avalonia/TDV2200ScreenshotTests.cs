@@ -1159,6 +1159,20 @@ public class TDV2200ScreenshotTests
         emulator.ProcessData(new byte[] { 0x1B, (byte)'[', (byte)'0', (byte)'m' });
         emulator.ProcessData(Encoding.UTF8.GetBytes("Normal again"));           // Row 8
 
+        // The TDV 2200 has no bold: its SGR table (csi_m, U93 3BA1) skips parameter 1 (B61,
+        // 12 December 2026), so SGR 1 left rows 3 and 5 without it. This test is also the only
+        // check of how the renderer draws bold, so rows 3 and 5 are marked bold in the buffer
+        // directly, and the pixel checks below still prove the bold drawing.
+        Assert.True((emulator.Buffer.GetCell(3, 0).Attributes & CharacterAttributes.Bold) == 0, "SGR 1 sets no bold on a TDV 2200");
+        for (int row = 3; row <= 5; row += 2)
+        {
+            for (int col = 0; col < emulator.Buffer.Width; col++)
+            {
+                ref var c = ref emulator.Buffer[row, col];
+                c.Attributes |= CharacterAttributes.Bold;
+            }
+        }
+
         SaveScreenshot(emulator, "15_multiple_attributes",
             "SGR attributes: Bold, Underline, Bold+Underline, Reverse, Blink");
 

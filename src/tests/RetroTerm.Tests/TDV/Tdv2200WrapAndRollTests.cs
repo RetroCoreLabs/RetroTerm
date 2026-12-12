@@ -161,6 +161,23 @@ public class Tdv2200WrapAndRollTests
         Assert.Equal(CharacterAttributes.Reverse, later.Attributes);
     }
 
+    [Theory]
+    [InlineData("1", CharacterAttributes.None)]          // bold is not in the table: skipped
+    [InlineData("3", CharacterAttributes.None)]
+    [InlineData("5;0", CharacterAttributes.Blink)]       // 0 ORs in nothing, it does not reset
+    [InlineData("1;4", CharacterAttributes.Underline)]
+    [InlineData("2;4;5", CharacterAttributes.None)]      // 0Eh is thrown away
+    public void SgrFollowsTheFirmwaresTable(string sgr, CharacterAttributes expected)
+    {
+        // csi_m (U93 3B3A) with its table at 3BA1: 0 -> 0, 2 -> 2, 4 -> 4, 5 -> 8, 7 -> 1.
+        // Spec cases B-sgr-1, -3, -pair-5-0, -pair-1-4.
+        var emulator = Build();
+        emulator.ProcessData(System.Text.Encoding.ASCII.GetBytes("\u001b[" + sgr + "mA"));
+
+        emulator.Buffer.TryGetCell(0, 0, out var cell);
+        Assert.Equal(expected, cell.Attributes);
+    }
+
     [Fact]
     public void FormFeedRollsTheScreenUpAndLeavesTheCursor()
     {

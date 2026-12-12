@@ -48,12 +48,12 @@ public class DoubleWidthLineLayoutTests
     private static TerminalEmulatorBase Build(string type) => WrapOn(EmulatorFactory.CreateEmulator(type, 80, 6, 100));
 
     // The TDV 2200 stops at column 80 (set-up End of Line Wrap = Stop, U32 94E3); these tests are
-    // about wrapping, so it gets wrap on the way a host turns it on: NDELWM, CSI > 2 h.
+    // about wrapping, so it gets wrap on the way a host turns it on: CSI 36 h, mode 36 in the TDV 2200 ROM's mode table (U32 91BA -> set-up byte 5F23).
     private static TerminalEmulatorBase WrapOn(TerminalEmulatorBase emulator)
     {
         if (emulator is RetroTerm.Core.Terminal.Emulators.TDV.TDV2200Emulator)
         {
-            emulator.ProcessData(System.Text.Encoding.ASCII.GetBytes("\u001b[>2h"));
+            emulator.ProcessData(System.Text.Encoding.ASCII.GetBytes("\u001b[36h"));
         }
 
         return emulator;
@@ -106,7 +106,8 @@ public class DoubleWidthLineLayoutTests
         Feed(emulator, "\u001b[1mA");       // bold
         Feed(emulator, "\u001b[0mB");       // back to plain
 
-        Assert.True(CellAt(emulator, 0, 0).Attributes.HasAttribute(CharacterAttributes.Bold));
+        // // The TDV 2200 has no bold: its SGR table (csi_m, U93 3BA1) skips parameter 1 (B61, 12 December 2026).
+        Assert.Equal(emulatorType != "TDV2200", CellAt(emulator, 0, 0).Attributes.HasAttribute(CharacterAttributes.Bold));
         Assert.False(CellAt(emulator, 0, 1).Attributes.HasAttribute(CharacterAttributes.Bold));
         Assert.True(CellAt(emulator, 0, 1).DoubleWidth, $"{emulatorType}: SGR 0 must not clear the line size");
     }
