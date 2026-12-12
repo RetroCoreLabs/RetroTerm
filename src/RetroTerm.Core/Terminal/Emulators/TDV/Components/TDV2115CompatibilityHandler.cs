@@ -187,7 +187,10 @@ public class TDV2115CompatibilityHandler
     {
         // In 2115 compatibility mode the whole set is active. In TDV-native mode only the
         // codes documented as "All Models" are - see IsNativeModeControlCode.
-        if (!_is2115CompatibilityMode && !IsNativeModeControlCode((byte)c))
+        // The TDV 2200's own ROM acts on EOT in both set-up states (U93 24C0, measured by the
+        // shared spec, A/B-c0-top-04), so on that model EOT is live outside 2115 mode too.
+        bool is2200 = _emulator.Model == TdvModels.Tdv2200;
+        if (!_is2115CompatibilityMode && !IsNativeModeControlCode((byte)c) && !(is2200 && c == (char)0x04))
             return false;
 
         switch ((byte)c)
@@ -202,10 +205,28 @@ public class TDV2115CompatibilityHandler
 
             // Screen Operations
             case 0x04: // EOT - Erase line
+                if (is2200)
+                {
+                    // TDV 2200 (U93 24C0): cursor to column 1, then clear_row_h on the cursor row,
+                    // the whole row back to the erased state. Not erase-to-end with spaces.
+                    if (!_videoOn) return true;
+                    _emulator.Cursor.Column = 0;
+                    _emulator.Buffer.ClearLine(_emulator.Cursor.Row);
+                    return true;
+                }
+
                 EraseCurrentLine();
                 return true;
             case 0x19: // EM - Erase page
                 ErasePage();
+
+                // TDV 2200 (U93 26C2): jump_clear_screen_and_home - the cursor goes home too.
+                if (is2200 && _videoOn)
+                {
+                    _emulator.Cursor.Row = 0;
+                    _emulator.Cursor.Column = 0;
+                }
+
                 return true;
 
             // LED Control
@@ -359,14 +380,34 @@ public class TDV2115CompatibilityHandler
     {
         if (_dleByteCount == 0)
         {
-            // Row: 5-bit mask (0-31, but typically 0-24)
-            _dleLine = b & 0b11111;
+            // Row: 5-bit mask (0-31, but typically 0-24); 7 bits on the TDV 2200 (see below).
+            _dleLine = _emulator.Model == TdvModels.Tdv2200 ? b & 0x7F : b & 0b11111;
             _dleByteCount++;
         }
         else
         {
             // Column: 7-bit mask (0-127, but typically 0-79)
             _dleColumn = b & 0b1111111;
+
+            // THE TDV 2200 masks the ROW to 7 bits as well and moves only when BOTH are on the
+            // screen (U93 266A: each byte AND 7Fh plus 1; set_cursor_checked 2442: row 1-25 and
+            // column 1-80, else nothing). So DLE 20h 20h is row 33 and is ignored, where the
+            // 5-bit mask below would make it row 1. Spec cases A/B-dle-2020, -4040, -386F,
+            // -3920, -252A (BUGS.md B61). The 1200 and 2215 keep the old reading; their ROMs
+            // are not read for this.
+            if (_emulator.Model == TdvModels.Tdv2200)
+            {
+                int row = _dleLine;
+                if (row < _emulator.Height && _dleColumn < _emulator.Width)
+                {
+                    _emulator.Cursor.Row = row;
+                    _emulator.Cursor.Column = _dleColumn;
+                }
+
+                _isDLEMode = false;
+                _dleByteCount = 0;
+                return;
+            }
 
             // Validate and set cursor position
             if (_dleLine < _emulator.Height)

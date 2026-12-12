@@ -53,6 +53,94 @@ public class Tdv2200WrapAndRollTests
         Assert.Equal(79, emulator.Cursor.Column);
     }
 
+    [Theory]
+    [InlineData(0x20, 0x20)]
+    [InlineData(0x40, 0x40)]
+    [InlineData(0x38, 0x6F)]
+    [InlineData(0x39, 0x20)]
+    [InlineData(0x25, 0x2A)]
+    public void ADleAddressOffTheScreenIsIgnored(byte row, byte column)
+    {
+        // DLE (266A) takes each byte AND 7Fh as the row and the column (0 = the first), and
+        // set_cursor_checked (2442) moves only to row 1-25, column 1-80, else does nothing at all.
+        // Spec cases A/B-dle-2020, -4040, -386F, -3920, -252A.
+        var emulator = Build();
+        emulator.ProcessData(new byte[] { 0x10, row, column, (byte)'Z' });
+
+        Assert.Equal('Z', (char)CodeAt(emulator, 0, 0));
+        Assert.Equal(0, emulator.Cursor.Row);
+        Assert.Equal(1, emulator.Cursor.Column);
+    }
+
+    [Fact]
+    public void ADleAddressOnTheScreenMovesTheCursor()
+    {
+        var emulator = Build();
+        emulator.ProcessData(new byte[] { 0x10, 0x18, 0x4F, (byte)'Z' }); // row 25, column 80
+
+        Assert.Equal('Z', (char)CodeAt(emulator, 24, 79));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EotErasesTheLineAndPutsTheCursorInColumnOne(bool stateA)
+    {
+        // EOT (24C0): cursor to column 1, then clear_row_h on the cursor row - in both set-up
+        // states. Spec cases A/B-c0-top-04 and A/B-c0-mid-04.
+        var emulator = Build();
+        if (stateA) emulator.ProcessData(System.Text.Encoding.ASCII.GetBytes("\u001b[62l\u001b[66l"));
+        emulator.ProcessData(new byte[] { 0x19, (byte)'A', (byte)'A', (byte)'A', (byte)'A', 0x04, (byte)'Z' });
+
+        Assert.Equal('Z', (char)CodeAt(emulator, 0, 0));
+        for (int column = 1; column < 80; column++) Assert.Equal(0u, CodeAt(emulator, 0, column));
+        Assert.Equal(0, emulator.Cursor.Row);
+        Assert.Equal(1, emulator.Cursor.Column);
+    }
+
+    [Fact]
+    public void EmErasesThePageAndHomesTheCursor()
+    {
+        // EM (26C2): jump_clear_screen_and_home. Spec cases A/B-c0-top-19 and A/B-c0-mid-19.
+        var emulator = Build();
+        emulator.ProcessData(new byte[] { 0x0B, (byte)'A', (byte)'A', (byte)'A', (byte)'A', 0x19, (byte)'Z' });
+
+        Assert.Equal('Z', (char)CodeAt(emulator, 0, 0));
+        Assert.Equal(0u, CodeAt(emulator, 1, 0));
+        Assert.Equal(0, emulator.Cursor.Row);
+        Assert.Equal(1, emulator.Cursor.Column);
+    }
+
+    [Theory]
+    [InlineData(0xE1, 0x61)] // the 7-bit 'a'
+    [InlineData(0xC1, 0x41)] // the 7-bit 'A'
+    [InlineData(0xA0, 0x20)] // the 7-bit space
+    public void InSgrModeAHighByteIsItsSevenBitByte(byte high, int seven)
+    {
+        // U93 2333: a byte of 80h and up loses bit 7 (5814); with Graphic Rendition Mode SGR
+        // (5F24 = 2, state B) the 7-bit byte goes back to the ordinary byte handler (2367 ->
+        // 2320). Spec cases B-high-E1, B-high-C1, B-high-A0.
+        var emulator = Build();
+        emulator.ProcessData(new byte[] { (byte)'A', high, (byte)'B' });
+
+        Assert.Equal((uint)seven, CodeAt(emulator, 0, 1));
+        Assert.Equal('B', (char)CodeAt(emulator, 0, 2));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AHighFFIsDropped(bool stateA)
+    {
+        // FFh is 7Fh without bit 7, and 7Fh is dropped (2367 in SGR mode, 25FC in attribute
+        // mode). Spec cases A/B-high-FF.
+        var emulator = Build();
+        if (stateA) emulator.ProcessData(System.Text.Encoding.ASCII.GetBytes("\u001b[62l\u001b[66l"));
+        emulator.ProcessData(new byte[] { 0x19, (byte)'A', 0xFF, (byte)'B' });
+
+        Assert.Equal('B', (char)CodeAt(emulator, 0, 1));
+    }
+
     [Fact]
     public void FormFeedRollsTheScreenUpAndLeavesTheCursor()
     {

@@ -241,18 +241,21 @@ public class TDV2115KeyboardModeTests
     }
 
     [Fact]
-    public void TDV2200_NormalMode_LeavesTheGenuinelyTwoOneOneFiveOnlyCodesAlone()
+    public void TDV2200_NormalMode_EotErasesTheLine()
     {
-        // EOT erases the current line in 2115 mode. It appears in the 2215 manual's C0 table but
-        // NOT in the All Models table, so it is one source short of agreement and stays off in
-        // native mode rather than being enabled on a guess.
+        // Until 12 December 2026 this test said the opposite: EOT is in the 2215 manual's C0 table
+        // but not in the All Models table, so it was kept off in native mode as one source short.
+        // The TDV 2200's own ROM settles it for this model: EOT (U93 24C0) puts the cursor in
+        // column 1 and clears the row in both set-up states, and the shared spec measured it
+        // (B-c0-top-04). The 1200 and 2215 keep the old reading.
         var emulator = new TDV2200Emulator(80, 24);
         emulator.ProcessData(System.Text.Encoding.ASCII.GetBytes("HELLO"));
 
-        emulator.ProcessInput(new byte[] { 0x04 });   // EOT - erase line, 2115 only
+        emulator.ProcessInput(new byte[] { 0x04 });   // EOT - erase line
 
         emulator.GetBuffer().TryGetCell(0, 0, out var cell);
-        Assert.Equal('H', (char)cell.Codepoint);
+        Assert.Equal(0u, cell.Codepoint);
+        Assert.Equal(0, emulator.Cursor.Column);
     }
 
     [Fact]

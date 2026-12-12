@@ -491,7 +491,7 @@ nothing and are counted as unhandled. Pinned in NorskDataGraphicsModuleTests
 **Still open:** the blinking mark itself is not drawn. It goes into the board's own picture, which
 comes with PLAN.md T7; the blink is motion, which only Ronny can judge on screen.
 
-## B61 - TDV 2200 against the shared TDV 2200 spec: 140 of 654 host cases fail (stays red)
+## B61 - TDV 2200 against the shared TDV 2200 spec: 113 of 654 host cases fail (stays red)
 
 `src\tests\RetroTerm.Tests\TDV\Spec\Tdv2200SpecHostSequenceTests.cs` runs every host case of the
 shared TDV 2200/9 S spec (`src\tests\RetroTerm.Tests\TDV\Spec\host-sequences.json`, version 1.0.0,
@@ -500,6 +500,18 @@ Measured 7 December 2026: **335 cases pass, 318 fail** (323 and 330 before the r
 were changed the same day). Every failing case is red under its own id,
 and the failure message prints each wrong cell, the cursor and the reply bytes. There is no skip
 list; a case goes green only when RetroTerm does what the firmware did.
+
+**DLE, EOT, EM and high bytes, fixed 12 December 2026** (U93, read in Ghidra). DLE (266A) takes each
+coordinate byte AND 7Fh and moves only when row 1-25 and column 1-80 are both on the screen (2442),
+else it does nothing; RetroTerm masked the row to 5 bits and set the two halves separately (ten cases).
+EOT (24C0) puts the cursor in column 1 and clears the row, in both set-up states (four cases; a test
+that kept EOT off on the 2200 as "one source short" now follows the ROM). EM (26C2) also homes the
+cursor (four cases). A host byte of 7Fh and up loses bit 7 in ground state (2333): in SGR mode 7Fh is
+dropped and the rest is the 7-bit byte (2367), in attribute mode 7Fh is dropped and a control runs as
+that control (nine cases). 140 to 113. Still red in that group: a 7-bit byte 20h-7Eh in attribute
+mode writes an attribute mark (25F2; A-high-C1, -DB, -E1, -A0, -8E), which goes with SO Y SI, and
+B-high-9b-43, which needs the ESC C character bank. The DLE, EOT, EM and high-byte rules are applied to
+the TDV 2200 only; the 1200 and 2215 ROMs are not read for them.
 
 **End of line and FF, fixed 12 December 2026** (U32, read in Ghidra): after a character at column 80
 the firmware reads set-up byte 5F23, End of Line Wrap, and with 0 (Stop, the factory value and state B)

@@ -82,6 +82,30 @@ public class TDVInputProcessor
             if (_compatibilityHandler.HandleDLE((byte)c))
                 continue;
 
+            // TDV 2200: A HOST BYTE OF 7Fh AND UP LOSES BIT 7 (U93 2320 -> 2333, 5814), in ground
+            // state only (the byte handlers of a sequence in flight read their own bytes). Then by
+            // Graphic Rendition Mode (5F24): in SGR mode 7Fh is dropped and any other byte goes
+            // back to the ordinary byte handler as the 7-bit byte (2367 -> 2320), so 9Bh is an
+            // ESC and E1h an 'a'; in attribute mode 7Fh is dropped and a control byte runs as that
+            // control (25F2 -> 2361 -> 232D). A 7-bit byte 20h-7Eh in attribute mode writes an
+            // attribute mark (25F2), which RetroTerm does not do yet (BUGS.md B61, A-high-*).
+            // Spec cases B-high-*, A/B-high-FF, A-high-9B.
+            if ((byte)c >= 0x7F
+                && _emulator.Model == TdvModels.Tdv2200
+                && _emulator.GetParser().State == Parsing.ParserState.Ground)
+            {
+                byte seven = (byte)(c & 0x7F);
+                if (seven == 0x7F) continue;
+
+                bool sgr = _emulator.GraphicRenditionMode == TDVEmulatorBase.TDVGraphicRenditionMode.Sgr;
+                bool attribute = _emulator.GraphicRenditionMode == TDVEmulatorBase.TDVGraphicRenditionMode.Attribute;
+                if (sgr || (attribute && seven < 0x20))
+                {
+                    ProcessInput(stackalloc byte[] { seven });
+                    continue;
+                }
+            }
+
             // DLE introducer. Handled here rather than inside ProcessTDV2115ControlCharacter
             // because that method returns early when 2115 compatibility mode is off, which is
             // exactly the case in TDV-native mode where the host still uses DLE addressing.

@@ -171,7 +171,10 @@ public class TransportEncodingTests
     public void AnEightBitTerminalTakesAHighByteAsOneCharacter()
     {
         // The mirror of the send defect, and the worse one: a byte of host output was being eaten.
-        var emulator = new TDV2200Emulator(80, 24);
+        // A TDV 2215, not a 2200: the 2200's own ROM drops bit 7 of every host byte (U93 2333,
+        // BUGS.md B61, 12 December 2026), so on it 0xC5 is an 'E'. The point here is one byte,
+        // one cell, no UTF-8 folding, which the 2215 still shows.
+        var emulator = new TDV2215Emulator(80, 24);
 
         emulator.ProcessData(new byte[] { 0xC5, (byte)'A' });
 
@@ -184,7 +187,10 @@ public class TransportEncodingTests
     {
         // 0xC5 0xA9 is a valid UTF-8 pair, so the parser used to fold these two bytes of host
         // output into ONE codepoint — two screen positions collapsing into one wrong glyph.
-        var emulator = new TDV2200Emulator(80, 24);
+        // A TDV 2215, not a 2200: the 2200's own ROM drops bit 7 of every host byte (U93 2333,
+        // BUGS.md B61, 12 December 2026), so on it 0xC5 is an 'E'. The point here is one byte,
+        // one cell, no UTF-8 folding, which the 2215 still shows.
+        var emulator = new TDV2215Emulator(80, 24);
 
         emulator.ProcessData(new byte[] { 0xC5, 0xA9 });
 
