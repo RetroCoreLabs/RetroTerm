@@ -695,9 +695,10 @@ public class TDV2200KeyboardMapper : BaseKeyboardMapper
         //    bindings on 7 December 2026 (docs\PLAN.md T1c). So Shift+F1 is Shift+P1 and Ctrl+F11
         //    is Ctrl+HJELP.
         //
-        //    That includes Ctrl+Backspace: Backspace presses Left, so with Ctrl it is Ctrl+Left, 08 on
-        //    the real firmware (keys.json B47-B-ctrl), no longer the universal NUL of step 1b. Ronny
-        //    chose the spec's rule for it on 7 December 2026. Ctrl+Space still sends NUL.
+        //    That includes Ctrl+Backspace: Backspace presses DEL (E14, pc-keymap.json 1.1.0, the owner's
+        //    decision of 11 December 2026; until then it pressed Left), so with Ctrl it is Ctrl+DEL,
+        //    7F on the real firmware (Tdv2200PcKeyMapDefaultsTests.CtrlBackspaceIsCtrlDel), not the
+        //    universal NUL of step 1b. Ctrl+Space still sends NUL.
         bool bound = TryGetBinding(keyCode, modifiers, out var target, out bool passShift, out bool passCtrl);
 
         if (bound)
@@ -791,8 +792,14 @@ public class TDV2200KeyboardMapper : BaseKeyboardMapper
             {
                 bool shift = modifiers.HasFlag(KeyModifiers.Shift);
                 bool ctrl = modifiers.HasFlag(KeyModifiers.Ctrl);
-                var regSeq = Emulators.TDV.TDV2200KeyRegistry.GetSequence(grid, true, false, shift, ctrl);
+                // The set-up state decides here too: in TDV 2115 mode (state A, Extended Control off)
+                // a key that sends nothing there must not send its state B sequence. keys.json
+                // measured SLUTT (G54, PC End) sending nothing in state A and ESC [ 48 _ in state B;
+                // asking for state B always sent the latter in both (12 December 2026).
+                bool extendedHere = !terminalModes.HasFlag(TerminalModes.TDV2115Mode);
+                var regSeq = Emulators.TDV.TDV2200KeyRegistry.GetSequence(grid, extendedHere, false, shift, ctrl);
                 if (regSeq != null) return regSeq;
+                if (!extendedHere && Emulators.TDV.Tdv4580Keyboard.HasKey(grid)) return null;
             }
         }
 

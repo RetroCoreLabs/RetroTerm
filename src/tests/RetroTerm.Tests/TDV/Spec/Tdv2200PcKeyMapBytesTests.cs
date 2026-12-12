@@ -90,6 +90,28 @@ public class Tdv2200PcKeyMapBytesTests
     [MemberData(nameof(Cases))]
     public void ThePcKeySendsWhatTheFirmwareSent(int index, string pcModifier)
     {
+        PressAndCompare(index, pcModifier, "B", TerminalModes.None);
+    }
+
+    /// <summary>
+    /// The same keys in set-up state A, the 2115-compatible set-up (Extended Control Off, Graphic
+    /// Rendition Attr.), which RetroTerm runs as TDV 2115 mode: keys.json measured both states.
+    /// </summary>
+    /// <param name="index">
+    /// The map entry.
+    /// </param>
+    /// <param name="pcModifier">
+    /// none, shift or ctrl.
+    /// </param>
+    [Theory]
+    [MemberData(nameof(Cases))]
+    public void InStateAThePcKeySendsWhatTheFirmwareSent(int index, string pcModifier)
+    {
+        PressAndCompare(index, pcModifier, "A", TerminalModes.TDV2115Mode);
+    }
+
+    private static void PressAndCompare(int index, string pcModifier, string state, TerminalModes terminalModes)
+    {
         Tdv2200PcKey entry = Tdv2200PcKeyMap.Keys[index];
         KeyModifiers modifiers = entry.Modifiers;
         bool shift = false;
@@ -106,10 +128,10 @@ public class Tdv2200PcKeyMapBytesTests
         }
 
         string name = ctrl ? (shift ? "ctrl+shift" : "ctrl") : (shift ? "shift" : "plain");
-        Assert.True(Measured().TryGetValue(entry.Position + "-B-" + name, out byte[]? expected),
-            "keys.json has no state B " + name + " case for " + entry.Position);
+        Assert.True(Measured().TryGetValue(entry.Position + "-" + state + "-" + name, out byte[]? expected),
+            "keys.json has no state " + state + " " + name + " case for " + entry.Position);
 
-        string? sent = new TDV2200KeyboardMapper().MapKey(entry.VirtualKeyCode, modifiers, TerminalModes.None);
+        string? sent = new TDV2200KeyboardMapper().MapKey(entry.VirtualKeyCode, modifiers, terminalModes);
 
         // hostBytes null: the keyboard sends nothing; "": the terminal sends nothing. Both mean no bytes.
         Assert.Equal(Hex(expected ?? Array.Empty<byte>()), Hex(sent));
