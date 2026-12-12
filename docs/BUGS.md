@@ -491,7 +491,7 @@ nothing and are counted as unhandled. Pinned in NorskDataGraphicsModuleTests
 **Still open:** the blinking mark itself is not drawn. It goes into the board's own picture, which
 comes with PLAN.md T7; the blink is motion, which only Ronny can judge on screen.
 
-## B61 - TDV 2200 against the shared TDV 2200 spec: 98 of 654 host cases fail (stays red)
+## B61 - TDV 2200 against the shared TDV 2200 spec: 85 of 654 host cases fail (stays red)
 
 `src\tests\RetroTerm.Tests\TDV\Spec\Tdv2200SpecHostSequenceTests.cs` runs every host case of the
 shared TDV 2200/9 S spec (`src\tests\RetroTerm.Tests\TDV\Spec\host-sequences.json`, version 1.0.0,
@@ -504,6 +504,20 @@ list; a case goes green only when RetroTerm does what the firmware did.
 **FS, GS, RS and US with the graphics board fitted. DECIDED: follow the firmware measurement** (Ronny,
 12 December 2026): the text screen acts on them (cursor moves, text keeps printing) even though the
 board also gets them.
+NOT applied yet, and why (12 December 2026). The main board ROM gives the line to the board only on US
+(26FA sets the host-byte handler 5800 to 97A9) and takes it back on CAN (97A9 -> 97BF restores 2320); FS,
+GS and RS are its own text controls (26ED, 26F4, 24B3). Coding that alone broke 25 graphics tests,
+among them the NOTIS-BG chart stream (Tdv2200NotisBgChartTests), which sends US ... ESC FF CAN and then
+draws with GS: under the ROM alone NOTIS charts would not draw. NOTIS-BG drew on real TDV 2200s, so the
+graphics board most likely reads the host line by itself as well - GUESS, NOT VALIDATED. What settles
+it: the graphics board schematic or the board/main-board wiring (does the board's serial input see the
+host RxD directly?). Until then RetroTerm keeps its graphics behaviour and these cases stay red.
+
+**ESC A to ESC L, fixed 12 December 2026** (U93 2996, jump table 29A8, 2A16). Each takes the next host
+byte c as it comes and writes code (c - 20h + offset) on character-generator page (n - 1) / 4 + 1, offset
+((n - 1) mod 4) x 40h, letter n from A = 1. RetroTerm's TDV 2200 font gained character sets 5 to 7 and
+set 1 for pages 2 and 3 (a cell holds its set in three bits, and the 2200 never used set 1 except as a
+copy of set 0). Thirteen cases, 98 to 85.
 
 **SGR, fixed 12 December 2026** (csi_m, U93 3B3A). The firmware starts from 0 and ORs in one value per
 parameter from its table at 3BA1 (0 -> 0, 2 -> low intensity, 4 -> underline, 5 -> blink, 7 ->
@@ -523,7 +537,12 @@ and DL keep the cursor column. RetroTerm does all of them (about 40 cases red). 
 mode 36 (table at U32 91BA: mode, set-up byte, positions; 36 -> 5F23), not CSI > 2 h.
 
 **Tab stops. DECIDED: like the original terminal, if that can be found** (Ronny, 12 December 2026). Open:
-the factory tab-stop bits of a real TDV 2200/9 S are not known yet. HT moves to the next '+' in the 80-byte tab rack at 5954
+the factory tab-stop bits of a real TDV 2200/9 S are not known yet. Searched 12 December 2026: the
+TDV 2200/9 S User's Guide (6.4) and TDV 397262 (Configuration Menu) say only that the tab rack is set in
+the Configuration Menu and kept in the EAROM, and give no factory setting; ESC H cannot set a stop on
+this ROM (2777 is never reached). If an erased ER3400 reads as all ones, a new terminal has a stop in
+every column, which is what the spec run shows - GUESS, NOT VALIDATED (needs the ER3400 datasheet's
+erased state, or a real terminal's tab rack menu). HT moves to the next '+' in the 80-byte tab rack at 5954
 (9E99), which start-up builds from set-up memory bits (9E6F). The spec run had every column set, but
 RetroCore erases the whole set-up chip and writes only the 11 set-up bytes, so those bits are an erased
 chip, not a measured factory setting (A/B-c0-*-09, *-tab-*, B-csi-5A: twelve cases).

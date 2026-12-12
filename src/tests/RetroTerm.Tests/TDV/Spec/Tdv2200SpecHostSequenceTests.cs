@@ -59,9 +59,10 @@ public class Tdv2200SpecHostSequenceTests
     private const int Rows = 25;
     private const int Columns = 80;
 
-    // Where RetroTerm's TDV 2200 character sets 0 to 4 start among the font's glyphs
-    // (FontTDV2200.fontNumOffset), which are U63's characters in ROM order.
-    private static readonly int[] FontStart = { 0, 0, 0x80, 0x100, 0x180 };
+    // Where RetroTerm's TDV 2200 character sets 0 to 7 start among the font's glyphs
+    // (FontTDV2200.fontNumOffset), which are U63's characters in ROM order. Sets 5 to 7 and 1
+    // reach pages 2 and 3, written only by ESC E to ESC L (12 December 2026).
+    private static readonly int[] FontStart = { 0, 0x380, 0x80, 0x100, 0x180, 0x200, 0x280, 0x300 };
 
     /// <summary>
     /// The id of every host case.
@@ -186,7 +187,7 @@ public class Tdv2200SpecHostSequenceTests
         uint code = TdvCharacterGenerator.HasRomCode(cell) ? TdvCharacterGenerator.RomCode(cell) : cell.Codepoint;
         int page = 0;
         string text;
-        if (TdvCharacterGenerator.HasRomCode(cell) && cell.FontNumber <= 4)
+        if (TdvCharacterGenerator.HasRomCode(cell) && cell.FontNumber <= 7)
         {
             // The glyph's place in U63, then its page and its code on that page.
             int glyph = FontStart[cell.FontNumber] + (int)code;

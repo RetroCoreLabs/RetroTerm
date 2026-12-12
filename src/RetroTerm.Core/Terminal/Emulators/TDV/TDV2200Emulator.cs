@@ -374,6 +374,15 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         /// </summary>
         internal override bool ConsumeGraphicsByte(byte b)
         {
+            // The byte after ESC A to ESC L is the character, whatever it is (see
+            // HandleEscapeSequence).
+            if (_graphicPageLetter != 0)
+            {
+                WriteGraphicPageCharacter(_graphicPageLetter, b);
+                _graphicPageLetter = 0;
+                return true;
+            }
+
             var module = _graphicsModule;
             if (module == null) return false;
 
@@ -609,6 +618,43 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
             WriteCharacter(codepoint);
             Buffer[row, col].Attributes = kept;
             if (wasMark) RepaintAttributeMarks();
+        }
+
+        // The letter of an ESC A to ESC L waiting for its character byte, 1 to 12; 0 when none.
+        private int _graphicPageLetter;
+
+        /// <summary>
+        /// Writes one character of an ESC A to ESC L at the cursor and steps on.
+        /// </summary>
+        /// <param name="letter">
+        /// The escape's letter, 1 for A to 12 for L.
+        /// </param>
+        /// <param name="b">
+        /// The host byte that names the character.
+        /// </param>
+        /// <remarks>
+        /// U93 2A16: code = (b - 20h + offset) AND FFh on page p, then 94C5 writes it with the page
+        /// in the attribute's bits 6-7. RetroTerm's TDV 2200 font holds the four 256-glyph pages
+        /// of U63 in order, and character sets 0, 2, 3, 4, 5, 6, 7, 1 each reach 128 of them
+        /// (FontTDV2200.fontNumOffset), so glyph page x 100h + code is written as the set that
+        /// holds it plus a 7-bit code.
+        /// </remarks>
+        private void WriteGraphicPageCharacter(int letter, byte b)
+        {
+            int page = ((letter - 1) / 4) + 1;
+            int offset = ((letter - 1) % 4) * 0x40;
+            int code = (b - 0x20 + offset) & 0xFF;
+            int glyph = (page * 0x100) + code;
+            // 128 glyphs per set: 0, 2, 3, 4, 5, 6, 7, then 1 for 380h-3FFh (FontTDV2200).
+            int quarter = glyph / 0x80;
+            byte set = quarter == 0 ? (byte)0 : quarter == 7 ? (byte)1 : (byte)(quarter + 1);
+
+            ResolveDeferredWrap();
+            int row = Cursor.Row;
+            int col = Cursor.Column;
+            base.HandleCharacter(' ');
+            ref var cell = ref Buffer[row, col];
+            TdvCharacterGenerator.Write(ref cell, TdvCharacterRom.Tdv2200, set, (uint)(glyph & 0x7F), CharacterSetVariant);
         }
 
         /// <summary>
@@ -1422,6 +1468,19 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
                 && (IsPlottingVectors || _graphicsModule.BoardTakesText)
                 && _graphicsModule.TrySelectCharacterSize(final))
             {
+                return;
+            }
+
+            // ESC A TO ESC L: ONE CHARACTER FROM ONE OF TWELVE GRAPHIC PAGES (U93 2996, jump
+            // table 29A8, 29C2-2A13, 2A16). The next host byte c is read as it comes, whatever it
+            // is (21F1), and written as code (c - 20h + offset) on character-generator page p,
+            // where letter n (A = 1) gives p = (n - 1) / 4 + 1 and offset = ((n - 1) mod 4) x 40h.
+            // Spec cases B-esc-41 to B-esc-4C and B-high-9b-43. Not while the board is drawing or
+            // has the text: its own escape handler reads those bytes.
+            if (intermediates.Length == 0 && final >= 'A' && final <= 'L'
+                && !IsPlottingVectors && !(_graphicsModule != null && _graphicsModule.BoardTakesText))
+            {
+                _graphicPageLetter = final - '@';
                 return;
             }
 

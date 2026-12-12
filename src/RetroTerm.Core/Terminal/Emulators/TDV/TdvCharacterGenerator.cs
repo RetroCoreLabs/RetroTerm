@@ -192,6 +192,10 @@ public static class TdvCharacterGenerator
 
         switch (fontNumber)
         {
+            case 1 when rom == TdvCharacterRom.Tdv2200:
+                // On the TDV 2200 set 1 is the ROM's last quarter (glyphs 380h-3FFh, ESC J to
+                // ESC L; FontTDV2200.fontNumOffset), pictures with no Unicode character here.
+                return NoUnicodeBase + (uint)(fontNumber * 0x80) + code;
             case 0:
             case 1:
                 return MainSet(rom, code, nationalVariant);

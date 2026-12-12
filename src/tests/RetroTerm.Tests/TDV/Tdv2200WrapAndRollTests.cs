@@ -178,6 +178,27 @@ public class Tdv2200WrapAndRollTests
         Assert.Equal(expected, cell.Attributes);
     }
 
+    [Theory]
+    [InlineData((byte)'A', 0x141)] // page 1, code 41h
+    [InlineData((byte)'C', 0x1C1)] // page 1, offset 80h
+    [InlineData((byte)'H', 0x201)] // page 2, offset C0h: 41h + C0h wraps to 01h
+    [InlineData((byte)'L', 0x301)] // page 3
+    [InlineData((byte)'J', 0x381)] // page 3, offset 40h: the last quarter of the ROM
+    public void EscALetterWritesOneCharacterFromItsGraphicPage(byte letter, int expectedGlyph)
+    {
+        // U93 2996 -> 29A8 -> 2A16: code (c - 20h + offset) on page (n - 1) / 4 + 1. Spec cases
+        // B-esc-41, -43, -48, -4C. The expected value is the glyph: page x 100h + code.
+        var emulator = Build();
+        emulator.ProcessData(new byte[] { 0x1B, letter, (byte)'a', (byte)'b' });
+
+        int[] start = { 0, 0x380, 0x80, 0x100, 0x180, 0x200, 0x280, 0x300 };
+        emulator.Buffer.TryGetCell(0, 0, out var cell);
+        Assert.True(TdvCharacterGenerator.HasRomCode(cell));
+        int glyph = start[cell.FontNumber] + TdvCharacterGenerator.RomCode(cell);
+        Assert.Equal(expectedGlyph, glyph);
+        Assert.Equal('b', (char)CodeAt(emulator, 0, 1)); // only one byte is taken
+    }
+
     [Fact]
     public void FormFeedRollsTheScreenUpAndLeavesTheCursor()
     {

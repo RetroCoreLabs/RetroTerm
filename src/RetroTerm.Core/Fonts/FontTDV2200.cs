@@ -44,13 +44,21 @@ namespace RetroTerm.Core.Fonts
             // NOTE: TDV2115 uses DIFFERENT character sets (line drawing at set 2).
             // This font is specifically for TDV2200 which has Greek/Math at set 2.
 
+            // Sets 5 to 7 and set 1 reach the ROM's pages 2 and 3 (glyphs 200h-3FFh), which only
+            // ESC E to ESC L show (U93 2A16; TDV2200Emulator.WriteGraphicPageCharacter). A cell
+            // keeps its set in three bits (TerminalCell.FontNumber, 0-7), so the last quarter
+            // (380h-3FFh) goes in set 1: the TDV 2200 writes text as set 0 and never used set 1
+            // for anything but a copy of set 0 (12 December 2026).
             fontNumOffset = new ushort[]
             {
                 0,
-                0,
+                896,
                 128,
                 256,
-                384
+                384,
+                512,
+                640,
+                768
             };
 
             // The TDV2200 ROM glyph bitmaps, one row of bits per scan line.
@@ -18442,7 +18450,7 @@ namespace RetroTerm.Core.Fonts
         public override ushort[]? GetFontBits(ushort fontValue, int fontNum)
         {
             // National variants only affect character set 1 (fontNum 0/1) at the ISO 646 positions.
-            if (_characterSetVariant != 0 && (fontNum == 0 || fontNum == 1) && fontValue < 0x80)
+            if (_characterSetVariant != 0 && fontNum == 0 && fontValue < 0x80)
             {
                 // Glyphs that do not exist in the ROM are synthesized directly.
                 if (_characterSetVariant == 2) // Swedish

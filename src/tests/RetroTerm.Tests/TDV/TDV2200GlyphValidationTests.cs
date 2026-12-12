@@ -34,10 +34,13 @@ public class TDV2200GlyphValidationTests
         Assert.NotNull(_font.glyphs);
         Assert.NotNull(_font.fontNumOffset);
 
-        // fontNumOffset should be [0, 0, 128, 256, 384]
-        Assert.Equal(5, _font.fontNumOffset.Length);
+        // fontNumOffset should be [0, 896, 128, 256, 384, 512, 640, 768]; sets 5 to 7 and 1
+        // reach pages 2 and 3 for ESC E to ESC L (12 December 2026).
+        Assert.Equal(8, _font.fontNumOffset.Length);
+        Assert.Equal(512, _font.fontNumOffset[5]);
+        Assert.Equal(768, _font.fontNumOffset[7]);
         Assert.Equal(0, _font.fontNumOffset[0]);
-        Assert.Equal(0, _font.fontNumOffset[1]);
+        Assert.Equal(896, _font.fontNumOffset[1]);
         Assert.Equal(128, _font.fontNumOffset[2]);
         Assert.Equal(256, _font.fontNumOffset[3]);
         Assert.Equal(384, _font.fontNumOffset[4]);
