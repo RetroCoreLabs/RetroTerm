@@ -360,3 +360,8 @@ whatever the start-up code installed:
 - RST 6.5 (041D): the word at 5C1C.
 Read in the code. Which routines 5C16 and 5C1C hold: not read yet.
 
+- TRAP (03E5): acts only when word 5E0C is 8000h; then sets 5E20 to 2 if it was non-zero, otherwise
+  calls the routine in RAM word 5C12. Re-enables interrupts only if they were on (RIM bit 3). Read.
+- RST 7.5 (0534), first part: writes the scroll row (5E1A) to TMS9927 port 36 and the cursor (5E16) to
+  ports 3D/3C, and copies IN 60 bits 2-3 into 5DF7. It moves the hardware cursor; that it is the
+  frame interrupt is not proven. Rest from 05AB not read.
