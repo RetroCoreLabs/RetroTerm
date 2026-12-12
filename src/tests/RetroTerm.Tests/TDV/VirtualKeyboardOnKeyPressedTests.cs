@@ -61,7 +61,13 @@ public class VirtualKeyboardOnKeyPressedTests
         // own Ctrl+letter rule serves the physical-keyboard paths, which have no label.
         bool ctrlOnLetterKey = ctrl && meta.Category == KeyCategory.Alphanumeric;
 
-        if (string.IsNullOrEmpty(sequence) && meta.VirtualKeyCode > 0 && !ctrlOnLetterKey)
+        // A PC key bound to another TDV key (PC Tab is TAB RIGHT) does not decide what a click on
+        // this key sends, mirroring VirtualKeyboardPanel.
+        bool pcKeyPressesAnotherKey = meta.VirtualKeyCode > 0
+            && TDV2200KeyboardMapper.TryResolveTdvKey(meta.VirtualKeyCode, modifiers, out string pcKeyGrid, out _, out _)
+            && pcKeyGrid != meta.GridPosition;
+
+        if (string.IsNullOrEmpty(sequence) && meta.VirtualKeyCode > 0 && !ctrlOnLetterKey && !pcKeyPressesAnotherKey)
         {
             sequence = _mapper.MapKey(meta.VirtualKeyCode, modifiers, TerminalModes.None);
         }
@@ -360,8 +366,10 @@ public class VirtualKeyboardOnKeyPressedTests
     [Fact]
     public void Backspace_SystemKey_SendsBS()
     {
-        var key = MakeKey("E13", KeyCategory.System, vk: 8);
-        var labels = MakeLabels("\u00B4");
+        // The real layout has no key with the PC Backspace code; E13 is the acute-accent key (VK 192).
+        // The real Left key (B47) is clicked here: it sends BS (08). Changed 11 December 2026 from a made-up E13 key with VK 8.
+        var key = MakeKey("B47", KeyCategory.System, vk: 37);
+        var labels = MakeLabels("\u2190");
         var seq = SimulateOnKeyPressed(key, labels, KeyModifiers.None);
         Assert.Equal("\x08", seq);
     }

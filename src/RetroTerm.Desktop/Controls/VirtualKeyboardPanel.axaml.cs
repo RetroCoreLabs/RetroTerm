@@ -1386,7 +1386,16 @@ namespace RetroTerm.Desktop.Controls
             // is no label to consult.
             bool ctrlOnLetterKey = ctrl && meta.Category == KeyCategory.Alphanumeric;
 
-            if (string.IsNullOrEmpty(sequence) && keyCode > 0 && !ctrlOnLetterKey)
+            // A click presses THIS key. The mapper applies the PC key bindings, and a PC key can be
+            // bound to another TDV key: PC Tab is TAB RIGHT (A49) since 11 December 2026, so the
+            // TAB key (F47, VK 9) would have sent TAB RIGHT when clicked. Then this key's own
+            // registry sequence is used instead (the fallback below).
+            bool pcKeyPressesAnotherKey = keyCode > 0
+                && RetroTerm.Core.Terminal.Input.TDV2200KeyboardMapper.TryResolveTdvKey(keyCode, modifiers,
+                    out string pcKeyGrid, out _, out _)
+                && pcKeyGrid != meta.GridPosition;
+
+            if (string.IsNullOrEmpty(sequence) && keyCode > 0 && !ctrlOnLetterKey && !pcKeyPressesAnotherKey)
             {
                 sequence = _cachedMapper.MapKey(keyCode, modifiers,
                     RetroTerm.Core.Terminal.Input.TerminalModes.None);

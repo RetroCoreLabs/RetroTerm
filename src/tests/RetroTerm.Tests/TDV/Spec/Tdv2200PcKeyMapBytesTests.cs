@@ -62,10 +62,28 @@ public class Tdv2200PcKeyMapBytesTests
 
             data.Add(i, "none");
             data.Add(i, "shift");
-            data.Add(i, "ctrl");
+
+            // Ctrl held on a key whose Ctrl combination has an entry of its own is that entry, not
+            // this key with the 4580's Ctrl: Tab + Ctrl is F47 (pc-keymap.json 1.1.0 tabRule), and
+            // an entry that already holds Ctrl gets no second Ctrl. Those presses are checked by
+            // the Ctrl entry's own cases.
+            if ((map[i].Modifiers & KeyModifiers.Ctrl) == 0 && !HasOwnCtrlEntry(map, map[i].VirtualKeyCode))
+                data.Add(i, "ctrl");
         }
 
         return data;
+    }
+
+    // True when the map has an entry for this PC key with Ctrl and no other modifier.
+    private static bool HasOwnCtrlEntry(Tdv2200PcKey[] map, int virtualKeyCode)
+    {
+        for (int i = 0; i < map.Length; i++)
+        {
+            if (map[i].VirtualKeyCode == virtualKeyCode && map[i].Modifiers == KeyModifiers.Ctrl)
+                return true;
+        }
+
+        return false;
     }
 
     [Theory]
@@ -95,6 +113,47 @@ public class Tdv2200PcKeyMapBytesTests
 
         // hostBytes null: the keyboard sends nothing; "": the terminal sends nothing. Both mean no bytes.
         Assert.Equal(Hex(expected ?? Array.Empty<byte>()), Hex(sent));
+    }
+
+    [Fact]
+    public void TabIsTabRightAndCtrlTabIsTheTabKeyLeftOfQ()
+    {
+        // pc-keymap.json 1.1.0 tabRule, owner's decision 11 December 2026: PC Tab presses A49 (tab
+        // right, as Alt+T), Ctrl+Tab presses F47 (TAB+ TAB-) without the 4580's Ctrl, and
+        // Ctrl+Shift+Tab presses F47 shifted (TAB-).
+        var mapper = new TDV2200KeyboardMapper();
+        Assert.Equal(TDV2200KeyRegistry.GetSequence("A49", true, false),
+            mapper.MapKey(9, KeyModifiers.None, TerminalModes.None));
+        Assert.Equal(mapper.MapKey(84, KeyModifiers.Alt, TerminalModes.None),
+            mapper.MapKey(9, KeyModifiers.None, TerminalModes.None));
+        Assert.Equal(TDV2200KeyRegistry.GetSequence("F47", true, false),
+            mapper.MapKey(9, KeyModifiers.Ctrl, TerminalModes.None));
+        Assert.Equal(TDV2200KeyRegistry.GetSequence("F47", true, false, true, false),
+            mapper.MapKey(9, KeyModifiers.Ctrl | KeyModifiers.Shift, TerminalModes.None));
+    }
+
+    [Fact]
+    public void TheVirtualKeyboardAndTheKeyReferenceShowTheTabKeys()
+    {
+        // The virtual keyboard writes GetBindingLabelForGrid on each key, and Keyboard > Key
+        // Reference lists TdvBindingRows: both must show the map's Tab and Ctrl+Tab, not the old
+        // registry keys (Ronny, 11 December 2026).
+        var config = TDVKeyBindingConfiguration.Instance;
+        Assert.Contains("Tab", config.GetBindingLabelForGrid("A49") ?? string.Empty);
+        Assert.Contains("Ctrl+Tab", config.GetBindingLabelForGrid("F47") ?? string.Empty);
+
+        var rows = RetroTerm.Desktop.Views.KeyboardReferenceWindow.TdvBindingRows();
+        bool tab = false, ctrlTab = false, f1 = false;
+        for (int i = 0; i < rows.Count; i++)
+        {
+            if (rows[i].key == "Tab" && rows[i].desc.Contains("(A49)")) tab = true;
+            if (rows[i].key == "Ctrl+Tab" && rows[i].desc.Contains("(F47)")) ctrlTab = true;
+            if (rows[i].key == "F11" && rows[i].desc.Contains("(G53)")) f1 = true;
+        }
+
+        Assert.True(tab, "no row Tab -> A49");
+        Assert.True(ctrlTab, "no row Ctrl+Tab -> F47");
+        Assert.True(f1, "no row F11 -> G53 (HJELP)");
     }
 
     [Fact]

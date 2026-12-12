@@ -850,8 +850,9 @@ public class TDV2200KeyboardMapper : BaseKeyboardMapper
     }
 
     // The binding of the exact combination; or else, with Alt and Shift held (no Ctrl), the Alt
-    // binding with Shift passed on; or else, with Shift or Ctrl held and no Alt, the binding of the
-    // key alone with Shift and Ctrl passed on (pc-keymap.json modifierRule).
+    // binding with Shift passed on; or else, with Ctrl and Shift held and no Alt, the Ctrl binding
+    // with Shift passed on; or else, with Shift or Ctrl held and no Alt, the binding of the key alone
+    // with Shift and Ctrl passed on (pc-keymap.json modifierRule).
     private static bool TryGetBinding(int keyCode, KeyModifiers modifiers,
         out KeyBindingTarget target, out bool passShift, out bool passCtrl)
     {
@@ -868,6 +869,20 @@ public class TDV2200KeyboardMapper : BaseKeyboardMapper
             && (modifiers & KeyModifiers.Ctrl) == 0
             && (modifiers & KeyModifiers.Shift) != 0
             && TDVKeyBindingConfiguration.Instance.TryGetTarget(keyCode, KeyModifiers.Alt, out target))
+        {
+            passShift = true;
+            return true;
+        }
+
+        // Ctrl+Shift on a key whose Ctrl combination has its own binding is that binding with Shift
+        // passed on: the spec's Ctrl+Tab is the TAB key left of Q (F47) without the 4580's Ctrl
+        // (pc-keymap.json 1.1.0 tabRule, owner's decision 11 December 2026), so Ctrl+Shift+Tab is
+        // F47 shifted, TAB- (RetroCore Tdv4580KeyboardTests.CtrlTab_PressesTheTabKeyF47 sends 87 and
+        // D3). Without this it fell back to Tab alone (A49) with Shift and Ctrl and sent nothing.
+        if ((modifiers & KeyModifiers.Alt) == 0
+            && (modifiers & KeyModifiers.Ctrl) != 0
+            && (modifiers & KeyModifiers.Shift) != 0
+            && TDVKeyBindingConfiguration.Instance.TryGetTarget(keyCode, KeyModifiers.Ctrl, out target))
         {
             passShift = true;
             return true;

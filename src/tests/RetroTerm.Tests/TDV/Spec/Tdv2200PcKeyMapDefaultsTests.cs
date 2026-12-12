@@ -52,7 +52,7 @@ public class Tdv2200PcKeyMapDefaultsTests
     [Theory]
     [InlineData(112, KeyModifiers.None, "G1")]   // PC F1 presses P1, no longer the TDV's F1
     [InlineData(119, KeyModifiers.None, "G8")]   // PC F8 presses P8
-    [InlineData(8, KeyModifiers.None, "B47")]    // Backspace presses Left
+    [InlineData(8, KeyModifiers.None, "E14")]    // Backspace presses DEL (owner, 11 December 2026; B47 is the left arrow)
     [InlineData(122, KeyModifiers.None, "G53")]  // F11 presses HJELP
     [InlineData(123, KeyModifiers.None, "G54")]  // F12 presses SLUTT
     [InlineData(35, KeyModifiers.None, "G54")]   // End presses SLUTT
@@ -67,10 +67,11 @@ public class Tdv2200PcKeyMapDefaultsTests
     }
 
     [Fact]
-    public void BackspaceSendsWhatLeftSends()
+    public void BackspaceSendsWhatDelSends()
     {
+        // PC Backspace presses DEL (E14) since 11 December 2026; until then it pressed Left (B47).
         var mapper = new TDV2200KeyboardMapper();
-        string? expected = TDV2200KeyRegistry.GetSequence("B47", true, false);
+        string? expected = TDV2200KeyRegistry.GetSequence("E14", true, false);
         Assert.NotNull(expected);
         Assert.Equal(expected, mapper.MapKey(8, KeyModifiers.None, TerminalModes.None));
     }
@@ -96,13 +97,12 @@ public class Tdv2200PcKeyMapDefaultsTests
     }
 
     [Fact]
-    public void CtrlBackspaceIsCtrlLeft()
+    public void CtrlBackspaceIsCtrlDel()
     {
-        // Backspace presses Left, and Ctrl passes on: Left sends 08 with Ctrl on the real firmware
-        // (keys.json B47-B-ctrl). Until 7 December 2026 Ctrl+Backspace sent NUL here; Ronny chose the
-        // spec's rule.
+        // Backspace presses DEL (E14) since 11 December 2026, and Ctrl passes on: DEL sends 7F with
+        // Ctrl too (TDV2200KeyRegistry E14). From 7 December it was Ctrl+Left (08); before that NUL.
         var mapper = new TDV2200KeyboardMapper();
-        Assert.Equal("\b", mapper.MapKey(8, KeyModifiers.Ctrl, TerminalModes.None));
+        Assert.Equal("\x7F", mapper.MapKey(8, KeyModifiers.Ctrl, TerminalModes.None));
     }
 
     [Fact]

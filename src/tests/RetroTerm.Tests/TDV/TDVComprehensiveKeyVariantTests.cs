@@ -501,11 +501,13 @@ public class TDVComprehensiveKeyVariantTests
         var shift = _mapper.MapKey(9, KeyModifiers.Shift, TerminalModes.None);
         var ctrl = _mapper.MapKey(9, KeyModifiers.Ctrl, TerminalModes.None);
 
-        Assert.Equal("\x1B[16_", normal);   // TAB+ (F47)
-        Assert.Equal("\x1B[17_", shift);    // TAB- (F47 shifted)
-        Assert.Null(ctrl);                   // Ctrl: the keyboard ignores the key (965313 ProcessKeyWithCTRL, flag bit 3 clear)
+        // pc-keymap.json 1.1.0 tabRule (owner's decision 11 December 2026): PC Tab is TAB RIGHT (A49),
+        // Ctrl+Tab is the TAB key left of Q (F47) without the 4580's Ctrl. Until then Tab was F47.
+        Assert.Equal("\x1B[40_", normal);   // TAB RIGHT (A49)
+        Assert.Equal("\x1B[41_", shift);    // TAB RIGHT shifted
+        Assert.Equal("\x1B[16_", ctrl);     // TAB+ (F47)
 
-        _output.WriteLine($"VK 9 (Tab→F47): Normal={ToVisible(normal)}, Shift={ToVisible(shift)}, Ctrl={ToVisible(ctrl)}");
+        _output.WriteLine($"VK 9 (Tab→A49, Ctrl+Tab→F47): Normal={ToVisible(normal)}, Shift={ToVisible(shift)}, Ctrl={ToVisible(ctrl)}");
     }
 
     // =================================================================

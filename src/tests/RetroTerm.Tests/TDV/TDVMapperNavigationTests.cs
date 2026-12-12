@@ -461,8 +461,8 @@ public class TDVMapperNavigationTests
 
     [Theory]
     [InlineData(13, "\r")]           // Enter (C13 RETURN, AlwaysSameCode)
-    [InlineData(8, "\x08")]          // Backspace (PC-only key → _keyMappings)
-    [InlineData(9, "\x1B[16_")]      // Tab (F47 TAB → TDV-native ESC[16_)
+    [InlineData(8, "\x7F")]          // Backspace presses DEL (E14) since 11 December 2026
+    [InlineData(9, "\x1B[40_")]      // Tab = TAB RIGHT (A49) since 11 December 2026 (pc-keymap.json 1.1.0 tabRule)
     [InlineData(27, "\x1b")]         // Escape (G0 ESC, AlwaysSameCode)
     public void ControlKeys_SendCorrectSequences(int vk, string expected)
     {

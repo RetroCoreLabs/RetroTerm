@@ -184,24 +184,15 @@ public partial class KeyboardReferenceWindow : Window
     /// </remarks>
     private void PopulateTDVKeys()
     {
-        // Application tab: every default Alt binding that is not a PUSH key.
+        // Application tab: every key binding in force now (TDVKeyBindingConfiguration), which is
+        // what the terminal really uses - the shared spec's PC key map by default (Ronny, 7 December
+        // 2026), or the bindings saved from the virtual keyboard. Until 11 December 2026 this tab
+        // listed the registry's built-in Alt keys, so the map (F1 to F8, Backspace, Tab = TAB RIGHT,
+        // Ctrl+Tab = TAB) never showed here.
         var appGrid = this.FindControl<Grid>("ApplicationKeysGrid");
         if (appGrid != null)
         {
-            var rows = new List<(string key, string seq, string desc)>();
-            var altMap = TDV2200KeyRegistry.DefaultAltMappings;
-            var vks = new List<int>(altMap.Keys);
-            vks.Sort();
-            for (int i = 0; i < vks.Count; i++)
-            {
-                var grid = altMap[vks[i]];
-                if (!TDV2200KeyRegistry.TryGetKey(grid, out var def)) continue;
-                if ((def.Flags & TDVKeyFlags.IsProgrammable) != 0) continue;
-                var seq = TDV2200KeyRegistry.GetSequence(grid, true, false);
-                rows.Add(("Alt+" + TDVKeyBindingConfiguration.GetVKCodeName(vks[i]),
-                    ToVisible(seq), DescribeKey(grid, def)));
-            }
-            FillGrid(appGrid, rows);
+            FillGrid(appGrid, TdvBindingRows());
         }
 
         // Editing tab: every plain PC key that reaches a TDV key through the VK codes in the registry.
@@ -218,6 +209,9 @@ public partial class KeyboardReferenceWindow : Window
                 if ((def.Flags & TDVKeyFlags.IsProgrammable) != 0) continue;
                 // Only the key the VK actually resolves to (registration is first-wins).
                 if (TDV2200KeyRegistry.GetGridForVK(def.VirtualKeyCode) != grids[i]) continue;
+                // A PC key with a binding of its own presses the bound key instead (Tab is TAB
+                // RIGHT, not TAB); the Application tab lists it.
+                if (TDVKeyBindingConfiguration.Instance.TryGetTarget(def.VirtualKeyCode, KeyModifiers.None, out _)) continue;
                 var seq = TDV2200KeyRegistry.GetSequence(grids[i], true, false);
                 if (string.IsNullOrEmpty(seq)) continue; // plain character keys type their own text
                 rows.Add((TDVKeyBindingConfiguration.GetVKCodeName(def.VirtualKeyCode),
@@ -272,6 +266,32 @@ public partial class KeyboardReferenceWindow : Window
             rows.Sort(static (a, b) => string.CompareOrdinal(a.desc, b.desc));
             FillGrid(navGrid, rows);
         }
+    }
+
+    /// <summary>
+    /// One row per key binding in force now, PUSH keys left out (the PUSH tab has them): the PC key,
+    /// what the bound TDV key sends with Extended Control on, and the TDV key.
+    /// </summary>
+    /// <returns>
+    /// The rows, sorted by the PC key's name.
+    /// </returns>
+    internal static List<(string key, string seq, string desc)> TdvBindingRows()
+    {
+        var rows = new List<(string key, string seq, string desc)>();
+        var bindings = TDVKeyBindingConfiguration.Instance.GetAllBindings();
+        for (int i = 0; i < bindings.Count; i++)
+        {
+            var source = bindings[i].Key;
+            var target = bindings[i].Value;
+            if (!TDV2200KeyRegistry.TryGetKey(target.GridPosition, out var def)) continue;
+            if ((def.Flags & TDVKeyFlags.IsProgrammable) != 0) continue;
+            var seq = TDV2200KeyRegistry.GetSequence(target.GridPosition, true, false, target.Shifted);
+            var desc = DescribeKey(target.GridPosition, def) + (target.Shifted ? ", shifted" : string.Empty);
+            rows.Add((TDVKeyBindingConfiguration.GetBindingLabel(source), ToVisible(seq), desc));
+        }
+
+        rows.Sort(static (a, b) => string.CompareOrdinal(a.key, b.key));
+        return rows;
     }
 
     /// <summary>

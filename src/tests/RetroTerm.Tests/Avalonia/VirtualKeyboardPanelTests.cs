@@ -49,12 +49,23 @@ public class VirtualKeyboardPanelTests
             sequence = tdvMapper.MapKey(tdvKeyName, shift, ctrl, alt);
         }
 
-        // Fall back to VK code-based mapper for standard keys
-        if (string.IsNullOrEmpty(sequence) && meta.VirtualKeyCode > 0)
+        // Fall back to VK code-based mapper for standard keys - unless the PC key is bound to a
+        // different TDV key (PC Tab is TAB RIGHT since 11 December 2026), as VirtualKeyboardPanel
+        // does: a click presses the clicked key, so its own registry sequence is used.
+        bool pcKeyPressesAnotherKey = meta.VirtualKeyCode > 0
+            && TDV2200KeyboardMapper.TryResolveTdvKey(meta.VirtualKeyCode, modifiers, out string pcKeyGrid, out _, out _)
+            && pcKeyGrid != meta.GridPosition;
+        if (string.IsNullOrEmpty(sequence) && meta.VirtualKeyCode > 0 && !pcKeyPressesAnotherKey)
         {
             var mapper = new TDV2200KeyboardMapper();
             var terminalModes = TerminalModes.None;
             sequence = mapper.MapKey(meta.VirtualKeyCode, modifiers, terminalModes);
+        }
+
+        if (string.IsNullOrEmpty(sequence) && pcKeyPressesAnotherKey)
+        {
+            sequence = RetroTerm.Core.Terminal.Emulators.TDV.TDV2200KeyRegistry.GetSequence(meta.GridPosition, true, false,
+                modifiers.HasFlag(KeyModifiers.Shift), modifiers.HasFlag(KeyModifiers.Ctrl));
         }
 
         // Handle normal character keys (letters, numbers, symbols)
@@ -307,7 +318,7 @@ public class VirtualKeyboardPanelTests
     [AvaloniaFact]
     public void VirtualKeyboard_ArrowUp_ShouldSendCorrectSequence()
     {
-        var meta = MakeKey("B48", KeyCategory.Navigation, vk: 38);
+        var meta = MakeKey("C48", KeyCategory.Navigation, vk: 38) /* the real Up key; B48 is Home (corrected 11 December 2026) */;
         var sequence = SimulateKeyPress(meta);
 
         Assert.NotNull(sequence);
@@ -418,7 +429,10 @@ public class VirtualKeyboardPanelTests
     [AvaloniaFact]
     public void VirtualKeyboard_Tab_ShouldSendTab()
     {
-        var meta = MakeKey("D0", KeyCategory.System, vk: 9);
+        // The real TAB key, F47 with the PC Tab key code (TDV2200KeyVisualRegistry). Until
+        // 11 December 2026 this used D0, which is the left Ctrl key on the real layout. PC Tab is
+        // bound to TAB RIGHT (A49) since then; a click on TAB still presses TAB.
+        var meta = MakeKey("F47", KeyCategory.System, vk: 9);
         var sequence = SimulateKeyPress(meta);
 
         Assert.NotNull(sequence);
@@ -440,7 +454,9 @@ public class VirtualKeyboardPanelTests
     [AvaloniaFact]
     public void VirtualKeyboard_Backspace_ShouldSendBS()
     {
-        var meta = MakeKey("E13", KeyCategory.System, vk: 8);
+        // The real Left key (B47), which sends BS (08); no real key
+        // has the Backspace code (E13 is the acute-accent key). Corrected 11 December 2026.
+        var meta = MakeKey("B47", KeyCategory.System, vk: 37);
         var sequence = SimulateKeyPress(meta);
 
         Assert.NotNull(sequence);
@@ -468,7 +484,7 @@ public class VirtualKeyboardPanelTests
     [AvaloniaFact]
     public void VirtualKeyboard_ShiftArrowUp_ShouldSendModifiedSequence()
     {
-        var meta = MakeKey("B48", KeyCategory.Navigation, vk: 38);
+        var meta = MakeKey("C48", KeyCategory.Navigation, vk: 38) /* the real Up key; B48 is Home (corrected 11 December 2026) */;
         var sequence = SimulateKeyPress(meta, modifiers: KeyModifiers.Shift);
 
         Assert.NotNull(sequence);

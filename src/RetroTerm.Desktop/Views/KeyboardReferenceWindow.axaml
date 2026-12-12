@@ -46,10 +46,10 @@
                     BorderThickness="0">
 
             <!-- Application Control Keys Tab -->
-            <TabItem x:Name="ApplicationTab" Header="Application">
+            <TabItem x:Name="ApplicationTab" Header="Key bindings">
                 <ScrollViewer>
                     <StackPanel Margin="20">
-                        <TextBlock Text="Application Control Keys"
+                        <TextBlock Text="PC keys bound to TDV keys (change them on the virtual keyboard)"
                                    FontSize="14"
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource PrimaryTextBrush}"

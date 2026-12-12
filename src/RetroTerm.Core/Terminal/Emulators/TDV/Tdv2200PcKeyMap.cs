@@ -62,7 +62,7 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
     /// The shared TDV 2200 spec's PC key map, made from pc-keymap.json.
     /// </summary>
     /// <remarks>
-    /// Generated from <c>src\tests\RetroTerm.Tests\TDV\Spec\pc-keymap.json</c>, spec version 1.0.0. Do not edit by
+    /// Generated from <c>src\tests\RetroTerm.Tests\TDV\Spec\pc-keymap.json</c>, spec version 1.1.0. Do not edit by
     /// hand: change the spec and generate again. Ronny decided on 7 December 2026 that RetroTerm's default PC
     /// keys follow this map (docs\PLAN.md T1c). The spec's rule: PC Shift and Ctrl are the 4580's Shift and
     /// Ctrl on every mapped key; Alt is used only by the Alt+letter keys. The PC key names of the spec are
@@ -75,14 +75,15 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         /// </summary>
         internal static readonly Tdv2200PcKey[] Keys =
         {
-            new Tdv2200PcKey(8, KeyModifiers.None, "B47", false), // Back -> Left (retrocore+nd-120)
-            new Tdv2200PcKey(9, KeyModifiers.None, "F47", false), // Tab -> TAB+ TAB- (retrocore+nd-120)
+            new Tdv2200PcKey(8, KeyModifiers.None, "E14", false), // Back -> Del (owner, 11 December 2026: B47 is the left arrow; PC Backspace is DEL, E14)
+            new Tdv2200PcKey(9, KeyModifiers.None, "A49", false), // Tab -> TABRight (retrocore+nd-120)
             new Tdv2200PcKey(13, KeyModifiers.None, "C13", false), // Return/Enter -> CartridgeReturn (retrocore+nd-120)
             new Tdv2200PcKey(19, KeyModifiers.None, "G14", false), // Pause -> LOKAL (retrocore)
             new Tdv2200PcKey(27, KeyModifiers.None, "G0", false), // Escape -> ESC (retrocore+nd-120)
             new Tdv2200PcKey(32, KeyModifiers.None, "A5", false), // Space -> Space (retrocore)
             new Tdv2200PcKey(33, KeyModifiers.None, "D47", false), // PageUp/Prior -> RollUp RollLeft (retrocore)
             new Tdv2200PcKey(34, KeyModifiers.None, "D49", false), // PageDown/Next -> RollDown RollRight (retrocore)
+            new Tdv2200PcKey(35, KeyModifiers.None, "G54", false), // End -> SLUTT [BREAK] (retrocore+nd-120)
             new Tdv2200PcKey(36, KeyModifiers.None, "B48", false), // Home -> Home (retrocore+nd-120)
             new Tdv2200PcKey(37, KeyModifiers.None, "B47", false), // Left -> Left (retrocore+nd-120)
             new Tdv2200PcKey(38, KeyModifiers.None, "C48", false), // Up -> Up (retrocore+nd-120)
@@ -161,11 +162,11 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
             new Tdv2200PcKey(20, KeyModifiers.None, "E0", false), // CapsLock -> CAPS (retrocore)
             new Tdv2200PcKey(145, KeyModifiers.None, "C0", false), // Scroll -> LOCK (retrocore)
             new Tdv2200PcKey(122, KeyModifiers.Ctrl, "G53", true), // Ctrl+F11 -> HJELP [MODE] (retrocore)
+            new Tdv2200PcKey(9, KeyModifiers.Ctrl, "F47", false), // Ctrl+Tab -> TAB+ TAB- (retrocore+nd-120)
             new Tdv2200PcKey(120, KeyModifiers.None, "G53", false), // F9 -> HJELP [MODE] (nd-120)
             new Tdv2200PcKey(121, KeyModifiers.None, "G51", false), // F10 -> FUNK [STOP PRINT] (nd-120)
             new Tdv2200PcKey(91, KeyModifiers.None, "G51", false), // LWin -> FUNK [STOP PRINT] (nd-120)
             new Tdv2200PcKey(45, KeyModifiers.None, "D99", false), // Insert -> EKSP INNS (nd-120)
-            new Tdv2200PcKey(35, KeyModifiers.None, "G54", false), // End -> SLUTT [BREAK] (nd-120)
             new Tdv2200PcKey(83, KeyModifiers.Alt, "G47", false), // Alt+S -> STRYK (nd-120)
             new Tdv2200PcKey(65, KeyModifiers.Alt, "D48", false), // Alt+A -> ANGRE (nd-120)
             new Tdv2200PcKey(77, KeyModifiers.Alt, "G9", false), // Alt+M -> MERK (nd-120)

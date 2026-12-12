@@ -181,9 +181,9 @@ public class ControlKeyEncodingTests
 
         Assert.Equal("\x03", mapper.MapKey(67, KeyModifiers.Ctrl, TerminalModes.None));   // Ctrl+C
         Assert.Equal("\x00", mapper.MapKey(32, KeyModifiers.Ctrl, TerminalModes.None));   // Ctrl+Space
-        // Ctrl+Backspace is Ctrl+Left on the TDV 2200 since 7 December 2026 (Ronny chose the shared
-        // TDV 2200 spec PC key map: Backspace presses Left and Ctrl passes on; Left sends 08).
-        Assert.Equal("\x08", mapper.MapKey(8, KeyModifiers.Ctrl, TerminalModes.None));
+        // Ctrl+Backspace is Ctrl+DEL on the TDV 2200 since 11 December 2026 (Ronny: Backspace
+        // presses DEL, E14, and Ctrl passes on; DEL sends 7F).
+        Assert.Equal("\x7F", mapper.MapKey(8, KeyModifiers.Ctrl, TerminalModes.None));
     }
 
     [Fact]

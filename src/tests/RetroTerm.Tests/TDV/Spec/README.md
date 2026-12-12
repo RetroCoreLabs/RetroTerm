@@ -10,6 +10,10 @@ nd-120 FPGA terminal and RetroCore itself) can test itself against the same data
 output folders again just before writing. That change is RetroCore commit `49d4f1e95` and does
 not change any value.
 
+`pc-keymap.json` alone is **spec version 1.1.0**, from RetroCore commit `7f1e70f1f` (11 December
+2026, not yet pushed): Tab presses TAB RIGHT (A49), Ctrl+Tab the TAB key left of Q (F47), and
+Backspace presses DEL (E14) instead of the left arrow (B47). The other files are still 1.0.0.
+
 ## Where the values come from
 
 The values are **measured**, not typed in. RetroCore runs the terminal's real firmware (main
