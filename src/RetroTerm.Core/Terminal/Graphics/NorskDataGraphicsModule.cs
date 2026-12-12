@@ -755,10 +755,9 @@ public sealed class NorskDataGraphicsModule
     /// 0, it flips the mark (09B0) and stores 20 in F048. The loop runs only while the board has the
     /// text and is not drawing, so the mark blinks only then.
     ///
-    /// NOT KNOWN: how often the NMI comes. The board has no clock of its own for it (RetroCore's
-    /// Td720GraphicsBoard takes it from outside, and RetroCore's TDV2200Machine marks the frame
-    /// tick it uses as an assumption). So nothing in the app calls this yet and the mark does not
-    /// blink on screen (BUGS.md B65); the tests drive it directly.
+    /// NOT KNOWN: how often the NMI comes (BUGS.md B65). The terminal calls this through
+    /// TDV2200Emulator.OnPeriodicTick every 20 ms, a 50 Hz tick that is an assumption Ronny chose
+    /// on 11 December 2026 until the board's crystal is known; the tests drive it directly.
     /// </remarks>
     public void BoardTick()
     {

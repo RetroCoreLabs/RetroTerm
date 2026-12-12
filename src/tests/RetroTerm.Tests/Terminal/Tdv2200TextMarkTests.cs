@@ -16,8 +16,9 @@ namespace RetroTerm.Tests.Terminal;
 /// board waits in its text loop, read in board ROM 067141 (0103-0128, 09A5-09D0) on 7 December 2026.
 /// </summary>
 /// <remarks>
-/// The ticks are the board's NMI. How often the NMI comes is not known (BUGS.md B65), so these
-/// tests call <see cref="NorskDataGraphicsModule.BoardTick"/> themselves.
+/// The ticks are the board's NMI. How often the NMI comes is not known (BUGS.md B65); the terminal
+/// assumes 50 Hz. These tests call <see cref="NorskDataGraphicsModule.BoardTick"/> and
+/// <see cref="TDV2200Emulator.OnPeriodicTick"/> themselves, never the clock.
 /// </remarks>
 public class Tdv2200TextMarkTests
 {
@@ -127,5 +128,32 @@ public class Tdv2200TextMarkTests
         emulator.ProcessData(new byte[] { 0x1D });
         Ticks(module, 100);
         Assert.False(module.TextMarkShown);
+    }
+    [Fact]
+    public void TheTerminalsClockTicksTheBoard()
+    {
+        // OnPeriodicTick is what the session's timer calls: two ticks bring the mark (00FA stores 2),
+        // and only the tick that flips it reports a changed picture.
+        var (emulator, module) = Build();
+        Assert.False(emulator.OnPeriodicTick());
+        Assert.True(emulator.OnPeriodicTick());
+        Assert.True(module.TextMarkShown);
+    }
+
+    [Fact]
+    public void WithoutTheBoardTheClockDoesNothing()
+    {
+        var (emulator, module) = Build();
+        emulator.GraphicsBoardFitted = false;
+        Assert.False(emulator.OnPeriodicTick());
+        Assert.False(emulator.OnPeriodicTick());
+        Assert.False(module.TextMarkShown);
+    }
+
+    [Fact]
+    public void TheClockIsAFiftyHertzTick()
+    {
+        // An assumption Ronny chose on 11 December 2026 (BUGS.md B65): the board's crystal is not known.
+        Assert.Equal(20, new TDV2200Emulator(80, 25).TickIntervalMilliseconds);
     }
 }

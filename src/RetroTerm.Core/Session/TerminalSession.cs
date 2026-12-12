@@ -26,6 +26,18 @@ public partial class TerminalSession : IDisposable
 {
     private IConnection? _connection;
     private readonly SessionPump _pump;
+
+    /// <summary>
+    /// Timer that runs the emulator's own clock (<see cref="IPeriodicTickSource"/>), or null when
+    /// the current emulator has none.
+    /// </summary>
+    private System.Threading.Timer? _periodicTimer;
+
+    /// <summary>
+    /// 1 while a tick is queued on the session thread and has not run yet, so a busy session
+    /// does not pile up ticks.
+    /// </summary>
+    private int _periodicTickQueued;
     private ISessionDataLogger? _dataLogger;
 
     // Traffic counters for diagnosis ("time since last byte" tells busy from broken —
@@ -346,6 +358,9 @@ public partial class TerminalSession : IDisposable
         // See SessionPump for the full contract.
         _pump = new SessionPump(ProcessReceivedData, ex => ErrorOccurred?.Invoke(ex));
 
+        // Hardware with a clock of its own (the TD720 board's NMI) ticks on the session thread.
+        UpdatePeriodicTick();
+
         // Wire up emulator events
         Emulator.Invalidated += OnEmulatorInvalidated;
 
@@ -381,6 +396,45 @@ public partial class TerminalSession : IDisposable
     private void OnFrameRequested()
     {
         _ = _pump.RunAsync(() => Emulator.PublishFrame());
+    }
+
+    /// <summary>
+    /// Starts the tick timer when the current emulator has a clock of its own, and stops it when
+    /// it has none. Called when the session is made and when the emulator is replaced.
+    /// </summary>
+    private void UpdatePeriodicTick()
+    {
+        _periodicTimer?.Dispose();
+        _periodicTimer = null;
+
+        if (Emulator is IPeriodicTickSource source)
+        {
+            int interval = source.TickIntervalMilliseconds;
+            _periodicTimer = new System.Threading.Timer(OnPeriodicTimer, null, interval, interval);
+        }
+    }
+
+    /// <summary>
+    /// Timer thread: queues one tick on the session thread unless one is still waiting there.
+    /// </summary>
+    private void OnPeriodicTimer(object? state)
+    {
+        if (_disposed || Interlocked.Exchange(ref _periodicTickQueued, 1) == 1) return;
+
+        _ = _pump.RunAsync(RunPeriodicTick);
+    }
+
+    /// <summary>
+    /// Session thread: runs one tick of the current emulator's clock and publishes a frame when
+    /// the screen changed.
+    /// </summary>
+    internal void RunPeriodicTick()
+    {
+        Volatile.Write(ref _periodicTickQueued, 0);
+        if (Emulator is IPeriodicTickSource source && source.OnPeriodicTick())
+        {
+            Emulator.PublishFrame();
+        }
     }
 
     /// <summary>
@@ -803,6 +857,7 @@ public partial class TerminalSession : IDisposable
             carried = true;
 
             Emulator = replacement;
+            UpdatePeriodicTick();
 
             Emulator.Invalidated += OnEmulatorInvalidated;
             WireEmulatorResponse();
@@ -1721,6 +1776,10 @@ public partial class TerminalSession : IDisposable
                 // Ignore disconnect errors during disposal
             }
         }
+
+        // Stop the tick timer before the pump goes, so it posts nothing to a closed pump.
+        _periodicTimer?.Dispose();
+        _periodicTimer = null;
 
         // Stop the pump AFTER disconnecting so no more data can arrive; it drains
         // what is queued (returning pooled buffers) and exits on its own.

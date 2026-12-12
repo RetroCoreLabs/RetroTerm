@@ -31,7 +31,7 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
     /// - Work area operations
     /// - Extended attributes and modes
     /// </summary>
-    public class TDV2200Emulator : TDVEmulatorBase
+    public class TDV2200Emulator : TDVEmulatorBase, IPeriodicTickSource
     {
         /// <inheritdoc/>
         public override TdvModels Model => TdvModels.Tdv2200;
@@ -155,6 +155,37 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         /// board, so that path can be tested too.
         /// </remarks>
         public bool GraphicsBoardFitted { get; set; } = true;
+
+        /// <summary>
+        /// Time between two ticks of the TD720 board's NMI: 20 ms, a 50 Hz screen tick.
+        /// </summary>
+        /// <remarks>
+        /// ASSUMPTION, NOT MEASURED. The board ROM does not say how often its NMI comes. Its start-up
+        /// code (0DF3-0E2D) counts the Z80 cycles in two NMIs only to pick one of three screen
+        /// timings, and the board has no crystal of its own (photo, 11 December 2026), so the rate
+        /// depends on a clock from outside the board, which no document here shows. Ronny chose a 50 Hz tick on
+        /// 11 December 2026 until the crystal is known (BUGS.md B65). With it the text mark and the
+        /// cross-hair flip every 20 ticks, 400 ms.
+        /// </remarks>
+        public int TickIntervalMilliseconds => 20;
+
+        /// <summary>
+        /// One NMI tick of the TD720 board, when the board is fitted: it counts the blink timers
+        /// and flips the text mark or the cross-hair when they run out.
+        /// </summary>
+        /// <returns>
+        /// True when the mark or the cross-hair was flipped, so the picture changed.
+        /// </returns>
+        public bool OnPeriodicTick()
+        {
+            var module = _graphicsModule;
+            if (module == null || !GraphicsBoardFitted) return false;
+
+            bool markBefore = module.TextMarkShown;
+            bool crossBefore = module.CrosshairShown;
+            module.BoardTick();
+            return module.TextMarkShown != markBefore || module.CrosshairShown != crossBefore;
+        }
 
         /// <summary>
         /// False: the TDV 2200's text and the TD720 board's graphics are two separate pictures, so
