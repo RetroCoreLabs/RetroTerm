@@ -1,8 +1,8 @@
 # RetroTerm — what is left to do
 
 **Full path:** `docs\PLAN.md`
-**Updated:** 10 December 2026
-**Next:** R-B; A3/A4c/C1-chip need someone to look at the real board; Phase T items as their routines are understood.
+**Updated:** 12 December 2026
+**Next:** Phase T is down to the 77 B61 cases that wait on Ronny's tab-stop source, the FS/GS/RS/US wiring or are kept on purpose; next is R3/R5/R7/R9 in Ghidra, then C2/C5.
 
 
 ## Priority order (1 December 2026)
@@ -91,27 +91,26 @@ before it is used.
 - [ ] C3. TDV 2215: new Ghidra program (8085; U31 at 0000, U32 at 2000, U33 at 4000, folder
   `TDV-2200 Base Unit TDV-2215`), the same lists. Blocked: this Ghidra server has no import tool
 - [ ] C4. The grid is written for the 1200 and the 2200/9 S; the 2215 column waits for C3
-- [ ] C5. Six open TDV 2200/9 S cases: US, 80h-FFh, CSI i and ESC ^ answered in the file; left:
-  what SO Y SI draws (routines 00A9/009D), what ends an ESC ^ message, and ESC # 6 on a plain screen
+- [ ] C5. Six open TDV 2200/9 S cases: US, 80h-FFh, CSI i, ESC ^ (ends with ESC \ then the CLEAR key, code FBh),
+  SO Y SI (attribute marks, 25C2/25F2) and ESC # 6 (rewrites the row as character + space pairs) are read in Ghidra
+  (12 December 2026); left: write those answers into ghidra-command-lists.md
 
 Phase T items are read from the firmware as R reaches them: T1 to T17 each name the routine they
 need, so a T item can be done as soon as its routine is understood.
 
 ### Phase T - TDV 2200 (no machine; Ghidra on the NOTIS project, ROMs U93/U63; detail in docs\BUGS.md)
-B61: 146 of 654 recorded host tests still differ from the real terminal. In this order (cheapest first):
-- [ ] T1. US hides the cursor
-- [ ] T2. FS and RS on the top row do nothing (peer measured it; read it in U93 first)
-- [ ] T3. EM and GS control codes
-- [ ] T4. DLE cursor address out of range is ignored (the 2020 and 4040 cases)
-- [ ] T5. High bytes in set-up state B masked to 7 bits (DB shows the AE letter, C1 shows A)
-- [ ] T10. SGR: no bold, italic, rapid blink or strike-through; CSI 5;0 m keeps blink on
-- [ ] T11. Wrap at column 79 and row 24
-- [ ] T12. Roll with ETB and FF
-- [ ] T13. CSI editing commands: the remaining insert and delete cases
-- [ ] T14. Attribute markers: SO and bytes 80h and up as markers (9 cases)
-- [ ] T15. Double height, and the privacy line on line 25 (the ESC cases)
+B61: 77 of 654 recorded host tests still differ from the real terminal (12 December 2026; was 146). Fixed
+and pushed the same day: wrap and FF roll, DLE/EOT/EM, high bytes, attribute marks, SGR, ESC A-L graphic
+pages, ESC O, the privacy message with CLEAR (Ctrl+F4, code FBh), CSI L/M cursor. Every left case and its
+reason is in docs\BUGS.md B61. What is left, by what it waits for:
+- [ ] T17. HT, CSI Z and the tab cases (17): the original factory tab rack; neither the User's Guide nor TDV 397262
+  gives it. Needs the ER3400's erased state or a real terminal's tab rack menu
+- [ ] T2/T3/T1/T12. FS, GS, RS, US and the roll cases that move up with FS (16): the ROM keeps the line on the main
+  board until US, which would break the NOTIS-BG chart stream; needs the graphics board wiring (does the board see
+  the host line directly?)
 - [ ] T16. National characters while another character set is shifted in (read the ROM first)
-- [ ] T17. HT: nothing unless Extended Control is on, then the tab table at 5954; the set-up bytes being FF is a GUESS, check it before coding
+- Kept on purpose, stay red (Ronny, 12 December 2026, never ask again): the extra CSI functions, ESC # 3/4/8 (double
+  height, fill pattern), ESC [ a, ESC ], ESC n, ESC o; ESC # 6 differs only in how the row is stored
 Other bugs:
 - [ ] T19. B66: printer has no printer font (model unknown); every ESC command except K, A and [ is skipped
 - [ ] T8. B65: graphics text mark does not blink; the board's tick rate is unknown (blink is 20 ticks). Needs the schematic or a measurement
@@ -174,7 +173,7 @@ Done so far: CSI > list, 2215 2115-mode text, VEM mode 7, 2215 SGR gated by GRM,
 - [ ] Clean-up asked for 4 December 2026: one declared mode table per family (number, name, models, manual section, handler) instead of the long switches in TDVEmulatorBase.HandleNDPrivateSequence; shared model code into TDVEmulatorBase; each step its own commit with the suite green
 - [ ] Answers needed from Ronny: BUGS.md B45, B47, B48, B49, B50, B51, B52, B53
 - [ ] Mode table: every row except 61 is still obeyed by all three models although its manual lists fewer; decide per row, from the manuals
-- [ ] A keyboard key that calls the CLEAR key (TDVEmulatorBase.PressClearKey) on the TDV 2215, and the rest of what CLEAR does (BUGS.md B53)
+- [ ] A keyboard key that calls the CLEAR key (TDVEmulatorBase.PressClearKey) on the TDV 2215 (on the TDV 2200 Ctrl+F4 does it since 12 December 2026), and the rest of what CLEAR does (BUGS.md B53)
 
 ## Settings folders (after the TDV work)
 
@@ -476,33 +475,6 @@ byte-for-byte at an independent RETH client — `ffffffffffff 025254000001 88b5`
 - [ ] **HDLC (`0x10`-`0x12`) is still not implemented** in this gateway. Out of scope for the
       Ethernet work; noted so it is not mistaken for finished.
 
-## Phase 1 — CLOSED, 2 September 2026
-
-**The `WireScanner` stale-ESC defect is FIXED.** A lone ESC left pending by one send was welding
-itself to the next keystroke in the DECODED trace, so a RIGHT arrow rendered as
-`TX 1B 18  ESC.  Unrecognised sequence` while the raw block read `TX 18  BLOCK  1 bytes`.
-
-**The cause was not the one this plan guessed.** The note here said to check whether the
-one-second abandon rule was applied on the TX side. It is, and it works - a test with an
-eighteen-second gap abandons the escape correctly. The real hole is underneath the timeout
-entirely: the two keystrokes were a fraction of a second apart, well inside the second it waits.
-
-**The fix is structural rather than another threshold.**
-`TerminalSession.SendBytesAsync` is "THE single TX feed point", and it feeds one whole send per
-call - a keypress maps to a COMPLETE byte string and an emulator reply is written whole. So on TX
-a sequence still pending when a feed ends can never be completed by the next one, whatever the
-gap, and it is now flushed at the end of every TX feed. RX keeps the carry-over and the timeout,
-because a host's sequence genuinely does arrive split across two network reads - which is the case
-the original comment rightly said must not break.
-
-**Two existing tests had to move, and they were mis-specified rather than wrong.**
-`AnEscapeFinishedPromptlyIsUntouched` and `ASequenceSplitAcrossTwoNetworkReadsIsStillOneSequence`
-both describe HOST traffic - DECKPAM, and a CUP split across two packets - while being written
-against a Tx scanner. They now use an Rx one and say why.
-
-Pinned by `WireScannerGluedKeystrokeTests`, proven red-before-green with the right split: breaking
-the fix fails only the glued-keystroke case and leaves both RX split-packet tests green.
-
 ## Phase 2 — Needs Ronny, no machine. Short sittings
 
 **Cost: about 20 minutes of looking. Needs: him.**
@@ -577,9 +549,7 @@ TCP timeout. Not one of them was any of those things. What they actually were:
 
 ---
 
-## OPCOM against the real machine — CLOSED, 6 September 2026
-
-Kept only for the rule it produced, which applies well beyond OPCOM.
+## OPCOM against the real machine
 
 OPCOM debug worked against the built-in simulator and failed against the real ND-120/CX on COM11.
 Four differences were measured on the wire and fixed, and the simulator was corrected to answer
@@ -590,11 +560,6 @@ defects was invisible to every unit test for exactly that reason — a register 
 printing after its last value, and a command sent during that tail is DROPPED BY THE MACHINE
 with no error. Anything that talks to real hardware needs a test that talks to real hardware.
 `OpcomAgainstRealHardwareTests` does, and it is off unless `RETROTERM_OPCOM_PORT` names a port.
-
-**The command sweep is FINISHED, 9 September 2026.** IOX read, IOX write and the memory test
-were all measured on the ND-120/CX over COM11 and are in `2fb06d8`. The IOX write turned out to be
-three steps on the wire rather than one, and the old code stopped after the first, so nothing ever
-reached the device.
 
 **The memory test is measured but is NOT in the hardware suite, on purpose.** It writes memory -
 bank 0 came back with address 000000 holding 177777 where it had held 114631, and that word was put
