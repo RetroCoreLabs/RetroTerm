@@ -77,7 +77,7 @@ dependency, not preference, so each one reuses what the ones above it forced int
 
 | # | Terminal | State |
 |---|---|---|
-| 1 | ANSI / ECMA-48 | Core is solid - an outside conformance corpus went from 97 disagreements to 8, of which 7 are deliberate representation differences. No selectable profile entry yet. |
+| 1 | ANSI / ECMA-48 | Core is solid - against an outside set of conformance tests the disagreements went from 97 to 8, of which 7 are deliberate representation differences. No selectable profile entry yet. |
 | 2 | DEC VT100 | **Shipped** |
 | 3 | DEC VT220 | **Shipped** - identifies as VT200-family and its DA reply names the four extensions it really has: 132 columns, selective erase, downloadable character sets, and user-defined keys. The printer port and the national replacement sets are absent, so it does not claim them. |
 | 4 | xterm / xterm-256color | **Shipped** - selectable as `XTERM` and `XTERM-256COLOR`. OSC colour queries, bracketed paste, focus reporting, mouse tracking (9/1000/1002/1003) with the SGR encoding, host-commanded resize. It identifies as VT100-class rather than claiming the VT420 features it does not have. |
@@ -115,7 +115,7 @@ dependency, not preference, so each one reuses what the ones above it forced int
   SENDKEY, WAITFOR / WAITIDLE (rendered-screen matching, all times in **milliseconds**),
   variables with IF/ELSE, LABEL/GOTO/GOSUB, `ontimeout=` retry loops, `into=` capture - and a
   stop-on-failure runner that hands the live session back for interactive debugging.
-- **One command seam**: each command is a script verb **and** a console command **and** an MCP
+- **One command, four places**: each command is a script verb **and** a console command **and** an MCP
   tool **and** its own generated help. Add a class once; it appears everywhere.
 - **Beyond the terminal**, MCP and scripts also drive stored connections (CONNECT, CONNSAVE),
   Kermit transfers (SENDFILE, RECEIVEFILE), the protocol monitor with unique incremental log
@@ -141,18 +141,20 @@ dependency, not preference, so each one reuses what the ones above it forced int
   `terminal_build`, `terminal_run_script`, `terminal_scripts`) and one `terminal_<name>` tool for
   each of the 48 script commands. Every tool is listed with its arguments in
   [section 1.2](docs/MCP-AND-SCRIPTING.md#12-the-tools).
-- **The program**: the published exe is `RetroTerm.exe`; `src	oolsuild-release.bat` writes it
+- **The program**: the published exe is `RetroTerm.exe`; `src\tools\build-release.bat` writes it
   to `src\publish\`.
 
 ## Status
 
-Version `1.10.26.9`, tagged and released as
-[v1.10.26.9](https://github.com/RetroCoreLabs/RetroTerm/releases/tag/v1.10.26.9) with four
+Version `1.10.26.11`, tagged and released as
+[v1.10.26.11](https://github.com/RetroCoreLabs/RetroTerm/releases/tag/v1.10.26.11) with four
 binaries: Windows x64, Linux x64, macOS Intel and macOS Apple silicon.
 
-- **The whole solution builds in Release with no errors**, and the test suites pass:
-  **6,913 tests in `RetroTerm.Tests` and 123 in the Kermit suite, 1 skipped, 0 failed**,
-  measured 2026-09-28 (the main suite takes about two minutes in Release).
+- **The whole solution builds with no warnings**, and the routine test run passes:
+  **11,246 tests, 1 skipped, 0 failed, plus 132 in the Kermit suite**, measured 12 December 2026
+  without the slow fuzz test, the live TK5 tests and the TDV 2200 firmware cases. Those 654
+  firmware cases compare RetroTerm with the real TDV 2200/9 S; 77 still differ, each one named
+  with its reason in `docs/BUGS.md` B61.
 - **Fourteen terminal types are selectable and tested**; the table above says exactly what each
   one claims and what it deliberately does not.
 - **Telnet, SSH, serial and TN3270 connections work.**
@@ -225,13 +227,13 @@ src\tools\build-release.bat
 
 1. **Zero-allocation parsing**: `ReadOnlySpan<byte>` for escape sequences, no LINQ, no `foreach`.
 2. **Layered**: Core → Protocols → UI, strict dependency direction.
-3. **Strategy** for font rendering: `BitmapFontRenderer` for the TDV2200, `SystemFontRenderer` for the rest.
-4. **Composition**: the TDV emulators are built from component classes - `ProtectedAreas`, `WorkAreas`, `MessageLEDs` and so on.
+3. **Two font renderers**: `BitmapFontRenderer` draws the TDV2200's ROM font, `SystemFontRenderer` the rest.
+4. **Built from parts**: the TDV emulators are put together from component classes - `ProtectedAreas`, `WorkAreas`, `MessageLEDs` and so on.
 
 ## Current limitations
 
-- **IBM 3270 is not implemented**, and will not be until a data-stream reference is in the
-  repository - see the table.
+- **IBM 3270**: built and tested against MVS 3.8J (TK5); what is still missing is listed in
+  [`docs/PLAN.md`](docs/PLAN.md) Phase G.
 - **The VT220 and VT320 do not claim a printer port or national replacement character sets**,
   because they are not built. The DA replies say so.
 - **Tektronix 4014 character sizes and the alternate-column text wrap** are not implemented.
@@ -270,8 +272,7 @@ the manual page for each, in
 ## Roadmap
 
 The open work is in [`docs/PLAN.md`](docs/PLAN.md): what needs nobody, what needs a person to
-judge it, what needs a real ND machine, and what cannot be settled yet. IBM 3270 block-mode
-emulation is not started, for the reason the terminal table gives.
+judge it, what needs a real ND machine, and what cannot be settled yet.
 
 ## Documentation
 
