@@ -277,6 +277,13 @@ public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.
     public virtual bool SupportsPrivacyMessage => false;
 
     /// <summary>
+    /// Whether the cursor goes onto the message line while a privacy message is written and stays
+    /// there until CLEAR. Only the TDV 2200 is known to do so (its ROM writes the message through
+    /// the cursor, U93 290A); the 2215 manual says nothing about it.
+    /// </summary>
+    public virtual bool PrivacyMessageMovesTheCursor => false;
+
+    /// <summary>
     /// The CLEAR key, as far as it is built: removes a privacy message and replays the input
     /// held since its ST.
     /// </summary>

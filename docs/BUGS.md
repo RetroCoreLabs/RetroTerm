@@ -491,7 +491,7 @@ nothing and are counted as unhandled. Pinned in NorskDataGraphicsModuleTests
 **Still open:** the blinking mark itself is not drawn. It goes into the board's own picture, which
 comes with PLAN.md T7; the blink is motion, which only Ronny can judge on screen.
 
-## B61 - TDV 2200 against the shared TDV 2200 spec: 83 of 654 host cases fail (stays red)
+## B61 - TDV 2200 against the shared TDV 2200 spec: 81 of 654 host cases fail (stays red)
 
 `src\tests\RetroTerm.Tests\TDV\Spec\Tdv2200SpecHostSequenceTests.cs` runs every host case of the
 shared TDV 2200/9 S spec (`src\tests\RetroTerm.Tests\TDV\Spec\host-sequences.json`, version 1.0.0,
@@ -525,8 +525,10 @@ extra functions and stay, with B-esc-23-33, -34, -38 red (the rule of 12 Decembe
 in how the row is stored (RetroTerm keeps one cell per character and marks the line double width); not changed.
 
 **ESC [ a, ESC ] a, ESC n, ESC o** stay red: RetroTerm's CSI a, OSC and the locking shifts are extra
-functions. **ESC ^ (privacy line, 2746)**: writes on row 25 until ESC \; RetroTerm has no row-25 writing yet.
-B-esc-5E and B-esc-privacy stay red until the rest of 2746 (the 581B = 48h state) is read.
+functions. **ESC ^ (privacy message), fixed 12 December 2026** (2746 -> 28F5): the 2215's privacy message, on the 2200
+too, with the cursor on row 25 while the message is written and until CLEAR (the ROM writes it through the
+cursor, 290A/292D); after ESC \ the ROM waits for keyboard code FBh (293E) before it restores row 25 and the
+cursor. FBh is CLEAR, Ctrl+F4 on the 4580 (Tdv4580KeyboardTables, F54); while a message is up that press now removes it, from every key surface (TerminalSession.TryGiveKeyToGraphicsBoard). 83 to 81.
 
 **ESC A to ESC L, fixed 12 December 2026** (U93 2996, jump table 29A8, 2A16). Each takes the next host
 byte c as it comes and writes code (c - 20h + offset) on character-generator page (n - 1) / 4 + 1, offset

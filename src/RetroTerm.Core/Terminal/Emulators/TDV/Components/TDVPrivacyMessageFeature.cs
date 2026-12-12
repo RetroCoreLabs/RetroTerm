@@ -60,6 +60,10 @@ public sealed class TDVPrivacyMessageFeature
     private byte[]? _held;
     private int _heldLength;
 
+    // The cursor before the message, for a model whose cursor goes onto the message line.
+    private int _savedCursorRow;
+    private int _savedCursorColumn;
+
     /// <summary>
     /// Where the privacy message is in its life.
     /// </summary>
@@ -134,6 +138,13 @@ public sealed class TDVPrivacyMessageFeature
         _column = 0;
         _escapeSeen = false;
         _phase = Phase.Receiving;
+        if (_emulator.PrivacyMessageMovesTheCursor)
+        {
+            _savedCursorRow = _emulator.Cursor.Row;
+            _savedCursorColumn = _emulator.Cursor.Column;
+            PlaceCursor();
+        }
+
         _emulator.InvalidateScreen();
     }
 
@@ -182,6 +193,12 @@ public sealed class TDVPrivacyMessageFeature
         }
 
         RestoreLine();
+        if (_emulator.PrivacyMessageMovesTheCursor)
+        {
+            _emulator.Cursor.Row = _savedCursorRow;
+            _emulator.Cursor.Column = _savedCursorColumn;
+        }
+
         _phase = Phase.None;
         _escapeSeen = false;
 
@@ -265,7 +282,20 @@ public sealed class TDVPrivacyMessageFeature
             _column++;
         }
 
+        if (_emulator.PrivacyMessageMovesTheCursor)
+        {
+            PlaceCursor();
+        }
+
         _emulator.InvalidateScreen();
+    }
+
+    // The TDV 2200 writes the message through the real cursor (U93 290A sets it, 292D reads it
+    // back), so the cursor stands after the last message character until CLEAR.
+    private void PlaceCursor()
+    {
+        _emulator.Cursor.Row = _savedRow;
+        _emulator.Cursor.Column = _column;
     }
 
     private void Hold(byte b)

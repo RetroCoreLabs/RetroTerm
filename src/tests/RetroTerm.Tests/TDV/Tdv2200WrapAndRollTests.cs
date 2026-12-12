@@ -199,6 +199,32 @@ public class Tdv2200WrapAndRollTests
         Assert.Equal('b', (char)CodeAt(emulator, 0, 1)); // only one byte is taken
     }
 
+    [Fact]
+    public void EscCaretWritesAPrivacyMessageOnRowTwentyFiveAndHoldsWhatFollows()
+    {
+        // U93 2746 -> 28F5: row 25 gets H I, ESC \ ends the message and Z waits for CLEAR.
+        // Spec case B-esc-privacy.
+        var emulator = Build();
+        emulator.ProcessData(new byte[] { 0x1B, 0x5E, (byte)'H', (byte)'I', 0x1B, 0x5C, (byte)'Z' });
+
+        Assert.Equal('H', (char)CodeAt(emulator, 24, 0));
+        Assert.Equal('I', (char)CodeAt(emulator, 24, 1));
+        Assert.NotEqual('Z', (char)CodeAt(emulator, 0, 0));
+        Assert.Equal(24, emulator.Cursor.Row);
+        Assert.Equal(2, emulator.Cursor.Column);
+
+        Assert.True(emulator.PressClearKey());
+        Assert.Equal('Z', (char)CodeAt(emulator, 0, 0)); // CLEAR puts the cursor back and replays Z
+    }
+
+    [Fact]
+    public void CtrlF4IsTheClearKeyTheRomWaitsFor()
+    {
+        // keyboard code FBh (Tdv4580KeyboardTables, F54 with Ctrl); U93 293E waits for it.
+        Assert.True(TDV2200Emulator.IsClearKey("F54", shift: false, ctrl: true));
+        Assert.False(TDV2200Emulator.IsClearKey("F54", shift: false, ctrl: false));
+    }
+
     [Theory]
     [InlineData((byte)'a', 0x11)] // 50h-6Fh: b - 50h
     [InlineData((byte)'0', 0x80)] // 30h-4Fh: b + 50h

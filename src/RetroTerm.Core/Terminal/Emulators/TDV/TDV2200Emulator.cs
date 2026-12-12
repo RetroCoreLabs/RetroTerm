@@ -630,6 +630,23 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         // The letter of an ESC A to ESC L waiting for its character byte, 1 to 12; 0 when none.
         private int _graphicPageLetter;
 
+        /// <summary>
+        /// The TDV 2200 has the privacy message too (U93 2746 -> 28F5, read 12 December 2026).
+        /// </summary>
+        /// <remarks>
+        /// ESC ^ saves row 25 and the cursor, then a loop of its own writes each byte 20h-7Eh on
+        /// row 25 and drops every other byte; ESC \ ends it, and the terminal then waits for keyboard
+        /// code FBh (293E, get_keyboard_byte) before it puts the row and the cursor back. That is
+        /// the 2215 behaviour TDVPrivacyMessageFeature already carries. Spec cases B-esc-5E and
+        /// B-esc-privacy.
+        /// </remarks>
+        public override bool SupportsPrivacyMessage => true;
+
+        /// <summary>
+        /// The TDV 2200 writes the privacy message through the cursor (U93 290A, 292D).
+        /// </summary>
+        public override bool PrivacyMessageMovesTheCursor => true;
+
         // An ESC O waiting for its character byte.
         private bool _escOPending;
 
@@ -1127,6 +1144,30 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         /// 80h puts the hook back to 2370 (main board U32 9720-9745, read 7 December 2026).
         /// </remarks>
         public bool GraphicsBoardHasKeyboard => GraphicsBoardFitted && _graphicsModule != null && _graphicsModule.BoardCrosshairActive;
+
+        /// <summary>
+        /// Whether a key press is CLEAR: the 4580 keyboard sends code FBh for it (Ctrl+F4, F54).
+        /// </summary>
+        /// <param name="gridPosition">
+        /// The TDV key's grid position.
+        /// </param>
+        /// <param name="shift">
+        /// True when Shift is held.
+        /// </param>
+        /// <param name="ctrl">
+        /// True when Ctrl is held.
+        /// </param>
+        /// <returns>
+        /// True when the keyboard sends FBh for this press.
+        /// </returns>
+        public static bool IsClearKey(string gridPosition, bool shift, bool ctrl)
+        {
+            if (!Tdv4580Keyboard.HasKey(gridPosition)) return false;
+            Tdv4580Modifiers modifiers = ctrl
+                ? (shift ? Tdv4580Modifiers.CtrlShift : Tdv4580Modifiers.Ctrl)
+                : (shift ? Tdv4580Modifiers.Shift : Tdv4580Modifiers.Plain);
+            return Tdv4580Keyboard.KeyboardCode(gridPosition, modifiers) == 0xFB;
+        }
 
         /// <summary>
         /// One key for the board's cross-hair, as the 4580 keyboard's own code (Tdv4580Keyboard.KeyboardCode).

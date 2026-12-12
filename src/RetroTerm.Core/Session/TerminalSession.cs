@@ -1252,6 +1252,16 @@ public partial class TerminalSession : IDisposable
     /// </returns>
     public bool TryGiveKeyToGraphicsBoard(string gridPosition, bool shift, bool ctrl)
     {
+        // CLEAR (keyboard code FBh, Ctrl+F4 on the 4580) while a privacy message is up: the TDV
+        // 2200 main board waits for exactly that code after ESC \ (U93 293E) and then removes the
+        // message. Same surfaces, same session thread, so it is taken here too.
+        if (Emulator is TDV2200Emulator terminal && terminal.PrivacyMessage.IsActive
+            && TDV2200Emulator.IsClearKey(gridPosition, shift, ctrl))
+        {
+            _ = _pump.RunAsync(() => { terminal.PressClearKey(); });
+            return true;
+        }
+
         if (Emulator is not TDV2200Emulator board || !board.GraphicsBoardHasKeyboard) return false;
 
         _ = _pump.RunAsync(() => { board.TryTakeGraphicsBoardKey(gridPosition, shift, ctrl); });
