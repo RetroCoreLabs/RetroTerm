@@ -339,3 +339,13 @@ seen among the strings; whether the terminal has one is not checked.
 - What codes 86h / 87h (STX / ETX) mean to the graphics board - needs the board's own firmware (plan step R10).
 - The set-up menu text and strings (plan step R8).
 - Smooth roll: one scan line per step is a GUESS.
+
+## Key code string table (read 12 December 2026)
+
+- 3D09-3E08 `key_code_string_pointers`: 128 words, one per keyboard code AND 7Fh, each a pointer into
+  the byte strings from 3E0B. The reader is 3CF7-3D08: (code AND 7Fh) x 2 + 3D09h, and the word goes to
+  580Eh. It is reached for the keyboard codes the compare chain at 3CC2 does not take itself (84h,
+  A0h-AFh, B0h-F3h, F4h and F8h-FDh go elsewhere). Earlier imports split it into `word_table_3d47` (its
+  tail) and `table_3e55` (inside the strings). Read. What each string holds: not read yet.
+- Set-up menu choices are stored as their place in the menu table counted from 0, for every line
+  (menu_draw_choice_row, 1A41-1A45). So 5F24 Attr. / Underline / SGR = 0 / 1 / 2. Read.

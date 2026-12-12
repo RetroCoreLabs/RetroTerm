@@ -45,8 +45,9 @@ needs a machine.
   Left: retire the old program - ask Ronny first.
 - [ ] R3. Data and code mostly separated (10 December 2026): undecoded bytes down from 10374 to about 3000, tables
   marked with their readers (baud divisors, keyboard nationality 2BA5-34A4, national characters, jump tables 29A8 and
-  9729, version banner 2420). Left: readers for table_3e55, word_table_3d47 and table_9d94 (byte search found none),
-  and the set-up menu text in 8000-9FFF, which goes with R8.
+  9729, version banner 2420). 12 December 2026: word_table_3d47 and table_3e55 were two pieces of one table,
+  key_code_string_pointers at 3D09 (128 words, one per keyboard code AND 7Fh, read at 3CF7) and its strings from 3E0B.
+  Left: a reader for table_9d94 (byte search for 94 9D finds none) and what each key string holds.
 - [ ] R4. Ports listed 10 December 2026 (159 IN/OUT, 28 ports) and tied to chips from RetroCore's TDV machine, with
   the firmware evidence that agrees; map in the plate at 0000; every IN/OUT carries the register name and latch bit names (PortComments.java). Left: check the RetroCore bit names against the 2200 schematic when one is available.
 - [ ] R5. RAM variables named: 5800-5FFF work RAM and 6000-7FFF screen and set-up store, each from
