@@ -45,7 +45,19 @@ public class DoubleWidthLineLayoutTests
         yield return new object[] { "ANSI" };
     }
 
-    private static TerminalEmulatorBase Build(string type) => EmulatorFactory.CreateEmulator(type, 80, 6, 100);
+    private static TerminalEmulatorBase Build(string type) => WrapOn(EmulatorFactory.CreateEmulator(type, 80, 6, 100));
+
+    // The TDV 2200 stops at column 80 (set-up End of Line Wrap = Stop, U32 94E3); these tests are
+    // about wrapping, so it gets wrap on the way a host turns it on: NDELWM, CSI > 2 h.
+    private static TerminalEmulatorBase WrapOn(TerminalEmulatorBase emulator)
+    {
+        if (emulator is RetroTerm.Core.Terminal.Emulators.TDV.TDV2200Emulator)
+        {
+            emulator.ProcessData(System.Text.Encoding.ASCII.GetBytes("\u001b[>2h"));
+        }
+
+        return emulator;
+    }
 
     private static void Feed(TerminalEmulatorBase emulator, string text)
         => emulator.ProcessData(Encoding.ASCII.GetBytes(text));

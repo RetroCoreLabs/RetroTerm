@@ -491,7 +491,7 @@ nothing and are counted as unhandled. Pinned in NorskDataGraphicsModuleTests
 **Still open:** the blinking mark itself is not drawn. It goes into the board's own picture, which
 comes with PLAN.md T7; the blink is motion, which only Ronny can judge on screen.
 
-## B61 - TDV 2200 against the shared TDV 2200 spec: 146 of 654 host cases fail (stays red)
+## B61 - TDV 2200 against the shared TDV 2200 spec: 140 of 654 host cases fail (stays red)
 
 `src\tests\RetroTerm.Tests\TDV\Spec\Tdv2200SpecHostSequenceTests.cs` runs every host case of the
 shared TDV 2200/9 S spec (`src\tests\RetroTerm.Tests\TDV\Spec\host-sequences.json`, version 1.0.0,
@@ -500,6 +500,16 @@ Measured 7 December 2026: **335 cases pass, 318 fail** (323 and 330 before the r
 were changed the same day). Every failing case is red under its own id,
 and the failure message prints each wrong cell, the cursor and the reply bytes. There is no skip
 list; a case goes green only when RetroTerm does what the firmware did.
+
+**End of line and FF, fixed 12 December 2026** (U32, read in Ghidra): after a character at column 80
+the firmware reads set-up byte 5F23, End of Line Wrap, and with 0 (Stop, the factory value and state B)
+the cursor stays, so the next character overwrites column 80 (94E3-94EB). A bare FF rolls the whole
+screen up one row and leaves the cursor (259A -> 955B). RetroTerm's TDV 2200 now starts with wrap off
+(a host turns it on with CSI > 2 h) and rolls on FF. Six cases went green (A/B-col79-two,
+A/B-row24-col79, B-c0-top-0C, B-c0-mid-0C); Tdv2200WrapAndRollTests. Still red, and waiting on a
+decision: A/B-roll-ff, A/B-roll-ff-ff and A/B-roll-etb only fail on the cursor, because FS (cursor up
+on the main board) goes to the graphics board as point plot in RetroTerm and the text cursor does not
+move. The firmware run, with the board fitted, moved the text cursor and printed the next characters.
 
 **Cursor moves, fixed 9 December 2026** (read in main board ROM U93, the readings first made by the
 RetroCore session and checked here byte by byte): every move ends in 2442, which moves the cursor only

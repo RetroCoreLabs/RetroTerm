@@ -732,6 +732,16 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
                         return;
                     }
 
+                    // A bare FF ROLLS THE SCREEN UP ONE ROW and the cursor stays (U93 259A ->
+                    // 955B: Step roll clear_row1_then_scroll_up, Smooth roll the same in steps),
+                    // whatever the cursor row and whatever Roll/Page says. Measured by the shared
+                    // spec (B-c0-top-0C, B-c0-mid-0C); the base's FF is a line feed.
+                    if (Parser.State != Parsing.ParserState.Escape)
+                    {
+                        ScrollUp();
+                        return;
+                    }
+
                     break;
             }
             base.HandleExecute(control);
@@ -1112,6 +1122,14 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
 
             // Start-up copies the set-up nationality into the one in force (U93 21B2).
             _nationalColumn = (int)_nationality;
+
+            // End of Line Wrap is Stop: set-up byte 5F23 is 0 in the factory set-up and in the
+            // owner's default (state B). After a character at column 80 the firmware reads 5F23
+            // and with 0 leaves the cursor there, so the next character overwrites column 80
+            // (U32 94E3-94EB). Spec cases A/B-col79-two and A/B-row24-col79. A host turns wrap
+            // on with the End of Line Wrap mode.
+            AutoWrapMode = false;
+            Cursor.AutoWrap = false;
 
             // Reset component handlers (may be null during base constructor call)
             CompatibilityHandler?.Reset();
