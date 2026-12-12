@@ -1,8 +1,8 @@
 # RetroTerm — what is left to do
 
 **Full path:** `docs\PLAN.md`
-**Updated:** 9 December 2026
-**Next:** T1 (US hides the cursor), then down Phase T in order.
+**Updated:** 10 December 2026
+**Next:** R-B; A3/A4c/C1-chip need someone to look at the real board; Phase T items as their routines are understood.
 
 
 ## Priority order (1 December 2026)
@@ -12,6 +12,91 @@ the sections further down. Phases are ordered by what it costs to be wrong divid
 costs to find out, and by who or what each one needs.
 
 
+### Phase R - reverse engineer the terminal firmwares in Ghidra (9 December 2026; Ronny: both, TDV 1200 first)
+#### R-A. TDV 1200 first (ROMs `TDV-1200\ROM-Files\tingo\`, U5 and U15, version 01.0, part 967200)
+Ghidra on port 8090, program `/TDV1200-main`, language `x86:LE:16:Real Mode` (decodes the 80186
+extras, ENTER checked at C000:000E). Memory map settled 9 December 2026: lcs 00000-3FFFF, mcs
+40000-7FFFF, u15 C0000-CFFFF, u15_high E0000-EFFFF (U15's second half; all 36 far-call targets
+are function starts), u5 F0000-FFFFF; 713 functions, all FUN_. Findings go into
+`TDV-1200\ROM-Files\README-Ghidra.md` (outside git), bookmarks in category `tdv1200`.
+Ronny 9 December 2026: run on without asking, report the FUN_ count after each pass; names,
+comments and bookmarks may be written into `/TDV1200-main`.
+
+Phases in order. A loop can do all of A1-A8 alone (no machine, no Ronny); things that need his
+clicks or a look at the real board are asked together at the end.
+- [ ] A3. Processor part number (80186 or 80188) and U33: both under heatsinks in every photo; the
+  other chips are listed in the README beside the ROMs (9 December 2026). Needs a photo without
+  heatsinks (needs Ronny)
+- [ ] A4c. Ports 0280/0300 drive an Intel 82586 (memory layout checked against its 1983 manual, see README-Ghidra.md); still to settle: which chip on the board it is (hidden under the heat sink or the clip, needs a look at the real board) and what the four 6-bit registers at 0180-0183 control
+
+#### R-B. TDV 2200/9 S, after the TDV 1200
+Rules: the retro-rom-reverse-engineering skill (method) and ghidra-re (driving Ghidra). Every name from symbols or from code that was read, never a
+guess; no home-made disassembler; findings written down the same day. Ghidra on port 8090. Two
+programs are open there: `TDV2200-9S-main` (imported 9 December 2026: ROMs read-only, RAM blocks
+added, 270 functions, 269 unnamed) and `TDV2200-terminal` (older import, ROMs still writable, no RAM
+blocks, 409 functions of which 303 carry names nobody has checked). Each step costs hours; none
+needs a machine.
+- [ ] R-END (LAST, after all Ghidra reverse engineering is done): update the TDV 1200 emulator report
+  (docs/spec/TDV1200/ROM/TDV1200-EMULATOR-REPORT.md; an early draft written 10 December 2026 by
+  mistake) with everything found by then: chips, wiring, graphics, feature list against TDV 2200 / 2215.
+- [ ] R1. Names from `TDV2200-terminal` carried into `TDV2200-9S-main` on 10 December 2026: every one of its 303 names that
+  sat on an unnamed routine was checked against the code; names the code did not support were replaced by what the code
+  does (old name kept in the comment). Port 11 = keyboard and the XON/XOFF hold/resume pair were validated on the way.
+  Left: retire the old program - ask Ronny first.
+- [ ] R3. Data and code mostly separated (10 December 2026): undecoded bytes down from 10374 to about 3000, tables
+  marked with their readers (baud divisors, keyboard nationality 2BA5-34A4, national characters, jump tables 29A8 and
+  9729, version banner 2420). Left: readers for table_3e55, word_table_3d47 and table_9d94 (byte search found none),
+  and the set-up menu text in 8000-9FFF, which goes with R8.
+- [ ] R4. Ports listed 10 December 2026 (159 IN/OUT, 28 ports) and tied to chips from RetroCore's TDV machine, with
+  the firmware evidence that agrees; map in the plate at 0000; every IN/OUT carries the register name and latch bit names (PortComments.java). Left: check the RetroCore bit names against the 2200 schematic when one is available.
+- [ ] R5. RAM variables named: 5800-5FFF work RAM and 6000-7FFF screen and set-up store, each from
+  every routine that reads or writes it
+  10 December 2026: about 95 of the 230 RAM addresses the code uses are named with a plate comment each, including
+  every set-up byte from the decoded menu (setting n = 5F00+n). Left: the rest, mostly used once or twice.
+- [ ] R6. Every routine in TDV2200-9S-main named (11 December 2026): no FUN_ left; 12 false functions made at
+  internal jump targets removed (FalseFunctions.java finds them). Names say only what was read; many comments
+  still end "rest not read". Left: nothing for the names - the reading goes on in R7.
+- [ ] R-A-SEQ. TDV 1200 sequences: written and compared with ND-12054-1 in
+  docs/spec/TDV1200/ROM/TDV1200-FIRMWARE-SEQUENCES.md. Only details inside called routines are left (what
+  the `<6`/`<7`/`<8` stores change on screen, CSI w levels 0, 1 and 4); low value, do with R-END.
+- [ ] R7. A comment on every routine in TDV2200-9S-main (inputs, outputs, evidence). Every function has a comment
+  now (11 December 2026); about 100 still say part of the routine is not read (UncommentedFunctions.java lists them).
+  Done in full: all 32 control characters, the ESC / DCS / CSI sequences, SM/RM table, SGR, attribute mode, double
+  width, lamps, printer relay, insert/delete lines both ways, keyboard send path. Left: the rest of the "not read"
+  comments (self tests, set-up menu code, printer and line-state code). Every finding also goes into
+  TDV2200-9S-FIRMWARE-FINDINGS.md (R9) in the same step.
+- [ ] R8. Strings named and commented. Set-up menu done 11 December 2026: word table 920B decoded, all 41
+  menu items tied to their set-up byte (5F00 + item byte) with every choice, table in the findings document;
+  printer Format 5F2D -> 5F08 / 5F0A (9E16) read. Other texts listed and labelled in Ghidra too
+  (ERROR NO., PUSH-KEY MENU, set-up help lines, EAROM error). Left: nothing known; close after a last check.
+- [ ] R9. Findings written into a document beside the ROMs
+  Started 11 December 2026: docs/spec/TDV1200/ROM/TDV2200-9S-FIRMWARE-FINDINGS.md (now with the set-up menu table) (control characters, ESC/DCS/CSI
+  sequences, set-up numbers, attributes, lamps), each line marked VALIDATED / Read / GUESS; updated with every new finding.
+  (ROM-Files folder, `TDV-2200S Base Unit TDV-2200-9S`, outside git), then the PDF of the listing
+- [ ] R10. The graphics board's Z80 firmware (U61 at 0000, U53 at 2000) imported as its own program
+  and taken through R2-R9 the same way (needed for T6 and T8)
+  State checked 11 December 2026: program /TDV2200-graphics exists (Z80, 185 functions, all named), 64 have a
+  comment, 121 have none, 7 say part is not read or a GUESS. Ronny, 11 December 2026: do not write the missing
+  comments (low value). Left: only what T6 needs (port 00 bit 5), and that needs the schematic.
+
+#### R-C. Host command lists for three firmwares (request written by another session, 9 December 2026)
+The request is the file `ghidra-prompt.md` in the Tandberg hardware folder, outside git. It asks for the control sequences
+each terminal acts on, proven from the code, written to `docs/spec/TDV1200/ROM/ghidra-command-lists.md`.
+It names port 8089; the Ghidra in use here is 8090. Read only: no ROM file is changed. The
+2200/9 S findings listed in that file came from a plain disassembler: each is checked in Ghidra
+before it is used.
+- [ ] C1. TDV 1200: written in ghidra-command-lists.md (control codes, ESC, CSI, answers, device strings, settings, rectangle commands absent); left: 80186 or 80188 (needs the chip seen, with A3) and the meaning of the settings bytes in set-up menu words
+- [ ] C2. TDV 2200/9 S: lists written; left: what each CSI final's handler does (table at 34B0), the
+  control-code handlers 02-1D, and proving "menu choice order = stored value" for 5F24 and 5F28
+- [ ] C3. TDV 2215: new Ghidra program (8085; U31 at 0000, U32 at 2000, U33 at 4000, folder
+  `TDV-2200 Base Unit TDV-2215`), the same lists. Blocked: this Ghidra server has no import tool
+- [ ] C4. The grid is written for the 1200 and the 2200/9 S; the 2215 column waits for C3
+- [ ] C5. Six open TDV 2200/9 S cases: US, 80h-FFh, CSI i and ESC ^ answered in the file; left:
+  what SO Y SI draws (routines 00A9/009D), what ends an ESC ^ message, and ESC # 6 on a plain screen
+
+Phase T items are read from the firmware as R reaches them: T1 to T17 each name the routine they
+need, so a T item can be done as soon as its routine is understood.
+
 ### Phase T - TDV 2200 (no machine; Ghidra on the NOTIS project, ROMs U93/U63; detail in docs\BUGS.md)
 B61: 146 of 654 recorded host tests still differ from the real terminal. In this order (cheapest first):
 - [ ] T1. US hides the cursor
@@ -30,6 +115,8 @@ B61: 146 of 654 recorded host tests still differ from the real terminal. In this
 Other bugs:
 - [ ] T19. B66: printer has no printer font (model unknown); every ESC command except K, A and [ is skipped
 - [ ] T8. B65: graphics text mark does not blink; the board's tick rate is unknown (blink is 20 ticks). Needs the schematic or a measurement
+  (11 December 2026: the board ROM picks one of three screen timings from how many processor cycles one tick lasts (B65). Ronny chose 50 Hz meanwhile, built
+  the same day, so the mark now blinks; the board's crystal frequency is still needed for the real rate)
 Open questions:
 - [ ] T6. Graphics ESC "7;0h / ESC "7;1h set and clear bit 5 of port 00; what the bit does is unknown. Needs the schematic or a measurement
 - [ ] T9. Key caps (9 December 2026): the key left of Z is fixed (< plain, > shifted, as the photo, the ROM layout file and the measured codes agree). Open: the on-screen keyboard shows the NOTIS caps that the keyboard ROM's layout file names (ESC, P1-P8, MERK, FELT, AVSN, SETN, ORD, LOKAL, ANGRE, JUST ...); the photographed keyboard (imgur QcDRz58, ntKoTRD, tLIfMRS) has a different, standard cap set (DEL, P1-P8 with P9-P16 shifted, DEL LINE, INS LINE, DEL CHAR, INS CHAR, CLEAR, LINE, ER LINE, ER PAGE, PRINT, MODE, ESC, BREAK, CSI, SP, lamps L1-L4 without EXP/APP/BSY/MSG). Ronny, 9 December 2026: there were several different TDV 2200 keyboards, not one; the NOTIS one was probably unique, so RetroTerm may need one implementation and one on-screen keyboard per real keyboard. Needed first, per keyboard: photos of every cap and its ROM or measured codes (only the NOTIS 4580, ROM 965313 layout 531300, is measured). Rendered picture: src\tests\RetroTerm.Tests\Avalonia\images\rendered\keyboard-tdv2200-no.png

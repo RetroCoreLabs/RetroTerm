@@ -1,0 +1,341 @@
+# TDV 2200/9 S main firmware - what the code does
+
+Read from the ROMs in `ROM-Files/TDV-2200S Base Unit TDV-2200-9S/` (`965090-24 -1-.27128.u93` at 0000,
+`965094-24 -3-.2764.u32` at 8000) in Ghidra, program `/TDV2200-9S-main`, December 2026.
+Every routine named below carries the same text as a Ghidra comment.
+
+Labels used:
+- **VALIDATED** - read in the code AND it agrees with a manual (named).
+- **Read** - read in the code; no manual checked.
+- **GUESS** - not proved; do not build on it.
+
+Manuals used: TDV 2115 manual (RetroTerm `docs/spec/TDV2115/TDV2115.md`), TDV 2200/9 S User's Guide
+(RetroTerm `docs/spec/TDV2200/OCR/TDV-2200_9-User-s_Guide-ND_combined.md`).
+
+## Control characters (table at 2473, one word per code)
+
+| Code | Handler | What it does | Status |
+|---|---|---|---|
+| 00, 01, 11-14, 1A, 1E | 24B3 | nothing (XON 11 / XOFF 13 are taken earlier, in the main loop) | Read |
+| 02 STX | 24B4 | with the graphics board: code 87h to the board; flag 5E19 := 1 | Read (87h meaning: GUESS, wait for the board firmware) |
+| 03 ETX | 24BA | with the board: code 86h; flag 5E19 := 0 | Read |
+| 04 EOT | 24C0 | cursor to column 1 and clear the row | Read |
+| 05 ENQ | 24E6 | lamp 1 on | VALIDATED (TDV 2115: "Light 1 comes on") |
+| 06 ACK | 24F7 | lamp 2 on | VALIDATED |
+| 07 BEL | 2508 | bell (keyboard code 24h), unless the Bell set-up says off | Read |
+| 08 BS | 250F | cursor left; wraps to the row above only with Begin Line Wrap | Read |
+| 09 HT | 2551 | tab forward, only with Extended Control on | Read |
+| 0A LF | 257F | cursor down; at the bottom scrolls only in Roll mode (Step or Smooth roll); prints the line first in printer Log mode | Read |
+| 0B VT | 2593 | cursor down, never scrolls | Read |
+| 0C FF | 259A | print line in Log mode, then scroll | Read |
+| 0D CR | 25A0 | column 1; with the Carriage Return set-up also a line feed | Read |
+| 0E SO | 25AB | see "Attributes" below | VALIDATED |
+| 0F SI | 265D | ends an SO block; in Underline mode resets the attribute | Read |
+| 10 DLE | 266A | DLE row column: two bytes, each AND 7Fh plus 1, cursor goes there (0 = first row/column) | Read |
+| 15 NAK | 2681 | lamp 3 on | VALIDATED |
+| 16 SYN | 2692 | clear the lamps, depending on the Clear Lamps set-up | VALIDATED (TDV 2115) |
+| 17 ETB | 269A | screen moves down one row (Step or Smooth by Roll Type) | Read |
+| 18 CAN | 26BF | cursor one place right without writing (two on a double-width line) | Read |
+| 19 EM | 26C2 | clear screen and home | Read |
+| 1B ESC | 26D2 | Extended Control off: following bytes are shown as text, except ESC Q, which turns Extended Control on. On: ESC sequence | VALIDATED (TDV 2115 for the "off" rule; the ESC Q exception is not in the part of the manual read) |
+| 1C | 26ED | cursor up | Read |
+| 1D | 26F4 | cursor home | Read |
+| 1F US | 26FA | graphics board only: sends 1Fh to the board, then every host byte goes to the board (graphics mode) | Read |
+
+## ESC sequences (dispatch at 2718)
+
+| Sequence | Handler | What it does | Status |
+|---|---|---|---|
+| ESC A ... ESC L, then one byte c | 29C2-2A0F | one character from 12 graphic pages: code (c - 20h) + 00/40/80/C0, attribute mode 1/2/3 for that cell. A-D mode 1, E-H mode 2, I-L mode 3 | Read (what the pages look like is in the character ROM) |
+| ESC H | - | is one of the graphic pages above. The tab-set branch at 2777 is never reached in this ROM | Read |
+| ESC N c | 28C0 | c 21h-7Eh shown as code c + 80h | Read |
+| ESC O c | 28D1 | 30h-4Fh -> codes 80h-9Fh; 50h-6Fh -> codes 00h-1Fh (not in attribute mode) | Read |
+| ESC P ... ESC \ | 8C9B | device control string, letters P, L, T (below) | partly VALIDATED |
+| ESC ^ text ESC \ | 2746 | privacy message on row 25 (only 20h-7Eh), row put back when keyboard code FBh arrives | VALIDATED (TDV 2115 PM). FBh = CLEAR key is a GUESS from that match |
+| ESC # 5 | 27A0 | single-width line | VALIDATED (TDV 2115 SWL) |
+| ESC # 6 | 27A0 | double-width line: first 40 characters spread to every second cell, rest cleared, row marked with attribute 0Eh | VALIDATED (TDV 2115 DWL) |
+| ESC [ | 284B | CSI, below | |
+
+### Device control strings
+
+| Sequence | What it does | Status |
+|---|---|---|
+| ESC P P XX hh hh ... ESC \ | load PUSH key XX (01-16), each character as two hex digits; 12 characters for keys 1-8, 32 for 9-12, 48 for 13-16 | VALIDATED (TDV 2115 section 7.5) |
+| ESC P L n m ESC \ | lamp n 1-4: m = '0' off, '1' on, '2' blink | Read (not in either manual) |
+| ESC P T A ESC \ / ESC P T C ESC \ | reads the cell at the cursor and answers the host with three decimal digits (A: the attribute, read from port 70 by 13B7; C: the character) | Read (not in either manual) |
+
+## CSI sequences (ESC [ ...)
+
+Finals 40h-5Fh go through the word table at 34B0, finals 60h and up through 350D.
+Parameters: a missing number means 1 where the manual says so.
+
+| Sequence | Handler | What it does | Status |
+|---|---|---|---|
+| CSI n A / B / C / D | 35D3 / 35E8 / 35FB / 360E | cursor up / down (n below 25), right / left (n below 80) | VALIDATED (2200 guide 11.2) |
+| CSI y;x H | 3623 | cursor to row y, column x; no numbers = home | VALIDATED (2200 guide 11.2) |
+| CSI n J / CSI n K | 3735 / 372F | erase in display / in line: 0 from the cursor, 1 up to the cursor, 2 all (J: clear screen, cursor kept; K: clear row) | Read for 2; 0 and 1 from the branch layout and ECMA-48 |
+| CSI n X | 363E | erase n characters from the cursor (written as 00), cursor stays, runs on over row ends, stops after row 25 | VALIDATED (TDV 2115 ECH) |
+| CSI n @ / CSI n P | 3895 / 389A | insert / delete n characters (text moves right / left up to column 80) | Read |
+| CSI n L / CSI n M | 3901 / 3906 | insert / delete n lines. Vertical Editing OFF: area from the cursor DOWN to row 25, lines below move. Vertical Editing ON: area from the cursor UP to row 1, lines ABOVE move | Read, row copy by row copy |
+| CSI n Z | 3A11 | tab backward | Read |
+| CSI n g | 3A3C | tab clear: 0 at cursor, 3 all | Read |
+| CSI 6 n | 3A77 | answers ESC [ rr ; cc R, always two digits with a leading zero; other numbers: no answer | VALIDATED (TDV 2115 DSR) |
+| CSI n;... S / R / T | 352E / 3565 / 359C | set / clear / blink lamps 1-4 | VALIDATED (2200 guide 11.2) |
+| CSI n U | 34F0 | national character set: 1-16 -> set n-1; 20 -> the set-up choice. The guide says 1-11 | VALIDATED (2200 guide 11.2), range differs |
+| CSI p;... h / l | 3AC3 / 3B30 | SM moves set-up setting p on to its next choice; RM resets it. Table at 91BA (list below) | VALIDATED (TDV 2115 SM/RM) |
+| CSI p;... m | 3B3A | SGR, only in SGR mode: 0 normal, 2 low intensity, 4 underline, 5 blink, 7 inverse, 8 invisible, 50 leave unchanged; numbers add together | VALIDATED (TDV 2115 SGR) |
+| CSI p i | 3BAC | media copy: 0 print screen; 5 printer relay until exactly ESC [ 4 i | VALIDATED (TDV 2115 MC) |
+
+### SM / RM numbers (table 91BA: number, set-up byte, choices)
+
+7 vertical editing; 31 begin line wrap; 32 carriage return; 36 end line wrap; 40 printer code format;
+42 printer speed; 43 printer handshake; 47 roll/page; 53 key click; 54 margin bell; 55 auto repeat;
+56 underline representation; 60 roll type; 61 clear lamps; 62 graphic rendition; 66 extended control;
+67 communication handshake; 68 cursor type; 69 printer mode; 72 printer form feed; 79 transmission delay;
+80 numeric pad (guide: CSI 80 h / l); 86 display type.
+
+## Attributes
+
+Four attribute bits, the same for SO marks and SGR (VALIDATED, TDV 2115 Fig. 4.1 and SGR):
+
+| Bit | Meaning |
+|---|---|
+| 1 | inverse video |
+| 2 | low intensity |
+| 4 | underline |
+| 8 | blink |
+| all four (0Fh) | invisible |
+| 0Eh | used as the double-width row mark, so SGR refuses it |
+
+**Attribute mode (Graphic Rendition = first choice):** SO Y SI writes an invisible one-cell mark,
+code 10h + bits: Y 20h-2Fh low intensity, 30h-3Fh blink, 40h-4Fh inverse, 50h-5Fh underline,
+60h-6Fh invisible, 70h-7Eh normal. Control characters work inside SO ... SI, ESC is ignored.
+VALIDATED against TDV 2115 Fig. 4.1 row for row.
+
+**Double width:** RAM 581B is 'H' on a single-width line and 'A' on a double-width line. On a
+double-width line the cursor moves two cells per character, and the cursor report and tab commands
+use the halved column. VALIDATED.
+
+## Lamps
+
+RAM 5855: bits 0-3 = lamp 1-4 on, bits 4-7 = lamp 1-4 blinking. VALIDATED.
+
+## Writing a character and the end of the line (94C8)
+
+- After each character: margin bell check, then the cursor moves right (two cells on a double-width line). Read.
+- Margin bell (9542): rings when the cursor column equals the value in 581B - 48h = column 72 on a
+  single-width line, 41h = cell 65 (character 33) on a double-width line. Off when the Margin Bell set-up
+  is not 0. Column 72 VALIDATED (TDV 2115: "enters position 72"); the manual says 32 for double width,
+  the code gives 33. Also skipped when RAM 5DF9 bits 1-2 are both set (the manual's "high speed data
+  transfer" - GUESS).
+- At the last column, End of Line Wrap OFF: the cursor stays; the next character overwrites the last cell. Read.
+- End of Line Wrap ON: rows 1-24 go to column 1 of the next row; on row 25 only in Roll mode (scrolls, then
+  column 1) - in Page mode the cursor stays. In printer LOG mode the line is printed first. Read.
+
+## Keyboard input path
+
+- Keyboard bytes DCh-DFh are status bytes, not keys (042D/0465). Bit 0 is kept in 5E0B (selects a
+  message in the set-up code). While bit 1 is set the main board blanks the video (port 60 bit 3, VOF in
+  the RetroCore port map) and waits for a status byte with bit 1 clear. Which key or keyboard state sends
+  them: not known. Read.
+
+- A typed byte goes out through 0BFB. RAM 5DF8 (key_route) decides: 1 = into the host RECEIVE buffer
+  5C2E only (local: the key is handled as if the host had sent it); 2 = to the host, plus into the receive
+  buffer when the Echo set-up is on (local copy); other values = not sent.
+  Refused while the host line is held (host_line_state 3). Read.
+- 5DF8 is set only from bits 2-3 of a line-state table entry (line_state_apply_outputs, 9904). Read.
+- 5C2E is the host receive buffer: get_host_byte (0C6B) takes every incoming byte from it. Read.
+- Flow control (XON set-up on): the host receive interrupt sends XOFF (13h) when the receive buffer holds
+  191 bytes or more (threshold 5E3C, set to BFh at start-up); XON (11h) is sent once it is below 33.
+  Flag 5E1D marks an XOFF outstanding. Read.
+- XOFF / XON FROM the host: 13h holds sending (host_line_state 5D51 0 -> 2, 0DD7), 11h resumes (0DF9).
+  Values 1 and 3 of 5D51 are not settled. Read.
+- Keyboard line: the firmware sets the keyboard MC6850 to 8 data bits, no parity, 2 stop bits, clock divide
+  by 64, receive interrupt on (0932: 97h reset, then 92h). Read. `Keyboards Technical Info.txt` in this
+  folder says RS-422, 8 bits, no parity, 2400 baud to the terminal and 600 to the keyboard - the speeds come
+  from the board's clocks and are not checked.
+
+## Printing the screen (print_screen 9923; CSI 0 i and the print key)
+
+- Before: form feed if the Printer Form Feed set-up has bit 0 set; then CR. After: form feed if bit 1. Read.
+- Rows 1-25, each ended by CR LF. Invisible cells (attribute 0Fh), cells whose attribute top bits are 2 or
+  3, and characters below 21h or from 80h up (unless the attribute top bits are 1) print as blanks. Read.
+- Blanks are held back and sent as spaces only before the next printed character, so no trailing spaces
+  are sent. Read.
+- Printer Mode set-up value 2 = LOG: LF and FF print the cursor's row before moving on (9587), and
+  CSI i is ignored. VALIDATED against TDV 2115 manual 4.2.14 (LOCAL/REM, REMOTE, LOG; LOG prints line by
+  line); that 0 and 1 are LOCAL/REM and REMOTE in that order is taken from the manual, not checked in code.
+
+## Power-on self test (065F, called from reset at 0239)
+
+Order: RAM 5800-5FF0, hardware set-up, display/attribute RAM, host line loopback, keyboard self test,
+non-volatile set-up store, ROM checksum. Each runs only if the one before passed. A failure shows
+`ERROR NO.:` and a hex code on the screen, and keyboard code 18h is sent again and again (the manual
+says the ERROR lamp blinks; that 18h does this is a GUESS).
+
+| Code | Test routine | Manual (TDV 2115 section 10.1) | Status |
+|---|---|---|---|
+| 08 | RAM test 5800-5FF0 (ram_test_range 0702, code set at 0668) | system RAM is ERROR 06 in the TDV 2115 manual - this ROM shows 08 | Read (differs from the manual) |
+| 0F | screen_and_attribute_ram_test 0777 (at 07C0) | display memory | VALIDATED |
+| 11 | screen_and_attribute_ram_test 0777 (at 07C5) | attribute memory | VALIDATED |
+| 12 | host_line_loopback_test 07D5 (at 083F) | transmit channel A, control signals | VALIDATED |
+| 13 | host_line_loopback_test (at 0849) | transmit channel A, data not correct | VALIDATED |
+| 14 | host_line_loopback_test (at 0844) | transmit channel A, no interrupt | VALIDATED |
+| 15 | keyboard_self_test 0891 (at 08E9) | keyboard status word | VALIDATED |
+| 16 | keyboard_self_test (at 08EE) | keyboard, no self-test result | VALIDATED |
+| 17 | keyboard_self_test (at 08C2, expects AAh) | keyboard check-sum | VALIDATED |
+| 18 | keyboard_self_test (at 08DD, expects AAh) | keyboard RAM test | VALIDATED |
+| 19 | rom_checksum_test 069B (sum must be AAh) | all ROMs, check-sum not correct | VALIDATED |
+| 1A | nonvolatile_memory_test 06DC | non-volatile memory configuration error | VALIDATED |
+
+
+Codes 01-05 and 0E (PROM chip test, print buffer) are not in this ROM's
+test list.
+
+## Hardware seen from the code
+
+- Port 11 (MC6850 at 10/11) is the keyboard line. Key click and auto repeat are sent to the keyboard as codes 21h/22h and 28h/29h. Read.
+- Line speeds: baud_divisor_table 0B2B holds 2304, 1536, 1047, 856, 576, 384, 192, 96, 48, 24, 12, 6 =
+  1 843 200 / (16 x baud) for 50, 75, 110, 134.5, 200, 300, 600, 1200, 2400, 4800, 9600, 19200 baud. The
+  1.8432 MHz clock to the 8253 is inferred from that exact fit (GUESS until the board confirms); the x16
+  mode is confirmed in the SIO set-up (below). Read.
+- The three 8253 counters, each loaded from the speed table: counter 0 (port 20) = Receiving Speed,
+  counter 1 (port 21) = Transmission Speed, counter 2 (port 22) = Printer Speed; all mode 3. So the host
+  line can receive and send at different speeds. This agrees with the RetroCore TDV map (OUT0/OUT1 to the
+  SIO, OUT2 to the printer ACIA). Read.
+- Printer port (MC6850 at 18/19): its control byte comes from printer_acia_control_table 0B43 by set-up
+  bytes 5F08 and 5F0A - 7 data bits with even or odd parity and 2 stops, or 8 data bits with none, even or
+  odd parity and 1 stop; always divide by 16. That 5F08 is the printer code length and 5F0A the printer
+  parity is a GUESS from this table (menu text not read yet). Read.
+- Host line (Z80 SIO channel A, init_sio_channel_a 0A49) from the set-up: 7 or 8 data bits (Code Length),
+  1 or 2 stop bits, parity none / even / odd, clock x16 when Communication Clock = 0, else x1 (external
+  clock). Read.
+- The graphics board is reached through ports 80 (data) and 90 (status, bit 1 = ready), only when RAM 5953 = 'G'. Read.
+- The I/O map in the Ghidra plate comment at 0000 comes from RetroCore's TDV 2215 model and is NOT checked against a 2200 board.
+
+## Set-up menu text (R8, started 11 December 2026)
+
+The menu texts sit at 8DAC-93xx, partly as whole phrases and partly built from a word list at about 9320
+("Bell", "bit", "Both", "Char", "Code", "CONFIGURATION", "Convenience", "Communication", "Editing", "Even",
+... "Transmission") - so a menu line is a mix of literal text and word numbers (the byte codes between the
+phrases; the coding is not decoded yet). Phrases and choice lists read straight from the ROM:
+
+- Key Click; Margin (bell); Auto Repeat; Key Rollover (Enabled / Disabled); Keyboard CAPS on power up;
+  Display Type Select (Normal / Inverse); Time-out;
+- Attribute representation: SGR, Normal, Inv/Low, Inv/Blnk, Und/Blnk;
+- Carriage Return: CR / CRLF; Beginning / End; Step / Smooth (roll); Clear Lamps; PUSH-key Programming:
+  Allowed / Prohibited; Extended Control; Numeric Pad: Numeric / Function; Vertical (editing):
+  Preceding / Following; Local / Remote; Log;
+- Form-feed: Before / After;
+- Terminal Nationality: Norwegian, Danish, Swedish, SDS, USASCII, French, German, English, FAO, Swiss,
+  Finnish, Icelandic (12);
+- Send / Receive: Simultaneous; Transparent; Echo; clock External / Internal; Toggle; ASY / ISO; DTR;
+  Leased / Dialed; Inhibit; 7 bit / 8 bit; Stop Bits 1 bit / 2 bit; Receiving (speed); Delay 2, 14ms,
+  28ms, 42ms; Break Length 0.1 / 0.5 / 1.0 / 2.0 Sec; V24 / V11;
+- (printer) Format: 7even, 7odd, 8none, 8even, 8odd.
+
+The printer Format list has the same five choices as printer_acia_control_table 0B43, so that table IS the
+printer Format setting. The earlier GUESS that 5F08 is a code length and 5F0A a parity is therefore in doubt:
+the menu shows ONE item; how its value is spread over 5F08 / 5F0A is not settled. Still to do: decode the
+menu line coding so each line is tied to its set-up byte.
+
+Menu record layout as seen in the bytes (Read 11 December 2026, from 8DA0 on): item text (bytes 80h and up
+stand for words from the word list) ending in 00, then one byte that differs per item, then the number of
+choices, then the choices (each either one word byte or literal text ending in 00). Examples: `Cursor` + word
+9A, 00, 0C, 02, word 8A / `Block`; `Key Click`, 00, 14, 02, words 8F 8E; `Margin` + word 81, 00, 25, 02, 8F 8E;
+`Auto Repeat`, 00, 15, 02, 8F 8E; `Key Rollover`, 00, 31, 02, `Enabled` / `Disabled`. The word codes are decoded through setup_menu_word_pointers 920B: code 80h + i uses the i-th
+pointer (Read). So 8E = "Off", 8F = "On", 81 = "Bell", 8A = "Line", 9A = "Type": the lines read "Cursor Type:
+Line / Block", "Key Click: On / Off", "Margin Bell: On / Off", "Auto Repeat: On / Off" (first choice = value 0,
+GUESS until the menu code is read). Codes A1h-ACh are the 12 speeds "50 Baud" ... "19200 Baud" (same order as
+baud_divisor_table 0B2B), ADh-B6h the attribute-display choices (Underline, Inv/Und/Low, Und/Low, Low,
+Blnk/Und/Inv, Und/Inv, Inv, Inv/Low/Blnk, Low/Blnk, Blnk), B7h-BFh Switches, Convenience, Function, PUSH,
+Tabulation-Rack, Permanent, Reset to Initial, CONFIGURATION, Prohibited. **The per-item byte is the set-up byte's offset from 5F00, and the first choice is value 0 - VALIDATED**
+by four items whose bytes the line set-up code reads: "Transmission Code Length" = 04 (5F04: 0 = 7 bit,
+init_sio_channel_a), "Transmission Code Stop Bits" = 05 (5F05), "Transmission Code Parity" = 06 (5F06:
+None / Even / Odd = 0 / 1 / 2, exactly as 0A85 decodes it), "Communication Clock" = 0F (5F0F). So the menu
+gives the name of every set-up byte. Examples: 0C Cursor Type (Line / Block), 14 Key Click (On / Off),
+15 Auto Repeat, 25 Margin Bell, 31 Key Rollover, 36h Terminal Nationality (12 choices), 2B Send Receive
+Mode, 30 Communication Handshake (Off / XON/XOFF / DTR), 26 modem (Leased / Dialed / Inhibit), 28 Printer
+Mode (Local/Rem. / Remote / Log), 2F Printer Form-feed (None / Before / After / Both), 2E Vertical Editing
+Mode (Following / Preceding), 34 Numeric Pad, 22 Extended Control Mode, 27 PUSH-key Programming. See the table below.
+
+### Every set-up item and its byte (decoded from the menu records 8DA0-91DF, Read 11 December 2026)
+
+Value 0 = the first choice. Bytes 5F03-5F07 and 5F0B / 5F0F are confirmed by the line and printer set-up
+code; the rest come from the menu records alone.
+
+| Byte | Menu item | Choices (value 0, 1, 2, ...) |
+|---|---|---|
+| 5F0C | Cursor Type | Line / Block |
+| 5F14 | Key Click | On / Off |
+| 5F25 | Margin Bell | On / Off |
+| 5F15 | Auto Repeat | On / Off |
+| 5F31 | Key Rollover | Enabled / Disabled |
+| 5F33 | Keyboard CAPS on power up | Off / On |
+| 5F1B | Display Type Select | Normal / Inverse |
+| | **Function Switches** | |
+| 5F0D | Time-out  | On / Off |
+| 5F16 | Bell | On / Off |
+| 5F24 | Graphic Rendition Mode | Attr. / Underline / SGR |
+| 5F2C | Underline Representation | Underline / Normal / Inv / Low / Inv/Low / Und/Inv / Und/Low / Inv/Und/Low / Blnk / Inv/Blnk / Low/Blnk / Inv/Low/Blnk / Und/Blnk / Blnk/Und/Inv |
+| 5F21 | Carriage Return | CR / CRLF |
+| 5F1F | Beginning of Line Wrap | Stop / Wrap |
+| 5F23 | End of Line Wrap | Stop / Wrap |
+| 5F29 | Roll/Page Mode | Roll / Page |
+| 5F2A | Roll Type | Step / Smooth |
+| 5F20 | Clear Lamps  | Both / Key / Syn |
+| 5F27 | PUSH-key Programming | Allowed / Prohibited |
+| 5F22 | Extended Control Mode | Off / On |
+| 5F34 | Numeric Pad | Numeric / Function |
+| 5F2E | Vertical Editing Mode | Following / Preceding |
+| 5F28 | Printer Mode | Local/Rem. / Remote / Log |
+| 5F2F | Printer Form-feed | None / Before / After / Both |
+| 5F36 | Terminal Nationality | Norwegian / Danish / Swedish / SDS / USASCII / French / German / English / FAO / Swiss / Finnish / Icelandic |
+| | **Communication Switches** | |
+| 5F2B | Send Receive Mode | Simultaneous / Transparent |
+| 5F10 | Echo  | External / Internal |
+| 5F12 | Online | Online / Toggle |
+| 5F0F | Communication Clock | ASY / ISO |
+| 5F30 | Communication Handshake | Off / XON/XOFF / DTR |
+| 5F26 | Modem  | Leased / Dialed / Inhibit |
+| 5F04 | Transmission Code Length | 7 bit / 8 bit |
+| 5F06 | Transmission Code Parity | None / Even / Odd |
+| 5F05 | Transmission Code Stop Bits | 1 bit / 2 bit |
+| 5F07 | Receiving Speed | 50  Baud / 75   Baud / 110  Baud / 134.5 Baud / 200  Baud / 300   Baud / 600 Baud / 1200 Baud / 2400 Baud / 4800  Baud / 9600 Baud / 19200 Baud |
+| 5F03 | Transmission Speed | 50  Baud / 75   Baud / 110  Baud / 134.5 Baud / 200  Baud / 300   Baud / 600 Baud / 1200 Baud / 2400 Baud / 4800  Baud / 9600 Baud / 19200 Baud |
+| 5F32 | Transmission Delay | None / 14ms / 28ms / 42ms |
+| 5F35 | Break Length | 0.1 Sec / 0.5 Sec / 1.0 Sec / 2.0 Sec |
+| 5F0E | Communication Mode | V24 / V11 |
+| 5F09 | Printer Handshake | Off / XON/XOFF |
+| 5F2D | Printer Code Format | 7even / 7odd / 8none / 8even / 8odd |
+| 5F0B | Printer Speed | 50  Baud / 75   Baud / 110  Baud / 134.5 Baud / 200  Baud / 300   Baud / 600 Baud / 1200 Baud / 2400 Baud / 4800  Baud / 9600 Baud / 19200 Baud |
+
+The printer Format is byte **5F2D**. The code at 9E16 turns it into the two bytes the printer port uses:
+v = 5F2D + 1, plus 1 more when 3 or above (so 0..4 give 1, 2, 4, 5, 6); 5F0A := v AND 3 (parity: 0 none,
+1 even, 2 odd) and 5F08 := bit 2 of v (0 = 7 bits, 1 = 8 bits). With printer_acia_control_table this gives
+exactly 7even, 7odd, 8none, 8even, 8odd. So the earlier names (5F08 printer code length, 5F0A printer
+parity) are now VALIDATED - they are working copies made from 5F2D, not menu items.
+
+### Other text in the ROM (R8, Read 11 December 2026)
+
+Screen texts start with two bytes, row and column (GUESS from the values, e.g. 0C 17 and 11 16), then text
+using the same word codes as the menu:
+
+| Address | Text | Used from |
+|---|---|---|
+| 027F | `ERROR NO.:` (the self-test error line; the code number follows) | 0243 |
+| 1CBB | `PUSH-KEY MENU`, then `HEX CODE : ` | 1B40 |
+| 8840 | `Make Tabulation-Rack Permanent` / `Reset to Initial Tabulation-Rack` (set-up page choices) | - |
+| 884F | `Selection: Cursor up and down keys`, `Enter:  ENTER key   Exit:  ESC key` (set-up page help) | 85A7 |
+| 8899 | `Locked`, `yes` | - |
+| 88B1 | `Error in EAROM, call System Operator` - so the set-up store is an EAROM (electrically alterable ROM) | 87E2 |
+| 8ABC | `PUSH-KEY MENU`, `HEX CODE : ` (second copy) | - |
+
+The privacy-line text is not a fixed string: the host sends it (ESC ^, read earlier). No answerback text was
+seen among the strings; whether the terminal has one is not checked.
+
+## Still open
+
+- What codes 86h / 87h (STX / ETX) mean to the graphics board - needs the board's own firmware (plan step R10).
+- The set-up menu text and strings (plan step R8).
+- Smooth roll: one scan line per step is a GUESS.

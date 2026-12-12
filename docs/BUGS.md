@@ -390,6 +390,43 @@ RetroCore's TDV2200Machine feeds it the main board's frame tick and marks that a
 nothing in RetroTerm calls BoardTick and the mark never shows. Closing it needs the NMI source: the
 board's schematic, or a measurement on a real TDV 2200 (time between two flips of the mark).
 
+New lead, read 11 December 2026 (board ROM 0DF3-0E2D): at start-up the board times the NMI against its own
+processor. It waits for one NMI, sets F048 = 2 and counts turns of a 49-cycle loop (0E02-0E0A: 16 + 4 + 4 + 7
++ 6 + 12 Z80 cycles, counted from the code) until F048 reaches 0, so the count is two NMI periods. It then
+picks one of three screen timings by that count: below 0838h (2104), 0838h-0874h (2104-2164), or above. CORRECTED
+the same day: the two bounds only split the count into three bands, so they do NOT say the NMI period is
+near 51 500-53 000 Z80 cycles (2104 x 49 / 2 and 2164 x 49 / 2); a count anywhere below 2104 or above 2164
+is just as valid. One NMI period in seconds is that number divided by the Z80 clock; with the clock known the
+blink (20 ticks) follows. GUESS, NOT VALIDATED: a 2.5-2.6 MHz clock would make the NMI a 50 Hz frame tick, a
+3.1-3.2 MHz clock a 60 Hz one. The board's crystal is still needed. Checked 11 December 2026: the TDV 2200 service manual in docs/spec/TDV2200/OCR (TDV-392894-0) has the main
+board and the display memory synch board (20 MHz crystal) but no graphics board, so it does not give it.
+
+Part done, 11 December 2026: Ronny chose a 50 Hz tick until the crystal is known. TDV2200Emulator is now an
+IPeriodicTickSource (20 ms, marked ASSUMPTION in the code), and TerminalSession runs its tick on the session
+thread and publishes a frame when the mark or the cross-hair flips. Tdv2200TextMarkTests
+TheTerminalsClockTicksTheBoard is red with the tick taken out, green with it. Stays open for the real rate.
+
+Photo of the board (Ronny, 11 December 2026; Digital Engineering "Retro-Graphics", 1984, S/N 0974, ROMs
+067141 92AF at U61 and 067142 229C at U53): there is NO crystal on the board. Read from the photo: the
+processor is an SGS Z8400BB1 (Z80 CPU), the display controller a Hitachi HD46505RP-2 (HD6845P). So the
+clock comes from outside the board - the ribbon cable J2 to the terminal, or the part with a white label
+in the top-right corner, which the photo cannot read (light reflection). The Z80's speed grade from the
+marking and where the clock comes in are NOT VALIDATED.
+
+Photo of the main board (Ronny, 11 December 2026; "TDV2200 S MAINBOARD", level 3, week 50 of 1985, ROMs
+965090-24 and 965094-24): two crystals in metal cans, one beside the 8085 at the top left and X2 at the
+right-hand edge, next to the TMS9937 video controller. Neither marking can be read in the photo. Which one
+(if either) reaches the graphics board through its cable is not known.
+
+Service manual TDV-392894-0 (Ronny, 11 December 2026; the PDF is in the sintran.com mirror, library/libother):
+its schematics are of the ORIGINAL TDV 2200 mainboard (drawing 961041, 1980: 8085 and a CRT 5027), not the
+2200/9 S board above (TMS9937), and it has no graphics board. Read on its sheets: the 8085 crystal is
+4.9152 MHz (sheet 1, so the 8085 clock out is 2.4576 MHz) and that clock goes out on the extension
+connector W10 pin 5 (CLK, page 35, with the address, data and control buses); the CRT clock crystal X2 is
+20.2752 MHz (sheet 3). GUESS, NOT VALIDATED: if the graphics board takes its Z80 clock from that CLK, it runs
+at 2.4576 MHz; a 50 Hz NMI would then give a start-up count of about 2006 (below 0838h, the first band).
+Whether the 2200/9 S board uses the same crystal and the same connector is not known.
+
 The same ticks drive the board's cross-hair (ESC SUB, built 7 December 2026): it blinks every 20 ticks
 when ESC " 12 ; 1 h is in force (F04A), and the step of a held arrow starts at 1 again once 5 ticks have
 passed without a press (F048 = F05F = 5). Without ticks the cross-hair never blinks, and an arrow pressed
