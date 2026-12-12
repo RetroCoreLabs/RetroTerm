@@ -349,3 +349,14 @@ seen among the strings; whether the terminal has one is not checked.
   tail) and `table_3e55` (inside the strings). Read. What each string holds: not read yet.
 - Set-up menu choices are stored as their place in the menu table counted from 0, for every line
   (menu_draw_choice_row, 1A41-1A45). So 5F24 Attr. / Underline / SGR = 0 / 1 / 2. Read.
+
+## Interrupt vectors that jump through RAM (read 12 December 2026)
+
+Each handler pushes HL, loads a RAM word and jumps there with XTHL; RET, so the routine run is
+whatever the start-up code installed:
+- RST 4 and RST 5 (028A): writes H into 5E21, then the word at 5C14 (host SIO handler 0294, installed at 0956).
+- RST 5.5 (0423): writes H into 5E21, then the word at 5C16.
+- RST 6 (0493): the word at 5C18 (printer ACIA handler 0499, installed at 0962).
+- RST 6.5 (041D): the word at 5C1C.
+Read in the code. Which routines 5C16 and 5C1C hold: not read yet.
+
