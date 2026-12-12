@@ -334,7 +334,11 @@ So the 2200/9 S gives **no answer to CSI c** and has no `CSI r` scroll margins, 
    **Correction to case 6:** 581B is not a double-width marker. It is 48h while the row-25
    message is open (set by ESC ^ and at 23F1) and 41h otherwise. So `ESC # 6` acts only
    inside an ESC ^ message, and `ESC # 5` only outside one. On a normal row holding "AB",
-   `ESC # 6` does nothing **if** 581B is 41h at that moment. NOT VALIDATED: 23F1 (which sets 48h) is also called from 9612, a path not read yet, so the value on a plain screen is not proven. What `ESC # 5` does to the row
+   `ESC # 6` does nothing **if** 581B is 41h at that moment. **Settled by measurement, 12 December
+   2026:** spec case B-esc-23-36 (`AB, ESC # 6, CD` on a plain screen in set-up state B) shows the
+   row rewritten as character + space pairs with attribute 0Eh (the loop at 2807-2831, from column
+   50h down), and the cursor at column 8. So on a plain screen 581B is 48h, ESC # 6 acts, and the
+   "48h = message open" reading above is not the whole story (23F1 via 9612 at reset, not read). What `ESC # 5` does to the row
    (routines 146C/1487/13B1) is still not read.
 
 3. **SO Y SI** (SO handler 25AB, read from the code, not finished): what SO does depends on
@@ -454,8 +458,11 @@ Only what has been read from both ROMs above. The TDV 2215 column waits for its 
    then **waits**, looping on routine 00BB until it returns FBh, and handles no host byte in
    that time. After that it puts back what row 25 held (saved at 58A3), puts the cursor back
    where it was before ESC ^ (saved at 58A0), and sets 581B back to 41h.
-   **GUESS, NOT VALIDATED**: 00BB reads the keyboard and FBh is the key that clears the
-   message; which key that is needs the keyboard code table.
+   **VALIDATED 12 December 2026**: 00BB is a jump to 0CCC, get_keyboard_byte, and keyboard code
+   FBh is CLEAR - Ctrl+F4 (key F54) on the NOTIS 4580 keyboard, from its measured code table
+   (`src/RetroTerm.Core/Terminal/Emulators/TDV/Tdv4580KeyboardTables.cs`; `docs/spec/Keyboards/keyboard-spec.md`).
+   ESC followed by a byte other than `\` (2936 -> 28F8): that byte is looked at again as a message
+   byte, so a printable one is written. RetroTerm does all of this since 12 December 2026.
    00BB jumps to 0CCC, which takes one byte from a queue (0EF7: pointers 5DBD/5D9D) with
    interrupts off and returns carry set when the queue is empty. Supporting evidence (not
    proof): in RetroTerm's measured NOTIS 4580 keyboard table the key F54 (F4, cap CLEAR) sends

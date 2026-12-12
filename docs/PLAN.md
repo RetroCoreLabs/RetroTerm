@@ -2,7 +2,7 @@
 
 **Full path:** `docs\PLAN.md`
 **Updated:** 12 December 2026
-**Next:** Phase T is down to the 77 B61 cases that wait on Ronny's tab-stop source, the FS/GS/RS/US wiring or are kept on purpose; next is R3/R5/R7/R9 in Ghidra, then C2/C5.
+**Next:** Phase T is down to the 77 B61 cases that wait on Ronny's tab-stop source, the FS/GS/RS/US wiring or are kept on purpose; next is R3/R5/R7/R9 in Ghidra, then C2.
 
 
 ## Priority order (1 December 2026)
@@ -91,9 +91,6 @@ before it is used.
 - [ ] C3. TDV 2215: new Ghidra program (8085; U31 at 0000, U32 at 2000, U33 at 4000, folder
   `TDV-2200 Base Unit TDV-2215`), the same lists. Blocked: this Ghidra server has no import tool
 - [ ] C4. The grid is written for the 1200 and the 2200/9 S; the 2215 column waits for C3
-- [ ] C5. Six open TDV 2200/9 S cases: US, 80h-FFh, CSI i, ESC ^ (ends with ESC \ then the CLEAR key, code FBh),
-  SO Y SI (attribute marks, 25C2/25F2) and ESC # 6 (rewrites the row as character + space pairs) are read in Ghidra
-  (12 December 2026); left: write those answers into ghidra-command-lists.md
 
 Phase T items are read from the firmware as R reaches them: T1 to T17 each name the routine they
 need, so a T item can be done as soon as its routine is understood.
