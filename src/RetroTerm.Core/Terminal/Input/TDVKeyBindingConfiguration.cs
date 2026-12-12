@@ -348,7 +348,7 @@ namespace RetroTerm.Core.Terminal.Input
         /// </summary>
         /// <remarks>
         /// Ronny decided on 7 December 2026 that the default PC keys follow the spec's map,
-        /// pc-keymap.json (docs\PLAN.md T1c): PC F1 to F8 press P1 to P8, Backspace presses Left,
+        /// pc-keymap.json (docs\PLAN.md T1c): PC F1 to F8 press P1 to P8, Backspace presses DEL (E14; was Left until the owner's decision of 11 December 2026),
         /// F11 and F12 press HJELP and SLUTT, the Alt+letter keys press the editing keys, and so on.
         /// Entries of the map left out here, each for a reason:
         ///  - character keys (letters, digits, punctuation, space, the pad digits): they still send
