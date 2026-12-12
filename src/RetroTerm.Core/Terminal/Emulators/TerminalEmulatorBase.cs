@@ -6319,8 +6319,17 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
     private void FinishLineEdit()
     {
         Cursor.ClearPendingWrap();
-        Cursor.Column = FirstUsableColumn;
+        if (LineEditHomesTheCursor)
+        {
+            Cursor.Column = FirstUsableColumn;
+        }
     }
+
+    /// <summary>
+    /// Whether IL and DL put the cursor at the line home position, as ECMA-48 says (see
+    /// FinishLineEdit). The TDV 2200 does not: its ROM leaves the cursor where it was.
+    /// </summary>
+    protected virtual bool LineEditHomesTheCursor => true;
 
     /// <summary>
     /// SU - scrolls the scrolling region up by a number of lines, cursor unmoved.

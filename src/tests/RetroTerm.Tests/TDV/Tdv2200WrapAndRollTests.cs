@@ -217,6 +217,19 @@ public class Tdv2200WrapAndRollTests
         Assert.Equal('Z', (char)CodeAt(emulator, 0, 0)); // CLEAR puts the cursor back and replays Z
     }
 
+    [Theory]
+    [InlineData('L')]
+    [InlineData('M')]
+    public void InsertAndDeleteLineLeaveTheCursorInItsColumn(char final)
+    {
+        // U93 3901 / 3906: the cursor is read, never moved. Spec cases B-csi-4C, B-csi-4D.
+        var emulator = Build();
+        emulator.ProcessData(System.Text.Encoding.ASCII.GetBytes("\u001b[2;4H\u001b[" + final));
+
+        Assert.Equal(1, emulator.Cursor.Row);
+        Assert.Equal(3, emulator.Cursor.Column);
+    }
+
     [Fact]
     public void CtrlF4IsTheClearKeyTheRomWaitsFor()
     {

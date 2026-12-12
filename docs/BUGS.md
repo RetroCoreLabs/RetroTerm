@@ -491,7 +491,7 @@ nothing and are counted as unhandled. Pinned in NorskDataGraphicsModuleTests
 **Still open:** the blinking mark itself is not drawn. It goes into the board's own picture, which
 comes with PLAN.md T7; the blink is motion, which only Ronny can judge on screen.
 
-## B61 - TDV 2200 against the shared TDV 2200 spec: 81 of 654 host cases fail (stays red)
+## B61 - TDV 2200 against the shared TDV 2200 spec: 77 of 654 host cases fail (stays red)
 
 `src\tests\RetroTerm.Tests\TDV\Spec\Tdv2200SpecHostSequenceTests.cs` runs every host case of the
 shared TDV 2200/9 S spec (`src\tests\RetroTerm.Tests\TDV\Spec\host-sequences.json`, version 1.0.0,
@@ -512,6 +512,11 @@ draws with GS: under the ROM alone NOTIS charts would not draw. NOTIS-BG drew on
 graphics board most likely reads the host line by itself as well - GUESS, NOT VALIDATED. What settles
 it: the graphics board schematic or the board/main-board wiring (does the board's serial input see the
 host RxD directly?). Until then RetroTerm keeps its graphics behaviour and these cases stay red.
+
+**CSI L and CSI M, fixed 12 December 2026** (3901 / 3906 from the table at 34B0): the lines move and the
+cursor stays where it was; the ROM never puts it at the line home, unlike ECMA-48. B-csi-4C, -2-4C, -4D,
+-2-4D; 81 to 77. **CSI Z** (back tab) waits on the tab stops; **the roll cases** (FS x12, then FF or ETB)
+wait on FS, which is not applied (FS/GS/RS/US above).
 
 **ESC O, fixed 12 December 2026** (U93 28D1). Not a shift into set 3 on this ROM: the next byte 20h is a
 space, 30h-4Fh becomes page 0 code + 50h, 50h-6Fh code - 50h (not in ATTR. mode), any other byte is taken

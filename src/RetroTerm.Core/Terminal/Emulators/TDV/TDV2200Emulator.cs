@@ -643,6 +643,16 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         public override bool SupportsPrivacyMessage => true;
 
         /// <summary>
+        /// The TDV 2200 leaves the cursor where it was after CSI L and CSI M.
+        /// </summary>
+        /// <remarks>
+        /// U93 3901 (L) and 3906 (M), reached from the CSI table at 34B0: they read the cursor
+        /// (0097), move the lines through DE, and end in 959F, which sets only the attribute state;
+        /// nothing moves the cursor. Spec cases B-csi-4C, B-csi-2-4C, B-csi-4D, B-csi-2-4D.
+        /// </remarks>
+        protected override bool LineEditHomesTheCursor => false;
+
+        /// <summary>
         /// The TDV 2200 writes the privacy message through the cursor (U93 290A, 292D).
         /// </summary>
         public override bool PrivacyMessageMovesTheCursor => true;
