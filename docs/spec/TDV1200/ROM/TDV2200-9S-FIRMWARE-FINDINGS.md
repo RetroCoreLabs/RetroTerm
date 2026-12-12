@@ -365,3 +365,6 @@ Read in the code. Which routines 5C16 and 5C1C hold: not read yet.
 - RST 7.5 (0534), first part: writes the scroll row (5E1A) to TMS9927 port 36 and the cursor (5E16) to
   ports 3D/3C, and copies IN 60 bits 2-3 into 5DF7. It moves the hardware cursor; that it is the
   frame interrupt is not proven. Rest from 05AB not read.
+- Byte queues (read 13 December 2026): sending to the host (0C53) writes OUT 00 at once when host
+  state 5D51 is 0, otherwise queues the byte in the 32-byte ring buffer 5D31 (header 5D53).
+  get_keyboard_byte (0CCC) takes from the ring buffer 5D9D (header 5DBD). Read.
