@@ -194,7 +194,9 @@ namespace RetroTerm.Tests.Avalonia
 
             emulator.PublishFrame();
             using RenderedScreenshot before = RenderedScreenshot.Capture(emulator);
-            Assert.True(marked >= 3 * 94, "only " + marked + " cells carried a ROM code");
+            // The TDV 2200's ESC O writes only for 30h-6Fh (U93 28D1), 64 of the 94 codes.
+            int expected = terminal == "TDV2200" ? (2 * 94) + 64 : 3 * 94;
+            Assert.True(marked >= expected, "only " + marked + " cells carried a ROM code");
             // Name the cells that differ, so a failure says which codes changed.
             var differing = new StringBuilder();
             for (int row = 0; row < emulator.Buffer.Height; row++)

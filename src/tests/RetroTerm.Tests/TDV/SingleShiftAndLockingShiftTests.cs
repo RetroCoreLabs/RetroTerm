@@ -87,7 +87,10 @@ public class SingleShiftAndLockingShiftTests
         Feed(tdv2215, EscO);
         Feed(tdv2215, "X");
 
-        Assert.Equal(3, FontAt(tdv2200, 0, 0));
+        // The TDV 2200 ROM's ESC O (U93 28D1) maps the next byte onto page 0: 30h-4Fh to code + 50h,
+        // 50h-6Fh to code - 50h. It is not a shift into set 3, so this follows the ROM since
+        // 12 December 2026, as ESC ( did on 8 December.
+        Assert.Equal(0, FontAt(tdv2200, 0, 0)); // X (58h) is page 0 code 08h
         Assert.Equal(3, FontAt(tdv2215, 0, 0));
     }
 

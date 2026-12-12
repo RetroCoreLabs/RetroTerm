@@ -66,7 +66,10 @@ public class DisplayValidationTests : TDV2200ValidationTestBase
         Assert.NotNull(cell);
         if (cell.HasValue)
         {
-            Assert.Equal(3, cell.Value.FontNumber);
+            // The TDV 2200 ROM's ESC O (U93 28D1) maps the next byte onto page 0: 30h-4Fh to code + 50h,
+            // 50h-6Fh to code - 50h. It is not a shift into set 3, so this follows the ROM since
+            // 12 December 2026, as ESC ( did on 8 December.
+            Assert.Equal(2, cell.Value.FontNumber); // A (41h) is page 0 code 91h, set 2
         }
     }
 

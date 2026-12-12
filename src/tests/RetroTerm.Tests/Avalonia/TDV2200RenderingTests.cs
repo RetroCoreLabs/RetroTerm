@@ -141,9 +141,12 @@ public class TDV2200RenderingTests
         // Act - Invoke G3 (Graphics II) using SS3 (ESC O)
         emulator.ProcessData(new byte[] { 0x1B, 0x4F, (byte)'a' });
 
-        // Assert - FontNumber should be 3 for graphics II characters
+        // The TDV 2200 ROM's ESC O (U93 28D1) maps the next byte onto page 0: 30h-4Fh to code + 50h,
+        // 50h-6Fh to code - 50h. It is not a shift into set 3, so this follows the ROM since
+        // 12 December 2026, as ESC ( did on 8 December.
         var cell = emulator.Buffer.GetCell(0, 0);
-        Assert.Equal(3, cell.FontNumber);
+        Assert.Equal(0, cell.FontNumber); // a (61h) is page 0 code 11h
+        Assert.Equal((ushort)0x11, TdvCharacterGenerator.RomCode(cell));
     }
 
     [AvaloniaFact]

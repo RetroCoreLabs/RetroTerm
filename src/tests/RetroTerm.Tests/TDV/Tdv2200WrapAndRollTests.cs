@@ -199,6 +199,22 @@ public class Tdv2200WrapAndRollTests
         Assert.Equal('b', (char)CodeAt(emulator, 0, 1)); // only one byte is taken
     }
 
+    [Theory]
+    [InlineData((byte)'a', 0x11)] // 50h-6Fh: b - 50h
+    [InlineData((byte)'0', 0x80)] // 30h-4Fh: b + 50h
+    public void EscOWritesAPageZeroCharacter(byte b, int expectedGlyph)
+    {
+        // U93 28D1. Spec cases B-esc-4F and B-esc-O-two.
+        var emulator = Build();
+        emulator.ProcessData(new byte[] { 0x1B, (byte)'O', b, (byte)'b' });
+
+        int[] start = { 0, 0x380, 0x80, 0x100, 0x180, 0x200, 0x280, 0x300 };
+        emulator.Buffer.TryGetCell(0, 0, out var cell);
+        Assert.True(TdvCharacterGenerator.HasRomCode(cell));
+        Assert.Equal(expectedGlyph, start[cell.FontNumber] + TdvCharacterGenerator.RomCode(cell));
+        Assert.Equal('b', (char)CodeAt(emulator, 0, 1));
+    }
+
     [Fact]
     public void FormFeedRollsTheScreenUpAndLeavesTheCursor()
     {

@@ -171,7 +171,11 @@ public class TDV2200LockingShiftTests
         emulator.ProcessData(Encoding.ASCII.GetBytes("X"));      // fontNum=3 (single shift)
         emulator.ProcessData(Encoding.ASCII.GetBytes("Y"));      // fontNum=0 (back to normal)
 
-        Assert.Equal(3, emulator.Buffer.GetCell(0, 0).FontNumber); // X with SS3
+        // The TDV 2200 ROM's ESC O (U93 28D1) maps the next byte onto page 0: 30h-4Fh to code + 50h,
+        // 50h-6Fh to code - 50h. It is not a shift into set 3, so this follows the ROM since
+        // 12 December 2026, as ESC ( did on 8 December.
+        Assert.Equal(0, emulator.Buffer.GetCell(0, 0).FontNumber); // X (58h) is page 0 code 08h
+        Assert.Equal((ushort)0x08, TdvCharacterGenerator.RomCode(emulator.Buffer.GetCell(0, 0)));
         Assert.Equal(0, emulator.Buffer.GetCell(0, 1).FontNumber); // Y normal
     }
 

@@ -376,6 +376,13 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         {
             // The byte after ESC A to ESC L is the character, whatever it is (see
             // HandleEscapeSequence).
+            if (_escOPending)
+            {
+                _escOPending = false;
+                WriteEscOCharacter(b);
+                return true;
+            }
+
             if (_graphicPageLetter != 0)
             {
                 WriteGraphicPageCharacter(_graphicPageLetter, b);
@@ -623,6 +630,36 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         // The letter of an ESC A to ESC L waiting for its character byte, 1 to 12; 0 when none.
         private int _graphicPageLetter;
 
+        // An ESC O waiting for its character byte.
+        private bool _escOPending;
+
+        /// <summary>
+        /// Writes the character of an ESC O, as U93 28D1 does.
+        /// </summary>
+        /// <param name="b">
+        /// The host byte after ESC O.
+        /// </param>
+        /// <remarks>
+        /// 20h writes a space; 30h-4Fh writes page 0 code b + 50h (80h-9Fh); 50h-6Fh writes code
+        /// b - 50h (00h-1Fh), but only when Graphic Rendition Mode (5F24) is not ATTR.; any other
+        /// byte is taken and nothing is written. Spec cases B-esc-4F and B-esc-O-two.
+        /// </remarks>
+        private void WriteEscOCharacter(byte b)
+        {
+            if (b == 0x20)
+            {
+                WriteRomGlyph(0x20);
+            }
+            else if (b >= 0x30 && b < 0x50)
+            {
+                WriteRomGlyph(b + 0x50);
+            }
+            else if (b >= 0x50 && b < 0x70 && GraphicRenditionMode != TDVGraphicRenditionMode.Attribute)
+            {
+                WriteRomGlyph(b - 0x50);
+            }
+        }
+
         /// <summary>
         /// Writes one character of an ESC A to ESC L at the cursor and steps on.
         /// </summary>
@@ -644,7 +681,18 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
             int page = ((letter - 1) / 4) + 1;
             int offset = ((letter - 1) % 4) * 0x40;
             int code = (b - 0x20 + offset) & 0xFF;
-            int glyph = (page * 0x100) + code;
+            WriteRomGlyph((page * 0x100) + code);
+        }
+
+        /// <summary>
+        /// Writes one glyph of the TDV 2200 character ROM (U63, 0 to 3FFh) at the cursor and steps
+        /// on, as 94C5 does.
+        /// </summary>
+        /// <param name="glyph">
+        /// Page x 100h + code.
+        /// </param>
+        private void WriteRomGlyph(int glyph)
+        {
             // 128 glyphs per set: 0, 2, 3, 4, 5, 6, 7, then 1 for 380h-3FFh (FontTDV2200).
             int quarter = glyph / 0x80;
             byte set = quarter == 0 ? (byte)0 : quarter == 7 ? (byte)1 : (byte)(quarter + 1);
@@ -1517,7 +1565,10 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
                         CharacterSetManager.ActivateSS2();
                         return;
                     case 'O': // SS3 - Single shift to G3
-                        CharacterSetManager.ActivateSS3();
+                        // The TDV 2200 ROM's ESC O is not a shift into a set: it maps the next
+                        // byte onto page 0 codes 00h-1Fh and 80h-9Fh (U93 28D1, see
+                        // WriteEscOCharacter).
+                        _escOPending = true;
                         return;
                     case 'n': // LS2 - Locking shift to G2
                         InvokeCharacterSet(2);

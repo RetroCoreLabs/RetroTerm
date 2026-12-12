@@ -491,7 +491,7 @@ nothing and are counted as unhandled. Pinned in NorskDataGraphicsModuleTests
 **Still open:** the blinking mark itself is not drawn. It goes into the board's own picture, which
 comes with PLAN.md T7; the blink is motion, which only Ronny can judge on screen.
 
-## B61 - TDV 2200 against the shared TDV 2200 spec: 85 of 654 host cases fail (stays red)
+## B61 - TDV 2200 against the shared TDV 2200 spec: 83 of 654 host cases fail (stays red)
 
 `src\tests\RetroTerm.Tests\TDV\Spec\Tdv2200SpecHostSequenceTests.cs` runs every host case of the
 shared TDV 2200/9 S spec (`src\tests\RetroTerm.Tests\TDV\Spec\host-sequences.json`, version 1.0.0,
@@ -512,6 +512,21 @@ draws with GS: under the ROM alone NOTIS charts would not draw. NOTIS-BG drew on
 graphics board most likely reads the host line by itself as well - GUESS, NOT VALIDATED. What settles
 it: the graphics board schematic or the board/main-board wiring (does the board's serial input see the
 host RxD directly?). Until then RetroTerm keeps its graphics behaviour and these cases stay red.
+
+**ESC O, fixed 12 December 2026** (U93 28D1). Not a shift into set 3 on this ROM: the next byte 20h is a
+space, 30h-4Fh becomes page 0 code + 50h, 50h-6Fh code - 50h (not in ATTR. mode), any other byte is taken
+and nothing written. Followed as ESC ( was on 8 December. B-esc-4F, B-esc-O-two; 85 to 83. Six tests that
+pinned set 3 on the 2200 follow the ROM; the 2215 keeps SS3.
+
+**ESC # on this ROM** (2740 -> 279A, read 12 December 2026): only in SGR mode, and only 5 (back to single
+width) and 6 (double width) act. 6 rewrites the row as character + space pairs in screen memory with
+attribute 0Eh. ESC # 3, 4 and 8 do nothing, so RetroTerm's double height and screen-fill test pattern are
+extra functions and stay, with B-esc-23-33, -34, -38 red (the rule of 12 December). B-esc-23-36 differs only
+in how the row is stored (RetroTerm keeps one cell per character and marks the line double width); not changed.
+
+**ESC [ a, ESC ] a, ESC n, ESC o** stay red: RetroTerm's CSI a, OSC and the locking shifts are extra
+functions. **ESC ^ (privacy line, 2746)**: writes on row 25 until ESC \; RetroTerm has no row-25 writing yet.
+B-esc-5E and B-esc-privacy stay red until the rest of 2746 (the 581B = 48h state) is read.
 
 **ESC A to ESC L, fixed 12 December 2026** (U93 2996, jump table 29A8, 2A16). Each takes the next host
 byte c as it comes and writes code (c - 20h + offset) on character-generator page (n - 1) / 4 + 1, offset
