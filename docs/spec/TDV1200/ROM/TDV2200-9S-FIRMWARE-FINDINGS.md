@@ -368,3 +368,6 @@ Read in the code. Which routines 5C16 and 5C1C hold: not read yet.
 - Byte queues (read 13 December 2026): sending to the host (0C53) writes OUT 00 at once when host
   state 5D51 is 0, otherwise queues the byte in the 32-byte ring buffer 5D31 (header 5D53).
   get_keyboard_byte (0CCC) takes from the ring buffer 5D9D (header 5DBD). Read.
+- Printer queue (0FDF, read 13 December 2026): a 32-byte ring buffer at 5DC0 when 5DFE is 0, else a
+  2000-byte buffer at [5DFF] with count 5DEF and read index 5DF3 wrapping at 7CFh. read_char_at_hl
+  (146C, entry 1472 for the cursor) re-reads the screen byte while RIM bit 7 is set. Read.
