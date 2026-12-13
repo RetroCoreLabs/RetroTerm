@@ -360,7 +360,7 @@ whatever the start-up code installed:
 - RST 6.5 (041D): the word at 5C1C.
 Read in the code. Which routines 5C16 and 5C1C hold: not read yet.
 
-- TRAP (03E5): acts only when word 5E0C is 8000h; then sets 5E20 to 2 if it was non-zero, otherwise
+- TRAP (03E5): acts only when word 5E0C is 8080h (corrected 13 December 2026: CPI 80h on H, then H + L must be 100h; first written as 8000h), which start-up sets once it is done; then sets 5E20 to 2 if it was non-zero, otherwise
   calls the routine in RAM word 5C12. Re-enables interrupts only if they were on (RIM bit 3). Read.
 - RST 7.5 (0534), first part: writes the scroll row (5E1A) to TMS9927 port 36 and the cursor (5E16) to
   ports 3D/3C, and copies IN 60 bits 2-3 into 5DF7. It moves the hardware cursor; that it is the
@@ -432,3 +432,31 @@ Read in the code. Which routines 5C16 and 5C1C hold: not read yet.
   5E1F, both for DC1): no caller found.
 - FF-prefixed keyboard bytes (23AD): FF 80-8F are translated and sent to the host; FF C0/C1 clear and
   set 581F, which takes a further 20h off translated codes 80h and up (2B98). Which keys send them: not known.
+
+## Main ROM, 0000-1FFF (read 13 December 2026, comments in Ghidra)
+
+- Start-up 01E8: ports 50/60 and the TMS9927 set, stack 5FFF; a module signature at 8000/8001 runs
+  0907 and jumps to 8002; otherwise the self test 065F (skipped when 5E0C is already 8080h), then 0907,
+  "ERROR NO.:" on failure; then 5E0C := 8080h, modules looked for at 2100 and C000, "???" and a stop if none.
+- 0907: clears RAM, sets the port copies, installs every RAM hook, unpacks the set-up store (field table:
+  5F00-5F23 map to store bytes 0-10) and starts keyboard, host lines, printer and screen.
+- Host SIO interrupt 0294: both channels' receive, transmit, errors and line state; XOFF (13h) when the
+  receive count 5D2E reaches 5E3C (data 5C2E, header 5D2E; an older comment had these swapped).
+  The keyboard interrupt fills the keyboard queue 5D9D at 0452.
+- Keyboard bytes DCh-DFh (0444 -> 0465): 5E0B := bit 0; with bit 1 set the terminal waits, port 60
+  bit 3 on, until the next such byte. What 5E0B is for: not known.
+- RST 7.5 rest 056F-0651: port 60 bits 3 and 4, screen-off countdown 5E22 (A421h, reset by any key,
+  off when 5F0D is set), printer wait count 5E29, three software timers (count and routine at
+  5C00/5C02, 5C04/5C06, 5C08/5C0A), exit through hook 5C1A. Tick rate: not known.
+- Printer ACIA interrupt 0499/04BA: transmit, receive (8-byte buffer 5DE4), errors, XON/XOFF when 5F09
+  is set, busy wait 5E29 := 1068h. Printer control byte from table 0B43 (5F08/5F0A), divisor from 0B2B
+  (5F0B).
+- Screen routines 1362-1EDE: cell write, fill, copy, row save and restore (packed 3 bytes per 2 cells,
+  low 4 attribute bits only, and 2 bytes per cell), delete and insert n cells (1729, 176C). 150C clears
+  screen memory rows 60h-79h. 1A6B prints a set-up line label with "*" when the setting differs from
+  the copy at 5EB8. 1B2F is the push-key menu editor.
+- Found on the way: 093E loads HL = 258h before the wait 1F0C, which counts BC, so that wait lasts
+  whatever BC holds.
+- Chip register decodes in these comments (Z80 SIO, MC6850, 8253) were written from memory of the
+  datasheets, not checked against a copy held here.
+
