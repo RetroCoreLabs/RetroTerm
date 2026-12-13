@@ -2,8 +2,19 @@
 
 **Full path:** `docs\PLAN.md`
 **Updated:** 12 December 2026
-**Next:** Phase T is down to the 77 B61 cases that wait on Ronny's tab-stop source, the FS/GS/RS/US wiring or are kept on purpose; next is R3/R5/R7/R9 in Ghidra.
+**Next:** Phase P (printers, Ronny 13 December 2026) first, then Phase T, which is down to the 77 B61 cases that wait on Ronny's tab-stop source, the FS/GS/RS/US wiring or are kept on purpose; next is R3/R5/R7/R9 in Ghidra.
 
+
+## Phase P - printers, each side with its own setup (Ronny, 13 December 2026)
+
+Needs neither Ronny nor a machine, except the last two items (a running RetroCore System/370).
+
+- [ ] RetroTerm: printer setup listing every printer that connects out - host address and port, on/off, and a status (connected / trying / failed, with the reason).
+- [ ] RetroTerm: View, Printers window - page Printers (the same list with status badges), page Traffic (decoded bytes beside the hex, kept only while Record is on), page Job log (one line per job, written to a log file in each connection's printer folder).
+- [ ] RetroCore System/370: printer setup listing every 1403/3211 listening port - port number, listen address, on/off, and a status (listening / client connected / port in use). RetroCore work: tell its other sessions first.
+- [ ] Connect RetroTerm's line printer to a running RetroCore System/370 and print a job.
+- [ ] Write the RetroCore System/370 setup into docs\spec\IBM3270\LINE-PRINTER.md and docs\IBM3270-INTRODUCTION.md.
+- [ ] Push RetroCore commit 9afa2d4f9 (the printer TCP port) once its push rules are checked.
 
 ## Priority order (1 December 2026)
 
