@@ -42,7 +42,7 @@ needs a machine.
 - [ ] R1. Names from `TDV2200-terminal` carried into `TDV2200-9S-main` on 10 December 2026: every one of its 303 names that
   sat on an unnamed routine was checked against the code; names the code did not support were replaced by what the code
   does (old name kept in the comment). Port 11 = keyboard and the XON/XOFF hold/resume pair were validated on the way.
-  Left: retire the old program - ask Ronny first.
+  Old program kept (Ronny, 13 December 2026: keep both; TDV2200-9S-main is the reference). Nothing left.
 - [ ] R3. Data and code mostly separated (10 December 2026): undecoded bytes down from 10374 to about 3000, tables
   marked with their readers (baud divisors, keyboard nationality 2BA5-34A4, national characters, jump tables 29A8 and
   9729, version banner 2420). 12 December 2026: word_table_3d47 and table_3e55 were two pieces of one table,
@@ -103,18 +103,7 @@ reason is in docs\BUGS.md B61. What is left, by what it waits for:
 - [ ] T2/T3/T1/T12. FS, GS, RS, US and the roll cases that move up with FS (16): the ROM keeps the line on the main
   board until US, which would break the NOTIS-BG chart stream; needs the graphics board wiring (does the board see
   the host line directly?)
-- [ ] Is the ND 246 keyboard the 4580 (keyboard ROM 965313)? Asked 13 December 2026 before any keyboard documents are merged
-  (the merge of 6a157ca6 was taken back). Found so far: docs/spec/Keyboards/keyboard-spec.md 1.1 lists the ND-246 (961267)
-  with layout 965313-0, but gives no source for that row; the ROM archive's own layout file (folder "TDV-2200S Keyboard
-  4580") calls itself "ND320 TDV-2200/9S Norsk Data terminal keyboard" and names no ND 246.
-  Compared 13 December 2026, photo kbd-ND246-1.jpeg against that layout file: the same function keys in the same places
-  (ESC, P1-P8 with P9-P16 shifted, MARK FIELD PARA SENT WORD LOCAL, DELETE COPY MOVE, TAB, JUST, the roll and field keys,
-  FUNC PRINT HELP EXIT, F1-F8, the keypad) and the same control-mode legends (STOP PRINT, START PRINT, MODE, BREAK over
-  the top four; SI, SO, CLEAR under F2-F4, as the layout's G51-G54 and F52-F54). The photo's keyboard has English
-  legends (DELETE, HELP, EXIT, @, [, ]) where 965313 names Norwegian ones; the character a key types is chosen by the
-  terminal's national setting, not the keyboard, so legends alone do not tell two ROMs apart. Result: the ND 246 is
-  the same key set as the 4580 layout; whether it carries the same ROM (965313) is NOT KNOWN (needs the ROM label of an
-  ND 246, or Ronny).
+- ND 246 against 4580: not to be pursued (Ronny, 13 December 2026). The keyboard documents stay separate as they are.
 - Kept on purpose, stay red (Ronny, 12 December 2026, never ask again): the extra CSI functions, ESC # 3/4/8 (double
   height, fill pattern), ESC [ a, ESC ], ESC n, ESC o; ESC # 6 differs only in how the row is stored
 Other bugs:
