@@ -240,7 +240,18 @@ What the encoder is pinned to: `docs\spec\Tektronix\nd-graphic-terminal-analysis
 example (cursor at X=512, Y=390)" was WRITTEN by the analysis, not recorded, and the ND test program's
 parser it describes masks each byte with 1Fh, so the tags never mattered to it. Its claim that the
 host reads Y first comes from another session's Ghidra reading of graphic-term-b00.test and has NOT
-been checked here. The 4014 user manual (070-1647, `docs\spec\Tektronix\4014-um.pdf`) is a scan with no
+been checked here.
+
+**Checked 13 December 2026 in Ghidra (graphic-term-b00.test, ram:c751-c776): the program does not
+say.** The bytes were stored masked with 7Fh; the code then stores `(b1 AND 3E0h) OR (b2 AND 1Fh)` and
+`(b3 AND 3E0h) OR (b4 AND 1Fh)` with no shift, so on a 7-bit byte the 3E0h mask keeps only the tag
+bits, not coordinate bits, and no X or Y is named. The function then loads the byte count and leaves
+through 6910h; nothing in it reads the stored words back. This is the ESC ENQ identify answer, not
+the pick; the pick is decoded by 696Ah in the run-time library, which is not in this file. So the
+analysis document's "Y first" and its tags 60h/40h are interpretation, not code. The order stays
+the one the 4014 manual (page 3-31, X first), vttest/xterm and the TDV 2200 board ROM agree on, which
+is what RetroTerm sends. Closing the ND form would need the TP-LIB routine at 696Ah or a capture
+from a real ND graphic terminal. The 4014 user manual (070-1647, `docs\spec\Tektronix\4014-um.pdf`) is a scan with no
 text; Ronny is OCR'ing it, and its GIN section decides what the 4014 terminal sends.
 
 Affects every GIN report: the ESC ENQ status reply and the B70 picks on the 4014 terminal and in DECTEK
