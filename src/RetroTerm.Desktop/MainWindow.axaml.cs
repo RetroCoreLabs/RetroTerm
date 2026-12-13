@@ -392,6 +392,9 @@ public partial class MainWindow : Window
             BuildFavoritesSubmenu();
             // The side panel lists the saved connections, which are only known from here on.
             RefreshSidePanel();
+
+            // Printers switched on in the printer setup open and connect now (Ronny, 13 December 2026).
+            StartPrintersThatAreOn();
         }
         catch (Exception ex)
         {

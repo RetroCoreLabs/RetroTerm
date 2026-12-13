@@ -86,6 +86,10 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     private string? _snapshotPrinterTractorColour;
     private string? _printerTractorColour;
 
+    // Switched on in the printer setup (Preferences, Printers); not edited here, only carried
+    // through so saving the connection in Manage Connections keeps it.
+    private bool? _printerEnabled;
+
     // The TN3270E ASSOCIATE display LU (CONNSAVE printer_associate, RFC 2355 section 7.1.1):
     // the display whose partner printer a 3287 connection asks for. Set on the Printer tab.
     private string? _snapshotPrinterAssociate;
@@ -935,6 +939,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _printerLinesPerPage = config.PrinterLinesPerPage;
         _printerTractorPaper = config.PrinterTractorPaper;
         _printerTractorColour = config.PrinterTractorColour;
+        _printerEnabled = config.PrinterEnabled;
         _printerAssociate = config.PrinterAssociate;
         _plainTn3270Only = config.PlainTn3270Only;
         _ibm3270LuName = config.Ibm3270LuName;
@@ -1048,6 +1053,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             PrinterLinesPerPage = _printerLinesPerPage,
             PrinterTractorPaper = _printerTractorPaper,
             PrinterTractorColour = _printerTractorColour,
+            PrinterEnabled = _printerEnabled,
             PrinterAssociate = _printerAssociate,
             PlainTn3270Only = _plainTn3270Only,
             Ibm3270LuName = _ibm3270LuName,

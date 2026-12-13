@@ -454,7 +454,7 @@ public static class UiCommands
     {
         "log", "protocol-monitor", "gateway-debug", "gateway-statistics", "printed-files",
         "keyboard-reference", "virtual-keyboard", "kermit-debug", "opcom-debug", "mcp-log",
-        "script-editor", "script-console",
+        "script-editor", "script-console", "printers",
     };
 
     /// <summary>

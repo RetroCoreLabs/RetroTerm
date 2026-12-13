@@ -183,6 +183,7 @@ public partial class MainWindow
             case "gateway-debug": OpenGatewayDebug(); break;
             case "gateway-statistics": OpenGatewayStatistics(); break;
             case "printed-files": OpenPrintedFiles(); break;
+            case "printers": OpenPrinters(); break;
             case "keyboard-reference": OpenKeyboardReference(); break;
             case "virtual-keyboard": ToggleVirtualKeyboard(); break;
             case "kermit-debug": OpenKermitDebug(); break;

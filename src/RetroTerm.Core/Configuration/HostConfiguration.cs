@@ -292,6 +292,12 @@ public class HostConfiguration
     public int? PrinterLinesPerPage { get; set; }
 
     /// <summary>
+    /// Printer only: switched on in the printer setup, so RetroTerm opens it at start and connects
+    /// it again when the host drops it (Ronny, 13 December 2026). Null or false is off.
+    /// </summary>
+    public bool? PrinterEnabled { get; set; }
+
+    /// <summary>
     /// IBM 3287 printer connections, PDF only: true draws each sheet as tractor feed paper.
     /// </summary>
     public bool? PrinterTractorPaper { get; set; }
@@ -536,6 +542,7 @@ public class HostConfiguration
             PrinterLinesPerPage = PrinterLinesPerPage,
             PrinterTractorPaper = PrinterTractorPaper,
             PrinterTractorColour = PrinterTractorColour,
+            PrinterEnabled = PrinterEnabled,
             PrinterAssociate = PrinterAssociate,
             PlainTn3270Only = PlainTn3270Only,
             Ibm3270LuName = Ibm3270LuName,

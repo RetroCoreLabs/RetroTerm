@@ -9,7 +9,6 @@
 
 Needs neither Ronny nor a machine, except the last two items (a running RetroCore System/370).
 
-- [ ] RetroTerm: printer setup listing every printer that connects out - host address and port, on/off, and a status (connected / trying / failed, with the reason).
 - [ ] RetroTerm: View, Printers window - page Printers (the same list with status badges), page Traffic (decoded bytes beside the hex, kept only while Record is on), page Job log (one line per job, written to a log file in each connection's printer folder).
 - [ ] RetroCore System/370: printer setup listing every 1403/3211 listening port - port number, listen address, on/off, and a status (listening / client connected / port in use). RetroCore work: tell its other sessions first.
 - [ ] Connect RetroTerm's line printer to a running RetroCore System/370 and print a job.

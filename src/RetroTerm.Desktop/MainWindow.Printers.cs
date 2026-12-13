@@ -1,0 +1,292 @@
+//
+// SPDX-License-Identifier: MIT
+// Copyright (c) 1985-2026 Ronny Hansen
+// RetroCore Labs — https://github.com/RetroCoreLabs/RetroTerm
+// RetroTerm — Connecting today's machines to yesterday's systems
+//
+
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+
+using Avalonia.Threading;
+
+using RetroTerm.Core.Configuration;
+using RetroTerm.Core.Protocols;
+using RetroTerm.Desktop.Models;
+
+namespace RetroTerm.Desktop;
+
+/// <summary>
+/// The printers that connect out (Ronny, 13 December 2026): every saved printer that is switched
+/// on in the printer setup is opened in its own tab when RetroTerm starts, and connected again
+/// when the host drops it or the connect fails. Its status is kept on <see cref="Printers"/>, which
+/// the printer setup and the Printers window show.
+/// </summary>
+public partial class MainWindow
+{
+    /// <summary>
+    /// How long a printer that is on waits before it tries again after a failed connect or a host
+    /// that dropped it: 5 seconds, a chosen value.
+    /// </summary>
+    internal static readonly TimeSpan PrinterRetryDelay = TimeSpan.FromSeconds(5);
+
+    // The printer tab of each printer connection id, while it has one.
+    private readonly Dictionary<string, TabSession> _printerTabs = new Dictionary<string, TabSession>(StringComparer.Ordinal);
+
+    // Printers waiting to try again, by connection id. Cleared by RetryPrintersNow.
+    private readonly HashSet<string> _printersToRetry = new HashSet<string>(StringComparer.Ordinal);
+
+    private DispatcherTimer? _printerRetryTimer;
+
+    /// <summary>
+    /// Gets the printer list and the live status of each printer.
+    /// </summary>
+    internal PrinterConnections Printers { get; } = new PrinterConnections();
+
+    /// <summary>
+    /// Switch a printer on or off and save it. On opens and connects it now; off disconnects it
+    /// and closes its tab. UI thread.
+    /// </summary>
+    /// <param name="config">
+    /// The saved printer.
+    /// </param>
+    /// <param name="on">
+    /// True for on.
+    /// </param>
+    /// <returns>
+    /// When the change is saved and, for on, the first connect has been tried.
+    /// </returns>
+    internal async Task SetPrinterOnAsync(HostConfiguration config, bool on)
+    {
+        if (config == null) throw new ArgumentNullException(nameof(config));
+        config.PrinterEnabled = on;
+        await _configManager.UpdateAsync(config);
+        _printersToRetry.Remove(config.Id);
+        if (on)
+        {
+            await StartPrinterAsync(config);
+        }
+        else
+        {
+            await StopPrinterAsync(config.Id);
+            Printers.SetStatus(config.Id, new PrinterStatus(PrinterState.Off, string.Empty));
+        }
+    }
+
+    /// <summary>
+    /// Change a printer's host address and port and save it. A printer that is on is connected
+    /// again at the new address. UI thread.
+    /// </summary>
+    /// <param name="config">
+    /// The saved printer.
+    /// </param>
+    /// <param name="host">
+    /// The host name or address.
+    /// </param>
+    /// <param name="port">
+    /// The TCP port, 1 to 65535.
+    /// </param>
+    /// <returns>
+    /// When it is saved and, for a printer that is on, the reconnect has been tried.
+    /// </returns>
+    internal async Task SetPrinterAddressAsync(HostConfiguration config, string host, int port)
+    {
+        if (config == null) throw new ArgumentNullException(nameof(config));
+        if (string.IsNullOrWhiteSpace(host)) throw new ArgumentException("the host address is empty", nameof(host));
+        if (port < 1 || port > 65535) throw new ArgumentOutOfRangeException(nameof(port), port, "a TCP port is 1 to 65535");
+        config.Host = host.Trim();
+        config.Port = port;
+        await _configManager.UpdateAsync(config);
+        if (PrinterConnections.IsOn(config))
+        {
+            await StopPrinterAsync(config.Id);
+            await StartPrinterAsync(config);
+        }
+    }
+
+    /// <summary>
+    /// Try every printer that is waiting to try again, now. The retry timer calls this; so do tests.
+    /// </summary>
+    /// <returns>
+    /// When every retry has been tried.
+    /// </returns>
+    internal async Task RetryPrintersNowAsync()
+    {
+        if (_printersToRetry.Count == 0) return;
+        var ids = new string[_printersToRetry.Count];
+        _printersToRetry.CopyTo(ids);
+        _printersToRetry.Clear();
+        IReadOnlyList<HostConfiguration> all = _configManager.Configurations;
+        for (int i = 0; i < ids.Length; i++)
+        {
+            for (int c = 0; c < all.Count; c++)
+            {
+                if (all[c].Id == ids[i] && PrinterConnections.IsOn(all[c]))
+                {
+                    await StartPrinterAsync(all[c]);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets the printer tab of a connection id, or null. For tests.
+    /// </summary>
+    /// <param name="id">
+    /// The connection id.
+    /// </param>
+    /// <returns>
+    /// The tab, or null.
+    /// </returns>
+    internal TabSession? PrinterTabOf(string id) => _printerTabs.TryGetValue(id, out TabSession? tab) ? tab : null;
+
+    /// <summary>
+    /// Gets whether a printer waits to try again. For tests.
+    /// </summary>
+    /// <param name="id">
+    /// The connection id.
+    /// </param>
+    /// <returns>
+    /// True when it waits.
+    /// </returns>
+    internal bool PrinterWaitsToRetry(string id) => _printersToRetry.Contains(id);
+
+    // At start, once the saved connections are loaded: open every printer that is on.
+    private async void StartPrintersThatAreOn()
+    {
+        IReadOnlyList<HostConfiguration> all = _configManager.Configurations;
+        var on = new List<HostConfiguration>();
+        for (int i = 0; i < all.Count; i++)
+        {
+            if (PrinterConnections.IsOn(all[i])) on.Add(all[i]);
+        }
+
+        for (int i = 0; i < on.Count; i++)
+        {
+            await StartPrinterAsync(on[i]);
+        }
+    }
+
+    // Open (or reuse) the printer's tab and connect it. A failure is a status, then a retry.
+    private async Task StartPrinterAsync(HostConfiguration config)
+    {
+        if (_printerTabs.TryGetValue(config.Id, out TabSession? existing) && existing.IsConnected)
+        {
+            Printers.SetStatus(config.Id, new PrinterStatus(PrinterState.Connected, config.Host + ":" + config.Port));
+            return;
+        }
+
+        Printers.SetStatus(config.Id, new PrinterStatus(PrinterState.Trying, "connecting to " + config.Host + ":" + config.Port));
+        ConnectionFactory.ConnectionParameters parameters = config.ToConnectionParameters();
+        parameters.EmulatorType = ConnectionFactory.EmulatorTypeFor(parameters.Protocol, parameters.EmulatorType);
+        TabSession tab = existing ?? CreateTab(parameters.EmulatorType, parameters.Width, parameters.Height);
+        try
+        {
+            tab = await ConnectToHostCore(tab, parameters);
+        }
+        catch (Exception ex)
+        {
+            string reason = ex.InnerException != null ? ex.Message + " - " + ex.InnerException.Message : ex.Message;
+            KeepPrinterTab(config.Id, tab);
+            Printers.SetStatus(config.Id, new PrinterStatus(PrinterState.Failed, reason + "; trying again in " + PrinterRetryDelay.TotalSeconds + " s"));
+            ScheduleRetry(config.Id);
+            UpdateTabStatusDot(tab);
+            return;
+        }
+
+        KeepPrinterTab(config.Id, tab);
+        Printers.SetStatus(config.Id, new PrinterStatus(PrinterState.Connected, config.Host + ":" + config.Port));
+        UpdateTabStatusDot(tab);
+        UpdateStatusDisplay();
+    }
+
+    // Remember the tab and follow its connection: a drop by the host means try again; the tab
+    // closed by hand means the printer stays down until it is switched off and on.
+    private void KeepPrinterTab(string id, TabSession tab)
+    {
+        if (_printerTabs.TryGetValue(id, out TabSession? old) && ReferenceEquals(old, tab)) return;
+        _printerTabs[id] = tab;
+        tab.Session.ConnectionLost += reason => Dispatcher.UIThread.Post(() => OnPrinterLost(id, tab, reason));
+        tab.Disposed += () =>
+        {
+            if (_printerTabs.TryGetValue(id, out TabSession? now) && ReferenceEquals(now, tab))
+            {
+                _printerTabs.Remove(id);
+                _printersToRetry.Remove(id);
+                HostConfiguration? config = FindConfig(id);
+                if (config != null && PrinterConnections.IsOn(config))
+                {
+                    Printers.SetStatus(id, new PrinterStatus(PrinterState.Failed, "its tab was closed; switch it off and on to open it again"));
+                }
+            }
+        };
+    }
+
+    private void OnPrinterLost(string id, TabSession tab, string reason)
+    {
+        if (!_printerTabs.TryGetValue(id, out TabSession? now) || !ReferenceEquals(now, tab)) return;
+        HostConfiguration? config = FindConfig(id);
+        if (config == null || !PrinterConnections.IsOn(config)) return;
+        Printers.SetStatus(id, new PrinterStatus(PrinterState.Trying,
+            "the host dropped it (" + reason + "); trying again in " + PrinterRetryDelay.TotalSeconds + " s"));
+        ScheduleRetry(id);
+    }
+
+    private void ScheduleRetry(string id)
+    {
+        _printersToRetry.Add(id);
+        if (_printerRetryTimer == null)
+        {
+            _printerRetryTimer = new DispatcherTimer { Interval = PrinterRetryDelay };
+            _printerRetryTimer.Tick += async (_, _) =>
+            {
+                _printerRetryTimer!.Stop();
+                await RetryPrintersNowAsync();
+            };
+        }
+
+        if (!_printerRetryTimer.IsEnabled) _printerRetryTimer.Start();
+    }
+
+    private async Task StopPrinterAsync(string id)
+    {
+        if (!_printerTabs.TryGetValue(id, out TabSession? tab)) return;
+        _printerTabs.Remove(id);
+        if (tab.Session.IsConnected)
+        {
+            await tab.Session.DisconnectAsync();
+        }
+
+        CloseTab(tab);
+    }
+
+    private HostConfiguration? FindConfig(string id)
+    {
+        IReadOnlyList<HostConfiguration> all = _configManager.Configurations;
+        for (int i = 0; i < all.Count; i++)
+        {
+            if (all[i].Id == id) return all[i];
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Gets the last Printers window opened. For tests.
+    /// </summary>
+    internal Views.PrintersWindow? LastPrintersWindowForTesting { get; private set; }
+
+    private void OnPrintersClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => RunUiCommand("ui.tool.open", "tool", "printers");
+
+    // What ui.tool.open tool=printers does. One Printers window: a second open brings it to the front.
+    private void OpenPrinters()
+    {
+        ShowToolWindow("printers", () =>
+        {
+            var window = new Views.PrintersWindow(this, _configManager.Configurations);
+            LastPrintersWindowForTesting = window;
+            return window;
+        });
+    }
+}

@@ -1,0 +1,245 @@
+<!--
+  View, Printers (Ronny, 13 December 2026): the printer setup. Every saved printer that connects
+  out to a host (a line printer on a TCP port, or an IBM 3287 over TN3270), with on/off, its host
+  address and port, and a live status. Every colour comes from the active theme.
+-->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:p="using:RetroTerm.Desktop.Printing"
+        x:Class="RetroTerm.Desktop.Views.PrintersWindow"
+        Title="Printers"
+        Width="1000" Height="560"
+        MinWidth="820" MinHeight="360"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBackgroundBrush}">
+
+    <Window.Resources>
+        <StreamGeometry x:Key="PrPrinterIcon">F0 M7,3 H17 V8 H7 Z M4,9 H20 A2,2 0 0 1 22,11 V17 H18 V21 H6 V17 H2 V11 A2,2 0 0 1 4,9 Z M8,14 V19 H16 V14 Z</StreamGeometry>
+        <StreamGeometry x:Key="PrApplyIcon">M9,16.2 L4.8,12 L3.4,13.4 L9,19 L21,7 L19.6,5.6 Z</StreamGeometry>
+        <StreamGeometry x:Key="PrUndoIcon">M12.5,8 C9.9,8 7.5,9 5.6,10.6 L2,7 V16 H11 L7.4,12.4 C8.8,11.2 10.6,10.5 12.5,10.5 C16,10.5 19,12.8 20.1,16 L22.4,15.2 C21,11.1 17.1,8 12.5,8 Z</StreamGeometry>
+    </Window.Resources>
+
+    <Window.Styles>
+        <!-- REQUIRED: without the DataGrid's own theme the grid does not render at all (CLAUDE.md). -->
+        <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml"/>
+
+        <Style Selector="DataGrid#PrinterGrid">
+            <Setter Property="Background" Value="{DynamicResource SectionBackgroundBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="GridLinesVisibility" Value="None"/>
+            <Setter Property="RowHeight" Value="40"/>
+            <Setter Property="ColumnHeaderHeight" Value="34"/>
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+        <Style Selector="DataGrid#PrinterGrid DataGridColumnHeader">
+            <Setter Property="Background" Value="{DynamicResource PanelBackgroundBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+        </Style>
+        <Style Selector="DataGrid#PrinterGrid DataGridCell">
+            <Setter Property="Padding" Value="10,0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="DataGrid#PrinterGrid DataGridCell:focus /template/ Grid#FocusVisual">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="DataGrid#PrinterGrid DataGridRow">
+            <Setter Property="Background" Value="{DynamicResource SectionBackgroundBrush}"/>
+        </Style>
+        <Style Selector="DataGrid#PrinterGrid DataGridRow.alt">
+            <Setter Property="Background" Value="{DynamicResource WindowBackgroundBrush}"/>
+        </Style>
+
+        <!-- The status badge: a pill in the state's theme colour. -->
+        <Style Selector="Border.state">
+            <Setter Property="CornerRadius" Value="9"/>
+            <Setter Property="Padding" Value="9,1,9,2"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+        <Style Selector="Border.state TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource WindowBackgroundBrush}"/>
+        </Style>
+        <Style Selector="Border.state.connected">
+            <Setter Property="Background" Value="{DynamicResource SuccessBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SuccessBrush}"/>
+        </Style>
+        <Style Selector="Border.state.trying">
+            <Setter Property="Background" Value="{DynamicResource WarningBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}"/>
+        </Style>
+        <Style Selector="Border.state.failed">
+            <Setter Property="Background" Value="{DynamicResource ErrorBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ErrorBrush}"/>
+        </Style>
+        <Style Selector="Border.state.off">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+        </Style>
+        <Style Selector="Border.state.off TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+        </Style>
+
+        <Style Selector="Button.pr-action">
+            <Setter Property="Padding" Value="12,6"/>
+        </Style>
+        <Style Selector="Button.pr-action PathIcon">
+            <Setter Property="Width" Value="14"/>
+            <Setter Property="Height" Value="14"/>
+            <Setter Property="Margin" Value="0,0,7,0"/>
+        </Style>
+        <Style Selector="Button.pr-action:disabled">
+            <Setter Property="Opacity" Value="0.4"/>
+        </Style>
+    </Window.Styles>
+
+    <DockPanel>
+        <!-- Header -->
+        <Border DockPanel.Dock="Top"
+                Background="{DynamicResource PanelBackgroundBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"
+                Padding="20,14">
+            <Grid ColumnDefinitions="Auto,*">
+                <Border Grid.Column="0" Width="40" Height="40" CornerRadius="8"
+                        Background="{DynamicResource AccentBrush}" VerticalAlignment="Top">
+                    <PathIcon Data="{StaticResource PrPrinterIcon}" Width="22" Height="22"
+                              Foreground="{DynamicResource WindowBackgroundBrush}"/>
+                </Border>
+                <StackPanel Grid.Column="1" Margin="14,0,0,0" Spacing="3" VerticalAlignment="Center">
+                    <TextBlock Text="Printers" FontSize="18" FontWeight="SemiBold"
+                               Foreground="{DynamicResource PrimaryTextBrush}"/>
+                    <TextBlock FontSize="12" TextWrapping="Wrap"
+                               Foreground="{DynamicResource SecondaryTextBrush}"
+                               Text="Printers that connect out to a host. A printer that is on opens when RetroTerm starts and connects again when the host drops it."/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Footer -->
+        <Border DockPanel.Dock="Bottom" Classes="dialog-footer" Padding="20,12">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
+                    <Button Name="ApplyButton" Classes="Primary pr-action" Click="OnApplyClick"
+                            ToolTip.Tip="Save the edited host address and port of the chosen printer">
+                        <StackPanel Orientation="Horizontal">
+                            <PathIcon Data="{StaticResource PrApplyIcon}"/>
+                            <TextBlock Text="Apply address" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Name="UndoButton" Classes="Secondary pr-action" Click="OnUndoClick"
+                            ToolTip.Tip="Show the saved address again">
+                        <StackPanel Orientation="Horizontal">
+                            <PathIcon Data="{StaticResource PrUndoIcon}"/>
+                            <TextBlock Text="Undo edit" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                <Button Grid.Column="1" Name="CloseButton" Content="Close" Classes="Secondary" Click="OnCloseClick"/>
+            </Grid>
+        </Border>
+
+        <TextBlock DockPanel.Dock="Bottom" Name="StatusText" Margin="22,0,20,8" FontSize="12"
+                   TextTrimming="CharacterEllipsis"
+                   Foreground="{DynamicResource SecondaryTextBrush}"/>
+
+        <TabControl Name="Pages" Margin="12,8,12,0">
+            <TabItem Header="Printers" Name="PrintersPage">
+                <Border Margin="8,8,8,10" CornerRadius="8" ClipToBounds="True"
+                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                        Background="{DynamicResource SectionBackgroundBrush}">
+                    <Grid>
+                        <DataGrid Name="PrinterGrid"
+                                  SelectionMode="Single"
+                                  CanUserSortColumns="True"
+                                  CanUserResizeColumns="True"
+                                  CanUserReorderColumns="False"
+                                  HeadersVisibility="Column"
+                                  AutoGenerateColumns="False">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Header="On" Width="84" SortMemberPath="IsOn">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate x:DataType="p:PrinterRow">
+                                            <ToggleSwitch IsChecked="{Binding IsOn, Mode=OneWay}"
+                                                          OnContent="" OffContent=""
+                                                          Tag="{Binding}"
+                                                          IsCheckedChanged="OnToggleChanged"
+                                                          ToolTip.Tip="Switch this printer on or off"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="Printer" SortMemberPath="Name" Width="200">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate x:DataType="p:PrinterRow">
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Foreground="{DynamicResource PrimaryTextBrush}"/>
+                                                <TextBlock Text="{Binding Kind}" FontSize="11"
+                                                           Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="Host address" SortMemberPath="Host" Width="180">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate x:DataType="p:PrinterRow">
+                                            <TextBox Text="{Binding Host, Mode=TwoWay}" VerticalAlignment="Center"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="Port" SortMemberPath="PortText" Width="90">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate x:DataType="p:PrinterRow">
+                                            <TextBox Text="{Binding PortText, Mode=TwoWay}" VerticalAlignment="Center"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="Status" SortMemberPath="StateText" Width="*">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate x:DataType="p:PrinterRow">
+                                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
+                                                        ToolTip.Tip="{Binding Reason}">
+                                                <Border Classes="state"
+                                                        Classes.off="{Binding IsOff}"
+                                                        Classes.trying="{Binding IsTrying}"
+                                                        Classes.connected="{Binding IsConnected}"
+                                                        Classes.failed="{Binding IsFailed}">
+                                                    <TextBlock Text="{Binding StateText}"/>
+                                                </Border>
+                                                <TextBlock Text="{Binding Reason}" FontSize="12" VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <StackPanel Name="EmptyState" IsVisible="False" Spacing="8"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <PathIcon Data="{StaticResource PrPrinterIcon}" Width="44" Height="44"
+                                      HorizontalAlignment="Center"
+                                      Foreground="{DynamicResource DisabledTextBrush}"/>
+                            <TextBlock HorizontalAlignment="Center" FontSize="15" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource PrimaryTextBrush}" Text="No printers saved"/>
+                            <TextBlock HorizontalAlignment="Center" FontSize="12" TextAlignment="Center"
+                                       TextWrapping="Wrap" MaxWidth="460"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                       Text="Save a connection with the protocol Line printer, or a TN3270 connection with the terminal IBM-3287-1, in Manage Connections. It is listed here."/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

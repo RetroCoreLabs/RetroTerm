@@ -133,6 +133,9 @@
                 <MenuItem Header="Printed Fil_es..."
                           Name="PrintedFilesMenuItem"
                           Click="OnPrintedFilesClick"/>
+                <MenuItem Header="Printers and _Jobs..."
+                          Name="PrintersMenuItem"
+                          Click="OnPrintersClick"/>
                 <Separator Background="{DynamicResource BorderBrush}" Margin="0,4"/>
                 <!-- ZOC's tab overview and send-to-all (PLAN.md item 23): one window, small live
                      pictures of every tab and a line typed into all of them. -->
