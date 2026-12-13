@@ -107,8 +107,15 @@ reason is in docs\BUGS.md B61. What is left, by what it waits for:
 - [ ] Is the ND 246 keyboard the 4580 (keyboard ROM 965313)? Asked 13 December 2026 before any keyboard documents are merged
   (the merge of 6a157ca6 was taken back). Found so far: docs/spec/Keyboards/keyboard-spec.md 1.1 lists the ND-246 (961267)
   with layout 965313-0, but gives no source for that row; the ROM archive's own layout file (folder "TDV-2200S Keyboard
-  4580") calls itself "ND320 TDV-2200/9S Norsk Data terminal keyboard" and names no ND 246. Next: compare the key labels on
-  the ND 246 photos (docs/spec/TDV2200/kbd-ND246-*.jpeg) with the 965313 layout file, position by position.
+  4580") calls itself "ND320 TDV-2200/9S Norsk Data terminal keyboard" and names no ND 246.
+  Compared 13 December 2026, photo kbd-ND246-1.jpeg against that layout file: the same function keys in the same places
+  (ESC, P1-P8 with P9-P16 shifted, MARK FIELD PARA SENT WORD LOCAL, DELETE COPY MOVE, TAB, JUST, the roll and field keys,
+  FUNC PRINT HELP EXIT, F1-F8, the keypad) and the same control-mode legends (STOP PRINT, START PRINT, MODE, BREAK over
+  the top four; SI, SO, CLEAR under F2-F4, as the layout's G51-G54 and F52-F54). The photo's keyboard has English
+  legends (DELETE, HELP, EXIT, @, [, ]) where 965313 names Norwegian ones; the character a key types is chosen by the
+  terminal's national setting, not the keyboard, so legends alone do not tell two ROMs apart. Result: the ND 246 is
+  the same key set as the 4580 layout; whether it carries the same ROM (965313) is NOT KNOWN (needs the ROM label of an
+  ND 246, or Ronny).
 - [ ] T16. National characters while another character set is shifted in (read the ROM first)
 - Kept on purpose, stay red (Ronny, 12 December 2026, never ask again): the extra CSI functions, ESC # 3/4/8 (double
   height, fill pattern), ESC [ a, ESC ], ESC n, ESC o; ESC # 6 differs only in how the row is stored
