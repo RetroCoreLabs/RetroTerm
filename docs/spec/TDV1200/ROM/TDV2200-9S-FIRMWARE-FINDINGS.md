@@ -493,3 +493,21 @@ Main groups (full list in the Ghidra plate comments):
   uses 5F04), 5F01 / 5F02 = channel B stop bits and parity by the same pattern (meaning of the values
   not read), 5F17 = copy of Printer Handshake 5F09 (870E), 5F1C = printer busy level.
 - Not known: 5E08 (a hook word jumped to at 19D9), 5E0A (read only by the keyboard self test at 08AC).
+
+## Character generator wiring, from the TDV 2200 Hardware Manual (13 December 2026)
+
+Source: TDV 2200 Hardware Manual, part 393541 revision 0, October 1980 (scan by Torfinn Ingolfsen,
+TDV-392894-0-EN.pdf), sheet 3 of 4 of main board 961041 (read from the drawing, not the OCR, which is
+wrong here). On THAT board the character generator U63 is a 2716/2732: address = character code
+LC0-LC6 (latched by U64 74LS273 from the display data bus CB0-CB6), LC7 through switches SW10/SW11,
+the scan row RS0-RS3, and the top address pin through SW16/SW17. No attribute line reaches U63.
+U67 (74S471) there is the display memory "ADDRESS DECODER PROM", and U55 (IM5624) turns the latched
+attribute bits into ATTR0-3 for the video board; neither is in the character generator's path.
+The TDV 2200/9 S board has a 27128 at U63 (16 KB, two more address lines), so it is a later board
+and this sheet does not show how its extra lines (the page bits 5E02 bits 6-7 / port 70) are wired.
+NOT KNOWN until a 9 S main board schematic or the board itself is read.
+
+From Torfinn Ingolfsen's notes (tingo.homedns.org comphistory/tdv2200): his ND 320 is a TDV 2200/9 S
+(firmware 965090 rev 22, character generator 965115 rev 1, current loop adapter 961145); his ND 246 is
+a TDV 2200/9 (not 9 S) with U31 MK37013P, U32 2764, U33 2716 and a 2732 character generator 961825, and
+an ND 246 keyboard (NEC 8035 and a 2716) that works on the ND 320 terminal.
