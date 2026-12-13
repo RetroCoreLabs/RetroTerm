@@ -376,3 +376,6 @@ Read in the code. Which routines 5C16 and 5C1C hold: not read yet.
   with the attribute (A AND 3Fh, OR 5E02, or keeping the top two bits of IN 70 when 5EF8 is set), calls
   2077 with C = 1 (ATRW in RetroCore's latch names) and stores to the screen address. Read; the
   ATRW name is RetroCore's, not checked against a schematic.
+- Printer busy line (read 13 December 2026): 0D8B compares IN 60 bit 0 with the hidden set-up byte
+  5F1C (not on the menu); in printer_tx_ready (04D7) a difference stops the send. So port 60 bit 0 is
+  a printer ready/busy input whose active level 5F1C chooses. Read.
