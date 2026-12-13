@@ -61,12 +61,11 @@ needs a machine.
 - [ ] R-A-SEQ. TDV 1200 sequences: written and compared with ND-12054-1 in
   docs/spec/TDV1200/ROM/TDV1200-FIRMWARE-SEQUENCES.md. Only details inside called routines are left (what
   the `<6`/`<7`/`<8` stores change on screen, CSI w levels 0, 1 and 4); low value, do with R-END.
-- [ ] R7. A comment on every routine in TDV2200-9S-main (inputs, outputs, evidence). Every function has a comment
-  now (11 December 2026); about 100 still say part of the routine is not read (UncommentedFunctions.java lists them).
-  Done in full: all 32 control characters, the ESC / DCS / CSI sequences, SM/RM table, SGR, attribute mode, double
-  width, lamps, printer relay, insert/delete lines both ways, keyboard send path. Left: the rest of the "not read"
-  comments (self tests, set-up menu code, printer and line-state code). Every finding also goes into
-  TDV2200-9S-FIRMWARE-FINDINGS.md (R9) in the same step.
+- [ ] R7. A comment on every routine in TDV2200-9S-main: done 13 December 2026 (four agents by address range, every
+  routine read; six wrong comments corrected). Left: the twelve ESC A to ESC L routines (29C2-2A0F), where only what the
+  graphic character pages look like is missing; that is in the character generator ROM U63, which is not in this
+  program (and the Ghidra server has no import tool). Open hardware questions found on the way (TRAP wiring, tick rate,
+  which timer counter clocks which line, 5E0B, 5EF8) are in TDV2200-9S-FIRMWARE-FINDINGS.md.
 - [ ] R8. Strings named and commented. Set-up menu done 11 December 2026: word table 920B decoded, all 41
   menu items tied to their set-up byte (5F00 + item byte) with every choice, table in the findings document;
   printer Format 5F2D -> 5F08 / 5F0A (9E16) read. Other texts listed and labelled in Ghidra too
