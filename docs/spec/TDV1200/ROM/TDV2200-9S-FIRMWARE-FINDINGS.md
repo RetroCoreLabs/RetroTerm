@@ -397,3 +397,21 @@ Read in the code. Which routines 5C16 and 5C1C hold: not read yet.
 - 842A sends the byte in 5814 through 8B41 and 0BFB until carry clears, then 5819 := 5F32. 8B56
   polls 5815 (11h -> 00D0, 13h -> 00D3), 594B (9826), 594C (9813) and 5817 (8B2E). 8B8C sends a
   number as three decimal digits. Read.
+
+## Second ROM, 9000-9FFF (read 13 December 2026, comments in Ghidra)
+
+- 9D94 is not a table of its own: it lies in the printer character table 9A16-9E15, read by
+  printer_char_translate at 99F2-9A04 as 9A16 + 16 x character + 5821 (the national column).
+  So the printer gets the national characters too. Read (99F2-9A04 checked again by the main session).
+- 9511 put_host_char_on_screen writes the character (national ones through page 1, 0181 A=1/A=0),
+  then cursor right with wrap (0076) and on carry clears row 1 and rolls (00F7, 006A).
+- 9700 waits on the graphics link and dispatches each byte of 80h or more on its low 3 bits through
+  9729 (80h 9739, 81h 973F, 82h 9748, 83h 9751, 84h 9754, 85h 9767 bell, 86h 976D, 87h ends the wait).
+  82h and 83h pass the next link byte to the printer queue (9748).
+- Line state machine: 9826/97F8/9805/9813 build a state from 5948, 5F26, 5DF7 and 5F12 and walk the
+  table at 8477 (6 bytes a row, FFh ends); 9889 applies the result (keyboard bytes 0F/07/17 and
+  0D/05/15, timer 00DF, 5DF8, 5948 := E AND 0Fh). 5948 = line state number, 594E = output word.
+- 9E31 packs the 80 tab stops at 5954 (first column in bit 7) into set-up store bytes 10h-19h;
+  9F96 is the tab rack editor (B4/B3 move, space clears a stop, any other key sets '+').
+- 947E sends keyboard codes 10h, 09h, 0Ah, 0Bh (004F adds 8 to codes 1-8). 9605 restores state
+  and resends keyboard codes from 581A and 5855. What these keyboard codes show: not known.
