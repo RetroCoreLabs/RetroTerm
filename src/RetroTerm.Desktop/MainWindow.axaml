@@ -15,22 +15,9 @@
          Settings, the theme picker, one status text and the live status on the right. RetroTerm
          fills its slots and builds none of the frame itself. -->
     <rf:AppFrame Name="Frame" WorkMargin="0" StatusText="Ready">
-        <!-- Title row (UI style guide sections 2 and 12, Ronny 2 December 2026): what is being
-             worked on - the connection in front, with its status dot - then the menu. The app
-             name is NOT repeated here: the Windows title bar carries it ("RetroTerm - <tab>"). -->
-        <rf:AppFrame.TitleSubject>
-            <Border Name="ConnectionChip" Margin="0,3,0,3" Padding="8,2"
-                    CornerRadius="4" Background="{DynamicResource SectionBackgroundBrush}"
-                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-                    VerticalAlignment="Center">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <Ellipse Name="ConnectionDot" Width="8" Height="8" VerticalAlignment="Center"
-                             Fill="{DynamicResource DisabledTextBrush}"/>
-                    <TextBlock Name="ConnectionName" VerticalAlignment="Center" FontWeight="SemiBold"
-                               Foreground="{DynamicResource PrimaryTextBrush}" Text="No connection"/>
-                </StackPanel>
-            </Border>
-        </rf:AppFrame.TitleSubject>
+        <!-- Title row: the side-panel button, then the menu. The optional "what is being worked on"
+             slot of the style guide is left empty: the connection and its state are on the bottom
+             status bar, and the Windows title bar says "RetroTerm - <tab>" (Ronny, 13 December 2026). -->
         <rf:AppFrame.TitleMenu>
         <Menu>
             <MenuItem Header="_File">

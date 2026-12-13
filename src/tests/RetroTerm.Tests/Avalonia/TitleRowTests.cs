@@ -24,21 +24,21 @@ namespace RetroTerm.Tests.Avalonia;
 
 /// <summary>
 /// The app name is shown once (UI style guide section 12, Ronny 2 December 2026): the Windows
-/// title bar says "RetroTerm - tab", and RetroTerm's own title row shows the connection in front,
-/// with a status dot, then the menu - never "RetroTerm" again.
+/// title bar says "RetroTerm - tab". RetroTerm's own title row holds only the side-panel button and
+/// the menu: no connection box (the bottom status bar has that, Ronny 13 December 2026).
 /// </summary>
 [Collection("Avalonia")]
 public sealed class TitleRowTests
 {
     [AvaloniaFact]
-    public async Task TheTitleRowShowsTheConnectionNotTheAppName()
+    public async Task TheTitleRowShowsNeitherTheConnectionNorTheAppName()
     {
         var window = new MainWindow();
         window.Show();
         try
         {
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal("No connection", window.ConnectionChipTextForTesting);
+            Assert.False(TitleRowSays(window, "No connection"), "the title row repeats the bottom bar's No connection");
             Assert.Equal("RetroTerm", window.Title);
 
             TabSession tab = window.AddTabForTesting("d100:9010", "TDV2200");
@@ -47,7 +47,7 @@ public sealed class TitleRowTests
             window.SelectTabForTesting(tab);
             Dispatcher.UIThread.RunJobs();
 
-            Assert.Equal(tab.Title, window.ConnectionChipTextForTesting);
+            Assert.False(TitleRowSays(window, tab.Title), "the title row repeats the connection the bottom bar shows");
             Assert.Equal("RetroTerm - " + tab.Title, window.Title);
             Assert.False(TitleRowSays(window, "RetroTerm"), "the title row repeats the app name");
         }
@@ -90,7 +90,7 @@ public sealed class TitleRowTests
         }
     }
 
-    // Whether any text in the title row (the chip and the menu headers) contains the words.
+    // Whether any text in the title row (the menu headers) contains the words.
     private static bool TitleRowSays(Window window, string words)
     {
         // The title row is RetroFrame's (AppFrame builds it in code, named TitleRow), so it is
