@@ -66,7 +66,7 @@ watchdog or settle timer thread had not yet added the FAILED or done report. The
 reported first. `TheOutcomeIsReportedBeforeTheCallerIsToldTheCommandFinished` fails with the old order
 and passes with the new one.
 
-## B77 - TDV 2200 light pen: one tab reported every hit at the top-left corner (open, found 11 December 2026)
+## B77 - TDV 2200 light pen: one tab reported every hit at the top-left corner (closed, not reproduced, 13 December 2026)
 
 Test server, graphics menu K, on a TDV 2200 tab opened over MCP, hits made with MOUSECLICK (right
 button) at three points across the picture. All three reports were `@  8+` on the wire (trace ids
@@ -84,6 +84,8 @@ nothing ties the two together.
 `OnATdv2200AClickIsTheLightPenHit` now checks the position of the hit, by a real click and by
 MOUSECLICK, so a wrong place fails it; it passes, which matches the later runs, not the first.
 Next step when it is seen again: TRACEREAD on that tab, and read the canvas's scale and offset.
+
+Closed 13 December 2026 by Ronny: he may have been using the app at the same time and upset the run; not reproduced, so left alone. Reopen if it is seen again.
 
 ## B72 - xterm/VT340 Tektronix mode (DECTEK): no Tektronix ESC command worked, and ESC c reset the terminal (partly fixed 10 December 2026)
 
