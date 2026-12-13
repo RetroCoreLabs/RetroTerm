@@ -479,3 +479,17 @@ Main groups (full list in the Ghidra plate comments):
   and send 5D79, printer send 5DC0 (header 5DE1), printer receive 5DE4 (8 bytes), and the 2000-byte
   printer buffer at F800 (5DEF-5DFF), used only when set-up store byte 5Bh reads 'B' (2197).
 - Still "meaning not known" (uses written down): 580A, 581C, 5823, 594D, 5951, 5952, 5DF9.
+
+## RAM 5E00-5FFF named (13 December 2026, names and plate comments in Ghidra)
+
+32 addresses commented; every address with a reference now has a comment. Main finds:
+- 5E02 attr_top_bits (OR-ed into every port 70 write by 1F00); 5E18 / 5E19 decide port 60 bits 4 and
+  3 at each tick (set through entries 0046-0049 and 0040-0043, so STX/ETX's 5E19 drives bit 3).
+- 5E0B: bit 0 of keyboard byte DCh-DFh; 8763 then prints "Locked" (text 8899).
+- 5E21: set by the RST 4/5 and RST 5.5 entries; the tick then restarts the screen-off count 5E22.
+- Set-up menu state 5E2E-5E3A (page header, first and last line, the setting pointer 5F00+n at 5E35,
+  the copy of the values at page open 5EB8, choice count, token text).
+- Hidden set-up bytes: 5F00 = channel B code length (write register 5, 09F7-09FA, the way channel A
+  uses 5F04), 5F01 / 5F02 = channel B stop bits and parity by the same pattern (meaning of the values
+  not read), 5F17 = copy of Printer Handshake 5F09 (870E), 5F1C = printer busy level.
+- Not known: 5E08 (a hook word jumped to at 19D9), 5E0A (read only by the keyboard self test at 08AC).

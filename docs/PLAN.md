@@ -51,10 +51,9 @@ needs a machine.
   Left: what each key string holds.
 - [ ] R4. Ports listed 10 December 2026 (159 IN/OUT, 28 ports) and tied to chips from RetroCore's TDV machine, with
   the firmware evidence that agrees; map in the plate at 0000; every IN/OUT carries the register name and latch bit names (PortComments.java). Left: check the RetroCore bit names against the 2200 schematic when one is available.
-- [ ] R5. RAM variables named: 5800-5FFF work RAM and 6000-7FFF screen and set-up store, each from
-  every routine that reads or writes it
-  10 December 2026: about 95 of the 230 RAM addresses the code uses are named with a plate comment each, including
-  every set-up byte from the decoded menu (setting n = 5F00+n). Left: the rest, mostly used once or twice.
+- [ ] R5. RAM variables named: done 13 December 2026 (two agents): every work-RAM address the code names directly has a
+  plate comment, about 210 in all, most with a name. Left, meaning not known: 580A, 581C, 5823, 594D, 5951, 5952, 5DF9,
+  5E08, 5E0A; and RAM reached only through computed pointers, which a reference search cannot find.
 - [ ] R6. Every routine in TDV2200-9S-main named (11 December 2026): no FUN_ left; 12 false functions made at
   internal jump targets removed (FalseFunctions.java finds them). Names say only what was read; many comments
   still end "rest not read". Left: nothing for the names - the reading goes on in R7.
