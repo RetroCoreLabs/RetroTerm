@@ -16,10 +16,10 @@
     <Product>RetroTerm</Product>
     <Company>RetroCore Labs</Company>
     <Copyright>Copyright © 2024-2026 Ronny Hansen, RetroCore Labs</Copyright>
-    <Version>1.10.26.11</Version>
-    <AssemblyVersion>1.10.26.11</AssemblyVersion>
-    <FileVersion>1.10.26.11</FileVersion>
-    <InformationalVersion>1.10.26.11</InformationalVersion>
+    <Version>1.10.26.12</Version>
+    <AssemblyVersion>1.10.26.12</AssemblyVersion>
+    <FileVersion>1.10.26.12</FileVersion>
+    <InformationalVersion>1.10.26.12</InformationalVersion>
     
     <!-- Enable long paths on Windows -->
     <LongPathsEnabled>true</LongPathsEnabled>
