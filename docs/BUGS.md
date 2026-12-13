@@ -211,7 +211,7 @@ open-on-entry one red with its check broken).
 
 Not verified: whether a real xterm shows the Tek window again by itself when the host re-enters
 Tektronix mode after the user closed it. RetroTerm opens it again on each entry into the mode.
-## B73 - Tektronix GIN reports: the four position bytes were in the wrong order with the wrong tags (fixed for the 4014 and xterm/VT340 report 10 December 2026; ND form open)
+## B73 - Tektronix GIN reports: the four position bytes were in the wrong order with the wrong tags (fixed 10 December 2026; ND form left at X first by Ronny's decision, 13 December 2026)
 
 **Fixed, 10 December 2026.** Settled live with vttest 11.8.6 test 3 on ubuntu18: the cross-hair at the
 top-left, a key pressed, vttest printed "key: 120 (0,779)". vttest's tek4014.c reads x from bytes 1-2
@@ -251,7 +251,7 @@ the pick; the pick is decoded by 696Ah in the run-time library, which is not in 
 analysis document's "Y first" and its tags 60h/40h are interpretation, not code. The order stays
 the one the 4014 manual (page 3-31, X first), vttest/xterm and the TDV 2200 board ROM agree on, which
 is what RetroTerm sends. Closing the ND form would need the TP-LIB routine at 696Ah or a capture
-from a real ND graphic terminal. The 4014 user manual (070-1647, `docs\spec\Tektronix\4014-um.pdf`) is a scan with no
+from a real ND graphic terminal. Ronny decided 13 December 2026: leave it, X first stands. The 4014 user manual (070-1647, `docs\spec\Tektronix\4014-um.pdf`) is a scan with no
 text; Ronny is OCR'ing it, and its GIN section decides what the 4014 terminal sends.
 
 Affects every GIN report: the ESC ENQ status reply and the B70 picks on the 4014 terminal and in DECTEK
