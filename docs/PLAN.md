@@ -70,12 +70,10 @@ needs a machine.
   docs/spec/TDV1200/ROM/TDV1200-FIRMWARE-SEQUENCES.md. Only details inside called routines are left (what
   the `<6`/`<7`/`<8` stores change on screen, CSI w levels 0, 1 and 4); low value, do with R-END.
 - [ ] R7. A comment on every routine in TDV2200-9S-main: done 13 December 2026 (four agents by address range, every
-  routine read; six wrong comments corrected). Left: the twelve ESC A to ESC L routines (29C2-2A0F), where only what the
-  graphic character pages look like is missing; U63 is in the ROM archive (965115 -2-, TDV-2200S Base Unit folder) and RetroTerm already
-  reads it; what stays open is how the attribute page bits reach U63's two extra address lines on the 9 S board. The 1980
-  hardware manual (board 961041, 2716/2732 at U63) does not show it; needs a 9 S main board schematic or the board.
-  (U55 and U67 are NOT in the character path on the 1980 board; corrected 13 December 2026.) Open hardware questions found on the way (TRAP wiring, tick rate,
-  which timer counter clocks which line, 5E0B, 5EF8) are in TDV2200-9S-FIRMWARE-FINDINGS.md.
+  routine read; six wrong comments corrected). ESC A to ESC L settled the same day: ROM picture = bank x 100h + quarter +
+  (character - 20h), proven by the User's Guide figure 10.1 (scan page 32-33, on the NAS) against the U63 dots, and
+  RetroTerm already does it (WriteGraphicPageCharacter). Open hardware questions found on the way (TRAP wiring, tick
+  rate, which timer counter clocks which line, 5E0B, 5EF8) are in TDV2200-9S-FIRMWARE-FINDINGS.md.
 - [ ] R8. Strings named and commented. Set-up menu done 11 December 2026: word table 920B decoded, all 41
   menu items tied to their set-up byte (5F00 + item byte) with every choice, table in the findings document;
   printer Format 5F2D -> 5F08 / 5F0A (9E16) read. Other texts listed and labelled in Ghidra too

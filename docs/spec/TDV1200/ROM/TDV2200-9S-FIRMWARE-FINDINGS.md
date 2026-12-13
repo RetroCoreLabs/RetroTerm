@@ -511,3 +511,15 @@ From Torfinn Ingolfsen's notes (tingo.homedns.org comphistory/tdv2200): his ND 3
 (firmware 965090 rev 22, character generator 965115 rev 1, current loop adapter 961145); his ND 246 is
 a TDV 2200/9 (not 9 S) with U31 MK37013P, U32 2764, U33 2716 and a 2732 character generator 961825, and
 an ND 246 keyboard (NEC 8035 and a 2716) that works on the ND 320 terminal.
+
+## ESC A to ESC L settled (13 December 2026)
+
+The TDV 2200/9 S User's Guide (the scan on the NAS, NorskData/Terminaler/TDV2200, pages 32-33,
+section 10.1 "The Character Generator") prints every set with its codes. Checked against the U63
+dots (965115 -2-): ROM picture = bank x 100h + quarter + (character - 20h), bank 1 for ESC A-D,
+2 for ESC E-H, 3 for ESC I-L, quarter 00/40/80/C0. Samples: ESC A 20h = 100h '#', ESC A 21h = 101h
+'@', ESC B 20h = 140h 'A grave', ESC H 20h = 2C0h outlined heart, ESC H 24h = 2C4h filled heart,
+ESC J 30h = 350h box, ESC L 20h = 3C0h dot grid (unassigned). The page bits reach U63 by wiring
+not drawn in any manual held, but the mapping itself is now proven. RetroTerm's
+WriteGraphicPageCharacter already does this. The Greek set is ESC N (ROM 80h-FFh, 28C0 writes c + 80h);
+the OCR's "ESC A: CHARACTER SET 2" is a misreading of the scan.

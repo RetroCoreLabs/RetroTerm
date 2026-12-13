@@ -84,7 +84,9 @@ public static class TdvCharacterGenerator
     // TDV 2200, character set 2 (font number 2, ROM glyphs 0x80 to 0xFF).
     // TDV-2200/9 User's Guide (docs\spec\TDV2200\OCR\TDV-2200_9-User-s_Guide-ND_combined.md),
     // section 10.2: "ESC A: CHARACTER SET 2 contains the Greek alphabet, mathematical characters
-    // and graphic symbols." Read off FontTDV2200 glyphs 0xA1 to 0xFE.
+    // and graphic symbols." The OCR misreads the lead-in: the scan's figure in section 10.1 (page 32)
+    // labels this set "ESC N Character set 2", and ESC N c writes c + 80h (U93 28C0), so it is ESC N,
+    // not ESC A (checked 13 December 2026). Read off FontTDV2200 glyphs 0xA1 to 0xFE.
     // 0x45-0x48 (bars rising from the bottom, 4/7/10/14 of 16 dots) and 0x49-0x4C (one to four
     // stacked lines) have no Unicode character of the same shape; 0x38 (a single low dot that is
     // not a full stop's position) neither.

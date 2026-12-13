@@ -959,32 +959,29 @@ These keys are disabled if SHIFT LOCK is on (independent of Extended Control Mod
 
 ## 10.1 The Character Generator
 
-|     | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | A | B | C | D | E | F |
-|-----|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| ESC D Set 3 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| ESC C Set 2 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| ESC B Set 1 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| ESC A Set 0 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| Main Set (Set 0) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+In addition to the character set that corresponds to the national requirements, the TDV 2200/9 S has 14 additional character sets. Seven are shown in the table below. The last eight sets are on the next page.
 
-Consequently, if you want to write the Greek symbol ```√```, type the following: the Greek symbol is ```SHIFT F7 D in high set (Set - 1)```.
+(The scan's figure on pages 32-33 is a picture of every character of every set and cannot be transcribed as text; see the scanned PDF. Corrected 13 December 2026 against the scan: the earlier OCR here had wrong set labels and made-up examples.)
+
+Page 32 shows, left to right: Main set (Character set 1, columns 20-70), ESC N (Character set 2, columns 20-70), ESC O (Set 3, columns 30-60), ESC A (Set 4), ESC B (Set 5), ESC C (Set 6), ESC D (Set 7), each of ESC A to ESC D with columns 20-50; rows 0-F.
 
 Example:
-- Location in character set: (Row, Column) 20 and 2
-- Keys to press: SHIFT F7 D
 
-|     | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | A | B | C | D | E | F |
-|-----|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| ESC L Set 15 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| ESC K Set 14 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| ESC J Set 13 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| ESC I Set 12 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| ESC H Set 11 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| ESC G Set 10 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| ESC F Set 9 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| ESC E Set 8 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| Desired character | Location coordinates | Keys to press |
+|---|---|---|
+| β | Set 2, 20 and 2 | ESC N (Set 2), " (SHIFT 2) in Main set (Set 1) |
 
-```Consequently, if you want to write the symbol, type: The Greek symbol is SHIFT K in high set (Set - 1)```.
+Consequently, if you want to write the following: "The Greek symbol β is ..." you must type: "The Greek symbol ESC N " is ...".
+
+Page 33 shows ESC E (Set 8), ESC F (Set 9), ESC G (Set 10), ESC H (Set 11), ESC I (Set 12), ESC J (Set 13), ESC K (Set 14), ESC L (Set 15), each with columns 20-50; rows 0-F.
+
+Example:
+
+| Desired character | Location coordinates | Keys to press |
+|---|---|---|
+| ♀ | Set 11, 40 and B | ESC H (Set 11), K (SHIFT k) in Main set (Set 1) |
+
+Consequently, if you want to write the following: "The symbol ♀ represents ..." you must type: "The symbol ESC H K represents ...".
 
 ---
 
@@ -998,9 +995,11 @@ Besides having the character set that corresponds to the national requirements, 
 
 - NONE: CHARACTER SET 1 (the main set) contains all alphanumeric characters in the typewriter area of the keyboard.
 
-- ESC A: CHARACTER SET 2 contains the Greek alphabet, mathematical characters and graphic symbols.
+- ESC N: CHARACTER SET 2 contains the Greek alphabet, mathematical characters and graphic symbols.
 
-- ESC 0: CHARACTER SET 3 contains subscripts, superscripts and other special characters.
+  (Corrected 13 December 2026 against the scan, page 32: the OCR read "ESC A" here and "ESC 0" below; the figure labels them "ESC N Character set 2" and "ESC O Set 3".)
+
+- ESC O: CHARACTER SET 3 contains subscripts, superscripts and other special characters.
 
 - ESC A: CHARACTER SET 4 contains national variations of alphanumeric characters.
 
