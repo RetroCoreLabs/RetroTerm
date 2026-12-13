@@ -415,3 +415,20 @@ Read in the code. Which routines 5C16 and 5C1C hold: not read yet.
   9F96 is the tab rack editor (B4/B3 move, space clears a stop, any other key sets '+').
 - 947E sends keyboard codes 10h, 09h, 0Ah, 0Bh (004F adds 8 to codes 1-8). 9605 restores state
   and resends keyboard codes from 581A and 5855. What these keyboard codes show: not known.
+
+## Main ROM, 2000-3FFF (read 13 December 2026, comments in Ghidra)
+
+- Main loop 2223: every handler returns through the word at 5806 (221F LHLD 5806, PCHL). While 5816
+  is 0 a host byte goes to the handler in 5800; with no host byte and 5F24 = 5F2B = 0 a background
+  pass gives every screen cell the attribute of the last mark (10h-1Fh) to its left (2243-2297); the
+  keyboard side takes bytes from the key string at (580E), then (5808), then the keyboard, and hands
+  them to the handler in 5804. 5816 is set by DC3 and cleared by DC1 from the keyboard side when 5F30 = 1.
+- ESC N c (28C0, checked again by the main session): space prints a space; 21h-7Eh is written as
+  c OR 80h; anything else is dropped.
+- set_tab_stop_command 2777 is dead code: its only reference (273D) is never reached.
+- CSI g (3A3C): 0 -> 9EFE, 3 -> 9F08. CSI n (3A77): column halved on a 581B = 41h row.
+  CSI L/M without vertical editing (5F2E = 0) go to 39D3/39DA, CSI M with it to 39E1.
+- 3C1A, communication handshake by 5F30 (0: carry set; 1: byte back; 2 or more: DTR/RTS set from
+  5E1F, both for DC1): no caller found.
+- FF-prefixed keyboard bytes (23AD): FF 80-8F are translated and sent to the host; FF C0/C1 clear and
+  set 581F, which takes a further 20h off translated codes 80h and up (2B98). Which keys send them: not known.
