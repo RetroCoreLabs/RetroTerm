@@ -116,7 +116,6 @@ reason is in docs\BUGS.md B61. What is left, by what it waits for:
   terminal's national setting, not the keyboard, so legends alone do not tell two ROMs apart. Result: the ND 246 is
   the same key set as the 4580 layout; whether it carries the same ROM (965313) is NOT KNOWN (needs the ROM label of an
   ND 246, or Ronny).
-- [ ] T16. National characters while another character set is shifted in (read the ROM first)
 - Kept on purpose, stay red (Ronny, 12 December 2026, never ask again): the extra CSI functions, ESC # 3/4/8 (double
   height, fill pattern), ESC [ a, ESC ], ESC n, ESC o; ESC # 6 differs only in how the row is stored
 Other bugs:

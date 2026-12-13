@@ -629,8 +629,16 @@ from the ordinary byte handler (U93 2320) to U32 94AB and 2B2C, which turns the 
 nationality (5821, copied from the set-up's 5F36 at 21B2, changed by CSI n U at 34F0). RetroTerm now
 stores them the same way, in character set 3 (U63 page 1, glyph for glyph), with a Nationality setting
 that defaults to Norwegian (Tdv2200NationalCharacters). The spec test reads set 3 and 4 back as page 1
-(attribute 40h). 63 cases went green. Not read yet: what the firmware does with a national position
-while character set 2 or 3 is shifted in; RetroTerm looks it up only in set 1.
+(attribute 40h). 63 cases went green.
+Read 13 December 2026, for national positions while another set is shifted in: the firmware has no
+lasting shift to be in. The page bits (5E02 bits 6-7) are stored at one place only, 1367 (in 1362,
+reached through 0181). The national path 94B7/94BF and the single-character path 2A1A/2A26 (ESC O and
+friends) set the page for one character and put it back to 0 straight after; the other callers of 0181
+(27D1, 27EA, 280F, 2827, 283A, 2919, 2921, 8AA6, 8AB0, 9523, 952B) were not read. SO (0Eh, 265D) acts
+only in Underline mode (5F24 = 1) and SI (0Fh, 266A) is a cursor address, so neither shifts a set.
+So every national position goes through the table at 2A2C whatever came before it. RetroTerm's
+locking shifts (ESC n, ESC o) are its own extras, kept on purpose; no spec case covers national
+positions under them.
 
 How to read the lists below: each observation names the case it was read from, by comparing the
 spec's expected values with what RetroTerm did. Where several cases look alike that is said as a
