@@ -72,8 +72,9 @@ needs a machine.
 - [ ] R7. A comment on every routine in TDV2200-9S-main: done 13 December 2026 (four agents by address range, every
   routine read; six wrong comments corrected). Left: the twelve ESC A to ESC L routines (29C2-2A0F), where only what the
   graphic character pages look like is missing; U63 is in the ROM archive (965115 -2-, TDV-2200S Base Unit folder) and RetroTerm already
-  reads it; what stays open is how the attribute page and cell code reach a U63 address, which goes through the PROMs
-  U55 (82S131) and U67 (74S471) whose wiring is not known (13 December 2026). Open hardware questions found on the way (TRAP wiring, tick rate,
+  reads it; what stays open is how the attribute page bits reach U63's two extra address lines on the 9 S board. The 1980
+  hardware manual (board 961041, 2716/2732 at U63) does not show it; needs a 9 S main board schematic or the board.
+  (U55 and U67 are NOT in the character path on the 1980 board; corrected 13 December 2026.) Open hardware questions found on the way (TRAP wiring, tick rate,
   which timer counter clocks which line, 5E0B, 5EF8) are in TDV2200-9S-FIRMWARE-FINDINGS.md.
 - [ ] R8. Strings named and commented. Set-up menu done 11 December 2026: word table 920B decoded, all 41
   menu items tied to their set-up byte (5F00 + item byte) with every choice, table in the findings document;
