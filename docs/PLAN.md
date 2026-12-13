@@ -47,7 +47,7 @@ blocks, 409 functions of which 303 carry names nobody has checked). Each step co
 needs a machine.
 - [ ] R-END: TDV 1200 emulator report brought up to date 13 December 2026 (82586 network chip at 0280/0300, feature
   table split into what the ROM does and what manual ND-12054-1 says). Left: what needs the board (A3, A4c: which chip
-  is the 82586 and the 0180 device, 80186 or 80188, the video board).
+  is the 82586 and the 0180 device, the video board). 80186 or 80188 is not needed (Ronny, 13 December 2026: no cycle-exact timing).
 - [ ] R1. Names from `TDV2200-terminal` carried into `TDV2200-9S-main` on 10 December 2026: every one of its 303 names that
   sat on an unnamed routine was checked against the code; names the code did not support were replaced by what the code
   does (old name kept in the comment). Port 11 = keyboard and the XON/XOFF hold/resume pair were validated on the way.
@@ -71,8 +71,9 @@ needs a machine.
   the `<6`/`<7`/`<8` stores change on screen, CSI w levels 0, 1 and 4); low value, do with R-END.
 - [ ] R7. A comment on every routine in TDV2200-9S-main: done 13 December 2026 (four agents by address range, every
   routine read; six wrong comments corrected). Left: the twelve ESC A to ESC L routines (29C2-2A0F), where only what the
-  graphic character pages look like is missing; that is in the character generator ROM U63, which is not in this
-  program (and the Ghidra server has no import tool). Open hardware questions found on the way (TRAP wiring, tick rate,
+  graphic character pages look like is missing; U63 is in the ROM archive (965115 -2-, TDV-2200S Base Unit folder) and RetroTerm already
+  reads it; what stays open is how the attribute page and cell code reach a U63 address, which goes through the PROMs
+  U55 (82S131) and U67 (74S471) whose wiring is not known (13 December 2026). Open hardware questions found on the way (TRAP wiring, tick rate,
   which timer counter clocks which line, 5E0B, 5EF8) are in TDV2200-9S-FIRMWARE-FINDINGS.md.
 - [ ] R8. Strings named and commented. Set-up menu done 11 December 2026: word table 920B decoded, all 41
   menu items tied to their set-up byte (5F00 + item byte) with every choice, table in the findings document;
