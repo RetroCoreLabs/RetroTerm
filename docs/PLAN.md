@@ -104,6 +104,11 @@ reason is in docs\BUGS.md B61. What is left, by what it waits for:
 - [ ] T2/T3/T1/T12. FS, GS, RS, US and the roll cases that move up with FS (16): the ROM keeps the line on the main
   board until US, which would break the NOTIS-BG chart stream; needs the graphics board wiring (does the board see
   the host line directly?)
+- [ ] Is the ND 246 keyboard the 4580 (keyboard ROM 965313)? Asked 13 December 2026 before any keyboard documents are merged
+  (the merge of 6a157ca6 was taken back). Found so far: docs/spec/Keyboards/keyboard-spec.md 1.1 lists the ND-246 (961267)
+  with layout 965313-0, but gives no source for that row; the ROM archive's own layout file (folder "TDV-2200S Keyboard
+  4580") calls itself "ND320 TDV-2200/9S Norsk Data terminal keyboard" and names no ND 246. Next: compare the key labels on
+  the ND 246 photos (docs/spec/TDV2200/kbd-ND246-*.jpeg) with the 965313 layout file, position by position.
 - [ ] T16. National characters while another character set is shifted in (read the ROM first)
 - Kept on purpose, stay red (Ronny, 12 December 2026, never ask again): the extra CSI functions, ESC # 3/4/8 (double
   height, fill pattern), ESC [ a, ESC ], ESC n, ESC o; ESC # 6 differs only in how the row is stored
