@@ -460,3 +460,22 @@ Read in the code. Which routines 5C16 and 5C1C hold: not read yet.
 - Chip register decodes in these comments (Z80 SIO, MC6850, 8253) were written from memory of the
   datasheets, not checked against a copy held here.
 
+
+## Work RAM 5800-5DFF named (13 December 2026, names and plate comments in Ghidra)
+
+87 addresses commented, 76 named, each from the code that reads and writes it (found by searching the
+ROM bytes for LDA/STA/LHLD/SHLD/LXI with the address, kept only where Ghidra shows the instruction).
+Main groups (full list in the Ghidra plate comments):
+- Handler words: 5800 host byte handler (default copy at 5802), 5804 keyboard-side handler, 5806
+  return word of the main loop; 5808 / 580E pointers into a PUSH-key text and a function-key string
+  being sent as if typed.
+- 5819 send_delay_ticks: set-up byte 5F32 loaded after each byte to the host (844C-8453, checked by
+  the main session), counted down once per RST 7.5 interrupt (3C70-3C78); the sender waits for 0.
+- CSI reader 5857-5859 (up to 15 one-byte parameters from 5859); DCS P (push-key load) buffer
+  5868-5897 and helpers 5899-589C; ESC ^ saved state 589E-58A2 and the 160-byte copy of row 25 at 58A3.
+- Software timers 5C00-5C0B (count and routine per slot) and the RAM vectors 5C10-5C2C (RST 1, TRAP,
+  RST 7.5 chain, RST 6.5, host and keyboard byte hooks, line-change, flow-control, error hooks).
+- Queues: host receive (header 5D2E), host send 5D31 (32 bytes, header 5D53), channel B receive 5D56
+  and send 5D79, printer send 5DC0 (header 5DE1), printer receive 5DE4 (8 bytes), and the 2000-byte
+  printer buffer at F800 (5DEF-5DFF), used only when set-up store byte 5Bh reads 'B' (2197).
+- Still "meaning not known" (uses written down): 580A, 581C, 5823, 594D, 5951, 5952, 5DF9.
