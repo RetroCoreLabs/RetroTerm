@@ -289,4 +289,22 @@ public partial class MainWindow
             return window;
         });
     }
+
+    /// <summary>
+    /// The open printer tabs (any printer terminal, set up here or opened by hand), with their
+    /// titles, for the Traffic page. UI thread.
+    /// </summary>
+    /// <returns>
+    /// The tabs, in tab order.
+    /// </returns>
+    internal List<TabSession> PrinterTabs()
+    {
+        var tabs = new List<TabSession>();
+        for (int i = 0; i < _tabs.Count; i++)
+        {
+            if (_tabs[i].Session.Emulator is Core.Terminal.Printing.IPrinterTerminal) tabs.Add(_tabs[i]);
+        }
+
+        return tabs;
+    }
 }

@@ -19,6 +19,12 @@ namespace RetroTerm.Core.Terminal.Printing
     public interface IPrinterTerminal
     {
         /// <summary>
+        /// Raised when a job has been written, or its write failed. For the job log (View, Printers
+        /// and Jobs, Ronny 13 December 2026). On the session thread.
+        /// </summary>
+        event Action<PrinterJobRecord>? JobFinished;
+
+        /// <summary>
         /// Sets where the jobs go and when a job ends. Call on the session thread.
         /// </summary>
         /// <param name="output">
@@ -207,9 +213,27 @@ namespace RetroTerm.Core.Terminal.Printing
             int? quietSeconds = parameters.PrinterQuietSeconds;
             _ = session.RunOnSessionThreadAsync(() => printer.Configure(output, quietSeconds));
 
+            // The job log (Ronny, 13 December 2026): every finished job is one line in
+            // print-jobs.log in the folder the jobs go to. A log that cannot be written is said in
+            // the application log, and the job itself is not affected.
+            string logFolder = PrinterJobLog.FolderFor(parameters.PrinterFolder);
+            string printerName = SourceFor(parameters) ?? "printer";
+            Action<PrinterJobRecord> logJob = job =>
+            {
+                try
+                {
+                    PrinterJobLog.Append(logFolder, printerName, job);
+                }
+                catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException)
+                {
+                    RetroTerm.Core.Logging.ApplicationLogger.Log("Job log " + logFolder + ": not written: " + ex.Message);
+                }
+            };
+            printer.JobFinished += logJob;
+
             // Ticks once a second, so a job ends after the quiet time. A thread-pool timer: it only
             // posts the check to the session thread, which does the work.
-            return new Timer(
+            var timer = new Timer(
                 _ => _ = session.RunOnSessionThreadAsync(() =>
                 {
                     // A not-ready printer tries its waiting jobs again first, so a job the quiet
@@ -220,6 +244,27 @@ namespace RetroTerm.Core.Terminal.Printing
                 null,
                 TimeSpan.FromSeconds(1),
                 TimeSpan.FromSeconds(1));
+            return new PrinterHooks(timer, () => printer.JobFinished -= logJob);
+        }
+
+        // The quiet-time timer and the job log hook of one printer session, ended together.
+        private sealed class PrinterHooks : IDisposable
+        {
+            private readonly Timer _timer;
+            private Action? _unhook;
+
+            public PrinterHooks(Timer timer, Action unhook)
+            {
+                _timer = timer;
+                _unhook = unhook;
+            }
+
+            public void Dispose()
+            {
+                _timer.Dispose();
+                _unhook?.Invoke();
+                _unhook = null;
+            }
         }
     }
 }

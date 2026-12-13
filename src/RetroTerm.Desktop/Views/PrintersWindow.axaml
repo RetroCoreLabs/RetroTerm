@@ -23,7 +23,7 @@
         <!-- REQUIRED: without the DataGrid's own theme the grid does not render at all (CLAUDE.md). -->
         <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml"/>
 
-        <Style Selector="DataGrid#PrinterGrid">
+        <Style Selector="DataGrid">
             <Setter Property="Background" Value="{DynamicResource SectionBackgroundBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
             <Setter Property="BorderThickness" Value="0"/>
@@ -32,7 +32,7 @@
             <Setter Property="ColumnHeaderHeight" Value="34"/>
             <Setter Property="FontSize" Value="13"/>
         </Style>
-        <Style Selector="DataGrid#PrinterGrid DataGridColumnHeader">
+        <Style Selector="DataGrid DataGridColumnHeader">
             <Setter Property="Background" Value="{DynamicResource PanelBackgroundBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
             <Setter Property="FontSize" Value="12"/>
@@ -41,18 +41,18 @@
             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
             <Setter Property="BorderThickness" Value="0,0,0,1"/>
         </Style>
-        <Style Selector="DataGrid#PrinterGrid DataGridCell">
+        <Style Selector="DataGrid DataGridCell">
             <Setter Property="Padding" Value="10,0"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
-        <Style Selector="DataGrid#PrinterGrid DataGridCell:focus /template/ Grid#FocusVisual">
+        <Style Selector="DataGrid DataGridCell:focus /template/ Grid#FocusVisual">
             <Setter Property="IsVisible" Value="False"/>
         </Style>
-        <Style Selector="DataGrid#PrinterGrid DataGridRow">
+        <Style Selector="DataGrid DataGridRow">
             <Setter Property="Background" Value="{DynamicResource SectionBackgroundBrush}"/>
         </Style>
-        <Style Selector="DataGrid#PrinterGrid DataGridRow.alt">
+        <Style Selector="DataGrid DataGridRow.alt">
             <Setter Property="Background" Value="{DynamicResource WindowBackgroundBrush}"/>
         </Style>
 
@@ -127,7 +127,7 @@
         <!-- Footer -->
         <Border DockPanel.Dock="Bottom" Classes="dialog-footer" Padding="20,12">
             <Grid ColumnDefinitions="*,Auto">
-                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
+                <StackPanel Grid.Column="0" Name="AddressButtons" Orientation="Horizontal" Spacing="8">
                     <Button Name="ApplyButton" Classes="Primary pr-action" Click="OnApplyClick"
                             ToolTip.Tip="Save the edited host address and port of the chosen printer">
                         <StackPanel Orientation="Horizontal">
@@ -239,6 +239,163 @@
                         </StackPanel>
                     </Grid>
                 </Border>
+            </TabItem>
+            <!-- Traffic: the chosen printer's bytes, decoded beside the hex, kept only while Record
+                 is on (Ronny, 13 December 2026). The decoding is the protocol tracer's own
+                 (ProtocolTracer, the same decoders the Protocol Monitor shows). -->
+            <TabItem Header="Traffic" Name="TrafficPage">
+                <DockPanel Margin="8,8,8,10">
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,Auto,Auto,Auto,*" Margin="0,0,0,8">
+                        <ComboBox Grid.Column="0" Name="TrafficPrinterCombo" MinWidth="220"
+                                  PlaceholderText="Choose a printer"/>
+                        <ToggleButton Grid.Column="1" Name="RecordButton" Classes="pr-action" Margin="10,0,0,0"
+                                      Content="Record" IsCheckedChanged="OnRecordChanged"
+                                      ToolTip.Tip="Keep the chosen printer's traffic while this is on"/>
+                        <Button Grid.Column="2" Name="ClearTrafficButton" Classes="Secondary pr-action" Margin="8,0,0,0"
+                                Content="Clear" Click="OnClearTrafficClick"/>
+                        <Button Grid.Column="3" Name="SaveTrafficButton" Classes="Secondary pr-action" Margin="8,0,0,0"
+                                Content="Save..." Click="OnSaveTrafficClick"
+                                ToolTip.Tip="Write the recorded traffic to a text file in the printer's folder"/>
+                        <TextBlock Grid.Column="4" Name="TrafficCountText" Margin="14,0,0,0" VerticalAlignment="Center"
+                                   FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                    </Grid>
+                    <Border CornerRadius="8" ClipToBounds="True"
+                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                            Background="{DynamicResource SectionBackgroundBrush}">
+                        <Grid>
+                            <DataGrid Name="TrafficGrid" IsReadOnly="True" SelectionMode="Single"
+                                      CanUserSortColumns="False" CanUserResizeColumns="True"
+                                      HeadersVisibility="Column" AutoGenerateColumns="False">
+                                <DataGrid.Columns>
+                                    <DataGridTemplateColumn Header="Time" Width="100">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate x:DataType="p:TrafficRow">
+                                                <TextBlock Text="{Binding Time}" VerticalAlignment="Center" FontSize="12"
+                                                           Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="Way" Width="84">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate x:DataType="p:TrafficRow">
+                                                <Border Classes="state" Classes.connected="{Binding IsIn}" Classes.trying="{Binding IsOut}">
+                                                    <TextBlock Text="{Binding Way}"/>
+                                                </Border>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="Decoded" Width="*">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate x:DataType="p:TrafficRow">
+                                                <TextBlock Text="{Binding Decoded}" VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Decoded}"
+                                                           Foreground="{DynamicResource PrimaryTextBrush}"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="Bytes (hex)" Width="320">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate x:DataType="p:TrafficRow">
+                                                <TextBlock Text="{Binding Hex}" VerticalAlignment="Center" FontFamily="Consolas,Menlo,monospace"
+                                                           FontSize="12" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Hex}"
+                                                           Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <TextBlock Name="TrafficEmpty" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       TextAlignment="Center" TextWrapping="Wrap" MaxWidth="460" FontSize="12"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                       Text="Choose a connected printer and press Record. Nothing is kept until Record is on."/>
+                        </Grid>
+                    </Border>
+                </DockPanel>
+            </TabItem>
+
+            <!-- Job log: every finished job, read from print-jobs.log in each printer's folder. -->
+            <TabItem Header="Job log" Name="JobLogPage">
+                <DockPanel Margin="8,8,8,10">
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*" Margin="0,0,0,8">
+                        <Button Grid.Column="0" Name="RefreshJobsButton" Classes="Secondary pr-action"
+                                Content="Refresh" Click="OnRefreshJobsClick"/>
+                        <TextBlock Grid.Column="1" Name="JobCountText" Margin="14,0,0,0" VerticalAlignment="Center"
+                                   FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                    </Grid>
+                    <Border CornerRadius="8" ClipToBounds="True"
+                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                            Background="{DynamicResource SectionBackgroundBrush}">
+                        <Grid>
+                            <DataGrid Name="JobGrid" IsReadOnly="True" SelectionMode="Single"
+                                      CanUserSortColumns="True" CanUserResizeColumns="True"
+                                      HeadersVisibility="Column" AutoGenerateColumns="False">
+                                <DataGrid.Columns>
+                                    <DataGridTemplateColumn Header="Ended" SortMemberPath="Time" Width="175">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate x:DataType="p:JobLogRow">
+                                                <TextBlock Text="{Binding TimeText}" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="Printer" SortMemberPath="Printer" Width="130">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate x:DataType="p:JobLogRow">
+                                                <TextBlock Text="{Binding Printer}" VerticalAlignment="Center" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource PrimaryTextBrush}"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="Job" SortMemberPath="Number" Width="76">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate x:DataType="p:JobLogRow">
+                                                <TextBlock Text="{Binding Number}" VerticalAlignment="Center" TextAlignment="Right"
+                                                           Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="Pages" SortMemberPath="Pages" Width="88">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate x:DataType="p:JobLogRow">
+                                                <TextBlock Text="{Binding Pages}" VerticalAlignment="Center" TextAlignment="Right"
+                                                           Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="Result" SortMemberPath="Failed" Width="100">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate x:DataType="p:JobLogRow">
+                                                <Border Classes="state" Classes.connected="{Binding IsOk}" Classes.failed="{Binding Failed}">
+                                                    <TextBlock Text="{Binding ResultWord}"/>
+                                                </Border>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="Ended by" SortMemberPath="EndedBy" Width="140">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate x:DataType="p:JobLogRow">
+                                                <TextBlock Text="{Binding EndedBy}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                           Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="Where it went, or why not" SortMemberPath="Result" Width="*">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate x:DataType="p:JobLogRow">
+                                                <TextBlock Text="{Binding Result}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                           ToolTip.Tip="{Binding Result}" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <TextBlock Name="JobsEmpty" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       TextAlignment="Center" TextWrapping="Wrap" MaxWidth="460" FontSize="12"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                       Text="No print jobs logged yet. Each finished job is written to print-jobs.log in its printer's folder."/>
+                        </Grid>
+                    </Border>
+                </DockPanel>
             </TabItem>
         </TabControl>
     </DockPanel>

@@ -8,13 +8,12 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-
 using RetroTerm.Core.Logging;
 using RetroTerm.Core.Protocols;
 using RetroTerm.Core.Terminal.Buffer;
 using RetroTerm.Core.Terminal.Emulators;
-using RetroTerm.Core.Terminal.Profiles;
 using RetroTerm.Core.Terminal.Printing;
+using RetroTerm.Core.Terminal.Profiles;
 
 namespace RetroTerm.Ibm3270
 {
@@ -96,6 +95,7 @@ namespace RetroTerm.Ibm3270
             _utcNow = utcNow;
             _queue = new PrintJobQueue(utcNow);
             _queue.WriteFailed += OnProblem;
+            _queue.JobFinished += j => JobFinished?.Invoke(new PrinterJobRecord(j.Number, j.LocalTime, j.Pages, j.EndedBy, j.Failed, j.Result));
             _queue.ReadyAgain += OnReadyAgain;
             _profile = new TerminalProfile(
                 name: TerminalType,
@@ -120,6 +120,9 @@ namespace RetroTerm.Ibm3270
         /// Gets the jobs printed in this session, oldest first.
         /// </summary>
         public IReadOnlyList<PrintedJob> Jobs => _queue.Jobs;
+
+        /// <inheritdoc/>
+        public event Action<PrinterJobRecord>? JobFinished;
 
         /// <summary>
         /// Gets the paper the bytes are printed on, for tests and tools.

@@ -70,6 +70,12 @@ namespace RetroTerm.Ibm3270
         public event Action? ReadyAgain;
 
         /// <summary>
+        /// Raised when a job has been written, or its write failed, with the job as listed then. For
+        /// the job log (View, Printers and Jobs, Ronny 13 December 2026). On the session thread.
+        /// </summary>
+        public event Action<PrintedJob>? JobFinished;
+
+        /// <summary>
         /// Gets or sets where each finished job is written.
         /// </summary>
         public IPrintJobOutput Output { get; set; } = new TextPrintJobOutput(null);
@@ -158,6 +164,7 @@ namespace RetroTerm.Ibm3270
                     string result = Output.Write(held.Job, listed.Number, listed.LocalTime);
                     _jobs[held.ListIndex] = listed with { Result = result, Failed = false };
                     _held.RemoveAt(0);
+                    JobFinished?.Invoke(_jobs[held.ListIndex]);
                 }
                 catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException
                     || ex is InvalidOperationException || ex is System.ComponentModel.Win32Exception || ex is ArgumentException)
@@ -166,6 +173,7 @@ namespace RetroTerm.Ibm3270
                     // to WriteFailed (the screen's "last problem" and the log), and the printer is
                     // not ready until the job is written.
                     _jobs[held.ListIndex] = listed with { Result = ex.Message, Failed = true };
+                    JobFinished?.Invoke(_jobs[held.ListIndex]);
                     _notReadyReason = "job " + listed.Number.ToString(CultureInfo.InvariantCulture) + " was not written: " + ex.Message;
                     _nextRetryUtc = _utcNow() + TimeSpan.FromSeconds(NotReadyRetrySeconds);
                     WriteFailed?.Invoke(_notReadyReason + " (printer not ready; tried again every "
