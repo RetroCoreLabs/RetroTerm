@@ -379,3 +379,21 @@ Read in the code. Which routines 5C16 and 5C1C hold: not read yet.
 - Printer busy line (read 13 December 2026): 0D8B compares IN 60 bit 0 with the hidden set-up byte
   5F1C (not on the menu); in printer_tx_ready (04D7) a difference stops the send. So port 60 bit 0 is
   a printer ready/busy input whose active level 5F1C chooses. Read.
+
+## Second ROM, 8000-8FFF (read 13 December 2026, comments in Ghidra)
+
+- 851A, the set-up main menu: C+4 lines (C = 1, or 2 when 59AA is set); keys B2/B1/B8 move, ED
+  (Enter) opens, DB leaves, FC prints the screen. Enter: 1 = page 8D98, 2 = 8E40 (gate 8763),
+  3 = 9032 (59C9 := 3), 4 = 88D9 (gate 876E), 5 = 9F26, 6 = 8D3A. The EXIT page has 4 lines marked
+  "y"; on leaving, line 1 packs 5F00 into the store (015D), 2 the same and 59C9 := 0, 3 saves the tab
+  rack (9E31), 4 unpacks it (9E6F). After leaving: keyboard 20h or 30h if 5F31 changed; 97F8 if 5F26
+  or 5F12 changed; 5F26 := 2 if 5F0E is set. 87D7 shows an error text and stops for good. Read.
+- 89C8, the push-key editor's key handler: FC print screen, CF next key as a plain character, CE
+  read a hex byte (01C3), B8/B1/B2 choose key line 1-16, B3/B4 move. A character 00, A0-AF or F8-FF
+  is refused. Read (89C8-89DB checked again by the main session).
+- 8D3A (set-up page 6) writes 59AA to store index 4Fh, swaps store bytes 00-0A and 10-19 with the
+  bytes 3Ah further on, copies 59AB onward to 5C10-5C2D, sets SP to 5FFD and jumps to XX07 (XX = 59AA),
+  never returning. What the swapped halves mean: not known. Read.
+- 842A sends the byte in 5814 through 8B41 and 0BFB until carry clears, then 5819 := 5F32. 8B56
+  polls 5815 (11h -> 00D0, 13h -> 00D3), 594B (9826), 594C (9813) and 5817 (8B2E). 8B8C sends a
+  number as three decimal digits. Read.
