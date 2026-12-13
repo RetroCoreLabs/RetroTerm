@@ -371,3 +371,8 @@ Read in the code. Which routines 5C16 and 5C1C hold: not read yet.
 - Printer queue (0FDF, read 13 December 2026): a 32-byte ring buffer at 5DC0 when 5DFE is 0, else a
   2000-byte buffer at [5DFF] with count 5DEF and read index 5DF3 wrapping at 7CFh. read_char_at_hl
   (146C, entry 1472 for the cursor) re-reads the screen byte while RIM bit 7 is set. Read.
+- Attribute writes (read 13 December 2026): 2077 sets port 60 bits 0-1 to C (old bits kept in 5E27;
+  208B restores them and reloads port 70 from 5DF6). write_attribute_at_cursor (13D4) loads port 70
+  with the attribute (A AND 3Fh, OR 5E02, or keeping the top two bits of IN 70 when 5EF8 is set), calls
+  2077 with C = 1 (ATRW in RetroCore's latch names) and stores to the screen address. Read; the
+  ATRW name is RetroCore's, not checked against a schematic.
