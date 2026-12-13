@@ -36,9 +36,9 @@ programs are open there: `TDV2200-9S-main` (imported 9 December 2026: ROMs read-
 added, 270 functions, 269 unnamed) and `TDV2200-terminal` (older import, ROMs still writable, no RAM
 blocks, 409 functions of which 303 carry names nobody has checked). Each step costs hours; none
 needs a machine.
-- [ ] R-END (LAST, after all Ghidra reverse engineering is done): update the TDV 1200 emulator report
-  (docs/spec/TDV1200/ROM/TDV1200-EMULATOR-REPORT.md; an early draft written 10 December 2026 by
-  mistake) with everything found by then: chips, wiring, graphics, feature list against TDV 2200 / 2215.
+- [ ] R-END: TDV 1200 emulator report brought up to date 13 December 2026 (82586 network chip at 0280/0300, feature
+  table split into what the ROM does and what manual ND-12054-1 says). Left: what needs the board (A3, A4c: which chip
+  is the 82586 and the 0180 device, 80186 or 80188, the video board).
 - [ ] R1. Names from `TDV2200-terminal` carried into `TDV2200-9S-main` on 10 December 2026: every one of its 303 names that
   sat on an unnamed routine was checked against the code; names the code did not support were replaced by what the code
   does (old name kept in the comment). Port 11 = keyboard and the XON/XOFF hold/resume pair were validated on the way.
