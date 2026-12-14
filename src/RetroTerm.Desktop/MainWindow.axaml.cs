@@ -404,6 +404,17 @@ public partial class MainWindow : Window
         _configManager.ConfigurationsChanged += () =>
         {
             Dispatcher.UIThread.Post(BuildFavoritesSubmenu);
+            Dispatcher.UIThread.Post(async () =>
+            {
+                try
+                {
+                    await FollowSavedPrintersAsync();
+                }
+                catch (Exception ex)
+                {
+                    ShowError($"Printer Error: {ex.Message}");
+                }
+            });
         };
     }
 

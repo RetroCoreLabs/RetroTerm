@@ -90,21 +90,24 @@ public sealed class LinePrinterUiTests : IDisposable
     }
 
     [AvaloniaFact]
-    public void TheLinePrinterProtocolOffersHostPortAndTheHerculesLineButNoCardReader()
+    public void AConnectionSavedAsALinePrinterShowsHostPortAndTheHerculesLineButNoCardReader()
     {
         WithWindow(window =>
         {
+            // Not offered for a connection of another protocol (Ronny, 14 December 2026); one
+            // saved with it earlier still opens as what it is and can be edited.
+            RadioButton radio = Find<RadioButton>(window, "LinePrinterRadio");
+            Assert.False(radio.IsVisible);
             window.LoadProfileForTesting(new HostConfiguration
             {
                 Name = "tk5 line printer",
-                Protocol = "Telnet",
+                Protocol = "LinePrinter",
                 Host = "localhost",
-                Port = 23,
-                EmulatorType = "VT100",
+                Port = 1403,
+                EmulatorType = ConnectionFactory.LinePrinterTerminal,
             });
-
-            RadioButton radio = Find<RadioButton>(window, "LinePrinterRadio");
-            radio.IsChecked = true;
+            Assert.True(radio.IsVisible);
+            Assert.True(radio.IsChecked);
             using (RenderedScreenshot.CaptureWindow(window, "manage-connections-line-printer-general"))
             {
                 // Every protocol button fits inside its row: the last one was cut off at the

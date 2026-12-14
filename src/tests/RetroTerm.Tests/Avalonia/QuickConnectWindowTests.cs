@@ -5,9 +5,12 @@
 // RetroTerm — Connecting today's machines to yesterday's systems
 //
 
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using RetroTerm.Core.Protocols;
+using RetroTerm.Desktop.Helpers;
+using RetroTerm.Desktop.Themes;
 using RetroTerm.Desktop.Views;
 using Xunit;
 
@@ -193,21 +196,165 @@ public class QuickConnectWindowTests
         Assert.False(window.FindControl<Grid>("CredentialsPanel")!.IsVisible);
     }
 
+    // Opens the form on Serial on a computer with the ports given, then puts the real list back.
+    private static void WithPorts(string[] ports, System.Action<QuickConnectWindow> test)
+    {
+        SerialPortList.SourceForTesting = () => ports;
+        try
+        {
+            var window = FreshWindow();
+            ChooseProtocol(window, ConnectionFactory.ProtocolType.Serial);
+            test(window);
+        }
+        finally
+        {
+            SerialPortList.SourceForTesting = null;
+            QuickConnectWindow.ForgetLastUsed();
+        }
+    }
+
     [AvaloniaFact]
-    public void ASerialLineAsksForAPortNameAndNotANumber()
+    public void ASerialLineOffersTheComputersPortsAndTheLineSettings()
+    {
+        WithPorts(new[] { "COM10", "COM3", "COM3" }, window =>
+        {
+            var ports = window.FindControl<ComboBox>("SerialPortBox")!;
+            Assert.Equal(new[] { "COM3", "COM10" }, ports.ItemsSource);
+            Assert.Equal("COM3", ports.SelectedItem);
+            Assert.True(window.FindControl<Grid>("SerialPanel")!.IsVisible);
+            Assert.False(window.FindControl<Grid>("NetworkPanel")!.IsVisible, "a serial line has no host and no port number");
+            Assert.True(window.FindControl<Button>("ConnectBtn")!.IsEnabled);
+
+            ports.SelectedItem = "COM10";
+            window.FindControl<ComboBox>("BaudBox")!.SelectedItem = "115200";
+            window.FindControl<ComboBox>("DataBitsBox")!.SelectedItem = "7";
+            window.FindControl<ComboBox>("ParityBox")!.SelectedItem = "Even";
+            window.FindControl<ComboBox>("StopBitsBox")!.SelectedItem = "2";
+            window.FindControl<ComboBox>("FlowControlBox")!.SelectedItem = "RTS/CTS";
+            var parameters = window.BuildParameters(out string? error);
+
+            Assert.Null(error);
+            Assert.Equal("COM10", parameters!.PortName);
+            Assert.Equal(115200, parameters.BaudRate);
+            Assert.Equal(7, parameters.DataBits);
+            Assert.Equal(2, parameters.ParityValue);
+            Assert.Equal(2, parameters.StopBitsValue);
+            Assert.Equal(2, parameters.HandshakeValue);
+
+            // The next window opens on the same port and settings.
+            var second = new QuickConnectWindow();
+            Assert.Equal("COM10", second.FindControl<ComboBox>("SerialPortBox")!.SelectedItem);
+            Assert.Equal("115200", second.FindControl<ComboBox>("BaudBox")!.SelectedItem);
+        });
+    }
+
+    [AvaloniaFact]
+    public void ASerialLineLeftAloneIs9600EightNoneOne()
+    {
+        WithPorts(new[] { "COM3" }, window =>
+        {
+            var parameters = window.BuildParameters(out _)!;
+            Assert.Equal(9600, parameters.BaudRate);
+            Assert.Equal(8, parameters.DataBits);
+            Assert.Equal(0, parameters.ParityValue);
+            Assert.Equal(1, parameters.StopBitsValue);
+            Assert.Equal(0, parameters.HandshakeValue);
+        });
+    }
+
+    [AvaloniaFact]
+    public void WithNoSerialPortConnectIsGreyAndRefreshFindsOnePluggedInLater()
+    {
+        WithPorts(System.Array.Empty<string>(), window =>
+        {
+            var connect = window.FindControl<Button>("ConnectBtn")!;
+            Assert.False(connect.IsEnabled);
+            Assert.Null(window.BuildParameters(out string? error));
+            Assert.Contains("serial port", error!);
+
+            SerialPortList.SourceForTesting = () => new[] { "COM7" };
+            window.FindControl<Button>("RefreshPortsBtn")!
+                .RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+
+            Assert.Equal("COM7", window.FindControl<ComboBox>("SerialPortBox")!.SelectedItem);
+            Assert.True(connect.IsEnabled);
+        });
+    }
+
+    [AvaloniaFact]
+    public void TheLinePrinterIsNotOffered()
+    {
+        // Ronny, 14 December 2026: a line printer belongs to a saved TN3270 connection and is
+        // never something to connect to from here.
+        var names = (string[])FreshWindow().FindControl<ComboBox>("ProtocolBox")!.ItemsSource!;
+
+        Assert.Equal(new[] { "Telnet", "SSH", "Serial", "TN3270", "Gateway", "OpcomSimulator" }, names);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(ConnectionFactory.ProtocolType.Gateway)]
+    [InlineData(ConnectionFactory.ProtocolType.OpcomSimulator)]
+    public void AProtocolWithNoAddressAsksForNone(ConnectionFactory.ProtocolType protocol)
     {
         var window = FreshWindow();
-        ChooseProtocol(window, ConnectionFactory.ProtocolType.Serial);
-        TypeAddress(window, "COM14");
+        ChooseProtocol(window, protocol);
 
-        Assert.False(window.FindControl<StackPanel>("PortPanel")!.IsVisible,
-            "a serial line has no port NUMBER, so a box inviting one would be answered and ignored");
-
-        var parameters = window.BuildParameters(out string? error);
-
-        Assert.Null(error);
-        Assert.Equal("COM14", parameters!.PortName);
+        Assert.False(window.FindControl<Grid>("NetworkPanel")!.IsVisible);
+        Assert.False(window.FindControl<Grid>("SerialPanel")!.IsVisible);
+        Assert.True(window.FindControl<TextBlock>("NoAddressText")!.IsVisible);
+        Assert.True(window.FindControl<Button>("ConnectBtn")!.IsEnabled);
+        Assert.Equal(protocol, window.BuildParameters(out _)!.Protocol);
     }
+
+    [AvaloniaFact]
+    public void TheProtocolIsAboveEverythingElseAndTheFormIsDrawnForEachOne()
+    {
+        // Drawn in the dark and the light theme; the pictures are in images/rendered.
+        ThemeDefinition before = ThemeManager.Instance.CurrentTheme;
+        try
+        {
+            WithPorts(new[] { "COM3", "COM11" }, window =>
+            {
+                window.Show();
+                ConnectionFactory.ProtocolType[] protocols =
+                {
+                    ConnectionFactory.ProtocolType.Telnet, ConnectionFactory.ProtocolType.SSH,
+                    ConnectionFactory.ProtocolType.Serial, ConnectionFactory.ProtocolType.Gateway,
+                };
+                ThemeDefinition[] themes = { BuiltInThemes.Dark, BuiltInThemes.Light };
+                for (int t = 0; t < themes.Length; t++)
+                {
+                    ThemeManager.Instance.ApplyTheme(themes[t], persist: false);
+                    for (int i = 0; i < protocols.Length; i++)
+                    {
+                        ChooseProtocol(window, protocols[i]);
+                        using var shot = RenderedScreenshot.CaptureWindow(window,
+                            "quick-connect-" + protocols[i].ToString().ToLowerInvariant() + (t == 0 ? "-dark" : "-light"));
+                        Assert.NotNull(shot);
+
+                        double protocolTop = Top(window, "ProtocolBox");
+                        string details = protocols[i] switch
+                        {
+                            ConnectionFactory.ProtocolType.Serial => "SerialPanel",
+                            ConnectionFactory.ProtocolType.Gateway => "NoAddressText",
+                            _ => "NetworkPanel",
+                        };
+                        Assert.True(protocolTop < Top(window, details), details + " is above the protocol");
+                        Assert.True(Top(window, details) < Top(window, "EmulatorBox"), details + " is below the emulator");
+                    }
+                }
+
+                window.Close();
+            });
+        }
+        finally
+        {
+            ThemeManager.Instance.ApplyTheme(before, persist: false);
+        }
+    }
+
+    private static double Top(QuickConnectWindow window, string name)
+        => window.FindControl<Control>(name)!.TranslatePoint(new global::Avalonia.Point(0, 0), window)!.Value.Y;
 
     [AvaloniaFact]
     public void AnEmptyAddressIsRefusedWithAReasonRatherThanSilently()

@@ -105,7 +105,9 @@ public readonly struct PrinterStatus : IEquatable<PrinterStatus>
 /// </summary>
 /// <remarks>
 /// A printer that is on is opened when RetroTerm starts and connected again when the host drops
-/// it; one that is off is left alone. The status board is written by the window that owns the
+/// it; one that is off is left alone. The line printer is a setting of a saved TN3270 display
+/// connection (Ronny, 14 December 2026); a line printer saved as a connection of its own before
+/// that, or by CONNSAVE protocol=lineprinter, still works. The status board is written by the window that owns the
 /// printer tabs and read by the printer setup and the Printers window, on any thread.
 /// </remarks>
 public sealed class PrinterConnections
@@ -144,6 +146,96 @@ public sealed class PrinterConnections
             && string.Equals(configuration.EmulatorType, ConnectionFactory.Ibm3287, StringComparison.OrdinalIgnoreCase);
     }
 
+    // Between a 3270 connection's id and the rest of its line printer's id.
+    private const string LinePrinterIdEnding = "/1403";
+
+    /// <summary>
+    /// Whether a saved connection is one that can have a line printer of its own: a TN3270 display
+    /// (not the 3287, which is a printer itself).
+    /// </summary>
+    /// <param name="protocol">
+    /// The protocol, as stored.
+    /// </param>
+    /// <param name="terminal">
+    /// The terminal, as stored.
+    /// </param>
+    /// <returns>
+    /// True for a TN3270 display.
+    /// </returns>
+    public static bool CanHaveLinePrinter(string? protocol, string? terminal)
+        => string.Equals(protocol, ConnectionFactory.ProtocolName(ConnectionFactory.ProtocolType.TN3270), StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(terminal, ConnectionFactory.Ibm3287, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The IBM 1403 line printer of a saved TN3270 display connection, as a printer connection
+    /// the printer setup can open: the port and host set on the 3270 connection, and its Printer
+    /// tab settings.
+    /// </summary>
+    /// <param name="owner">
+    /// The saved 3270 connection.
+    /// </param>
+    /// <returns>
+    /// The printer, or null when the connection has none. It is made new on each call and is not
+    /// itself saved: a change goes into the owner (<see cref="OwnerOf"/>).
+    /// </returns>
+    public static HostConfiguration? LinePrinterOf(HostConfiguration owner)
+    {
+        if (owner == null) throw new ArgumentNullException(nameof(owner));
+        if (owner.LinePrinterPort is not int port || !CanHaveLinePrinter(owner.Protocol, owner.EmulatorType))
+        {
+            return null;
+        }
+
+        var (width, height) = EmulatorFactory.GetRecommendedSize(ConnectionFactory.LinePrinterTerminal);
+        return new HostConfiguration
+        {
+            Id = owner.Id + LinePrinterIdEnding,
+            Name = owner.Name + " 1403",
+            Protocol = ConnectionFactory.ProtocolName(ConnectionFactory.ProtocolType.LinePrinter),
+            EmulatorType = ConnectionFactory.LinePrinterTerminal,
+            Width = width,
+            Height = height,
+            Host = string.IsNullOrWhiteSpace(owner.LinePrinterHost) ? owner.Host : owner.LinePrinterHost!.Trim(),
+            Port = port,
+            PrinterEnabled = owner.PrinterEnabled,
+            PrinterOutput = owner.PrinterOutput,
+            PrinterFolder = owner.PrinterFolder,
+            PrinterDeletePdf = owner.PrinterDeletePdf,
+            PrintAction = owner.PrintAction,
+            PrinterQuietSeconds = owner.PrinterQuietSeconds,
+            PrinterLinesPerPage = owner.PrinterLinesPerPage,
+            PrinterTractorPaper = owner.PrinterTractorPaper,
+            PrinterTractorColour = owner.PrinterTractorColour,
+        };
+    }
+
+    /// <summary>
+    /// The saved 3270 connection a line printer belongs to.
+    /// </summary>
+    /// <param name="printer">
+    /// The printer, as <see cref="Printers"/> gave it.
+    /// </param>
+    /// <param name="configurations">
+    /// Every saved connection.
+    /// </param>
+    /// <returns>
+    /// The 3270 connection, or null when the printer is a saved connection of its own.
+    /// </returns>
+    public static HostConfiguration? OwnerOf(HostConfiguration printer, IReadOnlyList<HostConfiguration> configurations)
+    {
+        if (printer == null) throw new ArgumentNullException(nameof(printer));
+        if (configurations == null) throw new ArgumentNullException(nameof(configurations));
+        for (int i = 0; i < configurations.Count; i++)
+        {
+            if (string.Equals(printer.Id, configurations[i].Id + LinePrinterIdEnding, StringComparison.Ordinal))
+            {
+                return configurations[i];
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>
     /// Whether a printer is switched on. A printer saved before the setting existed is off, so
     /// nothing starts connecting on its own after an update.
@@ -158,7 +250,8 @@ public sealed class PrinterConnections
         => IsPrinter(configuration) && configuration.PrinterEnabled == true;
 
     /// <summary>
-    /// The printers among the saved connections, in their saved order.
+    /// The printers among the saved connections, in their saved order: the saved printers and the
+    /// line printer of each 3270 connection that has one.
     /// </summary>
     /// <param name="configurations">
     /// Every saved connection.
@@ -175,6 +268,13 @@ public sealed class PrinterConnections
             if (IsPrinter(configurations[i]))
             {
                 printers.Add(configurations[i]);
+                continue;
+            }
+
+            HostConfiguration? linePrinter = LinePrinterOf(configurations[i]);
+            if (linePrinter != null)
+            {
+                printers.Add(linePrinter);
             }
         }
 

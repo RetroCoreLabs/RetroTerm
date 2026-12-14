@@ -60,6 +60,11 @@ public partial class ManageConnectionsWindow : Window
     private ComboBox? _printActionCombo;
     private TextBox? _printerQuietBox;
     private TextBox? _printerLinesPerPageBox;
+    private StackPanel? _linePrinterPanel;
+    private CheckBox? _linePrinterCheck;
+    private TextBox? _linePrinterPortBox;
+    private TextBox? _linePrinterHostBox;
+    private TextBlock? _linePrinterProblem;
     private StackPanel? _printerAssociatePanel;
     private TextBox? _printerAssociateBox;
     private TextBlock? _printerAssociateProblem;
@@ -337,6 +342,7 @@ public partial class ManageConnectionsWindow : Window
                 args.PropertyName == nameof(ConnectionProfileViewModel.EmulatorType))
             {
                 UpdatePrinterAssociateVisible();
+                UpdateLinePrinterVisible();
                 UpdateGraphicsBoardCheck();
             }
             if (args.PropertyName == nameof(ConnectionProfileViewModel.CanSave) ||
@@ -386,7 +392,11 @@ public partial class ManageConnectionsWindow : Window
         radioPanel.Children.Add(_tn3270Radio);
 
         // A Hercules 1403/3211 line printer whose output is a socket (docs\spec\IBM3270\LINE-PRINTER.md).
-        _linePrinterRadio = new RadioButton { Name = "LinePrinterRadio", Content = "Line printer", GroupName = "Protocol", Foreground = TextPrimary, FontSize = 13 };
+        // Not offered for a new connection: the line printer is a setting of a TN3270 connection,
+        // on the Printer tab (Ronny, 14 December 2026). SetProtocolRadio shows the button only for
+        // a connection already saved with this protocol (an older one, or CONNSAVE
+        // protocol=lineprinter), which would otherwise open here as Telnet.
+        _linePrinterRadio = new RadioButton { Name = "LinePrinterRadio", Content = "Line printer", GroupName = "Protocol", Foreground = TextPrimary, FontSize = 13, IsVisible = false };
         radioPanel.Children.Add(_linePrinterRadio);
         radioPanel.Children.Add(_serialRadio);
         radioPanel.Children.Add(_gatewayRadio);
@@ -1089,12 +1099,14 @@ public partial class ManageConnectionsWindow : Window
         _printerPanel.Children.Add(new TextBlock
         {
             Text = "For an IBM 3287 printer connection (TN3270, terminal type " + ConnectionFactory.Ibm3287 + ") " +
-                   "and a Hercules line printer connection (protocol Line printer). " +
+                   "and the IBM 1403 line printer of a TN3270 display connection. " +
                    "Each print job becomes one file in the output folder.",
             Foreground = TextSecondary,
             FontSize = 13,
             TextWrapping = TextWrapping.Wrap
         });
+
+        BuildLinePrinterPanel();
 
         // Every connection, not only printers: any tab can print its screen (View, Print Screen
         // to PDF; PRINTSCREEN), and this says what happens once the PDF is made (Ronny, 30
@@ -1277,6 +1289,128 @@ public partial class ManageConnectionsWindow : Window
         });
     }
 
+    // The IBM 1403 line printer of a TN3270 display connection (Ronny, 14 December 2026: a property
+    // of the managed 3270 connection only). Shown for a TN3270 display and nothing else
+    // (UpdateLinePrinterVisible). The tick is the same switch as On in View, Printers and Jobs.
+    private void BuildLinePrinterPanel()
+    {
+        _linePrinterPanel = new StackPanel { Name = "LinePrinterPanel", Spacing = 8, IsVisible = false };
+        _linePrinterCheck = new CheckBox
+        {
+            Name = "LinePrinterCheck",
+            Content = LinePrinterCheckText,
+            Foreground = TextPrimary,
+            FontSize = 13,
+        };
+
+        // Named before they go into the window: Avalonia refuses a Name on a styled control.
+        StackPanel portPanel = CreateLabeledTextBox("Line printer port (empty: this host has no line printer)", out _linePrinterPortBox);
+        StackPanel hostPanel = CreateLabeledTextBox("Line printer host (empty: the host of this connection)", out _linePrinterHostBox);
+        _linePrinterPortBox!.Name = "LinePrinterPortBox";
+        _linePrinterPortBox.Width = 120;
+        _linePrinterPortBox.HorizontalAlignment = HorizontalAlignment.Left;
+        _linePrinterHostBox!.Name = "LinePrinterHostBox";
+        _linePrinterProblem = new TextBlock
+        {
+            Name = "LinePrinterProblem",
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = ThemeBrushes.Get("WarningBrush"),
+            IsVisible = false,
+        };
+        _linePrinterPanel.Children.Add(_linePrinterCheck);
+        _linePrinterPanel.Children.Add(portPanel);
+        _linePrinterPanel.Children.Add(hostPanel);
+        _linePrinterPanel.Children.Add(_linePrinterProblem);
+        _linePrinterPanel.Children.Add(new TextBlock
+        {
+            Text = LinePrinterSettingHelpText,
+            Foreground = TextSecondary,
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap
+        });
+        _printerPanel!.Children.Add(_linePrinterPanel);
+
+        _linePrinterCheck.IsCheckedChanged += (_, _) =>
+        {
+            if (_suppressSelectionChange) return;
+            bool on = _linePrinterCheck.IsChecked == true;
+            _viewModel.CurrentProfile.PrinterEnabled = on ? true : null;
+
+            // 1403 is the port of the example in the help below, and of LINE-PRINTER.md.
+            if (on && string.IsNullOrWhiteSpace(_linePrinterPortBox.Text))
+            {
+                _linePrinterPortBox.Text = ConnectionFactory.DefaultPortFor(ConnectionFactory.ProtocolType.LinePrinter)
+                    .ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
+
+            ReadLinePrinterPort();
+        };
+
+        // Watched through the property, because TextChanged does not fire on a set from code.
+        _linePrinterPortBox.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == TextBox.TextProperty && !_suppressSelectionChange) ReadLinePrinterPort();
+        };
+        _linePrinterHostBox.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != TextBox.TextProperty || _suppressSelectionChange) return;
+            string text = _linePrinterHostBox.Text ?? "";
+            _viewModel.CurrentProfile.LinePrinterHost = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+        };
+    }
+
+    // Takes the line printer's port from its box. Text that is not a port is said under the box and
+    // the stored port stays as it was; a tick with no port is said too, since nothing would open.
+    private void ReadLinePrinterPort()
+    {
+        string text = (_linePrinterPortBox?.Text ?? "").Trim();
+        string? problem = null;
+        if (text.Length == 0)
+        {
+            _viewModel.CurrentProfile.LinePrinterPort = null;
+            if (_linePrinterCheck?.IsChecked == true) problem = "The line printer needs its port; with none it is not connected.";
+        }
+        else if (int.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int port) && port >= 1 && port <= 65535)
+        {
+            _viewModel.CurrentProfile.LinePrinterPort = port;
+        }
+        else
+        {
+            problem = "The line printer port has to be a number from 1 to 65535.";
+        }
+
+        ShowLinePrinterProblem(problem);
+    }
+
+    private void ShowLinePrinterProblem(string? problem)
+    {
+        if (_linePrinterProblem == null) return;
+        _linePrinterProblem.Text = problem ?? string.Empty;
+        _linePrinterProblem.IsVisible = problem != null;
+    }
+
+    private void UpdateLinePrinterVisible()
+    {
+        if (_linePrinterPanel == null) return;
+        _linePrinterPanel.IsVisible = PrinterConnections.CanHaveLinePrinter(_viewModel.CurrentProfile.Protocol, _viewModel.CurrentProfile.EmulatorType);
+    }
+
+    /// <summary>
+    /// The text of the tick that connects a TN3270 connection's IBM 1403 line printer.
+    /// </summary>
+    public const string LinePrinterCheckText = "Connect this host's IBM 1403 line printer   (in a tab of its own, whenever RetroTerm is open)";
+
+    /// <summary>
+    /// What to put in the Hercules configuration, under the line printer boxes of a TN3270 connection.
+    /// </summary>
+    public const string LinePrinterSettingHelpText =
+        "Receives what a 1403 or 3211 line printer on this host prints. In the Hercules configuration, make the "
+        + "printer a socket: for example change \"000E 1403 prt/prt00e.txt ${TK5CRLF}\" in TK5's conf\\tk5.cnf to "
+        + "\"000E 1403 1403 sockdev\" (the last 1403 is the port). Do not keep crlf: "
+        + "Hercules refuses crlf with sockdev. Restart Hercules after the change. The settings below say where the jobs go; "
+        + "View, Printers and Jobs shows whether the printer is connected.";
+
     // The partner display box: only a 3287 on TN3270 sends ASSOCIATE (RFC 2355 section 7.1.1).
     private void UpdatePrinterAssociateVisible()
     {
@@ -1432,7 +1566,9 @@ public partial class ManageConnectionsWindow : Window
         var portPanel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         _serialPortCombo = new ComboBox
         {
-            Width = 150,
+            Name = "SerialPortCombo",
+            PlaceholderText = "No serial ports found",
+            Width = 190,
             Background = BgDark,
             Foreground = TextPrimary,
             BorderBrush = BorderDark,
@@ -2716,6 +2852,12 @@ public partial class ManageConnectionsWindow : Window
             _printerTractorColourCombo.SelectedIndex = System.Array.IndexOf(ConnectionFactory.TractorPaperColours.Choices, ConnectionFactory.TractorPaperColours.Normalise(profile.PrinterTractorColour));
         if (_printerAssociateBox != null) _printerAssociateBox.Text = profile.PrinterAssociate ?? "";
         ShowPrinterAssociateProblem(null);
+        if (_linePrinterCheck != null) _linePrinterCheck.IsChecked = profile.PrinterEnabled == true;
+        if (_linePrinterPortBox != null)
+            _linePrinterPortBox.Text = profile.LinePrinterPort?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "";
+        if (_linePrinterHostBox != null) _linePrinterHostBox.Text = profile.LinePrinterHost ?? "";
+        ShowLinePrinterProblem(null);
+        UpdateLinePrinterVisible();
         UpdatePrinterAssociateVisible();
         UpdatePrinterDeleteEnabled();
         UpdatePrinterTractorEnabled();
@@ -2780,6 +2922,15 @@ public partial class ManageConnectionsWindow : Window
         if (!_loadingProfile)
         {
             AutoUpdatePort(protocol);
+
+            // Look for the ports when Serial is picked, and put the one the box shows into the
+            // profile: the box was filled when the window opened, so showing it again raises no
+            // change, and a new serial connection could be saved with no port.
+            if (string.Equals(protocol, "Serial", StringComparison.OrdinalIgnoreCase))
+            {
+                RefreshSerialPorts();
+                _viewModel.CurrentProfile.PortName = _serialPortCombo?.SelectedItem?.ToString() ?? "";
+            }
         }
         ApplyTerminalRuleForProtocol(protocol);
     }
@@ -3066,6 +3217,8 @@ public partial class ManageConnectionsWindow : Window
     {
         if (_telnetRadio == null) return;
 
+        _linePrinterRadio!.IsVisible = string.Equals(protocol, "LinePrinter", StringComparison.OrdinalIgnoreCase);
+
         // Suppress events while setting programmatically by just setting IsChecked directly
         if (string.Equals(protocol, "SSH", StringComparison.OrdinalIgnoreCase))
             _sshRadio!.IsChecked = true;
@@ -3240,18 +3393,8 @@ public partial class ManageConnectionsWindow : Window
 
         try
         {
-            var serialType = Type.GetType("RetroTerm.Core.Protocols.Net.SerialConnection, RetroTerm.Core.Protocols.Net");
-            string[] ports;
-            if (serialType != null)
-            {
-                var method = serialType.GetMethod("GetAvailablePorts",
-                    System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
-                ports = method?.Invoke(null, null) as string[] ?? Array.Empty<string>();
-            }
-            else
-            {
-                ports = Array.Empty<string>();
-            }
+            string[] ports = SerialPortList.Read(out string? problem);
+            if (problem != null) System.Diagnostics.Debug.WriteLine(problem);
 
             // The connection's own port is the one to show, even when it is not plugged in now: a
             // list of only the ports present could not select a stored COM11 on a PC without one,

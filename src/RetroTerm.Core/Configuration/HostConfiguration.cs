@@ -295,7 +295,25 @@ public class HostConfiguration
     /// Printer only: switched on in the printer setup, so RetroTerm opens it at start and connects
     /// it again when the host drops it (Ronny, 13 December 2026). Null or false is off.
     /// </summary>
+    /// <remarks>
+    /// On a TN3270 display connection this is the switch of its IBM 1403 line printer
+    /// (<see cref="LinePrinterPort"/>); the display itself is never opened by it.
+    /// </remarks>
     public bool? PrinterEnabled { get; set; }
+
+    /// <summary>
+    /// TN3270 displays only: the TCP port of the IBM 1403 line printer that belongs to this
+    /// connection's host, or null when it has none. A Hercules or RetroCore System/370 printer
+    /// listens on that port (docs\spec\IBM3270\LINE-PRINTER.md). Ronny, 14 December 2026: the line
+    /// printer is a property of the saved 3270 connection, not a connection of its own.
+    /// </summary>
+    public int? LinePrinterPort { get; set; }
+
+    /// <summary>
+    /// The host of the line printer of <see cref="LinePrinterPort"/>, or null for the connection's
+    /// own host.
+    /// </summary>
+    public string? LinePrinterHost { get; set; }
 
     /// <summary>
     /// IBM 3287 printer connections, PDF only: true draws each sheet as tractor feed paper.
@@ -543,6 +561,8 @@ public class HostConfiguration
             PrinterTractorPaper = PrinterTractorPaper,
             PrinterTractorColour = PrinterTractorColour,
             PrinterEnabled = PrinterEnabled,
+            LinePrinterPort = LinePrinterPort,
+            LinePrinterHost = LinePrinterHost,
             PrinterAssociate = PrinterAssociate,
             PlainTn3270Only = PlainTn3270Only,
             Ibm3270LuName = Ibm3270LuName,

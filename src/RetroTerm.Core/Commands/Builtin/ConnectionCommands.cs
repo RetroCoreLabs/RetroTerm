@@ -648,7 +648,9 @@ public sealed class ConnSaveCommand : ISessionCommand
     // The double click, the card reader and the 3287 printer settings, saved where the window's
     // Keyboard, Protocol and Printer tabs read them.
     Ibm3270ConnectionSettings.TabParameters(),
-    Ibm3270ConnectionSettings.PrinterParameters());
+    Ibm3270ConnectionSettings.PrinterParameters(),
+    // The IBM 1403 line printer of a 3270 connection (the window's Printer tab).
+    Ibm3270ConnectionSettings.LinePrinterParameters());
 
     public async Task<CommandResult> ExecuteAsync(TerminalSession session, CommandArgs args, CancellationToken cancellationToken)
     {
@@ -697,7 +699,8 @@ public sealed class ConnSaveCommand : ISessionCommand
         {
             effectiveTerminal = ConnectionFactory.EmulatorTypeFor(effectiveProtocol, effectiveTerminal);
         }
-        var problemChoices = Ibm3270ConnectionSettings.ReadChoices(args, effectiveProtocol, effectiveTerminal, out var choices);
+        var problemChoices = Ibm3270ConnectionSettings.ReadChoices(args, effectiveProtocol, effectiveTerminal, out var choices,
+            hasLinePrinter: existing?.LinePrinterPort != null);
         if (problemChoices != null)
         {
             return CommandResult.Fail(problemChoices);

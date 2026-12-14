@@ -6,6 +6,7 @@
 //
 
 using System;
+using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -16,7 +17,7 @@ using RetroTerm.Desktop.Helpers;
 namespace RetroTerm.Desktop.Views;
 
 /// <summary>
-/// Asks for an address, a protocol and an emulator, and connects.
+/// Asks for a protocol, what that protocol needs and an emulator, and connects.
 /// </summary>
 /// <remarks>
 /// <para><b>What this replaced, and why</b></para>
@@ -28,9 +29,14 @@ namespace RetroTerm.Desktop.Views;
 /// No configuration manager is touched. The only thing that outlives the dialog is what was typed
 /// last, kept in memory so a second connection to the same machine is one keypress - and that dies
 /// with the process.
-/// <para><b>Three fields, because three are all that cannot be guessed</b></para>
-/// The port follows the protocol until somebody types over it, and the credentials only appear for
-/// SSH, which is the only protocol here that cannot start without them.
+/// <para><b>The protocol is first and decides the rest</b></para>
+/// Ronny, 14 December 2026. Telnet, SSH and TN3270 ask for a host and a port (the port follows the
+/// protocol until somebody types over it), SSH for a user name and password too. Serial offers the
+/// ports this computer has and the line settings. The gateway and the OPCOM simulator ask for
+/// nothing.
+/// <para><b>No line printer here</b></para>
+/// An IBM 1403 line printer is a setting of a saved TN3270 connection (Manage Connections, Printer
+/// tab), never something to connect to on its own from this window (Ronny, 14 December 2026).
 /// </remarks>
 public partial class QuickConnectWindow : Window
 {
@@ -48,9 +54,6 @@ public partial class QuickConnectWindow : Window
         ConnectionFactory.ProtocolType.SSH,
         ConnectionFactory.ProtocolType.Serial,
         ConnectionFactory.ProtocolType.TN3270,
-
-        // A Hercules line printer socket (1403/3211): host and port like TN3270.
-        ConnectionFactory.ProtocolType.LinePrinter,
         ConnectionFactory.ProtocolType.Gateway,
         ConnectionFactory.ProtocolType.OpcomSimulator,
     };
@@ -71,6 +74,28 @@ public partial class QuickConnectWindow : Window
     private static string _lastEmulator = string.Empty;
 
     private static string _lastUser = string.Empty;
+
+    private static string _lastSerialPort = string.Empty;
+
+    // The serial line settings used last, as positions in the lists below: 9600 8N1, no flow
+    // control, to begin with (the defaults of ConnectionFactory.ConnectionParameters).
+    private static readonly int[] DefaultLineSettings = { 4, 3, 0, 0, 0 };
+
+    private static int[] _lastLineSettings = DefaultLineSettings;
+
+    private static readonly string[] BaudRates = { "300", "1200", "2400", "4800", "9600", "19200", "38400", "57600", "115200" };
+
+    private static readonly string[] DataBitChoices = { "5", "6", "7", "8" };
+
+    // In the order of ConnectionParameters.ParityValue and HandshakeValue, so the position is the value.
+    private static readonly string[] ParityChoices = { "None", "Odd", "Even", "Mark", "Space" };
+
+    private static readonly string[] FlowControlChoices = { "None", "XOn/XOff", "RTS/CTS", "Both" };
+
+    private static readonly string[] StopBitChoices = { "1", "1.5", "2" };
+
+    // ConnectionParameters.StopBitsValue for each entry of StopBitChoices.
+    private static readonly int[] StopBitValues = { 1, 3, 2 };
 
     /// <summary>
     /// True once the port has been typed in by hand, so changing protocol stops overwriting it.
@@ -174,6 +199,8 @@ public partial class QuickConnectWindow : Window
 
         if (userBox != null) userBox.Text = _lastUser;
 
+        FillSerialBoxes();
+
         if (portBox != null)
         {
             portBox.PropertyChanged += (_, e) =>
@@ -201,7 +228,11 @@ public partial class QuickConnectWindow : Window
         // window rather than on each box so a field added later gets it for nothing.
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
 
-        Opened += (_, _) => hostBox?.Focus();
+        Opened += (_, _) =>
+        {
+            if (SelectedProtocol() == ConnectionFactory.ProtocolType.Serial) this.FindControl<ComboBox>("SerialPortBox")?.Focus();
+            else hostBox?.Focus();
+        };
     }
 
     /// <summary>
@@ -215,6 +246,13 @@ public partial class QuickConnectWindow : Window
     /// </param>
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
+        // With a list open, Enter chooses the entry and Escape closes the list. Taking them here
+        // would connect with the entry that was chosen before.
+        for (int i = 0; i < ListBoxNames.Length; i++)
+        {
+            if (this.FindControl<ComboBox>(ListBoxNames[i])?.IsDropDownOpen == true) return;
+        }
+
         if (e.Key == Key.Enter)
         {
             e.Handled = true;
@@ -227,6 +265,54 @@ public partial class QuickConnectWindow : Window
             e.Handled = true;
             Close(null);
         }
+    }
+
+    // Every dropdown on the form.
+    private static readonly string[] ListBoxNames =
+    {
+        "ProtocolBox", "SerialPortBox", "BaudBox", "DataBitsBox", "ParityBox", "StopBitsBox",
+        "FlowControlBox", "EmulatorBox", "FontBox",
+    };
+
+    // The serial dropdowns that hold a line setting, in the order of _lastLineSettings.
+    private static readonly string[] LineSettingBoxes = { "BaudBox", "DataBitsBox", "ParityBox", "StopBitsBox", "FlowControlBox" };
+
+    /// <summary>
+    /// Fills the serial dropdowns: the ports this computer has, and the line settings used last.
+    /// </summary>
+    private void FillSerialBoxes()
+    {
+        string[][] choices = { BaudRates, DataBitChoices, ParityChoices, StopBitChoices, FlowControlChoices };
+        for (int i = 0; i < LineSettingBoxes.Length; i++)
+        {
+            var box = this.FindControl<ComboBox>(LineSettingBoxes[i]);
+            if (box == null) continue;
+            box.ItemsSource = choices[i];
+            box.SelectedIndex = _lastLineSettings[i];
+        }
+
+        var refresh = this.FindControl<Button>("RefreshPortsBtn");
+        if (refresh != null) refresh.Click += (_, _) => RefreshSerialPorts();
+        var portList = this.FindControl<ComboBox>("SerialPortBox");
+        if (portList != null) portList.SelectionChanged += (_, _) => UpdateConnectEnabled();
+        RefreshSerialPorts();
+    }
+
+    /// <summary>
+    /// Reads the serial ports again. Keeps the chosen port, else the one used last, else the first.
+    /// </summary>
+    private void RefreshSerialPorts()
+    {
+        var box = this.FindControl<ComboBox>("SerialPortBox");
+        if (box == null) return;
+
+        string wanted = box.SelectedItem as string ?? _lastSerialPort;
+        string[] ports = SerialPortList.Read(out string? problem);
+        box.ItemsSource = ports;
+        int index = Array.IndexOf(ports, wanted);
+        box.SelectedIndex = index >= 0 ? index : ports.Length > 0 ? 0 : -1;
+        ShowError(problem);
+        UpdateConnectEnabled();
     }
 
     /// <summary>
@@ -269,22 +355,43 @@ public partial class QuickConnectWindow : Window
     /// Reshapes the form for the protocol that was picked.
     /// </summary>
     /// <remarks>
-    /// A serial line has a port NAME and no number, so the number box goes away rather than sitting
-    /// there inviting a value that would be ignored. SSH gains the two fields it cannot start
-    /// without. Everything else is a host and a number.
+    /// A serial line has a port NAME and no host or number, so it gets the list of ports and the
+    /// line settings instead of the address. SSH gains the two fields it cannot start without. The
+    /// gateway and the simulator have no address, and a line of text says what they do instead.
     /// </remarks>
     private void OnProtocolChanged()
     {
         ConnectionFactory.ProtocolType protocol = SelectedProtocol();
 
-        var hostBox = this.FindControl<TextBox>("HostBox");
-        var portPanel = this.FindControl<StackPanel>("PortPanel");
+        var networkPanel = this.FindControl<Grid>("NetworkPanel");
+        var serialPanel = this.FindControl<Grid>("SerialPanel");
+        var noAddress = this.FindControl<TextBlock>("NoAddressText");
         var credentials = this.FindControl<Grid>("CredentialsPanel");
         var portBox = this.FindControl<TextBox>("PortBox");
 
         bool serial = protocol == ConnectionFactory.ProtocolType.Serial;
 
-        if (portPanel != null) portPanel.IsVisible = !serial;
+        string? noAddressWords = protocol switch
+        {
+            ConnectionFactory.ProtocolType.Gateway =>
+                "No address needed. The emulator connects to RetroTerm's gateway (Preferences, Gateway), and you choose one of its terminals in the new tab.",
+            ConnectionFactory.ProtocolType.OpcomSimulator =>
+                "No address needed. This is the ND-100 OPCOM simulator built into RetroTerm.",
+            _ => null,
+        };
+
+        if (networkPanel != null) networkPanel.IsVisible = !serial && noAddressWords == null;
+        if (serialPanel != null) serialPanel.IsVisible = serial;
+        if (noAddress != null)
+        {
+            noAddress.Text = noAddressWords ?? string.Empty;
+            noAddress.IsVisible = noAddressWords != null;
+        }
+
+        // What was wrong with the last protocol's fields says nothing about this one's. Serial
+        // reads its ports again, so one plugged in since the window opened is listed.
+        ShowError(null);
+        if (serial) RefreshSerialPorts();
         if (credentials != null) credentials.IsVisible = protocol == ConnectionFactory.ProtocolType.SSH;
 
         // The terminal box follows the protocol: TN3270 offers the IBM 3278 models, and leaving it
@@ -293,10 +400,6 @@ public partial class QuickConnectWindow : Window
         if (emulatorChoice != null)
         {
             TerminalChoiceBox.Apply(emulatorChoice, _terminalChoice, protocol);
-        }
-        if (hostBox != null)
-        {
-            hostBox.PlaceholderText = serial ? "COM3" : "host or host:port";
         }
 
         // The port follows the protocol only while nobody has typed one. Overwriting a number
@@ -339,14 +442,15 @@ public partial class QuickConnectWindow : Window
         var connectBtn = this.FindControl<Button>("ConnectBtn");
         if (connectBtn == null) return;
 
-        // The simulator is a program, not a machine, so it needs no address.
-        if (SelectedProtocol() == ConnectionFactory.ProtocolType.OpcomSimulator)
+        connectBtn.IsEnabled = SelectedProtocol() switch
         {
-            connectBtn.IsEnabled = true;
-            return;
-        }
-
-        connectBtn.IsEnabled = !string.IsNullOrWhiteSpace(hostBox?.Text);
+            // The simulator is a program, not a machine, and the gateway's emulator connects to us:
+            // neither needs an address.
+            ConnectionFactory.ProtocolType.OpcomSimulator => true,
+            ConnectionFactory.ProtocolType.Gateway => true,
+            ConnectionFactory.ProtocolType.Serial => this.FindControl<ComboBox>("SerialPortBox")?.SelectedItem != null,
+            _ => !string.IsNullOrWhiteSpace(hostBox?.Text),
+        };
     }
 
     /// <summary>
@@ -430,18 +534,31 @@ public partial class QuickConnectWindow : Window
 
         if (protocol == ConnectionFactory.ProtocolType.Serial)
         {
-            if (string.IsNullOrWhiteSpace(typed))
+            if (this.FindControl<ComboBox>("SerialPortBox")?.SelectedItem is not string portName)
             {
-                error = "Which serial port? Something like COM3.";
+                error = "No serial port is chosen. Plug one in and press Refresh.";
                 return null;
             }
 
-            parameters.PortName = typed.Trim();
+            var line = new int[LineSettingBoxes.Length];
+            for (int i = 0; i < line.Length; i++)
+            {
+                line[i] = this.FindControl<ComboBox>(LineSettingBoxes[i])!.SelectedIndex;
+            }
+
+            parameters.PortName = portName;
+            parameters.BaudRate = int.Parse(BaudRates[line[0]], CultureInfo.InvariantCulture);
+            parameters.DataBits = int.Parse(DataBitChoices[line[1]], CultureInfo.InvariantCulture);
+            parameters.ParityValue = line[2];
+            parameters.StopBitsValue = StopBitValues[line[3]];
+            parameters.HandshakeValue = line[4];
+            _lastSerialPort = portName;
+            _lastLineSettings = line;
         }
-        else if (protocol == ConnectionFactory.ProtocolType.OpcomSimulator)
+        else if (protocol == ConnectionFactory.ProtocolType.OpcomSimulator
+            || protocol == ConnectionFactory.ProtocolType.Gateway)
         {
-            // Takes no address at all; whatever was typed is ignored rather than refused.
-            parameters.Host = typed.Trim();
+            // Neither takes an address, and the form shows no box for one.
         }
         else
         {
@@ -499,5 +616,7 @@ public partial class QuickConnectWindow : Window
         _lastProtocol = ConnectionFactory.ProtocolType.Telnet;
         _lastEmulator = string.Empty;
         _lastUser = string.Empty;
+        _lastSerialPort = string.Empty;
+        _lastLineSettings = DefaultLineSettings;
     }
 }

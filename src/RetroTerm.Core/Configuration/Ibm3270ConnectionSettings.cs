@@ -549,6 +549,94 @@ namespace RetroTerm.Core.Configuration
             lu = name;
             return null;
         }
+        /// <summary>
+        /// The name of the argument for the port of a 3270 connection's IBM 1403 line printer.
+        /// </summary>
+        public const string LinePrinterPortArgument = "line_printer_port";
+
+        /// <summary>
+        /// The name of the argument for the host of a 3270 connection's IBM 1403 line printer.
+        /// </summary>
+        public const string LinePrinterHostArgument = "line_printer_host";
+
+        /// <summary>
+        /// The name of the argument that switches a 3270 connection's line printer on or off.
+        /// </summary>
+        public const string LinePrinterArgument = "line_printer";
+
+        /// <summary>
+        /// The IBM 1403 line printer of a saved TN3270 display connection. CONNSAVE only: the
+        /// printer setup of the RetroTerm window opens it, so it means nothing on a tab or a
+        /// connection that is not saved.
+        /// </summary>
+        /// <returns>
+        /// New parameter descriptions.
+        /// </returns>
+        public static CommandParameter[] LinePrinterParameters()
+        {
+            return new[]
+            {
+                new CommandParameter(LinePrinterPortArgument, CommandParameterType.Int, required: false, defaultValue: null,
+                    "TN3270 display only: the TCP port of the host's IBM 1403 line printer, 1 to 65535; 0 means none (the default)"),
+                new CommandParameter(LinePrinterHostArgument, CommandParameterType.String, required: false, defaultValue: null,
+                    "TN3270 display only: the line printer's host; empty means the connection's own host (the default)"),
+                new CommandParameter(LinePrinterArgument, CommandParameterType.Bool, required: false, defaultValue: null,
+                    "TN3270 display only: true keeps the line printer connected in a tab of its own whenever the RetroTerm window is open; "
+                    + "false is off (the default). Needs " + LinePrinterPortArgument),
+            };
+        }
+
+        // Reads the three line printer arguments. Returns null, or what is wrong.
+        private static string? ReadLinePrinter(CommandArgs args, bool isDisplay, bool hasLinePrinter, Ibm3270Choices choices)
+        {
+            string[] names = { LinePrinterPortArgument, LinePrinterHostArgument, LinePrinterArgument };
+            for (int i = 0; i < names.Length; i++)
+            {
+                if (args.Contains(names[i]) && !isDisplay)
+                {
+                    return "'" + names[i] + "' is for a 3270 display connection (protocol=tn3270 with a display, not the "
+                        + ConnectionFactory.Ibm3287 + " printer)";
+                }
+            }
+
+            if (args.Contains(LinePrinterPortArgument))
+            {
+                int port = args.GetInt(LinePrinterPortArgument, -1);
+                if (port < 0 || port > HighestPort)
+                {
+                    return "'" + LinePrinterPortArgument + "' must be 1 to " + HighestPort.ToString(CultureInfo.InvariantCulture)
+                        + ", or 0 for no line printer, got " + args.GetString(LinePrinterPortArgument);
+                }
+
+                choices.LinePrinterPortGiven = true;
+                choices.LinePrinterPort = port == 0 ? null : port;
+                hasLinePrinter = port != 0;
+            }
+
+            if (args.Contains(LinePrinterHostArgument))
+            {
+                string? host = args.GetString(LinePrinterHostArgument);
+                choices.LinePrinterHostGiven = true;
+                choices.LinePrinterHost = string.IsNullOrWhiteSpace(host) ? null : host!.Trim();
+            }
+
+            if (args.Contains(LinePrinterArgument))
+            {
+                bool on = args.GetBool(LinePrinterArgument, false);
+                if (on && !hasLinePrinter)
+                {
+                    return "'" + LinePrinterArgument + "' needs the printer's port: give " + LinePrinterPortArgument;
+                }
+
+                choices.LinePrinterOnGiven = true;
+
+                // Stored the way the window's tick stores it: unticked is null.
+                choices.LinePrinterOn = on ? true : null;
+            }
+
+            return null;
+        }
+
         // The highest TCP port; the window's card reader port box takes 1 to this.
         private const int HighestPort = 65535;
 
@@ -869,11 +957,15 @@ namespace RetroTerm.Core.Configuration
         /// The user's own colour schemes, for colour_scheme; null for ColourSchemeStore.Default.
         /// Tests pass their own.
         /// </param>
+        /// <param name="hasLinePrinter">
+        /// Whether the saved connection already has an IBM 1403 line printer (LinePrinterPort), so
+        /// the printer settings fit it although its terminal is a display.
+        /// </param>
         /// <returns>
         /// Null when every argument fits, else what is wrong, naming the argument.
         /// </returns>
         public static string? ReadChoices(CommandArgs args, ConnectionFactory.ProtocolType protocol, string? terminal,
-            out Ibm3270Choices choices, ColourSchemeStore? schemeStore = null)
+            out Ibm3270Choices choices, ColourSchemeStore? schemeStore = null, bool hasLinePrinter = false)
         {
             if (args == null) throw new ArgumentNullException(nameof(args));
             choices = new Ibm3270Choices();
@@ -1266,6 +1358,17 @@ namespace RetroTerm.Core.Configuration
                 return "'" + LuNameArgument + "' and '" + PrinterAssociateArgument + "' cannot both be given: a TN3270E request names a device with CONNECT or ASSOCIATE, not both (RFC 2355 section 7.1.1)";
             }
 
+            string? linePrinterProblem = ReadLinePrinter(args, isTn3270 && !isPrinter, hasLinePrinter, choices);
+            if (linePrinterProblem != null)
+            {
+                return linePrinterProblem;
+            }
+
+            if (choices.LinePrinterPortGiven)
+            {
+                hasLinePrinter = choices.LinePrinterPort != null;
+            }
+
             for (int i = 0; i < PrinterArgumentNames.Length; i++)
             {
                 if (!args.Contains(PrinterArgumentNames[i]))
@@ -1288,7 +1391,8 @@ namespace RetroTerm.Core.Configuration
                 {
                     return "'" + PrinterArgumentNames[i] + "' only applies with protocol=tn3270 or protocol=lineprinter";
                 }
-                if (!isPrinter)
+                // A display with a line printer takes the settings its printer uses.
+                if (!isPrinter && !(hasLinePrinter && PrinterArgumentNames[i] != PrinterAssociateArgument))
                 {
                     return "'" + PrinterArgumentNames[i] + "' is for the " + ConnectionFactory.Ibm3287 + " printer, and this "
                         + "connection's terminal is " + (terminal ?? "not a printer") + " - give emulator=" + ConnectionFactory.Ibm3287;
@@ -1653,7 +1757,15 @@ namespace RetroTerm.Core.Configuration
 
             sb.Append("after a print PDF is made: ").Append(PrintActionWords(config.PrintAction)).Append('\n');
 
-            if (isPrinter)
+            HostConfiguration? linePrinter = PrinterConnections.LinePrinterOf(config);
+            if (linePrinter != null)
+            {
+                sb.Append("IBM 1403 line printer: ").Append(linePrinter.Host).Append(':')
+                  .Append(linePrinter.Port.ToString(CultureInfo.InvariantCulture))
+                  .Append(linePrinter.PrinterEnabled == true ? " (on)" : " (off)").Append('\n');
+            }
+
+            if (isPrinter || linePrinter != null)
             {
                 sb.Append("printer output: ").Append(ConnectionFactory.PrinterOutputs.Normalise(config.PrinterOutput)).Append('\n');
                 sb.Append("printer folder: ").Append(config.PrinterFolder ?? RetroTerm.Core.Terminal.Printing.PrintJobFiles.DefaultFolderWords).Append('\n');
@@ -1664,7 +1776,7 @@ namespace RetroTerm.Core.Configuration
                   .Append(config.PrinterLinesPerPage?.ToString(CultureInfo.InvariantCulture) ?? "none (a new sheet only on a form feed)").Append('\n');
                 sb.Append("tractor paper: ").Append(config.PrinterTractorPaper == true ? "yes" : "no").Append('\n');
                 sb.Append("band colour: ").Append(ConnectionFactory.TractorPaperColours.Normalise(config.PrinterTractorColour)).Append('\n');
-                if (!isLinePrinter)
+                if (!isLinePrinter && linePrinter == null)
                 {
                     sb.Append("TN3270E partner printer of display: ").Append(config.PrinterAssociate ?? "none (any printer)").Append('\n');
                 }
@@ -1759,6 +1871,36 @@ namespace RetroTerm.Core.Configuration
         /// The card reader host, or null for the connection's own.
         /// </summary>
         public string? ReaderHost { get; set; }
+
+        /// <summary>
+        /// Whether line_printer_port was given.
+        /// </summary>
+        public bool LinePrinterPortGiven { get; set; }
+
+        /// <summary>
+        /// The line printer's port, or null for no line printer.
+        /// </summary>
+        public int? LinePrinterPort { get; set; }
+
+        /// <summary>
+        /// Whether line_printer_host was given.
+        /// </summary>
+        public bool LinePrinterHostGiven { get; set; }
+
+        /// <summary>
+        /// The line printer's host, or null for the connection's own.
+        /// </summary>
+        public string? LinePrinterHost { get; set; }
+
+        /// <summary>
+        /// Whether line_printer was given.
+        /// </summary>
+        public bool LinePrinterOnGiven { get; set; }
+
+        /// <summary>
+        /// True when the line printer is switched on, null when it is off.
+        /// </summary>
+        public bool? LinePrinterOn { get; set; }
 
         /// <summary>
         /// Whether printer_output was given.
@@ -2010,6 +2152,9 @@ namespace RetroTerm.Core.Configuration
             if (FontSizeGiven) config.FontSize = FontSize;
             if (ReaderPortGiven) config.CardReaderPort = ReaderPort;
             if (ReaderHostGiven) config.CardReaderHost = ReaderHost;
+            if (LinePrinterPortGiven) config.LinePrinterPort = LinePrinterPort;
+            if (LinePrinterHostGiven) config.LinePrinterHost = LinePrinterHost;
+            if (LinePrinterOnGiven) config.PrinterEnabled = LinePrinterOn;
             if (PrinterOutputGiven) config.PrinterOutput = PrinterOutput;
             if (PrinterFolderGiven) config.PrinterFolder = PrinterFolder;
             if (PrinterDeletePdfGiven) config.PrinterDeletePdf = PrinterDeletePdf;

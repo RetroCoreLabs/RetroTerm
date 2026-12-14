@@ -115,7 +115,7 @@ Checked in the source, read only: `src/RetroTerm.Core.Protocols/ConnectionFactor
 | Partitions (3290-style Create Partition, Jump) | **Being built** at the time of writing: the emulator has `Partition3270`, a JUMP key, and an uncommitted `Ibm3270PartitionKeyTests.cs`. Its state is not judged here |
 | `IBM-3277-2`, `IBM-3179-2`, `IBM-3180-2` | **Yes**, since 29 November 2026: offered and sent as Hercules spells them (no `-E`, as in Hercules' table); a larger screen is refused for them, because only an `-E` terminal is asked for its size. The 3277 draws its three lights and shows upper case only (2.2). Whether TK5's TSO logs on to these names without `-E`: UNVERIFIED (measured for a plain 3278-2 only, IKT00405I) |
 | 1052/3215 line console | Not a 3270 thing. A plain telnet connection gets one if Hercules defines such a console on the network; TK5 as configured here has its 3215 internal only, so **not reachable** on this TK5 |
-| 1403/3211 line printers | **Yes**, as a "Line printer" connection, once the Hercules printer line says `sockdev` (`LINE-PRINTER.md`). Measured on a TK5 container, not on a TK5 that writes files |
+| 1403/3211 line printers | **Yes**, as a setting of the TN3270 connection, once the Hercules printer line says `sockdev` (`LINE-PRINTER.md`). Measured on a TK5 container, not on a TK5 that writes files |
 | 3505 card reader | Yes, SUBMIT (`IBM3270-INTRODUCTION.md`) |
 
 ---

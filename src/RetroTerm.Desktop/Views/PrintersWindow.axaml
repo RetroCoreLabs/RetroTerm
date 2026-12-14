@@ -235,7 +235,7 @@
                             <TextBlock HorizontalAlignment="Center" FontSize="12" TextAlignment="Center"
                                        TextWrapping="Wrap" MaxWidth="460"
                                        Foreground="{DynamicResource SecondaryTextBrush}"
-                                       Text="Save a connection with the protocol Line printer, or a TN3270 connection with the terminal IBM-3287-1, in Manage Connections. It is listed here."/>
+                                       Text="In Manage Connections, open a TN3270 connection and set up its IBM 1403 line printer on the Printer tab, or save a TN3270 connection with the terminal IBM-3287-1. The printer is listed here."/>
                         </StackPanel>
                     </Grid>
                 </Border>

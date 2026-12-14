@@ -13,31 +13,35 @@
         search box, which is what Manage Connections is already for - so the one thing it was named
         after, connecting quickly to something not saved, was the one thing it could not do.
 
-        Nothing here is saved or loaded. Type an address, pick the two things that cannot be
-        guessed, press Enter.
+        Nothing here is saved or loaded. Pick the protocol, fill in what it needs, press Enter.
     -->
     <StackPanel Margin="18" Spacing="12">
 
-        <TextBlock Text="Connect to"
-                   FontSize="12"
-                   Foreground="{DynamicResource SecondaryTextBrush}"/>
+        <!-- The protocol comes FIRST, because it decides what the rest of the form asks for
+             (Ronny, 14 December 2026): a host and port for the network protocols, the PC's serial
+             ports and line settings for Serial, nothing for the gateway and the simulator. -->
+        <StackPanel Spacing="4">
+            <TextBlock Text="Protocol"
+                       FontSize="12"
+                       Foreground="{DynamicResource SecondaryTextBrush}"/>
+            <ComboBox Name="ProtocolBox"
+                      HorizontalAlignment="Stretch"
+                      FontSize="13"
+                      Padding="8,5"/>
+        </StackPanel>
 
-        <TextBox Name="HostBox"
-                 PlaceholderText="host or host:port"
-                 Background="{DynamicResource SectionBackgroundBrush}"
-                 BorderThickness="1"
-                 Padding="8,6"
-                 FontSize="14"/>
-
-        <Grid ColumnDefinitions="*,12,110">
+        <!-- Telnet, SSH and TN3270. -->
+        <Grid Name="NetworkPanel" ColumnDefinitions="*,12,110">
             <StackPanel Grid.Column="0" Spacing="4">
-                <TextBlock Text="Protocol"
+                <TextBlock Text="Host name or IP address"
                            FontSize="12"
                            Foreground="{DynamicResource SecondaryTextBrush}"/>
-                <ComboBox Name="ProtocolBox"
-                          HorizontalAlignment="Stretch"
-                          FontSize="13"
-                          Padding="8,5"/>
+                <TextBox Name="HostBox"
+                         PlaceholderText="host or host:port"
+                         Background="{DynamicResource SectionBackgroundBrush}"
+                         BorderThickness="1"
+                         Padding="8,6"
+                         FontSize="13"/>
             </StackPanel>
 
             <StackPanel Grid.Column="2" Name="PortPanel" Spacing="4">
@@ -45,6 +49,107 @@
                            FontSize="12"
                            Foreground="{DynamicResource SecondaryTextBrush}"/>
                 <TextBox Name="PortBox"
+                         Background="{DynamicResource SectionBackgroundBrush}"
+                         BorderThickness="1"
+                         Padding="8,6"
+                         FontSize="13"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- Serial: the ports this PC has now, and the line settings. -->
+        <Grid Name="SerialPanel" IsVisible="False"
+              ColumnDefinitions="*,12,*,12,*" RowDefinitions="Auto,10,Auto,10,Auto">
+            <StackPanel Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="3" Spacing="4">
+                <TextBlock Text="Serial port"
+                           FontSize="12"
+                           Foreground="{DynamicResource SecondaryTextBrush}"/>
+                <Grid ColumnDefinitions="*,8,Auto">
+                    <ComboBox Grid.Column="0" Name="SerialPortBox"
+                              PlaceholderText="No serial ports found"
+                              HorizontalAlignment="Stretch"
+                              FontSize="13"
+                              Padding="8,5"/>
+                    <Button Grid.Column="2" Name="RefreshPortsBtn" Classes="Secondary"
+                            Content="Refresh"
+                            ToolTip.Tip="Look for serial ports again, after plugging one in"
+                            Padding="10,5"
+                            FontSize="12"
+                            VerticalAlignment="Stretch"
+                            VerticalContentAlignment="Center"/>
+                </Grid>
+            </StackPanel>
+            <StackPanel Grid.Row="0" Grid.Column="4" Spacing="4">
+                <TextBlock Text="Speed (baud)"
+                           FontSize="12"
+                           Foreground="{DynamicResource SecondaryTextBrush}"/>
+                <ComboBox Name="BaudBox"
+                          HorizontalAlignment="Stretch"
+                          FontSize="13"
+                          Padding="8,5"/>
+            </StackPanel>
+            <StackPanel Grid.Row="2" Grid.Column="0" Spacing="4">
+                <TextBlock Text="Data bits"
+                           FontSize="12"
+                           Foreground="{DynamicResource SecondaryTextBrush}"/>
+                <ComboBox Name="DataBitsBox"
+                          HorizontalAlignment="Stretch"
+                          FontSize="13"
+                          Padding="8,5"/>
+            </StackPanel>
+            <StackPanel Grid.Row="2" Grid.Column="2" Spacing="4">
+                <TextBlock Text="Parity"
+                           FontSize="12"
+                           Foreground="{DynamicResource SecondaryTextBrush}"/>
+                <ComboBox Name="ParityBox"
+                          HorizontalAlignment="Stretch"
+                          FontSize="13"
+                          Padding="8,5"/>
+            </StackPanel>
+            <StackPanel Grid.Row="2" Grid.Column="4" Spacing="4">
+                <TextBlock Text="Stop bits"
+                           FontSize="12"
+                           Foreground="{DynamicResource SecondaryTextBrush}"/>
+                <ComboBox Name="StopBitsBox"
+                          HorizontalAlignment="Stretch"
+                          FontSize="13"
+                          Padding="8,5"/>
+            </StackPanel>
+            <StackPanel Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="5" Spacing="4">
+                <TextBlock Text="Flow control"
+                           FontSize="12"
+                           Foreground="{DynamicResource SecondaryTextBrush}"/>
+                <ComboBox Name="FlowControlBox"
+                          HorizontalAlignment="Stretch"
+                          FontSize="13"
+                          Padding="8,5"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- The gateway and the OPCOM simulator take no address; this says so in its place. -->
+        <TextBlock Name="NoAddressText"
+                   FontSize="12"
+                   Foreground="{DynamicResource SecondaryTextBrush}"
+                   TextWrapping="Wrap"
+                   IsVisible="False"/>
+
+        <!-- Only shown for SSH, because only SSH cannot start without them. -->
+        <Grid Name="CredentialsPanel" ColumnDefinitions="*,12,*" IsVisible="False">
+            <StackPanel Grid.Column="0" Spacing="4">
+                <TextBlock Text="Username"
+                           FontSize="12"
+                           Foreground="{DynamicResource SecondaryTextBrush}"/>
+                <TextBox Name="UserBox"
+                         Background="{DynamicResource SectionBackgroundBrush}"
+                         BorderThickness="1"
+                         Padding="8,6"
+                         FontSize="13"/>
+            </StackPanel>
+            <StackPanel Grid.Column="2" Spacing="4">
+                <TextBlock Text="Password"
+                           FontSize="12"
+                           Foreground="{DynamicResource SecondaryTextBrush}"/>
+                <TextBox Name="PasswordBox"
+                         PasswordChar="•"
                          Background="{DynamicResource SectionBackgroundBrush}"
                          BorderThickness="1"
                          Padding="8,6"
@@ -73,31 +178,6 @@
                       FontSize="13"
                       Padding="8,5"/>
         </StackPanel>
-
-        <!-- Only shown for SSH, because only SSH cannot start without them. -->
-        <Grid Name="CredentialsPanel" ColumnDefinitions="*,12,*" IsVisible="False">
-            <StackPanel Grid.Column="0" Spacing="4">
-                <TextBlock Text="Username"
-                           FontSize="12"
-                           Foreground="{DynamicResource SecondaryTextBrush}"/>
-                <TextBox Name="UserBox"
-                         Background="{DynamicResource SectionBackgroundBrush}"
-                         BorderThickness="1"
-                         Padding="8,6"
-                         FontSize="13"/>
-            </StackPanel>
-            <StackPanel Grid.Column="2" Spacing="4">
-                <TextBlock Text="Password"
-                           FontSize="12"
-                           Foreground="{DynamicResource SecondaryTextBrush}"/>
-                <TextBox Name="PasswordBox"
-                         PasswordChar="•"
-                         Background="{DynamicResource SectionBackgroundBrush}"
-                         BorderThickness="1"
-                         Padding="8,6"
-                         FontSize="13"/>
-            </StackPanel>
-        </Grid>
 
         <TextBlock Name="ErrorText"
                    FontSize="12"

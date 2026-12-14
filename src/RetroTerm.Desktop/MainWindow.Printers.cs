@@ -61,7 +61,7 @@ public partial class MainWindow
     {
         if (config == null) throw new ArgumentNullException(nameof(config));
         config.PrinterEnabled = on;
-        await _configManager.UpdateAsync(config);
+        await SavePrinterAsync(config, owner => owner.PrinterEnabled = on);
         _printersToRetry.Remove(config.Id);
         if (on)
         {
@@ -97,7 +97,13 @@ public partial class MainWindow
         if (port < 1 || port > 65535) throw new ArgumentOutOfRangeException(nameof(port), port, "a TCP port is 1 to 65535");
         config.Host = host.Trim();
         config.Port = port;
-        await _configManager.UpdateAsync(config);
+        await SavePrinterAsync(config, owner =>
+        {
+            owner.LinePrinterPort = port;
+
+            // The 3270's own host is stored as nothing, so the printer follows it if it changes.
+            owner.LinePrinterHost = string.Equals(config.Host, owner.Host, StringComparison.OrdinalIgnoreCase) ? null : config.Host;
+        });
         if (PrinterConnections.IsOn(config))
         {
             await StopPrinterAsync(config.Id);
@@ -117,7 +123,7 @@ public partial class MainWindow
         var ids = new string[_printersToRetry.Count];
         _printersToRetry.CopyTo(ids);
         _printersToRetry.Clear();
-        IReadOnlyList<HostConfiguration> all = _configManager.Configurations;
+        IReadOnlyList<HostConfiguration> all = PrinterConnections.Printers(_configManager.Configurations);
         for (int i = 0; i < ids.Length; i++)
         {
             for (int c = 0; c < all.Count; c++)
@@ -155,16 +161,95 @@ public partial class MainWindow
     // At start, once the saved connections are loaded: open every printer that is on.
     private async void StartPrintersThatAreOn()
     {
-        IReadOnlyList<HostConfiguration> all = _configManager.Configurations;
+        IReadOnlyList<HostConfiguration> all = PrinterConnections.Printers(_configManager.Configurations);
         var on = new List<HostConfiguration>();
+        _printersReadAtStart = true;
         for (int i = 0; i < all.Count; i++)
         {
+            _printerSettingsInUse[all[i].Id] = SettingsOf(all[i]);
             if (PrinterConnections.IsOn(all[i])) on.Add(all[i]);
         }
 
         for (int i = 0; i < on.Count; i++)
         {
             await StartPrinterAsync(on[i]);
+        }
+    }
+
+    // The settings each printer was last opened or left with, by connection id, so a saved change
+    // (Manage Connections, CONNSAVE, CONNDEL) is told from a save that changed nothing about it.
+    private readonly Dictionary<string, string> _printerSettingsInUse = new Dictionary<string, string>(StringComparer.Ordinal);
+
+    private bool _printersReadAtStart;
+
+    /// <summary>
+    /// Gets a value indicating whether the start-up pass over the saved printers has begun. For tests.
+    /// </summary>
+    internal bool PrintersReadAtStartForTesting => _printersReadAtStart;
+
+    /// <summary>
+    /// Gets the saved connections this window uses. For tests.
+    /// </summary>
+    internal ConfigurationManager ConfigurationsForTesting => _configManager;
+
+    // Everything about a printer that its open tab depends on, as one text to compare.
+    private static string SettingsOf(HostConfiguration printer)
+        => string.Join("\n", new object?[]
+        {
+            PrinterConnections.IsOn(printer), printer.Host, printer.Port, printer.PrinterOutput, printer.PrinterFolder,
+            printer.PrinterDeletePdf, printer.PrintAction, printer.PrinterQuietSeconds, printer.PrinterLinesPerPage,
+            printer.PrinterTractorPaper, printer.PrinterTractorColour,
+        });
+
+    // Save a change to a printer: into the 3270 connection when it is that connection's line
+    // printer, else into the printer's own saved connection. Remembered first, so the change
+    // notice of this save does not open or close the printer a second time.
+    private async Task SavePrinterAsync(HostConfiguration printer, Action<HostConfiguration> changeOwner)
+    {
+        _printerSettingsInUse[printer.Id] = SettingsOf(printer);
+        HostConfiguration? owner = PrinterConnections.OwnerOf(printer, _configManager.Configurations);
+        if (owner != null) changeOwner(owner);
+        await _configManager.UpdateAsync(owner ?? printer);
+    }
+
+    /// <summary>
+    /// Follow the saved connections after any of them changed: a printer switched on there is
+    /// opened, one switched off or deleted is closed, and one with other settings is opened again
+    /// with them. UI thread; the manager's change notice calls it, and so do tests.
+    /// </summary>
+    /// <returns>
+    /// When every changed printer has been opened or closed.
+    /// </returns>
+    internal async Task FollowSavedPrintersAsync()
+    {
+        // Before the start-up pass the saved connections are still being read; it opens them.
+        if (!_printersReadAtStart) return;
+
+        List<HostConfiguration> all = PrinterConnections.Printers(_configManager.Configurations);
+        var changed = new List<HostConfiguration>();
+        var gone = new List<string>(_printerSettingsInUse.Keys);
+        for (int i = 0; i < all.Count; i++)
+        {
+            gone.Remove(all[i].Id);
+            string now = SettingsOf(all[i]);
+            if (_printerSettingsInUse.TryGetValue(all[i].Id, out string? before) && before == now) continue;
+            _printerSettingsInUse[all[i].Id] = now;
+            changed.Add(all[i]);
+        }
+
+        for (int i = 0; i < gone.Count; i++)
+        {
+            _printerSettingsInUse.Remove(gone[i]);
+            _printersToRetry.Remove(gone[i]);
+            await StopPrinterAsync(gone[i]);
+        }
+
+        for (int i = 0; i < changed.Count; i++)
+        {
+            _printersToRetry.Remove(changed[i].Id);
+            await StopPrinterAsync(changed[i].Id);
+            if (PrinterConnections.IsOn(changed[i])) await StartPrinterAsync(changed[i]);
+            else Printers.SetStatus(changed[i].Id, new PrinterStatus(PrinterState.Off, string.Empty));
         }
     }
 
@@ -263,7 +348,7 @@ public partial class MainWindow
 
     private HostConfiguration? FindConfig(string id)
     {
-        IReadOnlyList<HostConfiguration> all = _configManager.Configurations;
+        IReadOnlyList<HostConfiguration> all = PrinterConnections.Printers(_configManager.Configurations);
         for (int i = 0; i < all.Count; i++)
         {
             if (all[i].Id == id) return all[i];

@@ -89,6 +89,11 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     // Switched on in the printer setup (Preferences, Printers); not edited here, only carried
     // through so saving the connection in Manage Connections keeps it.
     private bool? _printerEnabled;
+    private bool? _snapshotPrinterEnabled;
+    private int? _linePrinterPort;
+    private int? _snapshotLinePrinterPort;
+    private string? _linePrinterHost;
+    private string? _snapshotLinePrinterHost;
 
     // The TN3270E ASSOCIATE display LU (CONNSAVE printer_associate, RFC 2355 section 7.1.1):
     // the display whose partner printer a 3287 connection asks for. Set on the Printer tab.
@@ -457,6 +462,34 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     {
         get => _cardReaderPort;
         set { if (_cardReaderPort != value) { _cardReaderPort = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsDirty)); } }
+    }
+
+    /// <summary>
+    /// Whether the printer is switched on: the connection itself when it is a printer, else the
+    /// IBM 1403 line printer of a TN3270 display. Null or false is off.
+    /// </summary>
+    public bool? PrinterEnabled
+    {
+        get => _printerEnabled;
+        set { if (_printerEnabled != value) { _printerEnabled = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsDirty)); } }
+    }
+
+    /// <summary>
+    /// TN3270 display: the port of the host's IBM 1403 line printer; null means none.
+    /// </summary>
+    public int? LinePrinterPort
+    {
+        get => _linePrinterPort;
+        set { if (_linePrinterPort != value) { _linePrinterPort = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsDirty)); } }
+    }
+
+    /// <summary>
+    /// TN3270 display: the line printer's host; null is the connection's own host.
+    /// </summary>
+    public string? LinePrinterHost
+    {
+        get => _linePrinterHost;
+        set { if (_linePrinterHost != value) { _linePrinterHost = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsDirty)); } }
     }
 
     /// <summary>
@@ -844,6 +877,9 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
                 || _fontSize != _snapshotFontSize
                 || _cardReaderHost != _snapshotCardReaderHost
                 || _cardReaderPort != _snapshotCardReaderPort
+                || (_printerEnabled == true) != (_snapshotPrinterEnabled == true)
+                || _linePrinterPort != _snapshotLinePrinterPort
+                || _linePrinterHost != _snapshotLinePrinterHost
                 || _printerOutput != _snapshotPrinterOutput
                 || _printerFolder != _snapshotPrinterFolder
                 || _printerDeletePdf != _snapshotPrinterDeletePdf
@@ -940,6 +976,8 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _printerTractorPaper = config.PrinterTractorPaper;
         _printerTractorColour = config.PrinterTractorColour;
         _printerEnabled = config.PrinterEnabled;
+        _linePrinterPort = config.LinePrinterPort;
+        _linePrinterHost = config.LinePrinterHost;
         _printerAssociate = config.PrinterAssociate;
         _plainTn3270Only = config.PlainTn3270Only;
         _ibm3270LuName = config.Ibm3270LuName;
@@ -1054,6 +1092,8 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             PrinterTractorPaper = _printerTractorPaper,
             PrinterTractorColour = _printerTractorColour,
             PrinterEnabled = _printerEnabled,
+            LinePrinterPort = _linePrinterPort,
+            LinePrinterHost = string.IsNullOrWhiteSpace(_linePrinterHost) ? null : _linePrinterHost.Trim(),
             PrinterAssociate = _printerAssociate,
             PlainTn3270Only = _plainTn3270Only,
             Ibm3270LuName = _ibm3270LuName,
@@ -1204,6 +1244,9 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _snapshotFontSize = _fontSize;
         _snapshotCardReaderHost = _cardReaderHost;
         _snapshotCardReaderPort = _cardReaderPort;
+        _snapshotPrinterEnabled = _printerEnabled;
+        _snapshotLinePrinterPort = _linePrinterPort;
+        _snapshotLinePrinterHost = _linePrinterHost;
         _snapshotPrinterOutput = _printerOutput;
         _snapshotPrinterFolder = _printerFolder;
         _snapshotPrinterDeletePdf = _printerDeletePdf;

@@ -1,7 +1,7 @@
 # Hercules line printers (1403, 3211, 3203) in RetroTerm
 
 RetroTerm can be the far end of a Hercules line printer: Hercules sends what the guest prints to
-a TCP port, and a RetroTerm "Line printer" connection receives it and writes one file per job
+a TCP port, and the line printer of a RetroTerm 3270 connection receives it and writes one file per job
 (text, PDF, or a PDF handed to the system printer), the same outputs as the 3287 printer.
 
 Everything below about Hercules was read from its source, SDL Hyperion `printer.c`,
@@ -49,13 +49,23 @@ change.
 
 ## 2. The RetroTerm side
 
-Manage Connections, protocol **Line printer**: the host Hercules runs on and the port from the
-device statement. The terminal is always the line printer (`IBM-1403`); the Printer tab sets where
-the jobs go, the quiet time that ends a job, and the PDF paper (lines per page, tractor paper).
-The partner display setting there is for the TN3270E 3287 only.
+The line printer is a setting of a saved **TN3270 display connection** (since 14 December 2026), not
+a connection of its own: Manage Connections, the 3270 connection, **Printer** tab. Tick "Connect this
+host's IBM 1403 line printer" and give the port from the device statement; the host is the
+connection's own unless another is given. The rest of that tab sets where the jobs go, the quiet time
+that ends a job, and the PDF paper (lines per page, tractor paper). Quick Connect does not offer it.
 
-The same from a script or MCP: `CONNSAVE name=tk5prt protocol=lineprinter host=localhost
-port=1403 printer_output=PDF`, or `terminal_open protocol=lineprinter host=localhost port=1403`.
+While the tick is on, RetroTerm keeps the printer connected in a tab of its own from the moment it
+starts, and connects it again when the host drops it. The tick is the same switch as the one in
+View, Printers and Jobs, which also shows whether the printer is connected.
+
+The same from a script or MCP: `CONNSAVE name=tk5 protocol=tn3270 host=localhost port=3270
+line_printer_port=1403 line_printer=true printer_output=PDF` (`line_printer_host` for another host,
+`line_printer_port=0` to take the printer away).
+
+A script or MCP can still open the printer's socket by itself, for a test: `terminal_open
+protocol=lineprinter host=localhost port=1403`. A connection saved with `protocol=lineprinter` still
+works and can be edited in Manage Connections.
 
 The tab shows the connection, whether a job is being printed, where the files go, and the jobs
 printed.
