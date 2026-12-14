@@ -78,7 +78,12 @@ namespace RetroTerm.Core.Fonts
         {
             // Map space character to some other offset ?
             // Seem the VT fonts has some odd shit in the default position.
-            if (fontValue == 0x20) // space
+            //
+            // Only in the main set (font number 0). In another set code 20h is a picture of its own:
+            // on the TDV 2200, ESC A 40h is U63 picture 120h, and swapping it for the space before the
+            // set offset is added drew picture 100h instead (Tdv2200GraphicSetsRenderTests,
+            // 13 December 2026).
+            if (fontValue == 0x20 && fontNum == 0) // space
                 fontValue = mapSpaceChar;
 
             int glyphOffset = 0;

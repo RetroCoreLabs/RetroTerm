@@ -1754,12 +1754,19 @@ public class TerminalRenderer
                 // for its underscore (IUnderlineEmptyInputTerminal): the glyph is a blank, but the
                 // font renderer draws the bar with it, in the cell's colour and at the same place as
                 // under a letter.
+                //
+                // NOR IS A TDV CHARACTER-GENERATOR PICTURE OUTSIDE THE MAIN SET. Code 20h of any other
+                // set is a picture of its own (ESC A 40h on the TDV 2200 is U63 picture 120h), and its
+                // codepoint is 0 or a space only because no Unicode character matches it; skipping it
+                // left those six cells of ESC A to ESC L empty (Tdv2200GraphicSetsRenderTests,
+                // 13 December 2026).
                 bool drawEvenIfSpace =
-                    cell.CharacterSet == RetroTerm.Core.Terminal.Emulators.TerminalEmulatorBase.SoftFontCharacterSet
+                    (RetroTerm.Core.Terminal.Emulators.TDV.TdvCharacterGenerator.HasRomCode(cell) && cell.FontNumber != 0)
+                    || cell.CharacterSet == RetroTerm.Core.Terminal.Emulators.TerminalEmulatorBase.SoftFontCharacterSet
                     || cell.CharacterSet == RetroTerm.Core.Terminal.Emulators.TerminalEmulatorBase.UnderlinedBlankCharacterSet
                     || RetroTerm.Core.Fonts.OiaPictures.FromCharacterSet(cell.CharacterSet) != RetroTerm.Core.Fonts.OiaPicture.None;
 
-                if (cell.Codepoint != 0 && (cell.Codepoint != ' ' || drawEvenIfSpace)
+                if ((cell.Codepoint != 0 || drawEvenIfSpace) && (cell.Codepoint != ' ' || drawEvenIfSpace)
                     && !cell.Attributes.HasAttribute(CharacterAttributes.Hidden)
                     && (!blinks || IsBlinkedVisible(cell.Attributes)))
                 {

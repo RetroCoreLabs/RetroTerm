@@ -65,7 +65,7 @@ namespace RetroTerm.Core.Fonts
             // Geometry:
             //  - Each glyph starts at x+1, y+2 within its cell.
             //  - Each glyph is 10 bits wide and 8 rows tall.
-            //  - The table holds 1023 glyphs.
+            //  - The table holds 1024 glyphs, 000h-3FFh, the whole of U63.
             glyphs = new ushort[]
                     {
 // Character 0x000
@@ -18392,14 +18392,116 @@ namespace RetroTerm.Core.Fonts
 //         
 //         
 0x0000, 0x0054, 0x0000, 0x0000, 0x0000, 0x0054, 0x0000, 0x0000, 0x0000, 0x0054, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000,
-                        // Character 0x3FA
-                        //         
-                        //  X X X  
-                        //         
-                        //         
-                        //         
-                        //  X X X  
-                        //
+// 3FAh-3FFh copied from U63 965115 -2- on 13 December 2026: the table used to stop at 3F9h, so ESC L
+// 5Ah-5Fh fell back to the main set and drew z { | } ~ (Tdv2200GraphicSetsRenderTests).
+// Character 0x3FA
+//        
+// X X X  
+//        
+//        
+//        
+// X X X  
+//        
+//        
+//        
+// X X X  
+//        
+//        
+//        
+//        
+//        
+//        
+0x0000, 0x0054, 0x0000, 0x0000, 0x0000, 0x0054, 0x0000, 0x0000, 0x0000, 0x0054, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000,
+// Character 0x3FB
+//        
+// X X X  
+//        
+//        
+//        
+// X X X  
+//        
+//        
+//        
+// X X X  
+//        
+//        
+//        
+//        
+//        
+//        
+0x0000, 0x0054, 0x0000, 0x0000, 0x0000, 0x0054, 0x0000, 0x0000, 0x0000, 0x0054, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000,
+// Character 0x3FC
+//        
+// X X X  
+//        
+//        
+//        
+// X X X  
+//        
+//        
+//        
+// X X X  
+//        
+//        
+//        
+//        
+//        
+//        
+0x0000, 0x0054, 0x0000, 0x0000, 0x0000, 0x0054, 0x0000, 0x0000, 0x0000, 0x0054, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000,
+// Character 0x3FD
+//        
+// X X X  
+//        
+//        
+//        
+// X X X  
+//        
+//        
+//        
+// X X X  
+//        
+//        
+//        
+//        
+//        
+//        
+0x0000, 0x0054, 0x0000, 0x0000, 0x0000, 0x0054, 0x0000, 0x0000, 0x0000, 0x0054, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000,
+// Character 0x3FE
+//        
+// X X X  
+//        
+//        
+//        
+// X X X  
+//        
+//        
+//        
+// X X X  
+//        
+//        
+//        
+//        
+//        
+//        
+0x0000, 0x0054, 0x0000, 0x0000, 0x0000, 0x0054, 0x0000, 0x0000, 0x0000, 0x0054, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000,
+// Character 0x3FF
+//        
+// X X X  
+//        
+//        
+//        
+// X X X  
+//        
+//        
+//        
+// X X X  
+//        
+//        
+//        
+//        
+//        
+//        
+0x0000, 0x0054, 0x0000, 0x0000, 0x0000, 0x0054, 0x0000, 0x0000, 0x0000, 0x0054, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000,
                     };
         }
 
