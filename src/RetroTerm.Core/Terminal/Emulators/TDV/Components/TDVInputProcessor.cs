@@ -95,6 +95,16 @@ public class TDVInputProcessor
                 && _emulator.GetParser().State == Parsing.ParserState.Ground)
             {
                 byte seven = (byte)(c & 0x7F);
+
+                // IN A DRAWING 7Fh IS A COORDINATE BYTE (low Y = 31), not the DEL this rule drops.
+                // Ask the drawing decoder first and drop it only when no drawing takes it. Found by
+                // the notis-debug session on 14 December 2026: NOTIS-BG B04 chart BG-EX04 sends
+                // 27 7F 39 40 = point (800,255), and dropping the 7Fh drew a line off the top of the
+                // screen; the real TDV 2200 and TD720 firmware in RetroCore draw it correctly
+                // (Tdv2200TektronixRenderingTests.AVectorWhoseLowYByteIs7FhIsDrawnWhereItWasSent).
+                // FFh is left to the rule below: what the terminal does with it in a drawing has
+                // not been measured.
+                if ((byte)c == 0x7F && _emulator.TryConsumeAsGraphics(0x7F)) continue;
                 if (seven == 0x7F) continue;
 
                 bool sgr = _emulator.GraphicRenditionMode == TDVEmulatorBase.TDVGraphicRenditionMode.Sgr;

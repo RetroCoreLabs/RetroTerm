@@ -142,6 +142,45 @@ public class Tdv2200TektronixRenderingTests
         return best;
     }
 
+    /// <summary>
+    /// A point at height 63 is sent with low-Y byte 7Fh (60h OR 31). In a drawing 7Fh is a
+    /// coordinate byte like any other, so the vector from (100,63) to (900,63) must come out as one
+    /// long horizontal line.
+    /// </summary>
+    /// <remarks>
+    /// Found by the notis-debug session on 14 December 2026: NOTIS-BG B04 chart BG-EX04 sends
+    /// 27 7F 39 40 = point (800,255); RetroTerm dropped the 7Fh before the drawing decoder saw it
+    /// (TDVInputProcessor, the high-byte rule for text), read (768,807) instead and drew a line off
+    /// the top of the screen. The same bytes through the real TDV 2200 and TD720 firmware in
+    /// RetroCore draw the chart correctly.
+    /// </remarks>
+    [AvaloniaFact]
+    public void AVectorWhoseLowYByteIs7FhIsDrawnWhereItWasSent()
+    {
+        var emulator = Terminal();
+        Feed(emulator, Gs);
+        Feed(emulator, Point(100, 63));
+        Feed(emulator, Point(900, 63));
+        Feed(emulator, Us);
+
+        var surface = emulator.Graphics!.FindPlane(NorskDataGraphicsModule.DrawingPlaneId)!.Surface;
+        int best = 0;
+        for (int y = 0; y < surface.Height; y++)
+        {
+            int lit = 0;
+            for (int x = 0; x < surface.Width; x++)
+            {
+                if (!surface.GetPixel(x, y).IsTransparent) lit++;
+            }
+
+            if (lit > best) best = lit;
+        }
+
+        int solid = LitPixelsAlongAVector(null);
+        Assert.True(best >= solid * 9 / 10,
+            "the vector at height 63 should be as long as the one at height 400 (" + solid + " dots), but its busiest row has " + best);
+    }
+
     [AvaloniaFact]
     public void ASolidVectorFillsItsWholeLength()
     {
