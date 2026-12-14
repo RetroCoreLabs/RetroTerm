@@ -1,8 +1,8 @@
 # RetroTerm — what is left to do
 
 **Full path:** `docs\PLAN.md`
-**Updated:** 12 December 2026
-**Next:** Phase P (printers, Ronny 13 December 2026) first, then Phase T, which is down to the 77 B61 cases that wait on Ronny's tab-stop source, the FS/GS/RS/US wiring or are kept on purpose; next is R3/R5/R7/R9 in Ghidra.
+**Updated:** 14 December 2026
+**Next:** Phase P (printers), then Phase X (14 December 2026 follow-ups), then the Phase T cases that wait on hardware facts.
 
 
 ## Phase P - printers, each side with its own setup (Ronny, 13 December 2026)
@@ -12,7 +12,20 @@ Needs neither Ronny nor a machine, except the last two items (a running RetroCor
 - [ ] RetroCore System/370: printer setup listing every 1403/3211 listening port - port number, listen address, on/off, and a status (listening / client connected / port in use). RetroCore work: tell its other sessions first.
 - [ ] Connect RetroTerm's line printer to a running RetroCore System/370 and print a job.
 - [ ] Write the RetroCore System/370 setup into docs\spec\IBM3270\LINE-PRINTER.md and docs\IBM3270-INTRODUCTION.md.
-- [ ] Push RetroCore commit 9afa2d4f9 (the printer TCP port) once its push rules are checked.
+- [x] Push RetroCore commit 9afa2d4f9 (the printer TCP port): pushed 14 December 2026 with ff8aa2a02 (Ronny chose to push both).
+
+## Phase X - follow-ups found 14 December 2026 (no machine unless said)
+
+Done that day, for the record: ESC A to ESC L draw every U63 picture in RetroTerm (ee8a9c6d, 768-code render test) and
+in RetroCore (test ff8aa2a02, pushed); 7Fh inside a drawing is a coordinate again (9092add3, reported by the
+notis-debug session); the TDV 1200 product sheet is in docs\spec\TDV1200; src\publish\RetroTerm.exe rebuilt.
+
+- [ ] notis-debug session to confirm NOTIS-BG chart BG-EX04 draws right in the rebuilt src\publish\RetroTerm.exe (no stray line off the top).
+- [ ] FFh inside a drawing: RetroTerm still drops it (only 7Fh goes to the drawing decoder). Measure what the real firmware does (RetroCore TDV 2200 + TD720 replay), then follow it.
+- [ ] Attribute mode: a high byte whose 7-bit value is 20h-7Eh becomes an attribute mark before the drawing decoder is asked (notis-debug, by reading only). Check it against the firmware and with a test.
+- [ ] ndterm C library (RetroTermWeb, WSL ~/repos/RetroTermWeb, owned by its own session): ESC A to ESC L store the set (tdv_page) but nothing draws it, so the plain character shows. Tell that session; RetroTerm's Tdv2200GraphicSetsRenderTests is the reference. Also ask whether it has the same 7Fh drop.
+- [ ] RetroCore TdvDisplay.cs: the comments at lines 272 and 535 and the 9 S block still call the ESC A-L picture rule a GUESS; it is proven (ff8aa2a02). Update the comments (RetroCore: tell its other sessions first).
+- [ ] RetroCore TDV 2200: with ESC B the 64th character on an 80-column row (column 79) was stored as FFh, not as the picture code (seen in the first run of Tdv2200GraphicSetsTests). Find whether the real firmware does that or RetroCore is wrong.
 
 ## Priority order (1 December 2026)
 
@@ -45,10 +58,10 @@ programs are open there: `TDV2200-9S-main` (imported 9 December 2026: ROMs read-
 added, 270 functions, 269 unnamed) and `TDV2200-terminal` (older import, ROMs still writable, no RAM
 blocks, 409 functions of which 303 carry names nobody has checked). Each step costs hours; none
 needs a machine.
-- [ ] R-END: TDV 1200 emulator report brought up to date 13 December 2026 (82586 network chip at 0280/0300, feature
+- [x] R-END: TDV 1200 emulator report brought up to date 13 December 2026 (82586 network chip at 0280/0300, feature
   table split into what the ROM does and what manual ND-12054-1 says). Left: what needs the board (A3, A4c: which chip
   is the 82586 and the 0180 device, the video board). 80186 or 80188 is not needed (Ronny, 13 December 2026: no cycle-exact timing).
-- [ ] R1. Names from `TDV2200-terminal` carried into `TDV2200-9S-main` on 10 December 2026: every one of its 303 names that
+- [x] R1. Names from `TDV2200-terminal` carried into `TDV2200-9S-main` on 10 December 2026: every one of its 303 names that
   sat on an unnamed routine was checked against the code; names the code did not support were replaced by what the code
   does (old name kept in the comment). Port 11 = keyboard and the XON/XOFF hold/resume pair were validated on the way.
   Old program kept (Ronny, 13 December 2026: keep both; TDV2200-9S-main is the reference). Nothing left.
@@ -60,16 +73,16 @@ needs a machine.
   Left: what each key string holds.
 - [ ] R4. Ports listed 10 December 2026 (159 IN/OUT, 28 ports) and tied to chips from RetroCore's TDV machine, with
   the firmware evidence that agrees; map in the plate at 0000; every IN/OUT carries the register name and latch bit names (PortComments.java). Left: check the RetroCore bit names against the 2200 schematic when one is available.
-- [ ] R5. RAM variables named: done 13 December 2026 (two agents): every work-RAM address the code names directly has a
+- [x] R5. RAM variables named: done 13 December 2026 (two agents): every work-RAM address the code names directly has a
   plate comment, about 210 in all, most with a name. Left, meaning not known: 580A, 581C, 5823, 594D, 5951, 5952, 5DF9,
   5E08, 5E0A; and RAM reached only through computed pointers, which a reference search cannot find.
-- [ ] R6. Every routine in TDV2200-9S-main named (11 December 2026): no FUN_ left; 12 false functions made at
+- [x] R6. Every routine in TDV2200-9S-main named (11 December 2026): no FUN_ left; 12 false functions made at
   internal jump targets removed (FalseFunctions.java finds them). Names say only what was read; many comments
   still end "rest not read". Left: nothing for the names - the reading goes on in R7.
 - [ ] R-A-SEQ. TDV 1200 sequences: written and compared with ND-12054-1 in
   docs/spec/TDV1200/ROM/TDV1200-FIRMWARE-SEQUENCES.md. Only details inside called routines are left (what
   the `<6`/`<7`/`<8` stores change on screen, CSI w levels 0, 1 and 4); low value, do with R-END.
-- [ ] R7. A comment on every routine in TDV2200-9S-main: done 13 December 2026 (four agents by address range, every
+- [x] R7. A comment on every routine in TDV2200-9S-main: done 13 December 2026 (four agents by address range, every
   routine read; six wrong comments corrected). ESC A to ESC L settled the same day: ROM picture = bank x 100h + quarter +
   (character - 20h), proven by the User's Guide figure 10.1 (scan page 32-33, on the NAS) against the U63 dots, and
   RetroTerm already does it (WriteGraphicPageCharacter). Open hardware questions found on the way (TRAP wiring, tick
@@ -125,7 +138,7 @@ Open questions:
 - [ ] T9. Key caps (9 December 2026): the key left of Z is fixed (< plain, > shifted, as the photo, the ROM layout file and the measured codes agree). Open: the on-screen keyboard shows the NOTIS caps that the keyboard ROM's layout file names (ESC, P1-P8, MERK, FELT, AVSN, SETN, ORD, LOKAL, ANGRE, JUST ...); the photographed keyboard (imgur QcDRz58, ntKoTRD, tLIfMRS) has a different, standard cap set (DEL, P1-P8 with P9-P16 shifted, DEL LINE, INS LINE, DEL CHAR, INS CHAR, CLEAR, LINE, ER LINE, ER PAGE, PRINT, MODE, ESC, BREAK, CSI, SP, lamps L1-L4 without EXP/APP/BSY/MSG). Ronny, 9 December 2026: there were several different TDV 2200 keyboards, not one; the NOTIS one was probably unique, so RetroTerm may need one implementation and one on-screen keyboard per real keyboard. Needed first, per keyboard: photos of every cap and its ROM or measured codes (only the NOTIS 4580, ROM 965313 layout 531300, is measured). Rendered picture: src\tests\RetroTerm.Tests\Avalonia\images\rendered\keyboard-tdv2200-no.png
 
 ### Phase B - Ronny looks (one short sitting, no machine)
-- [ ] 7. Run `src\tools\build-release.bat` so the app has the 30 November work
+- [x] 7. Run `src\tools\build-release.bat` so the app has the 30 November work
 - [ ] 8. Look at the print windows (Open/Print/Cancel, Printed Files) and the sample PDF
 - [ ] 9. Look at both IBM keyboards in the running app, the 3270 colours against wc3270, and the two keyboard/symbol comparison pages of 28 November
 - [ ] 9a. Check that Alt+Shift+letter opens the ISPF menu and does not switch the Windows keyboard layout
