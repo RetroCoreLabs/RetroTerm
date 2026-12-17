@@ -17,12 +17,38 @@ Done that day, for the record: ESC A to ESC L draw every U63 picture in RetroTer
 in RetroCore (test ff8aa2a02, pushed); 7Fh inside a drawing is a coordinate again (9092add3, reported by the
 notis-debug session); the TDV 1200 product sheet is in docs\spec\TDV1200; src\publish\RetroTerm.exe rebuilt.
 
-- [ ] notis-debug session to confirm NOTIS-BG chart BG-EX04 draws right in the rebuilt src\publish\RetroTerm.exe (no stray line off the top).
-- [ ] FFh inside a drawing: RetroTerm still drops it (only 7Fh goes to the drawing decoder). Measure what the real firmware does (RetroCore TDV 2200 + TD720 replay), then follow it.
-- [ ] Attribute mode: a high byte whose 7-bit value is 20h-7Eh becomes an attribute mark before the drawing decoder is asked (notis-debug, by reading only). Check it against the firmware and with a test.
-- [ ] ndterm C library (RetroTermWeb, WSL ~/repos/RetroTermWeb, owned by its own session): ESC A to ESC L store the set (tdv_page) but nothing draws it, so the plain character shows. Tell that session; RetroTerm's Tdv2200GraphicSetsRenderTests is the reference. Also ask whether it has the same 7Fh drop.
-- [ ] RetroCore TdvDisplay.cs: the comments at lines 272 and 535 and the 9 S block still call the ESC A-L picture rule a GUESS; it is proven (ff8aa2a02). Update the comments (RetroCore: tell its other sessions first).
-- [ ] RetroCore TDV 2200: with ESC B the 64th character on an 80-column row (column 79) was stored as FFh, not as the picture code (seen in the first run of Tdv2200GraphicSetsTests). Find whether the real firmware does that or RetroCore is wrong.
+- [ ] X1. notis-debug session to confirm NOTIS-BG chart BG-EX04 draws right in the rebuilt src\publish\RetroTerm.exe (no stray line off the top).
+- [ ] X2. FFh inside a drawing: RetroTerm still drops it (only 7Fh goes to the drawing decoder). Measure what the real firmware does (RetroCore TDV 2200 + TD720 replay), then follow it.
+- [ ] X3. Attribute mode: a high byte whose 7-bit value is 20h-7Eh becomes an attribute mark before the drawing decoder is asked (notis-debug, by reading only). Check it against the firmware and with a test.
+- [ ] X4. ndterm C library (RetroTermWeb, WSL ~/repos/RetroTermWeb, owned by its own session): ESC A to ESC L store the set (tdv_page) but nothing draws it, so the plain character shows. Tell that session; RetroTerm's Tdv2200GraphicSetsRenderTests is the reference. Also ask whether it has the same 7Fh drop.
+- [ ] X5. RetroCore TdvDisplay.cs: the comments at lines 272 and 535 and the 9 S block still call the ESC A-L picture rule a GUESS; it is proven (ff8aa2a02). Update the comments (RetroCore: tell its other sessions first).
+- [ ] X6. RetroCore TDV 2200: with ESC B the 64th character on an 80-column row (column 79) was stored as FFh, not as the picture code (seen in the first run of Tdv2200GraphicSetsTests). Find whether the real firmware does that or RetroCore is wrong.
+
+### How to fix the Phase X items (plan, 18 December 2026)
+
+Order: X3 and X4 first (they need nothing), then X2 and X6 (RetroCore replays, no machine), X5 with X6
+(same RetroCore files, one heads-up to its sessions), X1 last (waits on notis-debug).
+
+1. X1, NOTIS-BG check: send the notis-debug session the published exe's date (14 December 11:57) and ask for
+   a run of chart BG-EX04 against RetroCore's correct picture (screenshots\notis-bg\notis-bg-b04-ex04.png).
+   Done when they report it matches; if not, their recording becomes a RetroTerm replay test.
+2. X2, FFh in a drawing: in RetroCore, replay the bytes US, ESC " 5;1h, GS, 21 FF 23 44 twice through the real
+   firmware (Tdv2200SpecRig + TD720) and read where the dot lands. Write the answer as a RetroCore test, then
+   a RetroTerm test that fails first, then follow the firmware in TDVInputProcessor (offer FFh to the drawing
+   decoder, or keep dropping it). The firmware read decides; nothing is written before.
+3. X3, attribute mode: read U93 2320-2367 and 25F2 in Ghidra (TDV2200-9S-main): is graph mode checked before a
+   high byte becomes an attribute mark? Then replay in RetroCore with attribute mode on and a drawing open.
+   RetroTerm test first, then the order in TDVInputProcessor follows what was read.
+4. X4, ndterm: Ronny pastes the line pointing at docs\spec\TDV1200\ROM\answer-for-ndterm-esc-a-to-l.md into
+   the WSL ndterm session. That session builds the drawing and its own 7Fh check. Done here when it is pasted.
+5. X5, RetroCore comments: tell RetroCore's sessions, then change the GUESS comments in
+   Nuget/RetroCore.Machines.TdvFamily/src/TdvDisplay.cs (lines 272, 535, the 9 S block) to the proven rule,
+   citing the User's Guide figure 10.1 and Tdv2200GraphicSetsTests. Comments only, build and that test.
+6. X6, column 79 FFh: in RetroCore, put 64 ESC B characters on one row so the last lands in column 79, and read
+   the character and attribute RAM after each byte. Then read in Ghidra what the firmware does at the right
+   margin (wrap, auto-newline, the column-79 write). If the firmware writes FFh there, it is real and the test
+   says so; if not, find the RetroCore fault, test first. Nothing is guessed: until read, it stays unknown.
+
 
 ## Priority order (1 December 2026)
 
