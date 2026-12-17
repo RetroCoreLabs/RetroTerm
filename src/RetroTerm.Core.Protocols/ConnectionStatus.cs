@@ -35,6 +35,13 @@ public enum ConnectionStatus
     /// <summary>
     /// Connection failed or encountered an error
     /// </summary>
-    Error
+    Error,
+
+    /// <summary>
+    /// The line was lost without anybody closing it (a USB serial adapter unplugged, or a device
+    /// that restarted), and the connection opens it again by itself as soon as it is back. The
+    /// session stays as it is; nothing is needed from the user (Ronny, 17 December 2026).
+    /// </summary>
+    Reconnecting,
 }
 

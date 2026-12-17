@@ -296,6 +296,12 @@ public partial class QuickConnectWindow : Window
         var portList = this.FindControl<ComboBox>("SerialPortBox");
         if (portList != null) portList.SelectionChanged += (_, _) => UpdateConnectEnabled();
         RefreshSerialPorts();
+
+        // A USB adapter plugged in or pulled out while this window is open shows up in the list
+        // by itself (Ronny, 17 December 2026); before, only Refresh or a new window read it again.
+        Action portsChanged = RefreshSerialPorts;
+        SerialPortList.Changed += portsChanged;
+        Closed += (_, _) => SerialPortList.Changed -= portsChanged;
     }
 
     /// <summary>

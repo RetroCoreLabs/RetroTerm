@@ -25,6 +25,80 @@ public static class SerialPortList
     internal static Func<string[]>? SourceForTesting { get; set; }
 
     /// <summary>
+    /// How often the watcher reads the ports, in milliseconds: 1000. A chosen value; reading them
+    /// is cheap (Windows keeps the list in the registry).
+    /// </summary>
+    public const int WatchIntervalMs = 1000;
+
+    private static readonly object WatchGate = new object();
+    private static Action? s_changed;
+    private static System.Threading.Timer? s_timer;
+    private static string s_lastSeen = string.Empty;
+
+    /// <summary>
+    /// Raised on the UI thread when a serial port appears or goes away, so a port dropdown follows
+    /// the system without the window being closed and opened again (Ronny, 17 December 2026). The
+    /// ports are read every <see cref="WatchIntervalMs"/> only while something listens.
+    /// </summary>
+    public static event Action? Changed
+    {
+        add
+        {
+            lock (WatchGate)
+            {
+                s_changed += value;
+                if (s_timer == null)
+                {
+                    s_lastSeen = Fingerprint(Read(out _));
+                    s_timer = new System.Threading.Timer(_ => CheckNow(), null, WatchIntervalMs, WatchIntervalMs);
+                }
+            }
+        }
+
+        remove
+        {
+            lock (WatchGate)
+            {
+                s_changed -= value;
+                if (s_changed == null && s_timer != null)
+                {
+                    s_timer.Dispose();
+                    s_timer = null;
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Reads the ports now and tells the listeners when they differ from the last read. The timer
+    /// calls this; a test calls it directly instead of waiting for the timer.
+    /// </summary>
+    internal static void CheckNow()
+    {
+        string now = Fingerprint(Read(out _));
+        Action? listeners;
+        lock (WatchGate)
+        {
+            if (now == s_lastSeen) return;
+            s_lastSeen = now;
+            listeners = s_changed;
+        }
+
+        if (listeners == null) return;
+        if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+        {
+            listeners();
+        }
+        else
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(listeners);
+        }
+    }
+
+    // The ports as one string, to see whether the list changed.
+    private static string Fingerprint(string[] ports) => string.Join("|", ports);
+
+    /// <summary>
     /// Reads the ports, each once, in number order: COM3 before COM10.
     /// </summary>
     /// <param name="problem">

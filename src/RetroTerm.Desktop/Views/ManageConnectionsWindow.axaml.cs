@@ -277,6 +277,12 @@ public partial class ManageConnectionsWindow : Window
         ThemeManager.Instance.ThemeChanged += OnThemeChanged;
         Closed += (_, _) => ThemeManager.Instance.ThemeChanged -= OnThemeChanged;
 
+        // A USB adapter plugged in or pulled out while this window is open shows up in the port
+        // list by itself (Ronny, 17 December 2026); before, only Refresh or a new window read it.
+        Action portsChanged = RefreshSerialPorts;
+        SerialPortList.Changed += portsChanged;
+        Closed += (_, _) => SerialPortList.Changed -= portsChanged;
+
         _viewModel = new ConnectionsManagerViewModel(configManager);
         _gatewayListener = gatewayListener;
 

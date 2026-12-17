@@ -214,6 +214,44 @@ public class QuickConnectWindowTests
     }
 
     [AvaloniaFact]
+    public void APortPluggedInOrPulledOutShowsUpWithoutOpeningTheWindowAgain()
+    {
+        // Ronny, 17 December 2026: the list was read once, when the window opened.
+        string[] ports = { "COM3" };
+        SerialPortList.SourceForTesting = () => ports;
+        try
+        {
+            var window = FreshWindow();
+            ChooseProtocol(window, ConnectionFactory.ProtocolType.Serial);
+            var box = window.FindControl<ComboBox>("SerialPortBox")!;
+            Assert.Equal(new[] { "COM3" }, box.ItemsSource);
+
+            ports = new[] { "COM11", "COM3" };
+            SerialPortList.CheckNow();
+            global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.Equal(new[] { "COM3", "COM11" }, box.ItemsSource);
+            Assert.Equal("COM3", box.SelectedItem);
+
+            ports = new[] { "COM11" };
+            SerialPortList.CheckNow();
+            global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.Equal(new[] { "COM11" }, box.ItemsSource);
+
+            // Closed, the window stops listening: a later change does not touch its list.
+            window.Close();
+            ports = new[] { "COM4" };
+            SerialPortList.CheckNow();
+            global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.Equal(new[] { "COM11" }, box.ItemsSource);
+        }
+        finally
+        {
+            SerialPortList.SourceForTesting = null;
+            QuickConnectWindow.ForgetLastUsed();
+        }
+    }
+
+    [AvaloniaFact]
     public void ASerialLineOffersTheComputersPortsAndTheLineSettings()
     {
         WithPorts(new[] { "COM10", "COM3", "COM3" }, window =>

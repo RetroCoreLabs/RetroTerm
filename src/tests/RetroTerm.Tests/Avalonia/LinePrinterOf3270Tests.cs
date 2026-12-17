@@ -174,6 +174,34 @@ public sealed class LinePrinterOf3270Tests : IDisposable
     }
 
     [AvaloniaFact]
+    public void ManageConnectionsFollowsAPortPluggedInWithoutOpeningTheWindowAgain()
+    {
+        string[] present = { "COM3" };
+        SerialPortList.SourceForTesting = () => present;
+        try
+        {
+            var window = new ManageConnectionsWindow(new ConfigurationManager(_path));
+            window.Show();
+            window.LoadProfileForTesting(new HostConfiguration { Name = "nexys", Protocol = "Serial", EmulatorType = "VT100", PortName = "COM3" });
+            window.ShowProtocolTabForTesting();
+            ComboBox ports = Find<ComboBox>(window, "SerialPortCombo");
+            Assert.Equal(new[] { "COM3" }, ports.ItemsSource);
+
+            present = new[] { "COM11", "COM3" };
+            SerialPortList.CheckNow();
+            global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.Equal(new[] { "COM3", "COM11" }, ports.ItemsSource);
+            Assert.Equal("COM3", ports.SelectedItem);
+            Assert.Equal("COM3", window.ProfileForTesting.ToHostConfiguration().PortName);
+            window.Close();
+        }
+        finally
+        {
+            SerialPortList.SourceForTesting = null;
+        }
+    }
+
+    [AvaloniaFact]
     public void ANewSerialConnectionIsSavedWithThePortTheBoxShows()
     {
         SerialPortList.SourceForTesting = () => new[] { "COM11", "COM3" };

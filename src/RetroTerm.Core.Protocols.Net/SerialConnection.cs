@@ -25,10 +25,28 @@ public class SerialConnection : IConnection, ISerialConfigurable
     private CancellationTokenSource? _receiveCts;
     private Task? _receiveTask;
 
+    // The open port's byte stream (the SerialPort's BaseStream, or a test's stream). Null while
+    // the port is not open, including while the line is lost and waiting to come back.
+    private Stream? _stream;
+
+    // Waiting for a lost port to come back (see LineLost). Cancelled by a disconnect or Dispose.
+    private CancellationTokenSource? _waitCts;
+    private Task? _waitTask;
+
+    // Set by a deliberate disconnect or Dispose, so a read or send failing because the handle was
+    // taken away is not mistaken for the device going away.
+    private volatile bool _closing;
+
+    // 1 while a lost line is being handled, so a failing read and a failing send at the same
+    // moment start only one wait.
+    private int _losing;
+
     private readonly string _portName;
     private readonly int _baudRate;
-    private readonly StopBits _stopBits;
-    private readonly Parity _parity;
+    // Not readonly: ReconfigureSerial changes them, and a reconnect after a lost line must open the
+    // port with the framing in force then, not the one it was created with.
+    private StopBits _stopBits;
+    private Parity _parity;
     private readonly Handshake _handshake;
 
     // NOT readonly, unlike the rest: ReconfigureSerial changes the framing on a live port
@@ -70,46 +88,246 @@ public class SerialConnection : IConnection, ISerialConfigurable
         if (Status != ConnectionStatus.Disconnected)
             throw new InvalidOperationException($"Cannot connect when status is {Status}");
 
+        _closing = false;
         try
         {
             SetStatus(ConnectionStatus.Connecting);
-
-            _serialPort = new SerialPort(_portName, _baudRate, _parity, _dataBits, _stopBits)
-            {
-                Handshake = _handshake,
-                ReadTimeout = SerialPort.InfiniteTimeout,
-                WriteTimeout = 5000,
-                DtrEnable = true,
-                RtsEnable = _handshake == Handshake.None || _handshake == Handshake.XOnXOff
-            };
-
-            StopParityErrorsBecomingQuestionMarks(_serialPort);
-
-            // A parity error is now REPORTED rather than silently written into the text.
-            _serialPort.ErrorReceived += OnSerialError;
-
-            _serialPort.Open();
-
-            // Start receive loop on the BaseStream
-            _receiveCts = new CancellationTokenSource();
-            _receiveTask = ReceiveLoopAsync(_receiveCts.Token);
-
+            OpenAndStartReading();
             SetStatus(ConnectionStatus.Connected);
-            ApplicationLogger.Log($"[SerialConnection] Connected to {_portName}: {_baudRate}bps, {_dataBits} data bits, {_stopBits} stop bits, {_parity} parity, {_handshake} flow control");
-            ApplicationLogger.Log($"[SerialConnection] Actual SerialPort: {_serialPort.BaudRate}bps, {_serialPort.DataBits} data bits, {_serialPort.StopBits} stop bits, {_serialPort.Parity} parity, {_serialPort.Handshake} flow control");
         }
         catch (Exception ex)
         {
             // Never leave a half-created port object behind: Open() failing (port in use,
             // access denied) must not park an undisposed SerialPort in the field waiting
             // for someone else to remember to call Dispose.
-            ClosePort();
+            ReleasePort();
             SetStatus(ConnectionStatus.Error);
             ErrorOccurred?.Invoke(ex);
             throw;
         }
 
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether a line lost without anybody closing it (the USB
+    /// adapter unplugged, the device restarted) is opened again by itself when the port is back.
+    /// On by default (Ronny, 17 December 2026: "we need to auto re-connect when the usb device/com
+    /// port reappears without the user having to do anything").
+    /// </summary>
+    public bool ReconnectWhenLost { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets how often, in milliseconds, a lost line looks for its port: 1000. A chosen
+    /// value; reading the port list is cheap (Windows keeps it in the registry).
+    /// </summary>
+    public int ReconnectCheckMs { get; set; } = 1000;
+
+    /// <summary>
+    /// Opens the port and starts the receive loop. Used by the first connect and by every
+    /// reconnect, so both open the port the same way.
+    /// </summary>
+    private void OpenAndStartReading()
+    {
+        Stream stream = OpenPort();
+        _stream = stream;
+        _receiveCts = new CancellationTokenSource();
+        _receiveTask = ReceiveLoopAsync(stream, _receiveCts.Token);
+    }
+
+    /// <summary>
+    /// Opens the serial port with this connection's settings.
+    /// </summary>
+    /// <returns>
+    /// The port's byte stream.
+    /// </returns>
+    /// <remarks>
+    /// Virtual so a test can stand in a stream it controls: a build machine has no serial port,
+    /// and unplugging a USB adapter cannot be done from a test. Everything above this method -
+    /// noticing the loss, waiting, opening again - is the real code either way.
+    /// </remarks>
+    protected virtual Stream OpenPort()
+    {
+        _serialPort = new SerialPort(_portName, _baudRate, _parity, _dataBits, _stopBits)
+        {
+            Handshake = _handshake,
+            ReadTimeout = SerialPort.InfiniteTimeout,
+            WriteTimeout = 5000,
+            DtrEnable = true,
+            RtsEnable = _handshake == Handshake.None || _handshake == Handshake.XOnXOff
+        };
+
+        StopParityErrorsBecomingQuestionMarks(_serialPort);
+
+        // A parity error is now REPORTED rather than silently written into the text.
+        _serialPort.ErrorReceived += OnSerialError;
+
+        _serialPort.Open();
+        ApplicationLogger.Log($"[SerialConnection] Connected to {_portName}: {_baudRate}bps, {_dataBits} data bits, {_stopBits} stop bits, {_parity} parity, {_handshake} flow control");
+        ApplicationLogger.Log($"[SerialConnection] Actual SerialPort: {_serialPort.BaudRate}bps, {_serialPort.DataBits} data bits, {_serialPort.StopBits} stop bits, {_serialPort.Parity} parity, {_serialPort.Handshake} flow control");
+        return _serialPort.BaseStream;
+    }
+
+    /// <summary>
+    /// Lets go of the port. Safe to call more than once. Virtual for the same reason as
+    /// <see cref="OpenPort"/>.
+    /// </summary>
+    protected virtual void ReleasePort()
+    {
+        _stream = null;
+        ClosePort();
+    }
+
+    /// <summary>
+    /// The serial ports the system has now.
+    /// </summary>
+    /// <returns>
+    /// The port names.
+    /// </returns>
+    protected virtual string[] ListPorts() => SerialPort.GetPortNames();
+
+    /// <summary>
+    /// The line was lost without anybody closing it: a read or a send failed, or the port's stream
+    /// ended. Lets go of the port and, unless <see cref="ReconnectWhenLost"/> is off, waits for the
+    /// port to come back and opens it again.
+    /// </summary>
+    /// <param name="cause">
+    /// What failed, for the log; null when the stream just ended.
+    /// </param>
+    /// <remarks>
+    /// <para><b>Why the port is let go of at once</b></para>
+    /// Ronny reported, 17 December 2026, that after a USB port went away a connect said "Session is
+    /// already connected. Disconnect first". Read from the code (not measured on the device): a
+    /// failed send used to put this connection in Error, the session cleans up only after
+    /// Disconnected, and a read the driver leaves pending never gives Disconnected - so the old
+    /// connection stayed. Releasing the port here, from whichever side noticed first, ends that
+    /// pending read too.
+    /// <para><b>Reconnecting, not Disconnected</b></para>
+    /// The session keeps the connection, its screen and its tab while the state is Reconnecting;
+    /// Disconnected would make it throw the connection away (TerminalSession.CleanupConnection).
+    /// </remarks>
+    private void LineLost(Exception? cause)
+    {
+        if (_closing || Interlocked.Exchange(ref _losing, 1) == 1)
+        {
+            return;
+        }
+
+        try
+        {
+            ApplicationLogger.Log($"[SerialConnection] {_portName} lost: {(cause == null ? "the stream ended" : cause.GetType().Name + ": " + cause.Message)}");
+            try { _receiveCts?.Cancel(); } catch (ObjectDisposedException) { }
+            ReleasePort();
+
+            if (!ReconnectWhenLost)
+            {
+                SetStatus(ConnectionStatus.Disconnected);
+                ErrorOccurred?.Invoke(new IOException("Serial port connection lost"));
+                return;
+            }
+
+            SetStatus(ConnectionStatus.Reconnecting);
+            _waitCts = new CancellationTokenSource();
+            _waitTask = WaitForPortAsync(_waitCts.Token);
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _losing, 0);
+        }
+    }
+
+    /// <summary>
+    /// Looks for the lost port every <see cref="ReconnectCheckMs"/> and opens it again as soon as it
+    /// can. A port that is listed but cannot be opened yet (a device still starting) is tried again
+    /// at the next look.
+    /// </summary>
+    /// <param name="token">
+    /// Cancelled by a disconnect or Dispose.
+    /// </param>
+    /// <returns>
+    /// A task that ends when the port is open again or the wait is cancelled.
+    /// </returns>
+    private async Task WaitForPortAsync(CancellationToken token)
+    {
+        ApplicationLogger.Log($"[SerialConnection] waiting for {_portName} to come back");
+        string? lastProblem = null;
+        while (!token.IsCancellationRequested)
+        {
+            try
+            {
+                await Task.Delay(ReconnectCheckMs, token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+
+            if (!IsListed(_portName))
+            {
+                continue;
+            }
+
+            try
+            {
+                OpenAndStartReading();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
+            {
+                ReleasePort();
+                if (lastProblem != ex.Message)
+                {
+                    lastProblem = ex.Message;
+                    ApplicationLogger.Log($"[SerialConnection] {_portName} is back but cannot be opened yet: {ex.Message}");
+                }
+
+                continue;
+            }
+
+            if (token.IsCancellationRequested || _closing)
+            {
+                // A disconnect came while the port was being opened: let it go again.
+                ReleasePort();
+                return;
+            }
+
+            ApplicationLogger.Log($"[SerialConnection] {_portName} is back: connected again");
+            SetStatus(ConnectionStatus.Connected);
+            return;
+        }
+    }
+
+    /// <summary>
+    /// Whether the system lists a port now. A list that cannot be read counts as not listed, and
+    /// the next look tries again.
+    /// </summary>
+    /// <param name="name">
+    /// The port name.
+    /// </param>
+    /// <returns>
+    /// True when listed.
+    /// </returns>
+    private bool IsListed(string name)
+    {
+        string[] ports;
+        try
+        {
+            ports = ListPorts();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            ApplicationLogger.Log($"[SerialConnection] the port list could not be read: {ex.Message}");
+            return false;
+        }
+
+        for (int i = 0; i < ports.Length; i++)
+        {
+            if (string.Equals(ports[i], name, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -171,6 +389,8 @@ public class SerialConnection : IConnection, ISerialConfigurable
         _serialPort.DataBits = dataBits;
         _serialPort.Parity = MapParity(parity);
         _serialPort.StopBits = MapStopBits(stopBits);
+        _parity = _serialPort.Parity;
+        _stopBits = _serialPort.StopBits;
         // Keep the receive path's 7-bit mask in step with the framing now in force.
         _dataBits = dataBits;
         ApplicationLogger.Log($"[SerialConnection] Reconfigured: {dataBits} data bits, parity={_serialPort.Parity}, stop={_serialPort.StopBits}");
@@ -178,8 +398,11 @@ public class SerialConnection : IConnection, ISerialConfigurable
 
     public async Task SendAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken = default)
     {
-        if (Status != ConnectionStatus.Connected || _serialPort == null || !_serialPort.IsOpen)
-            throw new InvalidOperationException($"Cannot send when status is {Status}");
+        Stream? stream = _stream;
+        if (Status != ConnectionStatus.Connected || stream == null)
+            throw new InvalidOperationException(Status == ConnectionStatus.Reconnecting
+                ? $"{_portName} is gone; RetroTerm connects again when it comes back"
+                : $"Cannot send when status is {Status}");
 
         // On a 7-bit line the UART physically cannot carry bit 7, so it drops it whatever we
         // hand over. Masking here changes NOTHING on the wire — it makes the log and the
@@ -205,20 +428,21 @@ public class SerialConnection : IConnection, ISerialConfigurable
 
             if (TransmitDelayPerCharMs > 0 || TransmitDelayPerLineMs > 0)
             {
-                await SendPacedAsync(toSend, cancellationToken).ConfigureAwait(false);
+                await SendPacedAsync(stream, toSend, cancellationToken).ConfigureAwait(false);
             }
             else
             {
                 // The unpaced path is left exactly as it was, so a connection that asks for no
                 // delay writes the whole buffer in one call as it always has.
-                await _serialPort.BaseStream.WriteAsync(toSend, cancellationToken);
-                await _serialPort.BaseStream.FlushAsync(cancellationToken);
+                await stream.WriteAsync(toSend, cancellationToken);
+                await stream.FlushAsync(cancellationToken);
             }
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException or UnauthorizedAccessException or TimeoutException)
         {
-            SetStatus(ConnectionStatus.Error);
-            ErrorOccurred?.Invoke(ex);
+            // The port failed under the write: the device went away (or stopped answering for the
+            // whole write timeout). Treated as the line lost, never as Error - see LineLost.
+            LineLost(ex);
             throw;
         }
         finally
@@ -278,10 +502,8 @@ public class SerialConnection : IConnection, ISerialConfigurable
     /// A caller wanting a precise character rate cannot have one from here; a caller wanting "at
     /// least this much space between bytes", which is what slow hardware needs, gets it.
     /// </remarks>
-    private async Task SendPacedAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken)
+    private async Task SendPacedAsync(Stream stream, ReadOnlyMemory<byte> data, CancellationToken cancellationToken)
     {
-        var stream = _serialPort!.BaseStream;
-
         for (int i = 0; i < data.Length; i++)
         {
             if (i > 0 && TransmitDelayPerCharMs > 0)
@@ -329,13 +551,17 @@ public class SerialConnection : IConnection, ISerialConfigurable
         if (Status == ConnectionStatus.Disconnected)
             return;
 
+        _closing = true;
         SetStatus(ConnectionStatus.Disconnecting);
 
+        // A lost line waiting for its port stops waiting.
+        try { _waitCts?.Cancel(); } catch (ObjectDisposedException) { }
+
         // Tell the loop to stop, for the case where it IS between reads and can see the flag.
-        _receiveCts?.Cancel();
+        try { _receiveCts?.Cancel(); } catch (ObjectDisposedException) { }
 
         // Then take the handle away, which is what actually ends a pending read.
-        ClosePort();
+        ReleasePort();
 
         // Only now wait for the loop, and never indefinitely.
         if (_receiveTask != null)
@@ -431,15 +657,15 @@ public class SerialConnection : IConnection, ISerialConfigurable
         }
     }
 
-    private async Task ReceiveLoopAsync(CancellationToken cancellationToken)
+    private async Task ReceiveLoopAsync(Stream stream, CancellationToken cancellationToken)
     {
         var buffer = new byte[4096];
 
         try
         {
-            while (!cancellationToken.IsCancellationRequested && _serialPort != null && _serialPort.IsOpen)
+            while (!cancellationToken.IsCancellationRequested)
             {
-                var bytesRead = await _serialPort.BaseStream.ReadAsync(buffer, 0, buffer.Length, cancellationToken);
+                var bytesRead = await stream.ReadAsync(buffer, 0, buffer.Length, cancellationToken);
                 if (bytesRead == 0)
                 {
                     // Stream closed
@@ -452,39 +678,29 @@ public class SerialConnection : IConnection, ISerialConfigurable
                 DataReceived?.Invoke(new ReadOnlyMemory<byte>(buffer, 0, bytesRead));
             }
 
-            // Normal exit — port was closed. The old guard also required Status == Connected,
-            // which left a hole: a send failure puts the connection in Error, and if the stream
-            // then ended, no Disconnected ever fired — so the session never ran its cleanup and
-            // the COM port stayed open (and the device unopenable, "access denied") until the tab
-            // was closed. Any un-cancelled exit of this loop means the line is gone: say so.
-            if (!cancellationToken.IsCancellationRequested && Status != ConnectionStatus.Disconnected)
+            // The stream ended without anybody closing it: the line is gone. (An old guard here
+            // required Status == Connected, which left a hole: after a failed send nothing fired
+            // and the COM port stayed open, "access denied", until the tab was closed.)
+            if (!cancellationToken.IsCancellationRequested && !_closing)
             {
-                SetStatus(ConnectionStatus.Disconnected);
+                LineLost(null);
             }
         }
         catch (OperationCanceledException)
         {
-            // Expected when disconnecting
+            // Expected when disconnecting, or when a lost line was let go of.
         }
         catch (Exception ex)
         {
             // A DELIBERATE disconnect closes the handle underneath this read, which is exactly how
-            // the read is made to end - see DisconnectAsync. The ObjectDisposedException or
-            // IOException that arrives here is then the mechanism working, not a fault, and
-            // reporting it would put "Connection error" on the screen every time somebody pressed
-            // Disconnect. Cancellation requested, or a status that already says we are going, is
-            // how this tells the two apart.
-            bool weAreClosing = cancellationToken.IsCancellationRequested
-                || Status == ConnectionStatus.Disconnecting
-                || Status == ConnectionStatus.Disconnected;
-
-            SetStatus(ConnectionStatus.Disconnected);
-
+            // the read is made to end - see DisconnectAsync - and so does LineLost. The
+            // ObjectDisposedException or IOException that arrives then is the mechanism working,
+            // not a fault; whoever closed the port sets the state. Only a failure nobody caused
+            // is the device going away.
+            bool weAreClosing = cancellationToken.IsCancellationRequested || _closing;
             if (!weAreClosing)
             {
-                ErrorOccurred?.Invoke(ex is IOException
-                    ? new IOException("Serial port connection lost")
-                    : ex);
+                LineLost(ex);
             }
             else
             {
@@ -600,12 +816,14 @@ public class SerialConnection : IConnection, ISerialConfigurable
 
     public void Dispose()
     {
+        _closing = true;
+        try { _waitCts?.Cancel(); } catch (ObjectDisposedException) { }
         try { _receiveCts?.Cancel(); } catch (ObjectDisposedException) { }
 
         // The same one place that DisconnectAsync and the failed-connect path use. Dispose does
         // NOT wait for the receive loop: closing the handle is what ends its pending read, and a
         // synchronous Dispose must never block on another thread to release a port.
-        ClosePort();
+        ReleasePort();
 
         try { _receiveCts?.Dispose(); } catch { }
 

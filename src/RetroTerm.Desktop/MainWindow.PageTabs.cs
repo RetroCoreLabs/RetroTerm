@@ -355,6 +355,9 @@ public partial class MainWindow
                 case ConnectionStatus.Disconnecting:
                     state = "Disconnecting...";
                     break;
+                case ConnectionStatus.Reconnecting:
+                    state = "Line lost, waiting to connect again";
+                    break;
                 case ConnectionStatus.Error:
                     state = "Connection failed";
                     break;
@@ -659,6 +662,7 @@ public partial class MainWindow
                 return ItemStatus.On;
             case ConnectionStatus.Connecting:
             case ConnectionStatus.Disconnecting:
+            case ConnectionStatus.Reconnecting:
                 return ItemStatus.Warning;
             case ConnectionStatus.Error:
                 return ItemStatus.Fault;
