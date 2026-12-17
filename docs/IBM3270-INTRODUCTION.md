@@ -305,6 +305,13 @@ PRT4 starts drained (switched off). To switch it on:
 byte reached the printer; the job then printed the next time PRT4 was started. Why is not known
 yet; it is `docs\BUGS.md` B10.
 
+**Line printers (1403, 3211) are a different thing.** They are not 3270 devices: the host sends
+them plain text over a TCP port it listens on, and RetroTerm connects to that port. Hercules does
+this with a printer defined as `sockdev`; RetroCore's System/370 does it with a port on the
+printer's device line (Cards tab) and shows each port's state in View, Printer ports…. In RetroTerm,
+View, Printers and Jobs shows every printer that connects out, its state, the traffic while Record
+is on, and a log of the jobs. The whole story is `docs\spec\IBM3270\LINE-PRINTER.md`.
+
 ## 12. Where to read more
 
 - The Hercules guides in the TK5 folder, numbered 01 to 14, go on from here: data sets, the editor,

@@ -9,10 +9,7 @@
 
 Needs neither Ronny nor a machine, except the last two items (a running RetroCore System/370).
 
-- [ ] RetroCore System/370: printer setup listing every 1403/3211 listening port - port number, listen address, on/off, and a status (listening / client connected / port in use). RetroCore work: tell its other sessions first.
 - [ ] Connect RetroTerm's line printer to a running RetroCore System/370 and print a job.
-- [ ] Write the RetroCore System/370 setup into docs\spec\IBM3270\LINE-PRINTER.md and docs\IBM3270-INTRODUCTION.md.
-- [x] Push RetroCore commit 9afa2d4f9 (the printer TCP port): pushed 14 December 2026 with ff8aa2a02 (Ronny chose to push both).
 
 ## Phase X - follow-ups found 14 December 2026 (no machine unless said)
 

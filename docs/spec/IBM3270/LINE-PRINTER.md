@@ -70,6 +70,34 @@ works and can be edited in Manage Connections.
 The tab shows the connection, whether a job is being printed, where the files go, and the jobs
 printed.
 
+## 2b. RetroCore System/370 as the host (17 December 2026)
+
+RetroCore's System/370 can be the far end instead of Hercules: its 1403 and 3211 printers take an
+optional TCP port and then behave as a Hercules `sockdev` printer (one client at a time, ready only
+while a client is connected, paper sent as code page 437 text), so RetroTerm's line printer connects
+to it unchanged. Read from RetroCore's `S370PrinterSocket.cs` and `S370UnitRecordDeviceTypes.cs`.
+
+**Setup, on the RetroCore side.** Machine settings, Cards tab, the printer's device line:
+
+| Printer | Device line |
+|---|---|
+| 1403 | `1403:ADDRESS:FILE:MODEL:PORT:LISTEN`, for example `1403:00E:*:N1:1403` |
+| 3211 | `3211:ADDRESS:FILE:PORT:LISTEN`, for example `3211:002:*:3211:0.0.0.0` |
+
+- PORT is `none` (the default: no port), a number from 1 to 65535, or 0 for any free port.
+- LISTEN is `127.0.0.1` (the default: this computer only) or `0.0.0.0` (every address).
+- The port opens the first time the machine runs. A port another program holds is reported as a
+  machine problem, and the printer does not listen.
+
+**Status, on the RetroCore side.** View, **Printer ports…** (shown for a System/370) lists every
+printer with a port: an on/off switch, the port and listen address, and a status: off, listening,
+client connected (with the client's address), or port in use (with the reason). The switch opens or
+closes the port while the machine runs and is not saved; to keep a printer off, set its port to
+`none`.
+
+**On the RetroTerm side** nothing differs from Hercules: section 2, with the RetroCore machine's
+address and the printer's port. Not yet tried against a running RetroCore System/370.
+
 ## 3. What Hercules sends, and how RetroTerm reads it
 
 Hercules does the carriage control itself and sends plain text (`printer.c`):
