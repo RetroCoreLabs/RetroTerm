@@ -102,9 +102,17 @@ public class TDVInputProcessor
                 // 27 7F 39 40 = point (800,255), and dropping the 7Fh drew a line off the top of the
                 // screen; the real TDV 2200 and TD720 firmware in RetroCore draw it correctly
                 // (Tdv2200TektronixRenderingTests.AVectorWhoseLowYByteIs7FhIsDrawnWhereItWasSent).
-                // FFh is left to the rule below: what the terminal does with it in a drawing has
-                // not been measured.
-                if ((byte)c == 0x7F && _emulator.TryConsumeAsGraphics(0x7F)) continue;
+                // FFh is the same coordinate 7Fh: measured 18 December 2026 through both unpatched
+                // firmwares in RetroCore (Tdv2200DrawingHighByteTests, 6aa034301), the two draw the
+                // same vector on the same dot line
+                // (Tdv2200TektronixRenderingTests.AVectorWhoseLowYByteIsFFhIsDrawnAs7Fh).
+                //
+                // AND EVERY OTHER HIGH BYTE, IN EVERY GRAPHIC RENDITION MODE. Read 18 December 2026 in
+                // the U93/U32 listing: US (26FA) points the host-byte handler at 97A9, which sends each
+                // byte to the graphics board as 82h then (byte AND 7Fh) until CAN; the high-byte rule
+                // at 2320 and the attribute mark at 235A below are never reached while the board has
+                // the line (Tdv2200TektronixRenderingTests.InAttributeModeAHighByteInADrawingIsACoordinate).
+                if (_emulator.TryConsumeAsGraphics(seven)) continue;
                 if (seven == 0x7F) continue;
 
                 bool sgr = _emulator.GraphicRenditionMode == TDVEmulatorBase.TDVGraphicRenditionMode.Sgr;

@@ -181,6 +181,112 @@ public class Tdv2200TektronixRenderingTests
             "the vector at height 63 should be as long as the one at height 400 (" + solid + " dots), but its busiest row has " + best);
     }
 
+    /// <summary>
+    /// The same vector with low-Y byte FFh: in a drawing the firmware takes FFh as the coordinate 7Fh.
+    /// </summary>
+    /// <remarks>
+    /// Measured 18 December 2026 through the unpatched main board and TD720 firmwares in RetroCore
+    /// (Tdv2200DrawingHighByteTests, RetroCore 6aa034301): 7Fh and FFh draw 720 dots on the same dot line.
+    /// </remarks>
+    [AvaloniaFact]
+    public void AVectorWhoseLowYByteIsFFhIsDrawnAs7Fh()
+    {
+        var emulator = Terminal();
+        byte[] start = Point(100, 63);
+        byte[] end = Point(900, 63);
+        start[1] = 0xFF;
+        end[1] = 0xFF;
+        Feed(emulator, Gs);
+        Feed(emulator, start);
+        Feed(emulator, end);
+        Feed(emulator, Us);
+
+        var surface = emulator.Graphics!.FindPlane(NorskDataGraphicsModule.DrawingPlaneId)!.Surface;
+        int best = 0;
+        for (int y = 0; y < surface.Height; y++)
+        {
+            int lit = 0;
+            for (int x = 0; x < surface.Width; x++)
+            {
+                if (!surface.GetPixel(x, y).IsTransparent) lit++;
+            }
+
+            if (lit > best) best = lit;
+        }
+
+        int solid = LitPixelsAlongAVector(null);
+        Assert.True(best >= solid * 9 / 10,
+            "the vector sent with low-Y FFh should be as long as the one at height 400 (" + solid + " dots), but its busiest row has " + best);
+    }
+
+    /// <summary>
+    /// In attribute mode (ESC [ 62 l) a high byte inside a drawing is still a coordinate, never an attribute mark.
+    /// </summary>
+    /// <remarks>
+    /// Read 18 December 2026 in the U93/U32 listing: US (26FA) points the host-byte handler at 97A9, which
+    /// sends every byte to the graphics board as 82h then (byte AND 7Fh) until CAN; the high-byte rule
+    /// at 2320 and the attribute mark at 235A are not reached while the board has the line.
+    /// </remarks>
+    [AvaloniaFact]
+    public void InAttributeModeAHighByteInADrawingIsACoordinate()
+    {
+        int plainRow = BusiestRowOfAVectorAtHeight63InAttributeMode(0x00, out int plainDots);
+        int highRow = BusiestRowOfAVectorAtHeight63InAttributeMode(0x80, out int highDots);
+
+        Assert.True(plainDots > 600, "the reference vector is drawn (" + plainDots + " dots)");
+        Assert.Equal(plainDots, highDots);
+        Assert.Equal(plainRow, highRow);
+    }
+
+    /// <summary>
+    /// Draws the vector (100,63) to (900,63) in attribute mode with the given bit added to both high-Y bytes.
+    /// </summary>
+    /// <param name="highBit">
+    /// 00h for the plain bytes, 80h to send the high-Y bytes with bit 7 set.
+    /// </param>
+    /// <param name="dots">
+    /// How many dots the busiest row has.
+    /// </param>
+    /// <returns>
+    /// The busiest row of the drawing plane.
+    /// </returns>
+    private static int BusiestRowOfAVectorAtHeight63InAttributeMode(byte highBit, out int dots)
+    {
+        var emulator = Terminal();
+        Feed(emulator, new byte[] { Esc, (byte)'[', (byte)'6', (byte)'2', (byte)'l' });
+        Assert.Equal(TDVEmulatorBase.TDVGraphicRenditionMode.Attribute, emulator.GraphicRenditionMode);
+
+        byte[] start = Point(100, 63);
+        byte[] end = Point(900, 63);
+        start[0] |= highBit;
+        end[0] |= highBit;
+        Feed(emulator, Gs);
+        Feed(emulator, start);
+        Feed(emulator, end);
+        Feed(emulator, Us);
+
+        var surface = emulator.Graphics!.FindPlane(NorskDataGraphicsModule.DrawingPlaneId)!.Surface;
+        int best = 0;
+        int bestRow = -1;
+        for (int y = 0; y < surface.Height; y++)
+        {
+            int lit = 0;
+            for (int x = 0; x < surface.Width; x++)
+            {
+                if (!surface.GetPixel(x, y).IsTransparent) lit++;
+            }
+
+            if (lit > best)
+            {
+                best = lit;
+                bestRow = y;
+            }
+        }
+
+        dots = best;
+        return bestRow;
+    }
+
     [AvaloniaFact]
     public void ASolidVectorFillsItsWholeLength()
     {
