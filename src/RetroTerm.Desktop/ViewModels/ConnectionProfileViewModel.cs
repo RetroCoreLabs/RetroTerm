@@ -50,7 +50,6 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     // The rules as text when the snapshot was taken, so a change to any rule makes the form dirty.
     private string _snapshotAutoReplies = string.Empty;
     private string? _snapshotOnDisconnectScript;
-    private bool? _snapshotBackspaceSendsDel;
     private int? _snapshotCodePage;
     private int? _codePage;
     private string? _snapshotIbm3270ScreenSize;
@@ -176,7 +175,6 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     private string? _onConnectScript;
     private string? _onDisconnectScript;
     // Keyboard tab: what the keys send and how line endings are handled.
-    private bool? _backspaceSendsDel;
     private bool _deleteSendsDel;
     private string _newLineReceive = ConnectionFactory.NewLineModes.Auto;
     private string _newLineTransmit = ConnectionFactory.NewLineModes.Cr;
@@ -370,14 +368,6 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         set { if (_language != value) { _language = value ?? "Norwegian"; OnPropertyChanged(); OnPropertyChanged(nameof(IsDirty)); } }
     }
 
-    /// <summary>
-    /// Whether Backspace sends DEL (0x7F) instead of BS (0x08); null leaves it to the terminal.
-    /// </summary>
-    public bool? BackspaceSendsDel
-    {
-        get => _backspaceSendsDel;
-        set { if (_backspaceSendsDel != value) { _backspaceSendsDel = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsDirty)); } }
-    }
 
     /// <summary>
     /// The EBCDIC code page of a 3270 connection by its IBM number; null leaves the terminal on 037.
@@ -867,7 +857,6 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
                 || _onConnectScript != _snapshotOnConnectScript
                 || _onDisconnectScript != _snapshotOnDisconnectScript
                 || !string.Equals(AutoRepliesText(_autoReplies), _snapshotAutoReplies, StringComparison.Ordinal)
-                || _backspaceSendsDel != _snapshotBackspaceSendsDel
                 || _codePage != _snapshotCodePage
                 || _ibm3270ScreenSize != _snapshotIbm3270ScreenSize
                 || _doubleClickPressesEnter != _snapshotDoubleClickPressesEnter
@@ -957,7 +946,6 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         // this form; they are carried through so saving the form never drops them.
         _autoReplies = RetroTerm.Core.Protocols.AutoReplyRule.CopyList(config.AutoReplies) ?? new List<RetroTerm.Core.Protocols.AutoReplyRule>();
         _onDisconnectScript = config.OnDisconnectScript;
-        _backspaceSendsDel = config.BackspaceSendsDel;
         _codePage = config.CodePage;
         _ibm3270ScreenSize = config.Ibm3270ScreenSize;
         _doubleClickPressesEnter = config.DoubleClickPressesEnter;
@@ -1073,7 +1061,6 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             SinglePhosphor = _singlePhosphor,
             FollowWindowSize = _followWindowSize,
             Language = _language,
-            BackspaceSendsDel = _backspaceSendsDel,
             CodePage = _codePage,
             Ibm3270ScreenSize = _ibm3270ScreenSize,
             DoubleClickPressesEnter = _doubleClickPressesEnter,
@@ -1151,7 +1138,6 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             SinglePhosphor = _singlePhosphor,
             FollowWindowSize = _followWindowSize,
             Language = _language,
-            BackspaceSendsDel = _backspaceSendsDel,
             CodePage = _codePage,
             Ibm3270ScreenSize = _ibm3270ScreenSize,
             DoubleClickPressesEnter = _doubleClickPressesEnter,
@@ -1234,7 +1220,6 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _snapshotSinglePhosphor = _singlePhosphor;
         _snapshotFollowWindowSize = _followWindowSize;
         _snapshotLanguage = _language;
-        _snapshotBackspaceSendsDel = _backspaceSendsDel;
         _snapshotCodePage = _codePage;
         _snapshotIbm3270ScreenSize = _ibm3270ScreenSize;
         _snapshotDoubleClickPressesEnter = _doubleClickPressesEnter;

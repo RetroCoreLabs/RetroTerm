@@ -293,6 +293,12 @@ namespace RetroTerm.Core.Terminal.Input
                 8 => "Backspace",
                 9 => "Tab",
                 13 => "Enter",
+                // Named 17 December 2026: Keyboard, Key Reference showed these four as 0x13,
+                // 0x14, 0x5B and 0x91 once it listed the whole PC key map.
+                19 => "Pause",
+                20 => "Caps Lock",
+                91 => "Windows",
+                145 => "Scroll Lock",
                 27 => "Esc",
                 32 => "Space",
                 33 => "PgUp",

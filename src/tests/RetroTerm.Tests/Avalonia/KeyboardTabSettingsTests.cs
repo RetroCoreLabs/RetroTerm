@@ -82,7 +82,8 @@ public class KeyboardTabSettingsTests
     [AvaloniaFact]
     public void ByDefault_AVtTabDoesNotSendDel()
     {
-        // A VT100 tab: the connection has not chosen (null), and the VT's own default is BS.
+        // A VT100 tab: the VT's own default is BS (a connection has no Backspace setting since
+        // 19 December 2026).
         var tab = NewTab();
         tab.Control.SetEmulator(tab.Session.Emulator);
         tab.LastConnectionParameters = new ConnectionFactory.ConnectionParameters
@@ -92,7 +93,6 @@ public class KeyboardTabSettingsTests
             Port = 23
         };
 
-        Assert.Null(tab.Control.BackspaceSendsDel);
         Assert.False(tab.Control.EffectiveBackspaceSendsDel);
         Assert.False(tab.Control.DeleteSendsDel);
     }
@@ -100,10 +100,9 @@ public class KeyboardTabSettingsTests
     [AvaloniaFact]
     public void ByDefault_ATdvTabSendsDel()
     {
-        // The same connection, no choice made, on a TDV2215: the terminal's own default is DEL.
-        // Asked for by Ronny on 27 September 2026 - a SINTRAN line wants DEL for rubout. The
-        // TDV2200 alone sends BS since 6 December 2026 (its Delete key gives DEL), so this uses
-        // the TDV2215.
+        // The same connection on a TDV2215: the terminal's own default is DEL. Asked for by Ronny
+        // on 27 September 2026 - a SINTRAN line wants DEL for rubout. (The TDV2200 sends DEL for
+        // Backspace through its PC key map, measured in TdvBackspaceKeyTests.)
         var session = new TerminalSession(new RetroTerm.Core.Terminal.Emulators.TDV.TDV2215Emulator(80, 25), "KeyboardTabTest");
         var tab = new TabSession(session, new TerminalControl());
         tab.Control.SetEmulator(session.Emulator);
@@ -115,19 +114,7 @@ public class KeyboardTabSettingsTests
             EmulatorType = "TDV2200"
         };
 
-        Assert.Null(tab.Control.BackspaceSendsDel);
         Assert.True(tab.Control.EffectiveBackspaceSendsDel);
-
-        // And an explicit "no" on the connection still wins over the terminal's default.
-        tab.LastConnectionParameters = new ConnectionFactory.ConnectionParameters
-        {
-            Protocol = ConnectionFactory.ProtocolType.Telnet,
-            Host = "localhost",
-            Port = 23,
-            EmulatorType = "TDV2200",
-            BackspaceSendsDel = false
-        };
-        Assert.False(tab.Control.EffectiveBackspaceSendsDel);
     }
 
     [AvaloniaFact]
@@ -140,11 +127,9 @@ public class KeyboardTabSettingsTests
         {
             Protocol = ConnectionFactory.ProtocolType.Serial,
             PortName = "COM11",
-            BackspaceSendsDel = true,
             DeleteSendsDel = true
         };
 
-        Assert.Equal(true, tab.Control.BackspaceSendsDel);
         Assert.True(tab.Control.DeleteSendsDel);
     }
 
@@ -157,15 +142,14 @@ public class KeyboardTabSettingsTests
         {
             Protocol = ConnectionFactory.ProtocolType.Serial,
             PortName = "COM11",
-            BackspaceSendsDel = true
+            DeleteSendsDel = true
         };
-        Assert.Equal(true, tab.Control.BackspaceSendsDel);
+        Assert.True(tab.Control.DeleteSendsDel);
 
         tab.LastConnectionParameters = null;
 
-        // Back to "not chosen", which on this VT100 tab means BS.
-        Assert.Null(tab.Control.BackspaceSendsDel);
-        Assert.False(tab.Control.EffectiveBackspaceSendsDel);
+        // Back to the terminal's own Delete sequence.
+        Assert.False(tab.Control.DeleteSendsDel);
     }
 
     // ── Round-trip through the stored connection ──────────────────
@@ -178,7 +162,6 @@ public class KeyboardTabSettingsTests
             Name = "nd-console",
             Protocol = "Serial",
             PortName = "COM11",
-            BackspaceSendsDel = true,
             DeleteSendsDel = true,
             NewLineReceive = ConnectionFactory.NewLineModes.CrLf,
             NewLineTransmit = ConnectionFactory.NewLineModes.Lf,
@@ -187,7 +170,6 @@ public class KeyboardTabSettingsTests
 
         var parameters = config.ToConnectionParameters();
 
-        Assert.Equal(true, parameters.BackspaceSendsDel);
         Assert.True(parameters.DeleteSendsDel);
         Assert.Equal(ConnectionFactory.NewLineModes.CrLf, parameters.NewLineReceive);
         Assert.Equal(ConnectionFactory.NewLineModes.Lf, parameters.NewLineTransmit);
@@ -195,7 +177,7 @@ public class KeyboardTabSettingsTests
 
         // A copy keeps them too - Clone forgetting a field is how settings quietly get lost.
         var clone = config.Clone();
-        Assert.Equal(true, clone.BackspaceSendsDel);
+
         Assert.True(clone.DeleteSendsDel);
         Assert.Equal(ConnectionFactory.NewLineModes.CrLf, clone.NewLineReceive);
         Assert.Equal(ConnectionFactory.NewLineModes.Lf, clone.NewLineTransmit);
@@ -210,9 +192,7 @@ public class KeyboardTabSettingsTests
 
         var parameters = config.ToConnectionParameters();
 
-        // Backspace is "not chosen": on this VT100 record the terminal's default is the BS it
-        // always sent, and only a TDV record gets DEL from a null (see ByDefault_ATdvTabSendsDel).
-        Assert.Null(parameters.BackspaceSendsDel);
+        // Backspace: on this VT100 record the terminal's default is the BS it always sent.
         Assert.False(EmulatorFactory.GetDefaultBackspaceSendsDel(config.EmulatorType));
         Assert.False(parameters.DeleteSendsDel);
         Assert.False(parameters.LocalEcho);

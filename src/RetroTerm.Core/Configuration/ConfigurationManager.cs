@@ -137,7 +137,8 @@ public class ConfigurationManager
     /// nobody could have chosen the default state on purpose (there was no other way to leave the
     /// box), false is read as "not chosen" and becomes null, which means the terminal's own
     /// default - DEL on a TDV, BS on a VT. A true stays true. A VT connection is unaffected either
-    /// way, because its default is the BS it already sent.
+    /// way, because its default is the BS it already sent. Since 19 December 2026 a connection has
+    /// no Backspace setting at all (the terminal type decides), so this step no longer touches it.
     /// </para>
     /// <para>
     /// Rows. A fixed-screen terminal (one without TerminalFeatures.HostResize) saved with 24 rows
@@ -202,10 +203,6 @@ public class ConfigurationManager
                 continue;
             }
 
-            if (config.BackspaceSendsDel == false)
-            {
-                config.BackspaceSendsDel = null;
-            }
 
             if (!string.IsNullOrEmpty(config.EmulatorType))
             {

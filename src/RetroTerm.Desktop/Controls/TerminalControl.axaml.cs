@@ -99,21 +99,8 @@ public partial class TerminalControl : UserControl
     public Avalonia.Size CanvasSize => _canvas?.ShownSize ?? default;
 
     /// <summary>
-    /// Whether the Backspace key sends DEL (0x7F) instead of BS (0x08).
-    /// </summary>
-    /// <remarks>
-    /// Forwarded to the canvas, which is where the key is read. Set from the connection's
-    /// Keyboard tab.
-    /// </remarks>
-    public bool? BackspaceSendsDel
-    {
-        get => _canvas?.BackspaceSendsDel;
-        set { if (_canvas != null) _canvas.BackspaceSendsDel = value; }
-    }
-
-    /// <summary>
-    /// What Backspace will actually send: the connection's choice, or the terminal's default.
-    /// See TerminalCanvas.EffectiveBackspaceSendsDel.
+    /// What Backspace will actually send: DEL (true) or BS (false), the terminal type's own
+    /// choice. See TerminalCanvas.EffectiveBackspaceSendsDel.
     /// </summary>
     public bool EffectiveBackspaceSendsDel => _canvas?.EffectiveBackspaceSendsDel ?? false;
 

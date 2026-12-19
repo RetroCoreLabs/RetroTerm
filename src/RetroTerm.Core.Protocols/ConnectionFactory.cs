@@ -157,12 +157,6 @@ public static class ConnectionFactory
         // Terminal language for character set selection
         public string Language { get; set; } = "Norwegian";
 
-        /// <summary>
-        /// Whether the Backspace key sends DEL (0x7F) rather than BS (0x08), or null to use the
-        /// terminal's own default (DEL on a TDV, BS on a VT) - the same null-means-default shape
-        /// as <see cref="FollowWindowSize"/>, for the same reason.
-        /// </summary>
-        public bool? BackspaceSendsDel { get; set; }
 
         /// <summary>
         /// The EBCDIC code page of a 3270 connection by its IBM number, or null for 037.

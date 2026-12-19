@@ -1381,22 +1381,16 @@ public partial class TerminalCanvas : Control
     private const string DelCharacter = "\u007F";
 
     /// <summary>
-    /// Whether the Backspace key sends DEL (0x7F) instead of BS (0x08), or null when the
-    /// connection has not chosen.
+    /// What the Backspace key will actually send: the terminal's own default from its profile -
+    /// DEL on every TDV, BS on a VT. False with no emulator.
     /// </summary>
     /// <remarks>
-    /// Set from the connection - see the Keyboard tab of the connection editor. Null defers to
-    /// the emulator's profile (see <see cref="EffectiveBackspaceSendsDel"/>), which is how every
-    /// TDV sends DEL by default since 27 September 2026 while a VT keeps sending BS.
+    /// A connection could override this from its Keyboard tab until 19 December 2026; Ronny had
+    /// the setting removed everywhere once PC Backspace was settled as the TDV DEL key (the shared
+    /// PC key map, the same in ndterm and RetroCore). Measured that day: every terminal type sends
+    /// the same with and without the old setting off.
     /// </remarks>
-    public bool? BackspaceSendsDel { get; set; }
-
-    /// <summary>
-    /// What the Backspace key will actually send: the connection's choice if it made one,
-    /// otherwise the terminal's own default from its profile. False with no emulator.
-    /// </summary>
-    public bool EffectiveBackspaceSendsDel
-        => BackspaceSendsDel ?? (_emulator?.Profile.BackspaceSendsDel ?? false);
+    public bool EffectiveBackspaceSendsDel => _emulator?.Profile.BackspaceSendsDel ?? false;
 
     /// <summary>
     /// Whether the Delete key sends DEL (0x7F) instead of this terminal's own sequence.

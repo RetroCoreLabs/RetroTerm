@@ -81,14 +81,12 @@ public sealed class TabSession : IDisposable
             Session.AutoResize = value?.FollowWindowSize;
             Control.FollowWindowSize = Session.AutoResize;
 
-            // The Keyboard tab's two key settings, applied here for the same reason and with the
-            // same consequence if they were not: a connection opened by one of the five paths
-            // would send BS where the host wanted DEL, and only on that path.
-            // False when there are no parameters, which is what every key sent before the setting
-            // existed.
-            // Null passes through: the canvas then asks the emulator's profile, so a TDV sends DEL
-            // and a VT sends BS without the connection having to say so.
-            Control.BackspaceSendsDel = value?.BackspaceSendsDel;
+            // The Keyboard tab's Delete key setting, applied here for the same reason and with the
+            // same consequence if it were not: a connection opened by one of the five paths would
+            // send the terminal's own Delete sequence where the host wanted DEL, and only on that
+            // path. False when there are no parameters, which is what every key sent before the
+            // setting existed. (Backspace has no connection setting since 19 December 2026: the
+            // terminal type decides, DEL on a TDV and BS on a VT.)
             Control.DeleteSendsDel = value?.DeleteSendsDel ?? false;
 
             // The 3270 code page, through the same ONE behaviour the CODEPAGE command uses, on the

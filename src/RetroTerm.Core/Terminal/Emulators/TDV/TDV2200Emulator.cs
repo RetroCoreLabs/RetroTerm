@@ -60,10 +60,13 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         public static readonly Profiles.TerminalProfile TdvProfile =
             Profiles.TerminalProfile.ForTdv("TDV2200", "\x1b[?220;0c",
                 Profiles.TerminalFeatures.UserDefinedKeys,
-                // PC Backspace sends BS (08) by default, as the TDV 2200's own left arrow and
-                // Ctrl+H do; DEL (7F) comes from the PC Delete key, which is the DEL key E14.
-                // Ronny's choice, 6 December 2026, replacing his 27 September one for this
-                // terminal. The per-connection "Backspace sends DEL" switch still gives 7F.
+                // This switch no longer decides what PC Backspace sends on a TDV 2200: the shared
+                // PC key map (spec pc-keymap.json 1.1.0, Ronny 11 December 2026, the same in ndterm
+                // and the RetroCore TDV 2200) makes Backspace the DEL key E14, 7F, in the key mapper
+                // whether this is on or off; only PC Left sends 08. Measured by
+                // TdvBackspaceKeyTests (17 December 2026), with the connection's setting off too.
+                // Until 11 December this false made Backspace send BS (08), Ronny's choice of
+                // 6 December 2026.
                 backspaceSendsDel: false);
 
         // Component-based handlers

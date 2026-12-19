@@ -155,7 +155,7 @@ no PC key reaches it** - the key is available on the virtual keyboard and throug
 |----------|----------|---------|----------|-----------|-------|
 | C48 | Up Arrow | 38 (VK_UP) | `0x1C` (FS) | `0x1C` | `AlwaysSameCode` |
 | A48 | Down Arrow | 40 (VK_DOWN) | `0x0B` (VT) | `0x0B` | `AlwaysSameCode` |
-| B47 | Left Arrow | 37 (VK_LEFT) | `0x08` (BS) | `0x08` | `AlwaysSameCode`; note this is backspace |
+| B47 | Left Arrow | 37 (VK_LEFT) | `0x08` (BS) | `0x08` | `AlwaysSameCode`; cursor left only, it erases nothing. PC Left presses it; PC Backspace does NOT (that is E14, DEL) |
 | B49 | Right Arrow | 39 (VK_RIGHT) | `0x18` (CAN) | `0x18` | `AlwaysSameCode` |
 | B48 | HOME | 36 (VK_HOME) | `0x1D` (GS) | `0x1D` | `AlwaysSameCode`. Corrected 31 August 2026 - this row previously gave DLE for 2115 mode with no citation; `docs\spec\Keyboards\keyboard-spec.md` §6.8.3, which cites the TDV-2200/9 User's Guide (ND-30.003.04 EN) directly, shows that was an OCR error in an early pass superseded by a fresh OCR marking HOME "is always" GS |
 | D47 | ROLLUP | 33 (VK_PRIOR) | `ESC[28_` / shift `ESC[29_` | `0x06` (ACK) | Page Up |
@@ -324,8 +324,12 @@ reads AVSN (short for "avsnitt", paragraph).
 | B99 | SHIFT (L) | 160 (VK_LSHIFT) | (modifier only) |
 | B11 | SHIFT (R) | 161 (VK_RSHIFT) | (modifier only) |
 
-The PC Backspace key (VK 8) is not on the TDV grid. Grid E13, which sits where a PC has Backspace,
-is NEWPARA and sends `ESC[86_` - see Editing and Navigation Function Keys.
+PC Backspace (VK 8) presses E14, DEL, and sends `0x7F`, which SINTRAN erases on. This is the shared
+PC key map (spec `pc-keymap.json` 1.1.0, decided 11 December 2026), the same in ndterm, the RetroCore
+TDV 2200 emulator and RetroTerm; only PC Left sends `0x08`, the left arrow B47. A connection has no
+setting to change it (the "Backspace key" box was removed on 19 December 2026). Grid E13, which sits
+where a PC has Backspace, is NEWPARA and sends `ESC[86_`; the key name BACKSPACE in a script means
+E13, as in ndterm. Keyboard, Key Reference lists every key of the map, made from the map itself.
 
 ---
 

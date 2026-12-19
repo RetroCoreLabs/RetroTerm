@@ -268,12 +268,16 @@ public partial class KeyboardReferenceWindow : Window
         }
     }
 
+    // The Sequence text of a key that only types its own character.
+    private const string TypesItsCharacter = "(types its character)";
+
     /// <summary>
-    /// One row per key binding in force now, PUSH keys left out (the PUSH tab has them): the PC key,
-    /// what the bound TDV key sends with Extended Control on, and the TDV key.
+    /// One row per key binding in force now (PUSH keys left out of these, the PUSH tab has them):
+    /// the PC key, what the bound TDV key sends with Extended Control on, and the TDV key. Then one
+    /// row for every other key of the shared PC key map, so every key the map gives has a line.
     /// </summary>
     /// <returns>
-    /// The rows, sorted by the PC key's name.
+    /// The rows, sorted by the PC key's name, with the keys that only type their character last.
     /// </returns>
     internal static List<(string key, string seq, string desc)> TdvBindingRows()
     {
@@ -290,7 +294,50 @@ public partial class KeyboardReferenceWindow : Window
             rows.Add((TDVKeyBindingConfiguration.GetBindingLabel(source), ToVisible(seq), desc));
         }
 
-        rows.Sort(static (a, b) => string.CompareOrdinal(a.key, b.key));
+        // Then every other key of the shared PC key map (the same map in ndterm, the RetroCore
+        // TDV 2200 and here): letters, digits, the number pad, Caps Lock, Pause, the Windows key,
+        // Ctrl+F11 for HJELP and the PUSH keys. Until 17 December 2026 only the bound keys were
+        // listed, so about 80 keys of the map had no line in this window. The bytes are asked of
+        // the mapper a real key press uses (Ronny: "help text for keys auto generated").
+        var mapper = new TDV2200KeyboardMapper();
+        for (int k = 0; k < Tdv2200PcKeyMapEntries.Count; k++)
+        {
+            Tdv2200PcKeyMapEntries.Get(k, out int vk, out var mods, out string grid, out bool withCtrl);
+            string label = TDVKeyBindingConfiguration.GetBindingLabel(vk, mods);
+            bool listed = false;
+            for (int i = 0; i < rows.Count && !listed; i++)
+            {
+                listed = rows[i].key == label;
+            }
+
+            if (listed || !TDV2200KeyRegistry.TryGetKey(grid, out var def)) continue;
+
+            string seq;
+            if ((def.Flags & TDVKeyFlags.IsProgrammable) != 0)
+            {
+                seq = "(its stored string, see PUSH)";
+            }
+            else
+            {
+                string? sent = mapper.MapKey(vk, mods, TerminalModes.None);
+                // Nothing from the mapper: a character key types its text, any other key (CAPS,
+                // LOCK, LOKAL, FUNK) acts in the terminal and sends no byte of its own.
+                seq = sent != null ? ToVisible(sent)
+                    : label.Length == 1 || label.StartsWith("Num", StringComparison.Ordinal) ? TypesItsCharacter
+                    : "(nothing; acts in the terminal)";
+            }
+
+            rows.Add((label, seq, DescribeKey(grid, def) + (withCtrl ? ", with Ctrl" : string.Empty)));
+        }
+
+        // The keys that only type their character go last, so Backspace, Tab, Ctrl+F11 and the
+        // other keys worth looking up come first.
+        rows.Sort(static (a, b) =>
+        {
+            bool aTypes = a.seq == TypesItsCharacter, bTypes = b.seq == TypesItsCharacter;
+            if (aTypes != bTypes) return aTypes ? 1 : -1;
+            return string.CompareOrdinal(a.key, b.key);
+        });
         return rows;
     }
 

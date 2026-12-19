@@ -146,7 +146,6 @@ public partial class ManageConnectionsWindow : Window
     private CheckBox? _gatewaySelectFirstFreeCheck;
 
     // Keyboard tab: what the keys send, how line endings are handled, and local echo.
-    private CheckBox? _backspaceSendsDelCheck;
 
     // The code page box's item for a saved code page: 0 (the default) when none is saved or the
     // number is not a base page RetroIO knows.
@@ -864,21 +863,9 @@ public partial class ManageConnectionsWindow : Window
             Margin = new Thickness(0, 8, 0, 0)
         });
 
-        _backspaceSendsDelCheck = new CheckBox
-        {
-            Content = "Backspace key   (half-set = the terminal's own default: DEL on a TDV, BS on a VT)",
-            Foreground = TextPrimary,
-            FontSize = 13,
-            // Three states, because "not chosen" is a real answer: it means the terminal decides.
-            // That is the state every connection is in unless somebody clicked this box.
-            IsThreeState = true
-        };
-        _backspaceSendsDelCheck.IsCheckedChanged += (_, _) =>
-        {
-            if (_suppressSelectionChange) return;
-            _viewModel.CurrentProfile.BackspaceSendsDel = _backspaceSendsDelCheck.IsChecked;
-        };
-        _keyboardPanel.Children.Add(_backspaceSendsDelCheck);
+        // There was a "Backspace key" box here until 19 December 2026. Removed everywhere on
+        // Ronny's word: the terminal type decides what Backspace sends (DEL on a TDV, by the
+        // shared PC key map ndterm and RetroCore follow too; BS on a VT).
 
         _deleteSendsDelCheck = new CheckBox
         {
@@ -2826,11 +2813,10 @@ public partial class ManageConnectionsWindow : Window
         LoadColourControls(profile);
         if (_gatewaySelectFirstFreeCheck != null) _gatewaySelectFirstFreeCheck.IsChecked = profile.GatewaySelectFirstFree;
 
-        // Keyboard tab: the four settings follow the profile. Loading these fires the change
+        // Keyboard tab: its settings follow the profile. Loading these fires the change
         // handlers, which would mark a freshly loaded profile dirty and light up Save on a
         // connection nobody has touched - so the handlers are suppressed while they are set.
         _suppressSelectionChange = true;
-        if (_backspaceSendsDelCheck != null) _backspaceSendsDelCheck.IsChecked = profile.BackspaceSendsDel;
         if (_codePageCombo != null) _codePageCombo.SelectedIndex = CodePageIndex(profile.CodePage);
         if (_doubleClickCombo != null) _doubleClickCombo.SelectedIndex = profile.DoubleClickPressesEnter == false ? 1 : 0;
         RefreshKeyMapBox(profile);

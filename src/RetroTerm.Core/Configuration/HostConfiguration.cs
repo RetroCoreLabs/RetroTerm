@@ -408,20 +408,11 @@ public class HostConfiguration
     // Gateway-specific properties
     public bool GatewaySelectFirstFree { get; set; }
 
-    /// <summary>
-    /// Whether the Backspace key sends DEL (0x7F) instead of BS (0x08).
-    /// </summary>
-    /// <remarks>
-    /// The same choice TeraTerm offers as "Transmit DEL by: Backspace key". Which one a host wants
-    /// is not guessable - it is a property of the host's line discipline, not of the keyboard - so
-    /// it lives on the connection, where a SINTRAN line and a Unix login can disagree.
-    /// Null means the connection has not chosen and the terminal's own default applies: DEL on
-    /// a TDV, BS on a VT (TerminalProfile.BackspaceSendsDel). Until 27 September 2026 this was a
-    /// plain bool defaulting to false, so every TDV connection sent BS unless somebody found the
-    /// checkbox; files written before then hold false for every connection and are migrated to
-    /// null once by ConfigurationManager (see SettingsVersion).
-    /// </remarks>
-    public bool? BackspaceSendsDel { get; set; }
+    // A connection no longer chooses what Backspace sends (removed 19 December 2026, Ronny:
+    // "Remove it everywhere"): the terminal type decides - DEL (7F) on every TDV, by the shared
+    // PC key map that ndterm and RetroCore follow too, and BS (08) on a VT, xterm or Tektronix.
+    // Files written before then still carry "backspaceSendsDel"; the reader skips it, and the
+    // next save leaves it out.
 
     /// <summary>
     /// Which set of defaults this record was last saved under.
@@ -541,7 +532,6 @@ public class HostConfiguration
             Language = Language,
             GatewaySelectFirstFree = GatewaySelectFirstFree,
             AutoReplies = Protocols.AutoReplyRule.CopyList(AutoReplies) ?? new List<Protocols.AutoReplyRule>(),
-            BackspaceSendsDel = BackspaceSendsDel,
             DeleteSendsDel = DeleteSendsDel,
             CodePage = CodePage,
             Ibm3270ScreenSize = Ibm3270ScreenSize,
@@ -625,7 +615,6 @@ public class HostConfiguration
             ForegroundColor = string.IsNullOrWhiteSpace(ForegroundColor) ? null : ForegroundColor,
             BackgroundColor = string.IsNullOrWhiteSpace(BackgroundColor) ? null : BackgroundColor,
             Language = Language,
-            BackspaceSendsDel = BackspaceSendsDel,
             DeleteSendsDel = DeleteSendsDel,
             CodePage = CodePage,
             Ibm3270ScreenSize = string.IsNullOrWhiteSpace(Ibm3270ScreenSize) ? null : Ibm3270ScreenSize.Trim(),

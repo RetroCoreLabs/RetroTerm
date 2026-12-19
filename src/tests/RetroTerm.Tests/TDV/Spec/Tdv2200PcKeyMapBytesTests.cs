@@ -155,6 +155,39 @@ public class Tdv2200PcKeyMapBytesTests
     }
 
     [Fact]
+    public void TheKeyReferenceListsEveryKeyOfTheMapOnTheKeyItPresses()
+    {
+        // Keyboard > Key Reference is made from the bindings, not written by hand, so it can only
+        // say what a key press really does: every entry of the shared PC key map must be a row with
+        // that PC key and that TDV key (Ronny, 17 December 2026: "help text for keys auto
+        // generated"). Backspace on E14 (DEL) is the row that was asked about.
+        var rows = RetroTerm.Desktop.Views.KeyboardReferenceWindow.TdvBindingRows();
+        var missing = new List<string>();
+        var map = Tdv2200PcKeyMap.Keys;
+        for (int k = 0; k < map.Length; k++)
+        {
+            string label = TDVKeyBindingConfiguration.GetBindingLabel(map[k].VirtualKeyCode, map[k].Modifiers);
+            string grid = "(" + map[k].Position + ")";
+            bool found = false;
+            for (int i = 0; i < rows.Count && !found; i++)
+            {
+                found = rows[i].key == label && rows[i].desc.Contains(grid);
+            }
+
+            if (!found) missing.Add(label + " -> " + map[k].Position);
+        }
+
+        Assert.True(missing.Count == 0, "not in Key Reference: " + string.Join(", ", missing));
+        bool backspace = false;
+        for (int i = 0; i < rows.Count; i++)
+        {
+            if (rows[i].key == "Backspace" && rows[i].desc.Contains("(E14)")) backspace = true;
+        }
+
+        Assert.True(backspace, "no row Backspace -> E14 (DEL)");
+    }
+
+    [Fact]
     public void TheVirtualKeyboardAndTheKeyReferenceShowTheTabKeys()
     {
         // The virtual keyboard writes GetBindingLabelForGrid on each key, and Keyboard > Key

@@ -133,7 +133,7 @@ public class TerminalOwnSizeAndBackspaceDefaultTests
     // ── The saved file: migration of what was written before ─────
 
     [Fact]
-    public void AnOldTdvRecordGetsItsRowsAndLosesTheUnchosenBackspace()
+    public void AnOldTdvRecordGetsItsRows()
     {
         var old = new HostConfiguration
         {
@@ -141,7 +141,6 @@ public class TerminalOwnSizeAndBackspaceDefaultTests
             EmulatorType = "TDV2200",
             Width = 80,
             Height = 24,
-            BackspaceSendsDel = false,
             SettingsVersion = 0
         };
 
@@ -149,21 +148,19 @@ public class TerminalOwnSizeAndBackspaceDefaultTests
 
         Assert.Equal(25, old.Height);
         Assert.Equal(80, old.Width);
-        Assert.Null(old.BackspaceSendsDel);
         Assert.Equal(ConfigurationManager.CurrentSettingsVersion, old.SettingsVersion);
     }
 
     [Fact]
-    public void AnOldVtRecordKeepsItsRowsAndOnlyLosesTheUnchosenBackspace()
+    public void AnOldVtRecordKeepsItsRows()
     {
-        var old = new HostConfiguration { Name = "unix", EmulatorType = "VT220", Height = 24, BackspaceSendsDel = false };
+        var old = new HostConfiguration { Name = "unix", EmulatorType = "VT220", Height = 24 };
 
         ConfigurationManager.MigrateSettings(new List<HostConfiguration> { old });
 
         // A VT follows the window, so 24 was not a wrong answer and is left alone.
         Assert.Equal(24, old.Height);
-        // Null on a VT still means BS - nothing the user sees changes.
-        Assert.Null(old.BackspaceSendsDel);
+        // A VT sends BS for Backspace - nothing the user sees changes.
         Assert.False(EmulatorFactory.GetDefaultBackspaceSendsDel(old.EmulatorType));
     }
 
@@ -181,43 +178,30 @@ public class TerminalOwnSizeAndBackspaceDefaultTests
     }
 
     [Fact]
-    public void AChosenDelSurvivesTheMigration()
-    {
-        var chosen = new HostConfiguration { Name = "x", EmulatorType = "TDV2200", BackspaceSendsDel = true };
-
-        ConfigurationManager.MigrateSettings(new List<HostConfiguration> { chosen });
-
-        Assert.Equal(true, chosen.BackspaceSendsDel);
-    }
-
-    [Fact]
     public void ARecordAlreadyAtTheCurrentVersionIsNeverTouched()
     {
-        // A false written by the three-state checkbox after the change IS a choice.
+        // Nothing in a record stamped with the current version is changed again.
         var current = new HostConfiguration
         {
             Name = "x",
             EmulatorType = "TDV2200",
             Height = 24,
-            BackspaceSendsDel = false,
             SettingsVersion = ConfigurationManager.CurrentSettingsVersion
         };
 
         Assert.False(ConfigurationManager.MigrateSettings(new List<HostConfiguration> { current }));
 
         Assert.Equal(24, current.Height);
-        Assert.Equal(false, current.BackspaceSendsDel);
     }
 
     [Fact]
     public void AnUnknownTerminalTypeIsLeftAsSaved()
     {
-        var odd = new HostConfiguration { Name = "x", EmulatorType = "SOMETHING-ELSE", Height = 24, BackspaceSendsDel = false };
+        var odd = new HostConfiguration { Name = "x", EmulatorType = "SOMETHING-ELSE", Height = 24 };
 
         ConfigurationManager.MigrateSettings(new List<HostConfiguration> { odd });
 
         Assert.Equal(24, odd.Height);
-        Assert.Null(odd.BackspaceSendsDel);
         Assert.Equal(ConfigurationManager.CurrentSettingsVersion, odd.SettingsVersion);
     }
 
@@ -241,18 +225,18 @@ public class TerminalOwnSizeAndBackspaceDefaultTests
             var d100 = Find(manager, "D100");
             Assert.NotNull(d100);
             Assert.Equal(25, d100!.Height);
-            Assert.Null(d100.BackspaceSendsDel);
 
             var unix = Find(manager, "unix");
             Assert.NotNull(unix);
             Assert.Equal(24, unix!.Height);
-            Assert.Null(unix.BackspaceSendsDel);
 
             // Written back stamped, so the next load does nothing.
             var written = await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken);
             Assert.Contains("\"settingsVersion\": " + ConfigurationManager.CurrentSettingsVersion, written);
             Assert.Contains("\"height\": 25", written);
-            Assert.DoesNotContain("\"backspaceSendsDel\": false", written);
+            // The Backspace setting is gone (19 December 2026): an old file's field is read past
+            // and not written back.
+            Assert.DoesNotContain("backspaceSendsDel", written);
 
             var again = new ConfigurationManager(path);
             await again.LoadAsync();
@@ -361,14 +345,5 @@ public class TerminalOwnSizeAndBackspaceDefaultTests
 
         profile.EmulatorType = "VT220";
         Assert.Equal("80x24", profile.Size);
-    }
-
-    [Fact]
-    public void ANewProfileHasNotChosenBackspace()
-    {
-        var profile = new ConnectionProfileViewModel();
-        Assert.Null(profile.BackspaceSendsDel);
-        Assert.Null(profile.ToHostConfiguration().BackspaceSendsDel);
-        Assert.Null(profile.ToConnectionParameters().BackspaceSendsDel);
     }
 }
