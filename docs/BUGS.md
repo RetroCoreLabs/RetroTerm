@@ -1511,9 +1511,20 @@ from TDV 2215 Functional Specifications 8.5 and 7.9.2. Not stated there, so chos
 - **The characters are drawn as plain ASCII**, not through the national ISO 646 variant or the
   character set in use, and with no attributes. Not stated.
 - **CLEAR before ST.** Not described; it removes the message all the same.
-- **No keyboard key calls CLEAR yet.** `TDVEmulatorBase.PressClearKey()` does the work; the TDV
-  2215 keyboard and its key bindings do not reach it. The other things CLEAR does (6.3.6: the ERROR
-  indicator, the printer routines, the lamps under the CLL switch) are not done either.
+- **The CLEAR key on the 2215 (done 20 December 2026).** The 2215 now has its own keyboard, the
+  4024 (`Tdv4024Keyboard`, every row of the layout file 961292 rev 2). CLEAR is G13, code FBh (line 156).
+  `TerminalSession.TryGiveKeyToGraphicsBoard` takes G13 while a 2215 privacy message is up and calls
+  `PressClearKey()`, from every key surface; the PC key is Alt+O (the shared PC map presses G13 with it).
+  Ctrl+F4 does NOT clear on a 2215: F54 is CSI on the 4024 and unused with Ctrl. Still open:
+  - the other things CLEAR does (6.3.6: the ERROR indicator, the printer routines, the lamps under
+    the CLL switch);
+  - the 2215 still TYPES through TDV2200KeyRegistry (the 4580's sequences): the 2215 firmware's table
+    from keyboard code to host bytes is not read, so the 4024 is used for CLEAR only;
+  - the on-screen keyboard draws the 4580 for the 2215 too (G13 shows ORD);
+  - not settled from the file: the Shift code of G53 (two rows, line 103 gives 93h, line 153 "MODE"
+    gives F8h; `KeyboardCode` refuses it); Ctrl with Shift (no column; not taken as CLEAR); what Lock
+    does on keys flagged "Shift, but not Caps/Lock"; and BREAK G54, whose row gives FE/F9/F4 while the
+    file's "Other codes" list calls F9 "BREAK pressed" and FE "BREAK released".
 - **The TDV 1200 and TDV 2200** do not list PM; there ESC ^ goes on to the parser as before.
 - **8-bit PM (9E hex)** is not recognised; only ESC ^.
 

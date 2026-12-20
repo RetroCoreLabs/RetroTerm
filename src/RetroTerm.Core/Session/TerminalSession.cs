@@ -1262,6 +1262,17 @@ public partial class TerminalSession : IDisposable
             return true;
         }
 
+        // The same for the TDV 2215, on its own keyboard, the 4024: CLEAR is key G13 and sends FBh
+        // (layout file 961292 rev 2, line 156; Tdv4024Keyboard). The grid position names the same
+        // place on both keyboards, so whatever presses G13 on a 2215 (the PC map's Alt+O, a click on
+        // the on-screen G13 key, SENDKEY G13) is CLEAR there. Ronny, 20 December 2026; BUGS.md B53.
+        if (Emulator is TDV2215Emulator tdv2215 && tdv2215.PrivacyMessage.IsActive
+            && Tdv4024Keyboard.IsClearKey(gridPosition, shift, ctrl))
+        {
+            _ = _pump.RunAsync(() => { tdv2215.PressClearKey(); });
+            return true;
+        }
+
         if (Emulator is not TDV2200Emulator board || !board.GraphicsBoardHasKeyboard) return false;
 
         _ = _pump.RunAsync(() => { board.TryTakeGraphicsBoardKey(gridPosition, shift, ctrl); });
