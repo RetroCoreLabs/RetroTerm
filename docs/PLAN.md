@@ -8,17 +8,20 @@
 ## Queued for Ronny (the loop of 20 December 2026 - asked together at the end)
 
 Answered by Ronny 20 December 2026: mode table = obey only each model's manual; Phase C runs against the Hercules already running (not Docker); Phase P TK5 setup is the RetroCore session's; hardware facts are to be looked for in the Tandberg documentation folder (E-side HW\Tandberg) first.
+Answered later the same day: the live TK5 tests use the running Hercules named in %USERPROFILE%\.retroterm\tk5-tests.json (they write data sets and jobs there; the 1 December container-only rule is dropped while the file exists); the TDV 2215 gets the real 4024 keyboard built from its layout file.
 
 - P. Print a job from a RetroCore System/370 to RetroTerm's line printer: no TK5 is installed for RetroCore on this PC (no Media folder, RetroCore not running). Needs TK5 installed and booted in RetroCore (RetroCore's own install script; its sessions' work). Unblocks the last Phase P item.
 - C (items 13-17). The TK5 test container: Docker is not running (neither Docker Desktop on Windows nor the docker daemon in WSL). Needs Docker started. Unblocks all of Phase C.
 - R-A A3 and A4c. TDV 1200 chips under heatsinks (processor part number, U33, which chip is the 82586): needs a photo of the board without heatsinks.
 - R10. TDV 2200 graphics board: only port 00 bit 5 is left (T6), and it needs the schematic.
 - Mode table, per row: the table already has a "only where the manual lists it" switch per row (src/RetroTerm.Core/Terminal/Emulators/TDV/TDVEmulatorBase.ModeTable.cs); only row 61 uses it. Turning it on for the others makes e.g. CSI 31 h do nothing on a TDV 1200, which a host may rely on. Needs Ronny to choose: obey only the manual, or keep all models obeying all rows.
-- TDV 2215 keyboard: CLEAR is key G13 = FBh on the 2215's own keyboards (4024, 4076), but RetroTerm gives the 2215 the NOTIS 4580 layout, where G13 is ORD. Needs Ronny to choose: build the 4024 keyboard for the 2215 from its layout file (E-side HW Tandberg, Keyboard 4024), or bind CLEAR to some key of the 4580 layout. Unblocks B53 on the 2215.
+- Phase C on the running TK5 (20 December 2026): the tests now read %USERPROFILE%\.retroterm\tk5-tests.json and wake the terminals once, but Ronny's TK5 on localhost:3270 shows only Hercules' information panel and does not answer Enter (checked by hand with s3270), so no test reaches the logon panel. Needs Ronny: is MVS/TSO up on it, and may the test session type console commands (V NET,ACT) into it? Unblocks all 44 live TK5 tests.
 - R4. Port bit names checked against a TDV 2200 schematic: no 9 S schematic is held.
 - T17, T2/T3/T1/T12, T19, T8, T6, T9. Each waits on a hardware fact (factory tab stops, graphics board wiring, printer model, graphics board crystal, port 00 bit 5, photos and codes per keyboard) - see Phase T.
 - B (items 8, 9, 9a, 9b). Ronny looks at the app: the print windows and sample PDF, the IBM keyboards and 3270 colours, Alt+Shift+letter in ISPF, Automatic Replies and All Tabs.
 - D (items 18, 19). RetroIO changes (IND$FILE record size and buffer limits; refusing extended orders without -E) are in the RetroIO session's repository.
+
+- [ ] TDV 2215: build the real 4024 keyboard from its layout file (Keyboard 4024, firmware 961292 rev 2) and use it for the 2215; CLEAR is G13 = FBh (Ronny, 20 December 2026).
 
 ## Phase P - printers, each side with its own setup (Ronny, 13 December 2026)
 

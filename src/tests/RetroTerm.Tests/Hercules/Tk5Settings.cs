@@ -8,27 +8,40 @@
 using System;
 using System.IO;
 
+using System.Text.Json;
+
 namespace RetroTerm.Tests.Hercules
 {
     /// <summary>
-    /// Where the live TK5 host is and who to log on as. The host is always the TK5 test container
-    /// the tests start themselves (Tk5TestContainer: 127.0.0.1, terminal port 23270, never 3270).
+    /// Where the live TK5 host is and who to log on as: the host named in
+    /// %USERPROFILE%\.retroterm\tk5-tests.json when that file exists, otherwise the TK5 test
+    /// container the tests start themselves (Tk5TestContainer: 127.0.0.1, terminal port 23270).
     /// </summary>
     /// <remarks>
-    /// The users are the published default users of a fresh TK5 image, written here as constants.
-    /// They are not secret (Ronny, 1 December 2026), and they are only ever used against the test
-    /// container on 127.0.0.1:23270, never against the developer's own TK5. Which of them log on
-    /// to a fresh container was measured, not assumed: see <see cref="DefaultUsers"/>.
-    /// Two users so that each test has its own and a session one test leaves hanging never
-    /// refuses the other's logon. The comparison tests log on as the compare user in BOTH
-    /// terminals: another user has other data sets, and LISTCAT would differ for that alone.
-    /// s3270.exe (for the s3270 comparisons) is looked up on the PATH; a test that needs it fails
-    /// naming it when it is not there, it never skips. The old
-    /// %USERPROFILE%\.retroterm	k5-tests.json is no longer read: it could point at the
-    /// developer's own TK5.
+    /// <para><b>Which host</b></para>
+    /// From 1 December 2026 the file was not read and the tests only ever ran on the throwaway
+    /// container, so they could never change the developer's own TK5. On 20 December 2026 Ronny
+    /// chose to run them against the Hercules already running instead, knowing that the tests log
+    /// on as the default users, create and delete data sets, upload files and submit jobs there.
+    /// So the file wins when it exists; delete it to go back to the container.
+    ///
+    /// <para><b>Users</b></para>
+    /// Without the file, the users are the published default users of a fresh TK5 image, written
+    /// here as constants (not secret, Ronny, 1 December 2026); which of them log on to a fresh
+    /// container was measured, see <see cref="DefaultUsers"/>. Two users so that each test has its
+    /// own and a session one test leaves hanging never refuses the other's logon. The comparison
+    /// tests log on as the compare user in BOTH terminals: another user has other data sets, and
+    /// LISTCAT would differ for that alone. s3270.exe (for the s3270 comparisons) comes from the
+    /// file, or is looked up on the PATH; a test that needs it fails naming it when it is not
+    /// there, it never skips.
     /// </remarks>
     internal sealed class Tk5Settings
     {
+        // The running TK5's terminals are woken once per test run (Tk5TestContainer.WakeTerminals).
+        private static readonly object s_wakeLock = new object();
+
+        private static bool s_woken;
+
         public string Host { get; private set; } = Tk5TestContainer.Host;
 
         public int Port { get; private set; } = Tk5TestContainer.TerminalPort;
@@ -128,12 +141,16 @@ namespace RetroTerm.Tests.Hercules
         public static string[] Passwords()
         {
             int count = DefaultUsers.GetLength(0);
-            string[] found = new string[count];
+            Tk5Settings? fromFile = File.Exists(SettingsFilePath) ? LoadFromFile() : null;
+            string[] found = new string[count + 3];
             for (int i = 0; i < count; i++)
             {
                 found[i] = DefaultUsers[i, 1];
             }
 
+            found[count] = fromFile?.Password ?? string.Empty;
+            found[count + 1] = fromFile?.ComparePassword ?? string.Empty;
+            found[count + 2] = fromFile?.JrpPassword ?? string.Empty;
             return found;
         }
 
@@ -160,6 +177,21 @@ namespace RetroTerm.Tests.Hercules
         /// </returns>
         public static Tk5Settings Load()
         {
+            Tk5Settings? fromFile = LoadFromFile();
+            if (fromFile != null)
+            {
+                lock (s_wakeLock)
+                {
+                    if (!s_woken)
+                    {
+                        Tk5TestContainer.WakeTerminals(fromFile.Host, fromFile.Port, fromFile.S3270);
+                        s_woken = true;
+                    }
+                }
+
+                return fromFile;
+            }
+
             var settings = new Tk5Settings
             {
                 Host = Tk5TestContainer.Host,
@@ -176,6 +208,70 @@ namespace RetroTerm.Tests.Hercules
 
             Tk5TestContainer.EnsureStarted();
             return settings;
+        }
+
+        /// <summary>
+        /// The path of the settings file that points the tests at a running TK5.
+        /// </summary>
+        internal static string SettingsFilePath => Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".retroterm", "tk5-tests.json");
+
+        /// <summary>
+        /// Reads the settings file, or gives null when there is none.
+        /// </summary>
+        /// <returns>
+        /// The settings from the file, or null.
+        /// </returns>
+        /// <exception cref="InvalidOperationException">
+        /// Thrown when the file exists but lacks the host, the port, the user or the password, so a
+        /// broken file fails the test naming the field instead of falling back to the container.
+        /// </exception>
+        private static Tk5Settings? LoadFromFile()
+        {
+            string path = SettingsFilePath;
+            if (!File.Exists(path))
+            {
+                return null;
+            }
+
+            using JsonDocument document = JsonDocument.Parse(File.ReadAllText(path));
+            JsonElement root = document.RootElement;
+            var settings = new Tk5Settings
+            {
+                Host = Required(root, "host", path),
+                Port = root.TryGetProperty("port", out JsonElement port) ? port.GetInt32() : throw Missing("port", path),
+                User = Required(root, "user", path),
+                Password = Required(root, "password", path),
+                CompareUser = Optional(root, "compareUser"),
+                ComparePassword = Optional(root, "comparePassword"),
+                S3270 = Optional(root, "s3270"),
+                JrpUser = Optional(root, "jrpUser"),
+                JrpPassword = Optional(root, "jrpPassword"),
+                CardReaderPort = root.TryGetProperty("cardReaderPort", out JsonElement reader) ? reader.GetInt32() : 0,
+            };
+
+            if (settings.S3270.Length == 0)
+            {
+                settings.S3270 = FindOnPath("s3270.exe");
+            }
+
+            return settings;
+        }
+
+        private static string Required(JsonElement root, string name, string path)
+        {
+            string value = Optional(root, name);
+            return value.Length > 0 ? value : throw Missing(name, path);
+        }
+
+        private static string Optional(JsonElement root, string name)
+        {
+            return root.TryGetProperty(name, out JsonElement value) ? value.GetString() ?? string.Empty : string.Empty;
+        }
+
+        private static InvalidOperationException Missing(string name, string path)
+        {
+            return new InvalidOperationException($"{path} has no \"{name}\"");
         }
 
         internal static string FindOnPath(string file)

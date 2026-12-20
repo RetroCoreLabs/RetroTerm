@@ -120,7 +120,7 @@ namespace RetroTerm.Tests.Hercules
                     string log = Docker("exec " + Name + " cat /tk5/log/3033.log", allowFailure: true);
                     if (log.Contains("IKT005I TCAS IS INITIALIZED", StringComparison.Ordinal))
                     {
-                        WakeTerminals();
+                        WakeTerminals(Host, TerminalPort, Tk5Settings.FindOnPath("s3270.exe"));
                         StartJrp();
                         return;
                     }
@@ -142,13 +142,16 @@ namespace RetroTerm.Tests.Hercules
 
         // Connects one s3270 per VTAM terminal, all at the same time so that Hercules gives each
         // a different device, presses Enter on each and waits for the host's answer, then lets
-        // them all go. See the class remarks for why.
-        private static void WakeTerminals()
+        // them all go. See the class remarks for why. Also used, once per run, on the TK5 named in
+        // tk5-tests.json (Tk5Settings): measured 20 December 2026, every test against Ronny's
+        // running TK5 got Hercules' information panel instead of the logon panel, the same state
+        // as a fresh container. Hercules only hands a client a FREE device, so a terminal session
+        // already open on that TK5 is never reached.
+        internal static void WakeTerminals(string host, int port, string s3270)
         {
-            string s3270 = Tk5Settings.FindOnPath("s3270.exe");
             if (!System.IO.File.Exists(s3270))
             {
-                throw new Xunit.Sdk.XunitException("Starting the TK5 test container needs s3270.exe on the PATH, to wake its VTAM terminals (see Tk5TestContainer).");
+                throw new Xunit.Sdk.XunitException("Waking the TK5 VTAM terminals needs s3270.exe (" + s3270 + "), on the PATH or named in tk5-tests.json (see Tk5TestContainer).");
             }
 
             var clients = new Process[VtamTerminals];
@@ -164,7 +167,7 @@ namespace RetroTerm.Tests.Hercules
                         UseShellExecute = false,
                     };
                     clients[i] = Process.Start(start) ?? throw new Xunit.Sdk.XunitException("s3270 could not be started.");
-                    Run(clients[i], "Connect(N:" + Host + ":" + TerminalPort + ")");
+                    Run(clients[i], "Connect(N:" + host + ":" + port + ")");
                     Run(clients[i], "Wait(60,Output)");
                 }
 
