@@ -52,7 +52,7 @@ EXCLUDED_FOLDERS = {
 # whose prefix matches; one that matches nothing goes to "Documents", so a new file is never
 # silently dropped.
 SECTIONS = [
-    ("Using RetroTerm", ("docs/DISTRIBUTION-README.md", "docs/MCP-AND-SCRIPTING.md", "docs/ND100-GATEWAY.md")),
+    ("Using RetroTerm", ("docs/TOUR.md", "docs/DISTRIBUTION-README.md", "docs/MCP-AND-SCRIPTING.md", "docs/ND100-GATEWAY.md")),
     ("Terminal references", ("docs/TDV-", "docs/KBD-")),
     ("OPCOM", ("docs/OPCOM-", "docs/ND110-OPCOM-")),
     ("Project", ("docs/LOGO-DESIGN-GUIDE.md",)),

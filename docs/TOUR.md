@@ -1,0 +1,51 @@
+# A tour of RetroTerm
+
+Short animated pictures of RetroTerm at work, one per area. Every picture is made from the real
+program, headless, by the showcase tours in `src/tests/RetroTerm.Tests/Showcase/ShowcaseTours.cs`;
+`src/tools/make-showcase-gifs.ps1` makes them all again from the current build.
+
+## DEC and Tektronix graphics
+
+A VT340 tab draws three Sixel pictures (a colour wheel, a Steiner surface, Bill the Cat) and a
+ReGIS page of Hershey vector fonts, all from hackerb9's vt340test collection, which was checked
+against a real VT340 (CC0). Then a Tektronix 4014 tab draws the Galileo space probe turning in
+twelve pictures and a world map, made from NASA 3D models and Natural Earth coast lines.
+
+![A VT340 tab draws a Sixel colour wheel, a Steiner surface and Bill the Cat, then a page of ReGIS Hershey fonts; a Tektronix 4014 tab then draws the Galileo probe turning and a world map in green vectors.](images/tour/dec-graphics.gif)
+
+The ReGIS text is sideways because the file was made that way (`plotutils hersheydemo -T regis
+--rotation 90`). The green background behind Bill the Cat is set by that file (its comment says
+it sets the background colour); on a VT340 colour register 0 is the screen background.
+
+## Look and feel
+
+The welcome screen in each built-in theme (Dark, Light, Retro Green, Amber CRT, Nord, Synthwave '84,
+Solarized Dark, High Contrast, Retro Dark), then the connection sidebar cut to a narrow strip,
+hidden, and open again. Change the theme in Settings, Appearance; the sidebar with View, Sidebar
+of connections, or Ctrl+B to go to the next of open, strip and hidden.
+
+![The RetroTerm welcome screen shown in each of the nine built-in themes, then the connection sidebar made narrow, hidden and opened again.](images/tour/look-and-feel.gif)
+
+## The virtual keyboard
+
+Keyboard, Virtual Keyboard shows the keyboard of the terminal in front. For a TDV 2200 it is the
+ND 246 keyboard, here in the Norwegian, Swedish, German and US ASCII layouts; for an IBM 3270
+tab it is the IBM 3278 typewriter keyboard, its keys coloured by what they do.
+
+![The TDV 2200 virtual keyboard in Norwegian, Swedish, German and US ASCII layouts, then the IBM 3278 keyboard with its colour guide.](images/tour/virtual-keyboard.gif)
+
+## Printing from MVS
+
+A real job from MVS 3.8J on TK5 (JES2 printer 00E, an IEBGENER copy, recorded on 29 November
+2026) arrives on an IBM 1403 line printer tab. The print preview then shows its seven sheets on
+green tractor-feed paper, the way the PDF gets them: the start separator, the JES2 job log, the
+JCL, the step messages, IEBGENER's report, the printed data and the end separator. Set the paper
+for a printer connection in Manage Connections; jobs are listed in View, Printers and Jobs.
+
+![An IBM 1403 line printer tab receives a TK5 job, the print preview lists seven sheets of tractor paper, and each sheet is shown in turn on green-banded paper with sprocket holes.](images/tour/mvs-printing.gif)
+
+## Still to come
+
+Tours that need a live machine are not made yet: SINTRAN with PED, LED and the ND-500, NOTIS
+charts, submitting the MVS job in TSO, file transfer with Kermit and IBM Host Files, Unix with
+colour and htop, and an AI assistant driving the terminal over MCP.
