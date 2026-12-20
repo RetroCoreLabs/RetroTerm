@@ -212,16 +212,9 @@ public partial class PreferencesView : UserControl
     // said until 3 December 2026, when Help, About became this section (UI style guide section 4).
     private void FillAbout()
     {
-        SettingsPage.About = "RetroTerm" + Environment.NewLine
-            + "A modern terminal emulator with vintage soul" + Environment.NewLine
-            + "Supports: VT100, VT220, TDV1200, TDV2215, TDV2200, ANSI" + Environment.NewLine
-            + "Protocols: Telnet, SSH, ND-100 Gateway" + Environment.NewLine
-            + Environment.NewLine
-            + "Version " + BuildInfo.Version + Environment.NewLine
-            + "Commit " + RetroTerm.Core.BuildIdentity.Commit
-            + (RetroTerm.Core.BuildIdentity.IsDirty ? " (uncommitted changes)" : string.Empty) + Environment.NewLine
-            + "Build: " + BuildInfo.BuildDateTimeString + Environment.NewLine
-            + BuildInfo.Copyright;
+        // Made from the program (AboutText): terminals, connections, .NET and Avalonia versions
+        // (Ronny, 20 December 2026). It was typed in here until then and had gone stale.
+        SettingsPage.About = AboutText.Build();
     }
 
     public PreferencesView()

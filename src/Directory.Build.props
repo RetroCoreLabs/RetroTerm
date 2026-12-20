@@ -63,6 +63,11 @@
       <_Parameter1>BuildTime</_Parameter1>
       <_Parameter2>$(CurrentTime)</_Parameter2>
     </AssemblyAttribute>
+    <!-- The .NET SDK that made the build, for Help, About (Ronny, 20 December 2026). -->
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>DotNetSdk</_Parameter1>
+      <_Parameter2>$(NETCoreSdkVersion)</_Parameter2>
+    </AssemblyAttribute>
   </ItemGroup>
 
   <!-- Git identity, stamped into every assembly.

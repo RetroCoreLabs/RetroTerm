@@ -98,8 +98,9 @@ dependency, not preference, so each one reuses what the ones above it forced int
 - **Virtual keyboard**: 120+ key TDV keyboard with 12 national layouts (ND-246), and a key
   binding system that maps any PC key combination to any TDV key. Keyboard → Key Reference
   lists what every PC key sends, generated from the same table the keyboard uses.
-- **Backspace**: a TDV sends DEL, which SINTRAN expects; a VT sends BS. Each connection can
-  override it either way. A TDV is 80 by 25 and a VT 80 by 24, wherever the type is picked.
+- **Backspace**: a TDV sends DEL, which SINTRAN erases on, and the PC Left arrow sends BS (cursor
+  left only) - the same shared PC key map as ndterm and the RetroCore TDV 2200. A VT sends BS.
+  A TDV is 80 by 25 and a VT 80 by 24, wherever the type is picked.
 - **Connections**: Telnet (RFC 854, with NAWS and TERMINAL-TYPE negotiation), SSH (password
   authentication, host key verification on first use), and a serial port.
 - **Text**: selection by character, word, line or rectangle; scrollback search with regular

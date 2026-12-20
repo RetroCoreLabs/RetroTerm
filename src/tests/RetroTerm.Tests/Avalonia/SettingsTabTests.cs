@@ -376,9 +376,9 @@ public sealed class SettingsTabTests : IDisposable
                     sections.SelectedItem = all[all.Count - 1];
                     Dispatcher.UIThread.RunJobs();
                     string about = view.PartForTesting<SelectableTextBlock>("SettingsAbout")!.Text!;
-                    Assert.Contains("Version " + RetroTerm.Desktop.BuildInfo.Version, about, System.StringComparison.Ordinal);
+                    Assert.Contains("RetroTerm " + RetroTerm.Desktop.BuildInfo.Version, about, System.StringComparison.Ordinal);
                     Assert.Contains("Commit " + RetroTerm.Core.BuildIdentity.Commit, about, System.StringComparison.Ordinal);
-                    Assert.Contains("Build: " + RetroTerm.Desktop.BuildInfo.BuildDateTimeString, about, System.StringComparison.Ordinal);
+                    Assert.Contains("Built " + RetroTerm.Desktop.BuildInfo.BuildDateTimeString, about, System.StringComparison.Ordinal);
                     Assert.Contains(RetroTerm.Desktop.BuildInfo.Copyright, about, System.StringComparison.Ordinal);
                     using RenderedScreenshot shot = RenderedScreenshot.CaptureWindow(window, names[t], saveZoom: 1)!;
                     Assert.NotNull(shot);

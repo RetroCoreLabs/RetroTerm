@@ -187,6 +187,11 @@ public static class BuildIdentity
     public static string BuildTime { get; } = ReadMetadata("BuildTime");
 
     /// <summary>
+    /// The version of the .NET SDK that made the build, for example 10.0.401, or "unknown".
+    /// </summary>
+    public static string DotNetSdk { get; } = ReadMetadata("DotNetSdk");
+
+    /// <summary>
     /// One short line naming this build, for a version field or a log.
     /// </summary>
     /// <remarks>

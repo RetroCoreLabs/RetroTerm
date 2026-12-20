@@ -47,6 +47,42 @@ public class HelpMenuTests
     }
 
     [AvaloniaFact]
+    public void AboutListsEveryTerminalEveryConnectionAndTheDotNetVersions()
+    {
+        // Ronny, 20 December 2026: the About text should list what .NET it is built against, and
+        // all the terminals, protocols and features. Terminals and protocols are read from the
+        // lists the dialogs use, so a new one cannot be missing here.
+        string about = AboutText.Build();
+
+        string[] types = RetroTerm.Core.Configuration.EmulatorFactory.AvailableEmulators;
+        for (int i = 0; i < types.Length; i++)
+        {
+            Assert.Contains(types[i], about, StringComparison.Ordinal);
+        }
+
+        string[] families = RetroTerm.Core.Protocols.ConnectionFactory.Ibm3270DisplayFamilies;
+        for (int i = 0; i < families.Length; i++)
+        {
+            Assert.Contains(families[i], about, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("IBM-3287-1 printer", about, StringComparison.Ordinal);
+        Assert.Contains("IBM-1403 line printer", about, StringComparison.Ordinal);
+        Assert.Contains("Connections: Telnet, SSH, TN3270 and TN3270E, serial line, ND-100 gateway, OPCOM simulator, Hercules line printer socket", about, StringComparison.Ordinal);
+
+        // .NET: what it was built for, the SDK that built it (stamped by Directory.Build.props),
+        // and what it runs on.
+        Assert.Contains("Built for .NET 10", about, StringComparison.Ordinal);
+        Assert.DoesNotContain("SDK unknown", about, StringComparison.Ordinal);
+        Assert.Contains("with the .NET SDK " + RetroTerm.Core.BuildIdentity.DotNetSdk, about, StringComparison.Ordinal);
+        Assert.Contains("Running on .NET", about, StringComparison.Ordinal);
+        Assert.Contains("User interface: Avalonia 12", about, StringComparison.Ordinal);
+
+        // The stale claims are gone: there is no ANSI terminal type.
+        Assert.DoesNotContain("ANSI", about, StringComparison.Ordinal);
+    }
+
+    [AvaloniaFact]
     public async Task AboutOpensSettingsAtTheAboutSection()
     {
         // Help, About is the About section of Settings, never a window of its own (UI style guide
@@ -64,8 +100,8 @@ public class HelpMenuTests
             var view = window.SettingsViewForTesting;
             Assert.NotNull(view);
             Assert.Equal("About", view.SettingsPage.SelectedSection);
-            Assert.Contains("A modern terminal emulator with vintage soul", view.SettingsPage.About, StringComparison.Ordinal);
-            Assert.Contains("Protocols: Telnet, SSH, ND-100 Gateway", view.SettingsPage.About, StringComparison.Ordinal);
+            // The text is AboutText's (made from the program since 20 December 2026).
+            Assert.Equal(AboutText.Build(), view.SettingsPage.About);
             // No About window opened beside the tab.
             Assert.Empty(window.OwnedWindows);
 
