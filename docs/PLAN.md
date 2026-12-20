@@ -14,6 +14,7 @@ Answered by Ronny 20 December 2026: mode table = obey only each model's manual; 
 - R-A A3 and A4c. TDV 1200 chips under heatsinks (processor part number, U33, which chip is the 82586): needs a photo of the board without heatsinks.
 - R10. TDV 2200 graphics board: only port 00 bit 5 is left (T6), and it needs the schematic.
 - Mode table, per row: the table already has a "only where the manual lists it" switch per row (src/RetroTerm.Core/Terminal/Emulators/TDV/TDVEmulatorBase.ModeTable.cs); only row 61 uses it. Turning it on for the others makes e.g. CSI 31 h do nothing on a TDV 1200, which a host may rely on. Needs Ronny to choose: obey only the manual, or keep all models obeying all rows.
+- TDV 2215 keyboard: CLEAR is key G13 = FBh on the 2215's own keyboards (4024, 4076), but RetroTerm gives the 2215 the NOTIS 4580 layout, where G13 is ORD. Needs Ronny to choose: build the 4024 keyboard for the 2215 from its layout file (E-side HW Tandberg, Keyboard 4024), or bind CLEAR to some key of the 4580 layout. Unblocks B53 on the 2215.
 - R4. Port bit names checked against a TDV 2200 schematic: no 9 S schematic is held.
 - T17, T2/T3/T1/T12, T19, T8, T6, T9. Each waits on a hardware fact (factory tab stops, graphics board wiring, printer model, graphics board crystal, port 00 bit 5, photos and codes per keyboard) - see Phase T.
 - B (items 8, 9, 9a, 9b). Ronny looks at the app: the print windows and sample PDF, the IBM keyboards and 3270 colours, Alt+Shift+letter in ISPF, Automatic Replies and All Tabs.
