@@ -23,6 +23,10 @@ Answered later the same day: the live TK5 tests use the running Hercules named i
 
 - [x] (Done 20 December 2026: Tdv4024Keyboard and Tdv4024KeyboardTables, every row of the layout file; G13 ends a 2215 privacy message from every key surface, PC key Alt+O; Tdv4024KeyboardTests. Typing on the 2215 goes through the 4024 and the 2215 firmware's code table since 20 December 2026 (Tdv2215KeyCodes); the 2215 on-screen keyboard still draws the 4580. See BUGS.md B53.) TDV 2215: build the real 4024 keyboard from its layout file (Keyboard 4024, firmware 961292 rev 2) and use it for the 2215; CLEAR is G13 = FBh (Ronny, 20 December 2026).
 
+- [ ] TDV 2215: draw the 4024 on the on-screen keyboard, from its layout file, themed (Ronny, 20 December 2026).
+- [ ] TDV 2215: a Printer Mode setting (Local, Remote, Log) so PRINT sends CSI i / CSI 4 i in Remote mode (Ronny, 20 December 2026).
+- [ ] TDV 2215: settle the four unclear 4024 entries (G53 Shift, Ctrl+Shift, Lock, BREAK codes) from the keyboard ROM, the Tandberg folder and the web (Ronny, 20 December 2026). The FUNK button stays off the 2215 row (Ronny).
+
 ## Phase P - printers, each side with its own setup (Ronny, 13 December 2026)
 
 Needs neither Ronny nor a machine, except the last two items (a running RetroCore System/370).
