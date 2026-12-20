@@ -144,9 +144,9 @@ It names port 8089; the Ghidra in use here is 8090. Read only: no ROM file is ch
 2200/9 S findings listed in that file came from a plain disassembler: each is checked in Ghidra
 before it is used.
 - [ ] C1. TDV 1200: written in ghidra-command-lists.md (control codes, ESC, CSI, answers, device strings, settings, rectangle commands absent); left: 80186 or 80188 (needs the chip seen, with A3) and (20 December 2026: all 75 set-up items now listed with text, byte, values; about 55 effects read) the effects of 4708, 4712, 4732, 4736-473C (no code reads them) and the partly read ones listed in the sectionords
-- [ ] C3. TDV 2215: new Ghidra program (8085; U31 at 0000, U32 at 2000, U33 at 4000, folder
+- [x] C3. (Done 20 December 2026: command list in ghidra-command-lists.md; the open points are marked NOT KNOWN there.) TDV 2215: new Ghidra program (8085; U31 at 0000, U32 at 2000, U33 at 4000, folder
   `TDV-2200 Base Unit TDV-2215`), the same lists. Blocked: this Ghidra server has no import tool
-- [ ] C4. The grid is written for the 1200 and the 2200/9 S; the 2215 column waits for C3
+- [x] C4. (2215 column filled 20 December 2026.) The grid is written for the 1200 and the 2200/9 S; the 2215 column waits for C3
 
 Phase T items are read from the firmware as R reaches them: T1 to T17 each name the routine they
 need, so a T item can be done as soon as its routine is understood.

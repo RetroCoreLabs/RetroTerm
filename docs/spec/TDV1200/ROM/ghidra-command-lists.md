@@ -4,7 +4,8 @@ Answers to `ghidra-prompt.md`. Every row below was read from the code in the Ghi
 (program `/TDV1200-main`, ROMs U5 967200 and U15). Function names are the Ghidra names.
 Anything not proven from the code is written **GUESS, NOT VALIDATED**.
 
-Status: TDV 1200 (C1) in progress. TDV 2200/9 S (C2) and TDV 2215 (C3) not started.
+Status: TDV 1200 (C1) in progress. TDV 2200/9 S (C2) not started. TDV 2215 (C3) written
+20 December 2026 (program `/TDV2215-main`).
 
 ## TDV 1200
 
@@ -561,25 +562,272 @@ Item rule (read from the bytes): a token word is a whole choice by itself, a pla
 ends with 00. This gives every line the right count (Clear Lamps: Both, Key, Syn = 3;
 Form-feed: None, Before, After, Both = 4), so 5F24's choices are Attr., Underline, SGR.
 
+## TDV 2215 (program /TDV2215-main, U31 at 0000, U32 at 2000, U33 at 4000)
+
+Read 20 December 2026 from the 8085 code in Ghidra. Every row names the address that shows it.
+Names in backticks are the Ghidra names given that day. The firmware names itself with the text
+"TDV 2215" and "Rev. Lev. 11 /" at 221C-2238. Cursor: row in RAM 5E17 (1-25), column in 5E16
+(1-80).
+
+### How a received byte is handled (TDV 2215)
+
+As on the 2200/9 S, the word at RAM 5800 holds the routine for the next host byte. The main
+loop 20CD takes a byte (CALL 00BE) and jumps through 5800 with the byte in A.
+`set_host_handler_and_loop` (20C6) puts a new routine in 5800; `restore_host_handler_and_loop`
+(20C3) copies the default from 5802 back to 5800; `return_to_main_loop` (20C9) only loops.
+Set-up line Send Receive Mode (5F2B) picks the default (21ED-2215): Simultaneous (0) gives
+`host_byte_normal` (215F); Transparent (1) gives `host_byte_transparent_display` (21D4), which
+writes every byte to the screen as its 7-bit value (3675) and acts on none.
+
+`host_byte_normal` (215F):
+
+- 20h-7Eh: written to the screen (`put_char_and_advance`, 3629).
+- 00h-1Fh: through the control table `ctrl_code_table` (2973, one word per code, jump at 25A6).
+- 7Fh and up (`host_byte_7f_and_up`, 2175): bit 7 removed, then by set-up byte 5F24
+  (Graphic Rendition Mode):
+  - 5F24 = 0 (Attr.): the byte goes through the graphic mapping 2B4C (as SO below); codes below
+    20h go to the control table.
+  - 5F24 = 1 (Underline): below 20h acts as the C0 control; 7Fh and FFh dropped; 20h-7Eh
+    printed after 009D is called with byte 581A.
+  - 5F24 = 2 (SGR): 7Fh and FFh dropped; every other byte handled as if received with bit 7
+    clear (80h-9Fh act as C0 controls, A0h-FEh print as 20h-7Eh).
+
+### Set-up lines the commands depend on (TDV 2215)
+
+Menu lines read from the bytes at 3B82-3E99, with this ROM's token rule: a byte t of 80h or more
+is the word at pointer [3921h + 2 x (t - 80h)] (`menu_token_word_pointers`; code 1F4B-1F5F, base
+3921 stored in 5DFC at 2034). Each line is text, 00, setting number n, number of choices, choices.
+The setting lives at RAM 5F00h + n: CSI h / l writes 5F00h + n with n taken from the table at 3E9A
+(34CC), and the numbers there match the menu lines.
+
+| RAM | Menu line | Choices in table order |
+|---|---|---|
+| 5F0C | Cursor Type | Line, Block |
+| 5F14 / 5F15 | Key Click / Auto Repeat | On, Off |
+| 5F16 | Bell | On, Off |
+| 5F1F / 5F23 | Beginning / End of Line Wrap | Stop, Wrap |
+| 5F20 | Clear Lamps | Both, key, Syn |
+| 5F21 | Carriage Return | CR, CRLF |
+| 5F22 | Extended Control Mode | Off, On |
+| 5F24 | Graphic Rendition Mode | Attr., Underline, SGR |
+| 5F25 | Margin Bell | On, Off |
+| 5F27 | PUSH-key Programming | Allowed, Prohibited |
+| 5F28 | Printer Mode | Local/Rem., Remote, Log |
+| 5F29 | Roll/Page Mode | Roll, Page |
+| 5F2A | Roll Type | Step, Smooth |
+| 5F2B | Send Receive Mode | Simultaneous, Transparent |
+| 5F2C | Underline Representation | 14 attribute combinations |
+| 5F2E | Vertical Editing Mode | Following, Preceding |
+| 5F2F | Printer Form-feed | None, Before, After, Both |
+
+Stored value = place of the choice counted from 0. **This ROM's menu ENTER code was not read**;
+the rule agrees with every use read here: CR also does LF when 5F21 is not 0 (CRLF, 2AE7); print
+screen sends FF before for bit 0 and after for bit 1 of 5F2F (3EF9-3F12); CSI m and ESC # act only
+with 5F24 = 2 (SGR); BEL sounds only with 5F16 = 0 (On, 1061).
+
+### Control characters (TDV 2215, `ctrl_code_table` 2973, validated)
+
+Handlers are named `ctrl_xx` in Ghidra.
+
+| Code | Handler | Action read from the code |
+|---|---|---|
+| 00, 01 | 20C9 | ignored |
+| 02 STX | 29B3 | sets bit 3 of port 60, 5E26 := 1 (0043 = 1489). Bit 3 is VOF (video off) by the schematic names in RetroCore's `TdvControlPorts`, not checked here |
+| 03 ETX | 29B9 | clears bit 3 of port 60, 5E26 := 0 (0040 = 1476): video on, same source |
+| 04 EOT | 29BF | column 1, then clears the cursor row (0106 = `clear_row_h` 1726: 00 into all 80 cells, attribute 0). On a double-width row (SGR mode) writes spaces into every second column instead |
+| 05 ENQ | 29ED | once (bit 0 of 584D): sends code 01h to the keyboard, port 11 (004C = 1028) |
+| 06 ACK | 2A05 | once (bit 1 of 584D): sends code 02h to the keyboard |
+| 07 BEL | 2A13 | Bell = On: sends 24h to the keyboard (0055 = 1061), repeated until taken; Bell = Off: nothing |
+| 08 BS | 2A1C | column - 1; at column 1 with Beginning of Line Wrap = Wrap goes to column 80 of the row above; two columns on a double-width row |
+| 09 HT | 2A6C | only with Extended Control on: to the next tab stop, or column 80 if none (`next_tab_stop_column` 4133) |
+| 0A LF | 2AA1 | Printer Mode = Log: prints the row first (`log_print_row_if_log_mode` 36D1). Down one row; at row 25 in Roll mode scrolls up (Step 152A or Smooth 1571, by 5F2A); in Page mode stays |
+| 0B VT | 2ABD | down one row, never scrolls |
+| 0C FF | 2AC9 | Log: prints the row and sends FF to the printer; then scrolls up one row (36A5) |
+| 0D CR | 2ADC | column 1 (column 2 on a double-width row); with CRLF also does LF |
+| 0E SO | 2AF1 | Attr.: starts the graphic loop 2B14 (same as the 2200/9 S, case 3); Underline: the attribute picked by 5F2C (2B35) is set for the text that follows; SGR: ignored |
+| 0F SI | 2BB7 | Underline mode: attribute 0 for the text that follows; otherwise ignored |
+| 10 DLE | 2BC8 | cursor address: next byte AND 1Fh = row - 1, the byte after AND 7Fh = column - 1 (2BD4-2C0D); row 19h+ or column 50h+ drops it. Any byte value is taken, controls too |
+| 11-14 | 20C9 | ignored |
+| 15 NAK | 2C10 | once (bit 2 of 584D): sends code 03h to the keyboard |
+| 16 SYN | 2C25 | unless Clear Lamps = key: for each bit b set in 584D sends b + 1 + 8 (09h, 0Ah, 0Bh) to the keyboard through 004F, then 584D := 0 (`clear_lamps` 3607) |
+| 17 ETB | 2C32 | clears row 25 and moves the scroll offset 5E1A back one (155B Step, 1589 Smooth): the screen scrolls down one row |
+| 18 CAN | 2C5F | moves the cursor as after a written character (`advance_after_char` 362C: margin bell, End of Line Wrap) and writes nothing |
+| 19 EM | 2C65 | clears the screen and homes the cursor (0109 = `clear_screen_and_home` 1752) |
+| 1A SUB | 20C9 | ignored |
+| 1B ESC | 2C7B | starts a sequence (below) |
+| 1C FS | 2C9B | up one row, stops at row 1 (0088) |
+| 1D GS | 2CA7 | cursor home, row 1 column 1 (0067 = 1343) |
+| 1E RS, 1F US | 20C9 | ignored |
+
+**GUESS, NOT VALIDATED:** keyboard codes 01h-03h light keyboard lamps 1-3 and 09h-0Bh put them out
+(from the menu line "Clear Lamps" and the 2200/9 S notes; the keyboard itself was not read).
+ENQ does **not** answer the host.
+
+### ESC handling (TDV 2215, validated)
+
+ESC (2C7B) reads the next byte. With Extended Control off (5F22 = 0) only ESC Q is taken
+(5F22 := 1, `esc_extended_control_off` 2C8E); any other byte is handled as a normal received byte
+(2159). With 5F22 not 0 the byte goes to `esc_final_dispatch` (2CB0):
+
+| After ESC | Handler | Action |
+|---|---|---|
+| [ | 2CD6 -> 2D4C | CSI (below) |
+| N x | 2DC0 | x = 20h writes a space; x 21h-7Eh writes x OR 80h; anything else dropped |
+| O x | 2DD2 | x = 20h writes a space; x 30h-4Fh writes x + 50h (80h-9Fh); anything else dropped |
+| P | 2DE9 | device string, only `ESC P P` (below); any other byte after ESC P is handled as a normal received byte |
+| ^ | 2CEE | message on row 25 (below) |
+| H | 2D17 | sets a tab stop at the cursor column (`set_tab_stop_at_cursor` 418E: '+' in the 80-byte row at 58A8) |
+| # | 2D3E | only with SGR (5F24 = 2): `ESC # 5`, `ESC # 6` (below) |
+| anything else | 20C3 | dropped |
+
+What the screen codes 80h-9Fh and A1h-FEh written by ESC N / ESC O look like: NOT KNOWN
+(character ROM not read).
+
+**ESC # 5 / ESC # 6** (`esc_hash_line_width` 2F3E). RAM 5818 is 48h on a normal row and 40h on a
+double-width row (36E9-373D: with SGR, a row whose cell holds attribute 0Eh; entering doubles the
+cursor column, leaving halves it). `ESC # 6` acts only on a normal row: the characters of the left
+half are spread to every second column and the row gets attribute 0Eh (2F93-2FBA). `ESC # 5` acts
+only on a double-width row: every second character is moved back to the left half and the rest
+of the row is written 00 (2F4A-2F83). Other bytes after `ESC #` are dropped.
+
+**ESC ^ message** (`esc_caret_row25_message` 2CEE, 2EB3-2F3B): saves the cursor (5898), goes to
+row 25 column 1, saves Roll/Page (5F29) and sets Page, attribute 0. Bytes 20h-7Eh are written one
+after another on row 25; other controls and 7Fh+ are dropped. ESC followed by `\` ends the text;
+ESC followed by any other byte: that byte is taken as a message byte. After `ESC \` the terminal
+waits, handling no host byte, until keyboard routine 00BB returns FBh (2EE9-2EF2); then 019F runs,
+the cursor goes back, the attribute is set again by 5F24, and 5F29 is put back. Which key gives
+FBh on the 2215 keyboard: NOT KNOWN (on the 2200/9 S table it is CLEAR).
+
+### Device string ESC P P (key programming, TDV 2215, validated)
+
+`ESC P P d1 d2 hh hh ... ESC \` (2DF4-2E89):
+
+- d1 d2: two digits '0'-'9' only (2EA0); key number k = 10 x d1 + d2 - 1.
+- k 0-7: 12 bytes, k 8-11: 32 bytes, k 12-15: 48 bytes, k 16 and up: refused, the sequence
+  ends (`pushkey_length_for_number` 1EA5). So keys 01-16.
+- Then pairs of hex digits (0-9, A-F, a-f, 2E8C), each pair one byte, at most the key's length;
+  a pair beyond the length drops the whole sequence (2E32), and so does a bad digit.
+- ESC fills the rest with spaces, and only `\` after it stores the text (0166 = 1E2D, into the
+  set-up store); any other byte drops it. A failed store goes to 2871 (not read).
+- Set-up line PUSH-key Programming (5F27) is not tested on this path.
+
+### CSI reader (TDV 2215, `csi_collect` 2D4C, validated)
+
+Same shape as the 2200/9 S:
+
+- Each byte AND 7Fh. Up to 15 parameters, each 0-255, separated by `;`.
+- A value above 255, a 16th parameter, an intermediate 20h-2Fh or a private marker 3Ch-3Fh
+  (`< = > ?`) marks the sequence bad (584F := FFh); it is dropped at its final.
+- A control byte (below 20h) ends the sequence at once; the control is not acted on (2DB3).
+- A good final (40h and up) goes to `csi_final_dispatch` (2FC6), a compare chain.
+
+### CSI finals (TDV 2215, `csi_final_dispatch` 2FC6, validated)
+
+A missing or 0 first parameter counts as 1 where a count n is taken (33DB).
+
+| Final | Handler | Action |
+|---|---|---|
+| @ | 3264 | calls 0115 (17A3) with n; not read. **GUESS, NOT VALIDATED**: insert n characters (DEC meaning of the final) |
+| P | 3269 | calls 011B (1816) with n; not read. **GUESS, NOT VALIDATED**: delete n characters |
+| J | 3104 | erase in display: 0 cursor to end, 1 home to cursor, 2 whole screen (0109); other values dropped |
+| K | 30FE | erase in line: 0 cursor to end of row, 1 start of row to cursor, 2 whole row (0106) |
+| L | 32ED | calls 0190 (Vertical Editing = Following) or 0193 (Preceding), n times; not read. **GUESS, NOT VALIDATED**: insert lines |
+| M | 32F2 | calls 0196 (Following) or 0199 (Preceding), n times; not read. **GUESS, NOT VALIDATED**: delete lines |
+| X | 300F | writes 00 into n cells from the cursor, running on into the next rows |
+| Z | 33FB | back tab: to the previous tab stop, or column 1 (`previous_tab_stop_column` 4151) |
+| g | 3422 | `CSI g` / `CSI 0 g` clears the tab stop at the cursor column; `CSI 3 g` clears all; other values dropped |
+| h | 34A5 | for each parameter steps its set-up value up by one, stopping at the last choice (table below) |
+| l | 3512 | for each parameter sets its set-up value to 0 |
+| m | 351C | attributes, only with SGR (5F24 = 2) (below) |
+| n | 345B | `CSI 6 n`: cursor report (below); any other value: nothing |
+| i | 358E | printer (below); ignored with Printer Mode = Log (5F28 = 2) |
+
+Every other final, including A B C D H f r c, drops the sequence (300C -> 2DB3).
+J and K 0/1 hand the end point to 010C (1778), whose inner loop was not read.
+With Attr. mode (5F24 = 0), J, K, X, @, P, L and M stop at a marker cell (a cell byte 10h-1Fh,
+`ANI F0h / CPI 10h`), so they act inside one field.
+
+**CSI m** (`csi_m_attributes` 351C): parameters are taken from the last one back
+(`csi_pop_last_param` 33E3) and ORed: 0 -> 0, 2 -> 2, 4 -> 4, 5 -> 8, 7 -> 1
+(`sgr_code_to_attr_bits` 3583); 8 -> 0Fh and stops; 50 -> attribute writing off (00A6) and
+5819 := 10h; other numbers ignored. A result of 0Eh or 0Fh from the OR is dropped. On a normal row
+the value goes to the attribute register (port 70, 00A3) and is kept in 5819. `0` adds nothing,
+so it does not cancel the other numbers in the same sequence. Which bit gives which look: NOT
+KNOWN from the code.
+
+**CSI h / CSI l numbers** (`csi_mode_table` 3E9A: number, setting n, number of choices):
+
+| Number | RAM | Menu line | Number | RAM | Menu line |
+|---|---|---|---|---|---|
+| 7 | 5F2E | Vertical Editing Mode | 54 | 5F25 | Margin Bell |
+| 31 | 5F1F | Beginning of Line Wrap | 55 | 5F15 | Auto Repeat |
+| 32 | 5F21 | Carriage Return | 56 | 5F2C | Underline Representation (14) |
+| 36 | 5F23 | End of Line Wrap | 60 | 5F2A | Roll Type |
+| 40 | 5F2D | Printer Code Format (5) | 61 | 5F20 | Clear Lamps (3) |
+| 42 | 5F0B | Printer Speed (12) | 62 | 5F24 | Graphic Rendition Mode (3) |
+| 43 | 5F09 | Printer Handshake | 66 | 5F22 | Extended Control Mode |
+| 47 | 5F29 | Roll/Page Mode | 67 | 5F30 | Communication Handshake (3) |
+| 53 | 5F14 | Key Click | 68 | 5F0C | Cursor Type |
+| 69 | 5F28 | Printer Mode (3) | 72 | 5F2F | Printer Form-feed (4) |
+| 79 | 5F32 | Delay (4) | | | |
+
+Lines without a count have two choices. Unknown numbers are skipped. Afterwards 4285 and 013F
+run (not read). If Extended Control is off and 5F24 = 2, 5F24 is set to 0. If 5F24 changed, the
+screen is cleared (0109) and the receive routine is chosen again (21ED).
+
+**CSI i** (`csi_i_print` 358E): `CSI i` / `CSI 0 i` print the screen (`print_screen` 3EF0): FF
+first if 5F2F bit 0, CR, rows 1-25 each ended by CR LF (blanks at the end of a row are not sent;
+cells with attribute 0Fh are left out), FF last if bit 1. Every printer byte waits in
+`printer_put_byte_wait` (3F97) until the printer takes it (unless 5815 is set). `CSI 5 i`: every
+following byte goes to the printer until exactly `ESC [ 4 i` (string at 35F0,
+`printer_passthrough_byte` 35AE); a part that did not match is sent to the printer. Other values
+dropped.
+
+### Answers sent to the host (TDV 2215)
+
+One host command answers: **CSI 6 n** (`csi_n_cursor_report` 345B): `ESC [ r r ; c c R`, row and
+column always two decimal digits (`byte_to_two_decimal_digits` 37AB), e.g. `1B 5B 30 35 3B 30 39 52`
+for row 5 column 9. On a double-width row the column is halved. Only the LAST parameter is
+checked, so `CSI 1;6 n` answers too. Each byte goes through `send_byte_to_host` (2557 -> 00CA,
+which writes port 00).
+
+No answer to ENQ, `CSI c`, `ESC Z` or any other host byte: the other callers of 2557 (23C6-258E)
+are in the code reached through RAM 5804, not through the host routine word 5800.
+
+### TDV 2215 against TDV 2200/9 S
+
+| Item | TDV 2200/9 S | TDV 2215 |
+|---|---|---|
+| ESC finals (Extended Control on) | [ A-L N O P ^ # (H dead code) | [ N O P ^ H # |
+| ESC + byte, Extended Control off | back to the normal receive routine | the byte is handled as received (printed, or acted on if a control) |
+| ESC H | dead code | sets a tab stop |
+| ESC A-G, I-L | 2996 | dropped |
+| CSI finals | @ A B C D H J K L M P R S T U X Z g h i l m n | @ J K L M P X Z g h i l m n |
+| CSI A B C D H R S T U | acted on | dropped |
+| US (1Fh) | graphics port 80 when 5953 = 'G' | ignored |
+| Double-width marker | 581B: 48h / 41h | 5818: 48h / 40h |
+| Default receive routine | 2320 | 215F, or 21D4 with Send Receive = Transparent |
+
 ## Comparison grid (C4) - TDV 1200 against TDV 2200/9 S
 
-Only what has been read from both ROMs above. The TDV 2215 column waits for its Ghidra program.
+Only what has been read from the ROMs above. TDV 2215 column filled 20 December 2026 (see the TDV 2215 section).
 
 | Item | TDV 1200 | TDV 2200/9 S | TDV 2215 |
 |---|---|---|---|
-| CSI private marker `?` `<` `>` | acted on (`?` and `<` modes, `CSI > c`) | sequence dropped | not read |
-| CSI intermediate (`SP`, `"`, `$`) | acted on (`"p`, `$w`, `SP` via ESC) | sequence dropped | not read |
-| `CSI c` device attributes | answers | dropped, no answer | not read |
-| `CSI f`, `CSI r` | acted on | dropped | not read |
-| `CSI E F G d` | not in the final list | dropped | not read |
-| `CSI g h i l m n` | acted on | acted on | not read |
-| `CSI R S T U X Z` | not in the final list | acted on | not read |
-| ESC finals | 7 8 = > D E H M N O P [ \ Z c n o \| } ~ # ( ) * + SP | [ A-L N O P ^ # (with Extended Control on) | not read |
-| ESC with Extended Control off | no such switch | only ESC Q (turns it on) | not read |
-| 8-bit controls 80h-9Fh | C1, act as ESC + (byte - 40h) | top bit removed, then act as C0 (Graphic Rendition Mode = SGR) | not read |
-| US (1Fh) | not a graphics entry | sends the following bytes to port 80 until CAN, when 5953 = "G" | not read |
-| `CSI i` print screen | csi_i_media_copy | prints; ignored with Printer Mode = Log (GUESS on value) | not read |
-| `ESC ^` row-25 message | not in the ESC list | opens a message on row 25 | not read |
+| CSI private marker `?` `<` `>` | acted on (`?` and `<` modes, `CSI > c`) | sequence dropped | sequence dropped (2D4C) |
+| CSI intermediate (`SP`, `"`, `$`) | acted on (`"p`, `$w`, `SP` via ESC) | sequence dropped | sequence dropped (2D4C) |
+| `CSI c` device attributes | answers | dropped, no answer | dropped, no answer |
+| `CSI f`, `CSI r` | acted on | dropped | dropped |
+| `CSI E F G d` | not in the final list | dropped | dropped |
+| `CSI g h i l m n` | acted on | acted on | acted on |
+| `CSI R S T U X Z` | not in the final list | acted on | X and Z acted on; R S T U dropped |
+| `CSI A B C D H` | acted on | acted on | dropped |
+| ESC finals | 7 8 = > D E H M N O P [ \ Z c n o \| } ~ # ( ) * + SP | [ A-L N O P ^ # (with Extended Control on) | [ N O P ^ H # (with Extended Control on) |
+| ESC with Extended Control off | no such switch | only ESC Q (turns it on) | only ESC Q; any other byte is handled as received |
+| 8-bit controls 80h-9Fh | C1, act as ESC + (byte - 40h) | top bit removed, then act as C0 (Graphic Rendition Mode = SGR) | same (2175) |
+| US (1Fh) | not a graphics entry | sends the following bytes to port 80 until CAN, when 5953 = "G" | ignored |
+| `CSI i` print screen | csi_i_media_copy | prints; ignored with Printer Mode = Log (GUESS on value) | prints (3EF0); ignored with Printer Mode = Log (5F28 = 2) |
+| `ESC ^` row-25 message | not in the ESC list | opens a message on row 25 | opens a message on row 25 (2CEE) |
 
 5b. **ESC ^ message, how it ends** (28F5-297F, read from the code): after ESC ^ every byte
    20h-7Eh is written on row 25 one place after another; control bytes and 7Fh and up are
