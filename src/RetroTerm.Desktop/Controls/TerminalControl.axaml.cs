@@ -199,6 +199,20 @@ public partial class TerminalControl : UserControl
     }
 
     /// <summary>
+    /// Presses a TDV key on a TDV 2215, through its own keyboard (the 4024) and its firmware's
+    /// table, before the TDV 2200 key registry is asked; set by the window to the session's
+    /// TryPressTdv2215Key, which answers false for every other terminal.
+    /// </summary>
+    public GraphicsBoardKeyTaker? PressTdv2215Key
+    {
+        get => _canvas?.PressTdv2215Key;
+        set
+        {
+            if (_canvas != null) _canvas.PressTdv2215Key = value;
+        }
+    }
+
+    /// <summary>
     /// Copies the current selection to the clipboard
     /// </summary>
     public void Copy() => _canvas?.Copy();

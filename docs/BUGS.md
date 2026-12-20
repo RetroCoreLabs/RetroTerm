@@ -1518,8 +1518,30 @@ from TDV 2215 Functional Specifications 8.5 and 7.9.2. Not stated there, so chos
   Ctrl+F4 does NOT clear on a 2215: F54 is CSI on the 4024 and unused with Ctrl. Still open:
   - the other things CLEAR does (6.3.6: the ERROR indicator, the printer routines, the lamps under
     the CLL switch);
-  - the 2215 still TYPES through TDV2200KeyRegistry (the 4580's sequences): the 2215 firmware's table
-    from keyboard code to host bytes is not read, so the 4024 is used for CLEAR only;
+  - **Typing on a 2215 (done 20 December 2026).** A TDV key press on a 2215 now goes position ->
+    4024 code (`Tdv4024Keyboard.KeyboardCode`) -> the firmware's handling of that code
+    (`Tdv2215KeyCodes`, key_code_dispatch 21BA, docs/spec/TDV1200/ROM/ghidra-command-lists.md
+    "Keyboard codes: what each one does"), through `TerminalSession.PressTdv2215KeyAsync` from the
+    desktop keyboard's mapped keys, the on-screen keyboard and SENDKEY. The TDV 2200 and 1200 are
+    unchanged. Typed PC characters (the text path) still go out as the character's byte, which is
+    what 00h-7Fh does on the 2215. Still open, each sends NOTHING and logs why:
+    - LINE (FAh): 3FB8 and 3FE2 not read;
+    - MODE pressed twice (F8h F8h): 36DE, 0040, 25B4, 3755 not read; MODE is also only reachable as
+      G53 with Shift, which is not settled (below), so no key surface presses it yet;
+    - PRINT (FCh, FDh): RetroTerm has no Printer Mode set-up (Local, Remote, Log) for the 2215;
+    - any key in Transparent operation: send_byte_to_host calls 3675 first, not read;
+    - a push key whose text holds another push key code (A0h-AFh) or a local key (F8h-FDh);
+    - the push key text length (12, 32 or 48 bytes by `pushkey_length_for_number` 1EA5) is not
+      applied, and RetroTerm's push key store is not the 2215's set-up store (key n = code AND 0Fh
+      plus 1 in RetroTerm's numbering);
+    - BREAK (F9h) gives the connection RetroTerm's own break (telnet BREAK) and uses up the next
+      key code (24BD); what bit 4 of the line chip's register 5 does on a real line is not read;
+    - CLEAR (FBh) without a privacy message: the lamps and the rest of 24CF are not modelled;
+    - Lock and Caps on the 4024 are not modelled;
+    - the special keys bar of a 2215 now lists only positions the 4024 has (FUNK, G51, is gone),
+      but its buttons still carry the 4580 legends;
+    - a desktop key press is handed to the session thread before it is sent, while a typed
+      character is sent at once, so a character typed in the same instant could overtake a key;
   - the on-screen keyboard draws the 4580 for the 2215 too (G13 shows ORD);
   - not settled from the file: the Shift code of G53 (two rows, line 103 gives 93h, line 153 "MODE"
     gives F8h; `KeyboardCode` refuses it); Ctrl with Shift (no column; not taken as CLEAR); what Lock

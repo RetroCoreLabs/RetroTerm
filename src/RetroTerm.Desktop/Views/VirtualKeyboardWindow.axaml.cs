@@ -260,6 +260,20 @@ namespace RetroTerm.Desktop.Views
                 if (_virtualKeyboard != null) _virtualKeyboard.TakeGraphicsBoardKey = value;
             }
         }
+
+        /// <summary>
+        /// Presses a TDV key on a TDV 2215, through its own keyboard (the 4024) and its firmware's
+        /// table, before the TDV 2200 key registry is asked; set by the window to the session's
+        /// TryPressTdv2215Key, which answers false for every other terminal.
+        /// </summary>
+        public GraphicsBoardKeyTaker? PressTdv2215Key
+        {
+            get => _virtualKeyboard?.PressTdv2215Key;
+            set
+            {
+                if (_virtualKeyboard != null) _virtualKeyboard.PressTdv2215Key = value;
+            }
+        }
         private IKeyboardMapper? _keyboardMapper;
 
         public TerminalModes CurrentTerminalModes { get; set; } = TerminalModes.None;

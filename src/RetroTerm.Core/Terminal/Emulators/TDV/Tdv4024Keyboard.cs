@@ -24,9 +24,10 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
     /// <para><b>What it covers, and what it does not</b></para>
     /// Only the keyboard step: the code the keyboard sends the terminal, read from the layout file
     /// (<see cref="Tdv4024KeyboardTables"/>). The terminal step, turning a code into host bytes, is in
-    /// the 2215's own firmware and has not been read, so the 2215 still types through
-    /// TDV2200KeyRegistry as before. What this class is used for today is CLEAR: the 2215 waits for
-    /// code FBh after a privacy message, and on the 4024 that is G13 (layout file line 156).
+    /// the 2215's own firmware, read 20 December 2026 and written as <see cref="Tdv2215KeyCodes"/>;
+    /// TerminalSession.PressTdv2215KeyAsync puts the two together. CLEAR is used as well on its own:
+    /// the 2215 waits for code FBh after a privacy message, and on the 4024 that is G13 (layout file
+    /// line 156).
     /// </remarks>
     public static class Tdv4024Keyboard
     {

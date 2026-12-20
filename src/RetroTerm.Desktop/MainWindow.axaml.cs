@@ -715,6 +715,7 @@ public partial class MainWindow : Window
         // 6. Wire control events
         control.InputReceived += (input) => OnTabInput(tab, input);
         control.TakeGraphicsBoardKey = (grid, shift, ctrl) => tab.Session.TryGiveKeyToGraphicsBoard(grid, shift, ctrl);
+        control.PressTdv2215Key = (grid, shift, ctrl) => tab.Session.TryPressTdv2215Key(grid, shift, ctrl);
         control.KeyMirrored += (vk, mods, pressed) => OnTabKeyMirrored(tab, vk, mods, pressed);
         control.ScrollOffsetChanged += (offset) => OnTabScrollOffsetChanged(tab, offset);
         control.RegisGraphicsInputChanged += (mode) => OnTabRegisGraphicsInputChanged(tab, mode);
@@ -4144,6 +4145,8 @@ public partial class MainWindow : Window
             _virtualKeyboardWindow.InputReceived += OnVirtualKeyboardInput;
             _virtualKeyboardWindow.TakeGraphicsBoardKey = (grid, shift, ctrl)
                 => _activeTab != null && _activeTab.Session.TryGiveKeyToGraphicsBoard(grid, shift, ctrl);
+            _virtualKeyboardWindow.PressTdv2215Key = (grid, shift, ctrl)
+                => _activeTab != null && _activeTab.Session.TryPressTdv2215Key(grid, shift, ctrl);
             _virtualKeyboardWindow.LayoutChanged += OnVirtualKeyboardLayoutChanged;
             _virtualKeyboardWindow.DescribedKeyPressed += OnDescribedKeyPressed;
             WireKeyboardSnap(_virtualKeyboardWindow);

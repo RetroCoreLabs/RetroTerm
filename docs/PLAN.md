@@ -21,7 +21,7 @@ Answered later the same day: the live TK5 tests use the running Hercules named i
 - B (items 8, 9, 9a, 9b). Ronny looks at the app: the print windows and sample PDF, the IBM keyboards and 3270 colours, Alt+Shift+letter in ISPF, Automatic Replies and All Tabs.
 - D (items 18, 19). RetroIO changes (IND$FILE record size and buffer limits; refusing extended orders without -E) are in the RetroIO session's repository.
 
-- [x] (Done 20 December 2026: Tdv4024Keyboard and Tdv4024KeyboardTables, every row of the layout file; G13 ends a 2215 privacy message from every key surface, PC key Alt+O; Tdv4024KeyboardTests. Typing on the 2215 still goes through TDV2200KeyRegistry because the 2215 firmware's code-to-host table is not read; the 2215 on-screen keyboard still draws the 4580. See BUGS.md B53.) TDV 2215: build the real 4024 keyboard from its layout file (Keyboard 4024, firmware 961292 rev 2) and use it for the 2215; CLEAR is G13 = FBh (Ronny, 20 December 2026).
+- [x] (Done 20 December 2026: Tdv4024Keyboard and Tdv4024KeyboardTables, every row of the layout file; G13 ends a 2215 privacy message from every key surface, PC key Alt+O; Tdv4024KeyboardTests. Typing on the 2215 goes through the 4024 and the 2215 firmware's code table since 20 December 2026 (Tdv2215KeyCodes); the 2215 on-screen keyboard still draws the 4580. See BUGS.md B53.) TDV 2215: build the real 4024 keyboard from its layout file (Keyboard 4024, firmware 961292 rev 2) and use it for the 2215; CLEAR is G13 = FBh (Ronny, 20 December 2026).
 
 ## Phase P - printers, each side with its own setup (Ronny, 13 December 2026)
 

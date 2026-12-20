@@ -1280,6 +1280,127 @@ public partial class TerminalSession : IDisposable
     }
 
     /// <summary>
+    /// Presses one key of the TDV 2215's own keyboard, the 4024, and sends the host what a real
+    /// 2215 sends for it. Used by every key surface on a 2215 instead of TDV2200KeyRegistry.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>The two steps</b></para>
+    /// The keyboard turns the key into a code (<see cref="Tdv4024Keyboard.KeyboardCode"/>, the layout
+    /// file 961292 rev 2); the 2215 firmware turns the code into host bytes
+    /// (<see cref="TDV2215Emulator.PressKeyboardCode"/>, key_code_dispatch 21BA). Ronny, 20 December
+    /// 2026; BUGS.md B53. The TDV 2200 and the TDV 1200 do not come here.
+    ///
+    /// <para><b>What is not done</b></para>
+    /// A press the layout file does not settle (Ctrl with Shift, G53 with Shift) and a code whose
+    /// handling is not read (LINE, PRINT, MODE twice) sends nothing and is written to the log with
+    /// the reason; nothing is made up in their place.
+    /// </remarks>
+    /// <param name="gridPosition">
+    /// The key's grid position (the same names on the 4580 and the 4024).
+    /// </param>
+    /// <param name="shift">
+    /// True when Shift is held.
+    /// </param>
+    /// <param name="ctrl">
+    /// True when Ctrl is held.
+    /// </param>
+    /// <returns>
+    /// True when the session is a TDV 2215 and the key was taken (the surface must send nothing
+    /// itself); false for any other terminal, which goes on its usual way. The key is handled on
+    /// the session thread after this returns.
+    /// </returns>
+    public bool TryPressTdv2215Key(string gridPosition, bool shift, bool ctrl)
+    {
+        if (Emulator is not TDV2215Emulator) return false;
+
+        _ = PressTdv2215KeyAndLogFailureAsync(gridPosition, shift, ctrl);
+        return true;
+    }
+
+    // The desktop surfaces do not wait for the press; a failure to send (the line is down) is logged
+    // here instead of being lost in a task nobody looks at.
+    private async Task PressTdv2215KeyAndLogFailureAsync(string gridPosition, bool shift, bool ctrl)
+    {
+        try
+        {
+            await PressTdv2215KeyAsync(gridPosition, shift, ctrl).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException notSent)
+        {
+            ApplicationLogger.Log(LogCategory.Session, LogLevel.Warn, "TerminalSession",
+                "TDV 2215 key " + gridPosition + " not sent: " + notSent.Message);
+        }
+    }
+
+    /// <summary>
+    /// The waiting form of <see cref="TryPressTdv2215Key"/>: presses one key of the TDV 2215's own
+    /// keyboard and gives back what it did.
+    /// </summary>
+    /// <param name="gridPosition">
+    /// The key's grid position.
+    /// </param>
+    /// <param name="shift">
+    /// True when Shift is held.
+    /// </param>
+    /// <param name="ctrl">
+    /// True when Ctrl is held.
+    /// </param>
+    /// <returns>
+    /// Null when the session is not a TDV 2215 (the caller goes on its usual way). Otherwise what the
+    /// key did: the outcome, the bytes sent and, when nothing could be done, why.
+    /// </returns>
+    public async Task<Tdv2215KeyPress?> PressTdv2215KeyAsync(string gridPosition, bool shift, bool ctrl)
+    {
+        if (Emulator is not TDV2215Emulator tdv2215) return null;
+
+        Tdv2215KeyPress press = await _pump.RunAsync(() =>
+        {
+            if (!Tdv4024Keyboard.HasKey(gridPosition))
+            {
+                return new Tdv2215KeyPress(Tdv2215KeyOutcome.NotKnown, Array.Empty<byte>(),
+                    "there is no key at " + gridPosition + " on the 4024 keyboard");
+            }
+
+            int code;
+            try
+            {
+                code = Tdv4024Keyboard.KeyboardCode(gridPosition, shift, ctrl);
+            }
+            catch (NotSupportedException unsettled)
+            {
+                return new Tdv2215KeyPress(Tdv2215KeyOutcome.NotKnown, Array.Empty<byte>(), unsettled.Message);
+            }
+
+            // The layout file says the key is not used with these modifiers: the keyboard sends
+            // nothing, so the terminal has nothing to do.
+            if (code < 0) return new Tdv2215KeyPress(Tdv2215KeyOutcome.Nothing, Array.Empty<byte>(), null);
+
+            var output = new System.Collections.Generic.List<byte>(8);
+            Tdv2215KeyOutcome outcome = tdv2215.PressKeyboardCode(code, output, out string? reason);
+            return new Tdv2215KeyPress(outcome, output.ToArray(), reason);
+        }).ConfigureAwait(false);
+
+        if (press.Outcome == Tdv2215KeyOutcome.NotKnown)
+        {
+            ApplicationLogger.Log(LogCategory.Session, LogLevel.Warn, "TerminalSession",
+                "TDV 2215 key " + gridPosition + (shift ? " with Shift" : string.Empty) + (ctrl ? " with Ctrl" : string.Empty)
+                + ": nothing sent, " + press.Reason + " (BUGS.md B53)");
+        }
+        else if (press.Outcome == Tdv2215KeyOutcome.Sent)
+        {
+            await SendBytesAsync(press.Bytes).ConfigureAwait(false);
+        }
+        else if (press.Outcome == Tdv2215KeyOutcome.Break)
+        {
+            // BREAK sets bit 4 of register 5 of the line chip (00D6); RetroTerm's break is the
+            // connection's own (telnet BREAK), the one the session already has.
+            await SendBreakAsync().ConfigureAwait(false);
+        }
+
+        return press;
+    }
+
+    /// <summary>
     /// Runs a job on the session pump thread, serialized with data processing.
     /// This is THE safe way to read or mutate the emulator/buffer from any other
     /// thread (UI snapshots, MCP screen reads, script wait checks).

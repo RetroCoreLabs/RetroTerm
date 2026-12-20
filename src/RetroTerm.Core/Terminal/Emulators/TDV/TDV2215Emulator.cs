@@ -590,6 +590,92 @@ public class TDV2215Emulator : TDVEmulatorBase
     /// </summary>
     public override bool SupportsPrivacyMessage => true;
 
+    // MODE (F8h) was the last key: the firmware set 5804 to 249E (2494), so the next code is looked
+    // at by that routine first.
+    private bool _modeWasPressed;
+
+    // BREAK (F9h) was pressed: the firmware waits for the next key code and uses it up (24BD).
+    private bool _breakTakesTheNextKey;
+
+    /// <summary>
+    /// Handles one keyboard code the way the 2215 firmware does, and sends to the host what it sends.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Where it comes from</b></para>
+    /// The table is <see cref="Tdv2215KeyCodes"/> (key_code_dispatch 21BA). This method adds what
+    /// depends on the key before: after ESC \ of a privacy message the firmware loops on the
+    /// keyboard until it gets FBh, CLEAR, and every other code is used up (28F5-297F, section 5b of
+    /// docs/spec/TDV1200/ROM/ghidra-command-lists.md); BREAK uses up the next code (24BD); MODE
+    /// pressed twice runs code that is not read (249E).
+    ///
+    /// <para><b>Runs on the session thread</b></para>
+    /// The bytes are handed back, not sent: the session puts them on the line through its typed-input
+    /// path (TerminalSession.PressTdv2215KeyAsync), so the protocol trace and the session log see
+    /// them as typed. The reply channel is not used because it may turn ESC [ into one 8-bit CSI
+    /// byte, which the 2215 never sends from its keyboard (2589 sends 1B 5B).
+    /// </remarks>
+    /// <param name="code">
+    /// The keyboard code, from <see cref="Tdv4024Keyboard.KeyboardCode"/>.
+    /// </param>
+    /// <param name="output">
+    /// The bytes for the host are added here.
+    /// </param>
+    /// <param name="reason">
+    /// For <see cref="Tdv2215KeyOutcome.NotKnown"/>: why, in words. Otherwise null.
+    /// </param>
+    /// <returns>
+    /// What happened. <see cref="Tdv2215KeyOutcome.Sent"/> asks the caller to send the output;
+    /// <see cref="Tdv2215KeyOutcome.Break"/> asks the caller to put a break on the
+    /// connection.
+    /// </returns>
+    public Tdv2215KeyOutcome PressKeyboardCode(int code, System.Collections.Generic.List<byte> output, out string? reason)
+    {
+        reason = null;
+
+        // send_byte_to_host 2557 calls 3675 with A = 3 first when Send Receive Mode is Transparent;
+        // 3675 is not read.
+        if (IsTransparentMode)
+        {
+            reason = "in transparent operation the 2215 calls 3675 before it sends a key's byte, and 3675 is not read";
+            return Tdv2215KeyOutcome.NotKnown;
+        }
+
+        if (_breakTakesTheNextKey)
+        {
+            _breakTakesTheNextKey = false;
+            return Tdv2215KeyOutcome.Nothing;
+        }
+
+        if (PrivacyMessage.IsActive)
+        {
+            if (code != Tdv4024Keyboard.ClearCode) return Tdv2215KeyOutcome.Nothing;
+            PressClearKey();
+            return Tdv2215KeyOutcome.Clear;
+        }
+
+        if (_modeWasPressed)
+        {
+            // 249E: 5804 := 21BA again; a code other than F8h is handled as usual.
+            _modeWasPressed = false;
+            if (code == Tdv2215KeyCodes.ModeCode)
+            {
+                reason = "MODE pressed twice runs 36DE, 0040, 25B4 and 3755 in the 2215 firmware, which are not read";
+                return Tdv2215KeyOutcome.NotKnown;
+            }
+        }
+
+        Tdv2215KeyOutcome outcome = Tdv2215KeyCodes.Translate(code, IsExtendedMode, PushKeys, output, out reason);
+
+        if (code == Tdv2215KeyCodes.ModeCode && outcome == Tdv2215KeyOutcome.Nothing) _modeWasPressed = true;
+        if (outcome == Tdv2215KeyOutcome.Break) _breakTakesTheNextKey = true;
+
+        // CLEAR with no privacy message up: the lamps and the rest of 24CF are not modelled
+        // (BUGS.md B53); PressClearKey does what is modelled.
+        if (outcome == Tdv2215KeyOutcome.Clear) PressClearKey();
+
+        return outcome;
+    }
+
     // GetModeState used to sit here, answering DECRQM about "mode 1 = extended mode" and
     // "mode 2 = transparent mode". It is gone, 11 September 2026.
     //

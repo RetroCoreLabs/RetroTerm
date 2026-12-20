@@ -108,6 +108,32 @@ public sealed class SendKeyCommand : ISessionCommand
             return CommandResult.Ok("sent " + keySpec + " to the graphics board's cross-hair");
         }
 
+        // A TDV 2215 types through its own keyboard (the 4024) and its own firmware's table, not
+        // through TDV2200KeyRegistry (BUGS.md B53).
+        Tdv2215KeyPress? press2215 = await session.PressTdv2215KeyAsync(grid, args.GetBool("shift", false), false).ConfigureAwait(false);
+        if (press2215 != null)
+        {
+            if (press2215.Outcome == Tdv2215KeyOutcome.NotKnown)
+            {
+                return CommandResult.Fail("TDV 2215 key '" + keySpec + "': nothing was sent - " + press2215.Reason);
+            }
+
+            var said = new StringBuilder(64);
+            said.Append("sent ").Append(keySpec).Append(" on the TDV 2215 (");
+            if (press2215.Bytes.Length == 0)
+            {
+                said.Append(press2215.Outcome == Tdv2215KeyOutcome.Break ? "break" : "nothing goes to the host");
+            }
+
+            for (int i = 0; i < press2215.Bytes.Length; i++)
+            {
+                if (i > 0) said.Append(' ');
+                said.Append(press2215.Bytes[i].ToString("X2"));
+            }
+
+            return CommandResult.Ok(said.Append(')').ToString());
+        }
+
         // Extended control mode unless the emulator runs in 2115 compatibility,
         // which uses the simple ASCII (C0) codes.
         bool extendedMode = session.Emulator switch

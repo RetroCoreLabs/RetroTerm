@@ -33,10 +33,15 @@ public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.
     /// one table the real keyboard, the virtual keyboard and SENDKEY all read, so this list cannot
     /// name a key the registry does not have.
     /// </summary>
-    private static readonly RetroTerm.Core.Terminal.Input.SpecialKey[] TdvSpecialKeys = BuildTdvSpecialKeys();
+    private static readonly RetroTerm.Core.Terminal.Input.SpecialKey[] TdvSpecialKeys = BuildTdvSpecialKeys(onlyOnThe4024: false);
+
+    // The TDV 2215's bar: only the keys its own keyboard, the 4024, has (Tdv4024Keyboard). A key
+    // that is only on the 4580 (FUNK, G51) is not a key a 2215 can press (BUGS.md B53).
+    private static readonly RetroTerm.Core.Terminal.Input.SpecialKey[] Tdv2215SpecialKeys = BuildTdvSpecialKeys(onlyOnThe4024: true);
 
     /// <inheritdoc/>
-    public System.Collections.Generic.IReadOnlyList<RetroTerm.Core.Terminal.Input.SpecialKey> SpecialKeys => TdvSpecialKeys;
+    public System.Collections.Generic.IReadOnlyList<RetroTerm.Core.Terminal.Input.SpecialKey> SpecialKeys
+        => Model == TdvModels.Tdv2215 ? Tdv2215SpecialKeys : TdvSpecialKeys;
 
     /// <summary>
     /// Picks the keys for the bar out of the registry: every key no PC key reaches (virtual-key
@@ -44,10 +49,13 @@ public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.
     /// (programmable, no fixed sequence), LOKAL (local only, sends nothing) and the numeric-pad
     /// space (it sends only in numeric pad function mode).
     /// </summary>
+    /// <param name="onlyOnThe4024">
+    /// True for the TDV 2215: leave out every position the 4024 keyboard does not have.
+    /// </param>
     /// <returns>
     /// The keys in grid order, top row first.
     /// </returns>
-    private static RetroTerm.Core.Terminal.Input.SpecialKey[] BuildTdvSpecialKeys()
+    private static RetroTerm.Core.Terminal.Input.SpecialKey[] BuildTdvSpecialKeys(bool onlyOnThe4024)
     {
         // Grid rows top to bottom, as on the keyboard (G, F, E, D, C, B, A); within a row by the
         // grid number, so the bar reads in the order the keys sit.
@@ -65,6 +73,11 @@ public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.
 
                 if (key.VirtualKeyCode != 0 || key.ExtNormal == null
                     || (key.Flags & TDVKeyFlags.IsProgrammable) != 0)
+                {
+                    continue;
+                }
+
+                if (onlyOnThe4024 && !Tdv4024Keyboard.HasKey(grid))
                 {
                     continue;
                 }

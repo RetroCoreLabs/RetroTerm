@@ -59,6 +59,13 @@ namespace RetroTerm.Desktop.Controls
         public RetroTerm.Core.Terminal.Input.GraphicsBoardKeyTaker? TakeGraphicsBoardKey { get; set; }
 
         /// <summary>
+        /// Presses a TDV key on a TDV 2215, through its own keyboard (the 4024) and its firmware's
+        /// table, before the TDV 2200 key registry is asked; set by the window to the session's
+        /// TryPressTdv2215Key, which answers false for every other terminal.
+        /// </summary>
+        public RetroTerm.Core.Terminal.Input.GraphicsBoardKeyTaker? PressTdv2215Key { get; set; }
+
+        /// <summary>
         /// Raised when the user changes the keyboard layout. Carries the new ISO 646 language code
         /// (e.g. "no", "sv", "de") so listeners can sync the terminal's national variant.
         /// </summary>
@@ -1319,6 +1326,14 @@ namespace RetroTerm.Desktop.Controls
             // While the TDV 2200 graphics board's cross-hair is up every key goes to the board and
             // nothing goes to the host (TerminalSession.TryGiveKeyToGraphicsBoard).
             if (TakeGraphicsBoardKey != null && TakeGraphicsBoardKey(meta.GridPosition, shift, ctrl))
+            {
+                return;
+            }
+
+            // On a TDV 2215 the key goes through its own keyboard (the 4024) and firmware table
+            // (TerminalSession.TryPressTdv2215Key, BUGS.md B53); LOCK and the registry below are
+            // the TDV 2200's.
+            if (PressTdv2215Key != null && PressTdv2215Key(meta.GridPosition, shift, ctrl))
             {
                 return;
             }
