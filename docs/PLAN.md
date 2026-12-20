@@ -5,6 +5,16 @@
 **Next:** Phase P's last item (print a job from a running RetroCore System/370 - needs that machine), then Phase R and C (Ghidra, no machine), Phase T (waits on hardware facts), then Phases B to G. Phase X is done.
 
 
+## Queued for Ronny (the loop of 20 December 2026 - asked together at the end)
+
+- P. Print a job from a RetroCore System/370 to RetroTerm's line printer: no TK5 is installed for RetroCore on this PC (no Media folder, RetroCore not running). Needs TK5 installed and booted in RetroCore (RetroCore's own install script; its sessions' work). Unblocks the last Phase P item.
+- C (items 13-17). The TK5 test container: Docker is not running (neither Docker Desktop on Windows nor the docker daemon in WSL). Needs Docker started. Unblocks all of Phase C.
+- R-A A3 and A4c. TDV 1200 chips under heatsinks (processor part number, U33, which chip is the 82586): needs a photo of the board without heatsinks.
+- R4. Port bit names checked against a TDV 2200 schematic: no 9 S schematic is held.
+- T17, T2/T3/T1/T12, T19, T8, T6, T9. Each waits on a hardware fact (factory tab stops, graphics board wiring, printer model, graphics board crystal, port 00 bit 5, photos and codes per keyboard) - see Phase T.
+- B (items 8, 9, 9a, 9b). Ronny looks at the app: the print windows and sample PDF, the IBM keyboards and 3270 colours, Alt+Shift+letter in ISPF, Automatic Replies and All Tabs.
+- D (items 18, 19). RetroIO changes (IND$FILE record size and buffer limits; refusing extended orders without -E) are in the RetroIO session's repository.
+
 ## Phase P - printers, each side with its own setup (Ronny, 13 December 2026)
 
 Needs neither Ronny nor a machine, except the last two items (a running RetroCore System/370).
