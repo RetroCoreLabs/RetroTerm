@@ -30,8 +30,28 @@ namespace RetroTerm.Tests.Avalonia;
 /// Driven against a real TCP listener on this computer.
 /// </summary>
 [Collection("Avalonia")]
-public sealed class PrintersWindowTests
+public sealed class PrintersWindowTests : IDisposable
 {
+    // The printers these tests switch on write their jobs (and print-jobs.log) to the printer
+    // folder in Preferences. Until 20 December 2026 that was the user's REAL folder: every run of
+    // the suite left a "1403-...-job-incomplete.txt" there, written when the host drop test closed
+    // its line printer (found by matching the file's write time to this class's test times).
+    // So each test gets a folder of its own, and the setting is put back afterwards.
+    private readonly string _printFolder = Path.Combine(Path.GetTempPath(), "RetroTermPrintersWindow-" + Guid.NewGuid().ToString("N"));
+    private readonly string _printFolderBefore = RetroTerm.Desktop.Themes.ThemeManager.Instance.PrintFolder;
+
+    public PrintersWindowTests()
+    {
+        Directory.CreateDirectory(_printFolder);
+        RetroTerm.Desktop.Themes.ThemeManager.Instance.SetPrintFolder(_printFolder, persist: false);
+    }
+
+    public void Dispose()
+    {
+        RetroTerm.Desktop.Themes.ThemeManager.Instance.SetPrintFolder(_printFolderBefore, persist: false);
+        if (Directory.Exists(_printFolder)) Directory.Delete(_printFolder, recursive: true);
+    }
+
     // A saved-connections file of the test's own: one line printer at the port given, one IBM 3287
     // and one terminal (which must not be listed). Every printer starts off.
     private static async Task<string> SavedPrintersFileAsync(int linePrinterPort)
