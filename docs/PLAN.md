@@ -10,6 +10,7 @@
 - P. Print a job from a RetroCore System/370 to RetroTerm's line printer: no TK5 is installed for RetroCore on this PC (no Media folder, RetroCore not running). Needs TK5 installed and booted in RetroCore (RetroCore's own install script; its sessions' work). Unblocks the last Phase P item.
 - C (items 13-17). The TK5 test container: Docker is not running (neither Docker Desktop on Windows nor the docker daemon in WSL). Needs Docker started. Unblocks all of Phase C.
 - R-A A3 and A4c. TDV 1200 chips under heatsinks (processor part number, U33, which chip is the 82586): needs a photo of the board without heatsinks.
+- R10. TDV 2200 graphics board: only port 00 bit 5 is left (T6), and it needs the schematic.
 - R4. Port bit names checked against a TDV 2200 schematic: no 9 S schematic is held.
 - T17, T2/T3/T1/T12, T19, T8, T6, T9. Each waits on a hardware fact (factory tab stops, graphics board wiring, printer model, graphics board crystal, port 00 bit 5, photos and codes per keyboard) - see Phase T.
 - B (items 8, 9, 9a, 9b). Ronny looks at the app: the print windows and sample PDF, the IBM keyboards and 3270 colours, Alt+Shift+letter in ISPF, Automatic Replies and All Tabs.
@@ -124,7 +125,7 @@ needs a machine.
   menu items tied to their set-up byte (5F00 + item byte) with every choice, table in the findings document;
   printer Format 5F2D -> 5F08 / 5F0A (9E16) read. Other texts listed and labelled in Ghidra too
   (ERROR NO., PUSH-KEY MENU, set-up help lines, EAROM error). Left: nothing known; close after a last check.
-- [ ] R9. Findings written into a document beside the ROMs
+- [x] R9. (Done: the findings document is kept up to date - key strings added 20 December 2026; the listing PDF exists, E:-side ROM folder.) Findings written into a document beside the ROMs
   Started 11 December 2026: docs/spec/TDV1200/ROM/TDV2200-9S-FIRMWARE-FINDINGS.md (now with the set-up menu table) (control characters, ESC/DCS/CSI
   sequences, set-up numbers, attributes, lamps), each line marked VALIDATED / Read / GUESS; updated with every new finding.
   (ROM-Files folder, `TDV-2200S Base Unit TDV-2200-9S`, outside git), then the PDF of the listing
