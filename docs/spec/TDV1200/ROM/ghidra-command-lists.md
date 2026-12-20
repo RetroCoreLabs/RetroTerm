@@ -808,6 +808,92 @@ are in the code reached through RAM 5804, not through the host routine word 5800
 | Double-width marker | 581B: 48h / 41h | 5818: 48h / 40h |
 | Default receive routine | 2320 | 215F, or 21D4 with Send Receive = Transparent |
 
+### Keyboard codes: what each one does (TDV 2215, read 20 December 2026)
+
+Read from the 8085 code in /TDV2215-main. Each row names the address that shows it.
+
+**How a key code arrives.** The main loop 20CD takes a host byte (00BE) and then a key. At 2127 it
+first takes the next byte of the string at the pointer in RAM 5808 (a push key's text, below); when
+that is empty it asks the keyboard (00BB, 213F). Either way the code goes through 214E, which jumps
+through RAM 5804. 5804 is set to `key_code_dispatch` (21BA) at 20BD. So a push key's text and a
+typed key take the same path, byte by byte. There is no 128-word key table as on the 2200/9 S:
+21BA splits by range into compare chains (234C, 23D1) and two jump tables, `key_b0_bf_table` 238B
+(16 words, index code AND 0Fh, jump at 25A0) and `key_e0_ff_table` 2421 (32 words, index code AND
+1Fh, jump at 25A6).
+
+**Sending** (`send_byte_to_host` 2557): stores the byte in 5812; with Send Receive Mode =
+Transparent (5F2B not 0) calls 3675 with A = 3 first (not read); waits until the delay count 5816
+is 0; calls 22FB, then 00CA (port 00) until it takes the byte; then 5816 := Delay (5F32). No
+set-up line changes the byte itself: Carriage Return (CRLF) is not tested on this path.
+
+**"Ext"** below means: only with Extended Control Mode on (5F22 not 0, test 2592); with it off the
+key does nothing. ESC = 1Bh, CSI = 1B 5B (2589).
+
+| Code | Address | What happens |
+|---|---|---|
+| 00h-7Fh | 21BC -> 2531 | the byte is sent as it is |
+| 80h-91h, 93h, 96h, 97h, 9Bh-9Dh | 236C -> 2537 | Ext: sends ESC, then code - 40h (80h -> `ESC @`, 81h -> `ESC A` ... 9Dh -> `ESC ]`) |
+| 92h, 94h, 95h, 98h | 2356-2367 | ignored |
+| 99h | 2351 -> 252F | sends 09 (HT) |
+| 9Ah | 234C -> 252F | sends 0A (LF) |
+| 9Eh, 9Fh | 236F | ignored |
+| A0h-AFh | 237D | push key 01-16 (code AND 0Fh = key 0-15): 0169 (1E72) copies the key's text from the set-up store to RAM 581C (12, 32 or 48 bytes by `pushkey_length_for_number` 1EA5), ends it with 00 and cuts trailing spaces; 5808 := 581C. Each byte then goes through 21BA as if typed (2127): bytes below 80h are sent, bytes 80h and up act as key codes |
+| B0h | 238B -> 2547 | Ext: sends `CSI @` |
+| B1h | 23AB | sends 1C (FS) |
+| B2h | 23B0 | sends 0B (VT) |
+| B3h | 23B5 | sends 18 (CAN) |
+| B4h | 23BA | sends 08 (BS) |
+| B5h, B6h, B7h | 238B | ignored |
+| B8h | 23BF | sends 1D (GS) |
+| B9h, BAh, BBh | 238B | ignored |
+| BCh | 2547 | Ext: sends `CSI L` |
+| BDh | 2547 | Ext: sends `CSI M` |
+| BEh | 23C9 | sends `00` (30 30) |
+| BFh | 23C4 | sends `000` (30 30 30) |
+| C0h | 23D1 -> 2547 | Ext: sends `CSI P` |
+| C1h, C2h | 2408 | ignored |
+| C3h | 2411 | sends 0C (FF) |
+| C4h | 2416 | sends 17 (ETB) |
+| C5h | 23E0 -> 2547 | Ext: sends `CSI U` |
+| C6h | 23E5 -> 2547 | Ext: sends `CSI V` |
+| C7h-C9h | 2408 | ignored |
+| CAh (TAB left) | 23EA -> 2547 | Ext: sends `CSI Z` |
+| CBh, CCh | 2408 | ignored |
+| CDh, CEh, CFh | 23EF-23FB -> 252F | sends 0D (CR), 0E (SO), 0F (SI) |
+| D0h-D6h | 2408 | ignored |
+| D7h | 2403 -> 2547 | Ext: sends `CSI g` |
+| D8h-DAh | 2408 | ignored |
+| DBh | 23FE -> 240B | sends 1B (ESC) alone, Extended Control not tested |
+| DCh-DFh | 2408 | ignored |
+| E0h-E9h | 2461 | sends `0`-`9` (code AND 0Fh OR 30h) |
+| EAh | 2468 | sends `-` |
+| EBh | 246D | sends `.` |
+| ECh | 2472 | sends space |
+| EDh | 2477 | sends 0D (CR) |
+| EEh | 23BA | sends 08 (BS) |
+| EFh | 2421 table | ignored |
+| F0h (ERPAGE) | 2481 | sends 19 (EM) |
+| F1h (ERLINE) | 247C | sends 04 (EOT) |
+| F2h | 2486 | Ext: sends `CSI N` |
+| F3h-F7h | 2421 table | ignored |
+| F8h (MODE) | 2494 | local, nothing sent: 5804 := 249E, then jumps through RAM 580A (set to 20C9 at 202E, the only store found). The next key: 5804 := 21BA again; if it is not F8h it is handled as usual; if it is F8h, 36DE, 0040, 25B4 (A = 1) and 3755 run, then 20BD. What those do: NOT KNOWN (not read) |
+| F9h (BREAK) | 24BA | local, no byte sent: 00D6 (0E48) sets bit 4 of 5E1F and writes it as register 5 of the chip at port 01; waits for the next key code (00BB, 24BD), which is used up; then 00D9 (0E5D) clears that bit (only when 5D51 = 3, 0E62). What bit 4 does on the line: NOT KNOWN from this code |
+| FAh (LINE) | 24C9 | local: calls 3FB8 (58A5 := 1, DE := 10h, then 3FE2). What it does: NOT KNOWN (3FE2 not read) |
+| FBh (CLEAR) | 24CF | local, nothing sent: if 5815 is set, 5815 := 0 and 013C runs (not read). Then Clear Lamps (5F20) = 2 (Syn): code 08h to the keyboard (24ED, 004F); otherwise 35FB: code 08h to the keyboard, 5817 := 0, then `clear_lamps` 3607. Also the key that ends an `ESC ^` message (2EE9) |
+| FCh (PRINT) | 24F8 | by Printer Mode (5F28): Local/Rem. prints the screen (`print_screen` 3EF0), nothing sent; Remote: Ext: sends `CSI i`; Log: nothing |
+| FDh (PRINT) | 2517 | Printer Mode = Remote only: Ext: sends `CSI 4 i`; otherwise nothing |
+| FEh, FFh | 2421 table | ignored |
+
+Counts over 80h-FFh (128 codes): 67 send bytes (some only with Extended Control on, FCh and FDh
+only by Printer Mode), 16 send a push key's stored text, 4 local only (F8h, F9h, FAh, FBh),
+41 ignored. NOT KNOWN: what MODE does on its second press, what LINE does, what bit 4 written by
+BREAK does on the line.
+
+**Against the 2200/9 S** (U93 3D09): no string table; each code is a compare or a jump-table
+entry. 00h-7Fh are sent as they are, where the 2200/9 S (by its findings file, not re-read here) looks codes below A0h up by
+(code AND 7Fh).
+Escape and CSI keys depend on Extended Control Mode; push keys are fed back through the key path.
+
 ## Comparison grid (C4) - TDV 1200 against TDV 2200/9 S
 
 Only what has been read from the ROMs above. TDV 2215 column filled 20 December 2026 (see the TDV 2215 section).
