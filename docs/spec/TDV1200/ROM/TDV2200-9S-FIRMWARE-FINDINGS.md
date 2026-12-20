@@ -523,3 +523,145 @@ ESC J 30h = 350h box, ESC L 20h = 3C0h dot grid (unassigned). The page bits reac
 not drawn in any manual held, but the mapping itself is now proven. RetroTerm's
 WriteGraphicPageCharacter already does this. The Greek set is ESC N (ROM 80h-FFh, 28C0 writes c + 80h);
 the OCR's "ESC A: CHARACTER SET 2" is a misreading of the scan.
+
+
+## Key strings: what each keyboard code sends (U93 3D09, read 20 December 2026)
+
+VALIDATED by reading the ROM bytes and the code that uses them. U93 3CC2 sends keyboard codes below A0h and
+B0h-F3h to 3CF7: (code AND 7Fh) x 2 indexes the 128-word table at 3D09, and the word is stored in
+keystring_send_ptr (580E). 229A then sends the bytes it points at, one at a time, until a zero byte. So a
+code and the same code plus 80h send the same string. "(empty)" means the string is only the zero byte:
+that key sends nothing through this table. Bytes are hex; printable ones are shown as their character.
+Which physical key gives which code is in the keyboard ROM, not here. Codes A0h-AFh, 84h and F4h-FDh
+go elsewhere first (3CC2: 83D7, 83C5, 83A9, 8381, 83D4, 83FB, 8413).
+
+| Code | String at | Sends |
+|---|---|---|
+| 00/80 | 3E09 | 0E |
+| 01/81 | 3E0B | 02 |
+| 02/82 | 3E0D | 01 |
+| 03/83 | 3E0F | 03 |
+| 04/84 | 3E11 | 0F |
+| 05/85 | 3E13 | 15 |
+| 06/86 | 3E15 | 09 |
+| 07/87 | 3E17 | 09 |
+| 08/88 | 3E19 | 12 |
+| 09/89 | 3E1B | 11 |
+| 0A/8A | 3E1D | 14 |
+| 0B/8B | 3E1F | 0 0 0 |
+| 0C/8C | 3E23 | 0 0 |
+| 0D/8D | 3E26 | = |
+| 0E/8E | 3E28 | + |
+| 0F/8F | 3E2A | 15 |
+| 10/90 | 3E2C | 07 |
+| 11/91 | 3E2E | 05 |
+| 12/92 | 3E30 | 0 0 0 |
+| 13/93 | 3E34 | 07 |
+| 14/94 | 3E36 | 05 |
+| 15/95 | 3E38 | 0 0 |
+| 16/96 | 3E3B | 1A |
+| 17/97 | 3E3D | 13 |
+| 18/98 | 3E3F | = |
+| 19/99 | 3E41 | 09 |
+| 1A/9A | 3E43 | 0A |
+| 1B/9B | 3E45 | (empty) |
+| 1C/9C | 3E46 | 1F |
+| 1D/9D | 3E48 | 1E |
+| 1E/9E | 3E4A | ESC |
+| 1F/9F | 3E4C | + |
+| 20/A0 | 3E4E | (empty) |
+| 21/A1 | 3E4E | (empty) |
+| 22/A2 | 3E4E | (empty) |
+| 23/A3 | 3E4E | (empty) |
+| 24/A4 | 3E4E | (empty) |
+| 25/A5 | 3E4E | (empty) |
+| 26/A6 | 3E4E | (empty) |
+| 27/A7 | 3E4E | (empty) |
+| 28/A8 | 3E4E | (empty) |
+| 29/A9 | 3E4E | (empty) |
+| 2A/AA | 3E4E | (empty) |
+| 2B/AB | 3E4E | (empty) |
+| 2C/AC | 3E4E | (empty) |
+| 2D/AD | 3E4E | (empty) |
+| 2E/AE | 3E4E | (empty) |
+| 2F/AF | 3E4E | (empty) |
+| 30/B0 | 3E4F | 03 |
+| 31/B1 | 3E51 | 1C |
+| 32/B2 | 3E53 | 0B |
+| 33/B3 | 3E55 | 18 |
+| 34/B4 | 3E57 | 08 |
+| 35/B5 | 3E59 | 16 |
+| 36/B6 | 3E5B | (empty) |
+| 37/B7 | 3E5B | (empty) |
+| 38/B8 | 3E5C | 1D |
+| 39/B9 | 3E5E | (empty) |
+| 3A/BA | 3E5F | 1E |
+| 3B/BB | 3E61 | 1F |
+| 3C/BC | 3E63 | 02 |
+| 3D/BD | 3E65 | 0E |
+| 3E/BE | 3E67 | ESC |
+| 3F/BF | 3E69 | (empty) |
+| 40/C0 | 3E6A | 01 |
+| 41/C1 | 3E6C | 16 |
+| 42/C2 | 3E6E | (empty) |
+| 43/C3 | 3E6F | 0C |
+| 44/C4 | 3E71 | 17 |
+| 45/C5 | 3E73 | 06 |
+| 46/C6 | 3E75 | 05 |
+| 47/C7 | 3E77 | 05 |
+| 48/C8 | 3E79 | 06 |
+| 49/C9 | 3E7B | 15 |
+| 4A/CA | 3E7D | 15 |
+| 4B/CB | 3E7F | (empty) |
+| 4C/CC | 3E80 | (empty) |
+| 4D/CD | 3E81 | 0D |
+| 4E/CE | 3E83 | (empty) |
+| 4F/CF | 3E84 | (empty) |
+| 50/D0 | 3E85 | 04 |
+| 51/D1 | 3E87 | 10 |
+| 52/D2 | 3E89 | 19 |
+| 53/D3 | 3E8B | 09 |
+| 54/D4 | 3E8D | 11 |
+| 55/D5 | 3E8F | 14 |
+| 56/D6 | 3E91 | 1A |
+| 57/D7 | 3E93 | 12 |
+| 58/D8 | 3E95 | 13 |
+| 59/D9 | 3E97 | 0C |
+| 5A/DA | 3E99 | 17 |
+| 5B/DB | 3E9B | ESC |
+| 5C/DC | 3E9D | (empty) |
+| 5D/DD | 3E9D | (empty) |
+| 5E/DE | 3E9D | (empty) |
+| 5F/DF | 3E9D | (empty) |
+| 60/E0 | 3E9E | 0 |
+| 61/E1 | 3EA0 | 1 |
+| 62/E2 | 3EA2 | 2 |
+| 63/E3 | 3EA4 | 3 |
+| 64/E4 | 3EA6 | 4 |
+| 65/E5 | 3EA8 | 5 |
+| 66/E6 | 3EAA | 6 |
+| 67/E7 | 3EAC | 7 |
+| 68/E8 | 3EAE | 8 |
+| 69/E9 | 3EB0 | 9 |
+| 6A/EA | 3EB2 | - |
+| 6B/EB | 3EB4 | . |
+| 6C/EC | 3EB6 |   |
+| 6D/ED | 3EB8 | 0D |
+| 6E/EE | 3EBA | 08 |
+| 6F/EF | 3EBC | (empty) |
+| 70/F0 | 3EBD | 19 |
+| 71/F1 | 3EBF | 04 |
+| 72/F2 | 3EC1 | 10 |
+| 73/F3 | 3EC3 | (empty) |
+| 74/F4 | 3EC4 | 0F |
+| 75/F5 | 3EC6 | (empty) |
+| 76/F6 | 3EC6 | (empty) |
+| 77/F7 | 3EC6 | (empty) |
+| 78/F8 | 3EC6 | (empty) |
+| 79/F9 | 3EC6 | (empty) |
+| 7A/FA | 3EC6 | (empty) |
+| 7B/FB | 3EC6 | (empty) |
+| 7C/FC | 3EC6 | (empty) |
+| 7D/FD | 3EC6 | (empty) |
+| 7E/FE | 3EC7 | 08 |
+| 7F/FF | 3EC9 | (empty) |

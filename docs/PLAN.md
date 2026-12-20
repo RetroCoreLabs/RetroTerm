@@ -88,7 +88,7 @@ needs a machine.
   sat on an unnamed routine was checked against the code; names the code did not support were replaced by what the code
   does (old name kept in the comment). Port 11 = keyboard and the XON/XOFF hold/resume pair were validated on the way.
   Old program kept (Ronny, 13 December 2026: keep both; TDV2200-9S-main is the reference). Nothing left.
-- [ ] R3. Data and code mostly separated (10 December 2026): undecoded bytes down from 10374 to about 3000, tables
+- [x] R3. (Done 20 December 2026: the 128 key strings decoded from the ROM, table in TDV2200-9S-FIRMWARE-FINDINGS.md.) Data and code mostly separated (10 December 2026): undecoded bytes down from 10374 to about 3000, tables
   marked with their readers (baud divisors, keyboard nationality 2BA5-34A4, national characters, jump tables 29A8 and
   9729, version banner 2420). 12 December 2026: word_table_3d47 and table_3e55 were two pieces of one table,
   key_code_string_pointers at 3D09 (128 words, one per keyboard code AND 7Fh, read at 3CF7) and its strings from 3E0B.
