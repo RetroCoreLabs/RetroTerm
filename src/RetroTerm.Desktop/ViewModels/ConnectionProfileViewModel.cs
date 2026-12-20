@@ -121,6 +121,8 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     private bool? _keepKeysTypedWhileLocked;
     private bool? _snapshotTdv2200GraphicsBoardFitted;
     private bool? _tdv2200GraphicsBoardFitted;
+    private string? _snapshotTdv2215PrinterMode;
+    private string? _tdv2215PrinterMode;
     private int? _snapshotTransferBufferSize;
     private int? _transferBufferSize;
     // TN3270 display: the IND$FILE host type, "cms" or "cics"; null is TSO.
@@ -664,6 +666,16 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
+    /// TDV 2215 only: the Printer Mode word, remote or log (HostConfiguration.Tdv2215PrinterMode);
+    /// null is the default, local.
+    /// </summary>
+    public string? Tdv2215PrinterMode
+    {
+        get => _tdv2215PrinterMode;
+        set { if (_tdv2215PrinterMode != value) { _tdv2215PrinterMode = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsDirty)); } }
+    }
+
+    /// <summary>
     /// TN3270 display only: the IND$FILE transfer buffer size in bytes
     /// (HostConfiguration.Ibm3270TransferBufferSize); null is the default, 16384.
     /// </summary>
@@ -890,6 +902,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
                 || _underlineEmptyInputFields != _snapshotUnderlineEmptyInputFields
                 || _keepKeysTypedWhileLocked != _snapshotKeepKeysTypedWhileLocked
                 || _tdv2200GraphicsBoardFitted != _snapshotTdv2200GraphicsBoardFitted
+                || _tdv2215PrinterMode != _snapshotTdv2215PrinterMode
                 || _transferBufferSize != _snapshotTransferBufferSize
                 || _fileTransferHost != _snapshotFileTransferHost
                 || _deleteSendsDel != _snapshotDeleteSendsDel
@@ -979,6 +992,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _underlineEmptyInputFields = config.Ibm3270UnderlineEmptyInputFields;
         _keepKeysTypedWhileLocked = config.Ibm3270KeepKeysTypedWhileLocked;
         _tdv2200GraphicsBoardFitted = config.Tdv2200GraphicsBoardFitted;
+        _tdv2215PrinterMode = config.Tdv2215PrinterMode;
         _transferBufferSize = config.Ibm3270TransferBufferSize;
         _fileTransferHost = config.Ibm3270FileTransferHost;
         _deleteSendsDel = config.DeleteSendsDel;
@@ -1094,6 +1108,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             Ibm3270UnderlineEmptyInputFields = _underlineEmptyInputFields,
             Ibm3270KeepKeysTypedWhileLocked = _keepKeysTypedWhileLocked,
             Tdv2200GraphicsBoardFitted = _tdv2200GraphicsBoardFitted,
+            Tdv2215PrinterMode = _tdv2215PrinterMode,
             Ibm3270TransferBufferSize = _transferBufferSize,
             Ibm3270FileTransferHost = _fileTransferHost,
             DeleteSendsDel = _deleteSendsDel,
@@ -1165,6 +1180,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
             Ibm3270UnderlineEmptyInputFields = _underlineEmptyInputFields == true,
             Ibm3270KeepKeysTypedWhileLocked = _keepKeysTypedWhileLocked == true,
             Tdv2200GraphicsBoardFitted = _tdv2200GraphicsBoardFitted != false,
+            Tdv2215PrinterMode = _tdv2215PrinterMode ?? "local",
             Ibm3270TransferBufferSize = _transferBufferSize ?? RetroTerm.Core.Transfer.HostFileTransferSettings.DefaultBufferSize,
             Ibm3270FileTransferHost = RetroTerm.Core.Transfer.HostFileTransferHosts.Name(RetroTerm.Core.Transfer.HostFileTransferHosts.FromStored(_fileTransferHost)),
             DeleteSendsDel = _deleteSendsDel,
@@ -1251,6 +1267,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
         _snapshotUnderlineEmptyInputFields = _underlineEmptyInputFields;
         _snapshotKeepKeysTypedWhileLocked = _keepKeysTypedWhileLocked;
         _snapshotTdv2200GraphicsBoardFitted = _tdv2200GraphicsBoardFitted;
+        _snapshotTdv2215PrinterMode = _tdv2215PrinterMode;
         _snapshotTransferBufferSize = _transferBufferSize;
         _snapshotFileTransferHost = _fileTransferHost;
         _snapshotPrinterTractorPaper = _printerTractorPaper;

@@ -286,6 +286,13 @@ public class HostConfiguration
     public bool? Tdv2200GraphicsBoardFitted { get; set; }
 
     /// <summary>
+    /// TDV 2215 only: the Printer Mode set-up switch (PM, switch 69), what the PRINT key does -
+    /// "local", "remote" or "log" (Tdv2215PrinterModes). Null, the default, is LOCAL/REM, the
+    /// manual's default (TDV 2215 Functional Specifications 4.2.14).
+    /// </summary>
+    public string? Tdv2215PrinterMode { get; set; }
+
+    /// <summary>
     /// IBM 3287 printer connections, PDF only: a new sheet after this many lines as well as on a
     /// Form Feed; null for a new sheet only on a Form Feed. TK5 needs 56 (Ronny, 23 November 2026).
     /// </summary>
@@ -568,6 +575,7 @@ public class HostConfiguration
             Ibm3270FileTransferHost = Ibm3270FileTransferHost,
             Ibm3270KeepKeysTypedWhileLocked = Ibm3270KeepKeysTypedWhileLocked,
             Tdv2200GraphicsBoardFitted = Tdv2200GraphicsBoardFitted,
+            Tdv2215PrinterMode = Tdv2215PrinterMode,
             NewLineReceive = NewLineReceive,
             NewLineTransmit = NewLineTransmit,
             LocalEcho = LocalEcho,
@@ -648,6 +656,7 @@ public class HostConfiguration
             Ibm3270FileTransferHost = RetroTerm.Core.Transfer.HostFileTransferHosts.Name(RetroTerm.Core.Transfer.HostFileTransferHosts.FromStored(Ibm3270FileTransferHost)),
             Ibm3270KeepKeysTypedWhileLocked = Ibm3270KeepKeysTypedWhileLocked == true,
             Tdv2200GraphicsBoardFitted = Tdv2200GraphicsBoardFitted != false,
+            Tdv2215PrinterMode = string.IsNullOrWhiteSpace(Tdv2215PrinterMode) ? "local" : Tdv2215PrinterMode,
             NewLineReceive = string.IsNullOrWhiteSpace(NewLineReceive) ? "AUTO" : NewLineReceive,
             NewLineTransmit = string.IsNullOrWhiteSpace(NewLineTransmit) ? "CR" : NewLineTransmit,
             LocalEcho = LocalEcho,

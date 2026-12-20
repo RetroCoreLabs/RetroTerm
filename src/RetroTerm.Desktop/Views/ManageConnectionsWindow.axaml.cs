@@ -109,6 +109,8 @@ public partial class ManageConnectionsWindow : Window
     private CheckBox? _autoResizeCheck;
     private ComboBox? _languageCombo;
     private CheckBox? _graphicsBoardCheck;
+    private StackPanel? _printerModePanel;
+    private ComboBox? _printerModeCombo;
     private ComboBox? _colorPresetCombo;
     private CheckBox? _singlePhosphorCheck;
     private Border? _colourSwatch;
@@ -349,6 +351,7 @@ public partial class ManageConnectionsWindow : Window
                 UpdatePrinterAssociateVisible();
                 UpdateLinePrinterVisible();
                 UpdateGraphicsBoardCheck();
+                UpdatePrinterModeCombo();
             }
             if (args.PropertyName == nameof(ConnectionProfileViewModel.CanSave) ||
                 args.PropertyName == nameof(ConnectionProfileViewModel.IsDirty))
@@ -541,6 +544,24 @@ public partial class ManageConnectionsWindow : Window
             _viewModel.CurrentProfile.Tdv2200GraphicsBoardFitted = _graphicsBoardCheck.IsChecked == true ? null : false;
         };
         _terminalPanel.Children.Add(_graphicsBoardCheck);
+
+        // TDV 2215 Printer Mode (Ronny, 20 December 2026): the set-up switch PM, what the PRINT
+        // key does. Shown only for a TDV 2215. The default, Local/Remote, is stored as null.
+        _printerModePanel = CreateLabeledComboBox("Printer Mode (PRINT key)", out _printerModeCombo,
+            CopyOf(RetroTerm.Core.Terminal.Emulators.TDV.Tdv2215PrinterModes.DisplayNames));
+        _printerModePanel.Name = "PrinterModePanel";
+        _printerModePanel.IsVisible = false;
+        _printerModeCombo!.Name = "PrinterModeCombo";
+        _printerModeCombo.Width = 480;
+        _printerModeCombo.SelectionChanged += (_, _) =>
+        {
+            if (_suppressSelectionChange || _printerModeCombo.SelectedIndex < 0) return;
+            var mode = (RetroTerm.Core.Terminal.Emulators.TDV.Tdv2215PrinterMode)_printerModeCombo.SelectedIndex;
+            _viewModel.CurrentProfile.Tdv2215PrinterMode = mode == RetroTerm.Core.Terminal.Emulators.TDV.Tdv2215PrinterMode.LocalRemote
+                ? null
+                : RetroTerm.Core.Terminal.Emulators.TDV.Tdv2215PrinterModes.Name(mode);
+        };
+        _terminalPanel.Children.Add(_printerModePanel);
 
         // Terminal colours: a list (Default, the built-in presets, the user's saved presets, Custom...),
         // a swatch showing the result, and the single-phosphor switch, which applies to any colours.
@@ -1517,6 +1538,30 @@ public partial class ManageConnectionsWindow : Window
         _suppressSelectionChange = true;
         _graphicsBoardCheck.IsChecked = profile.Tdv2200GraphicsBoardFitted != false;
         _suppressSelectionChange = previous;
+    }
+
+    /// <summary>
+    /// Shows the Printer Mode list for a TDV 2215 connection only, and sets it from the profile
+    /// without writing anything back.
+    /// </summary>
+    private void UpdatePrinterModeCombo()
+    {
+        if (_printerModePanel == null || _printerModeCombo == null) return;
+        var profile = _viewModel.CurrentProfile;
+        _printerModePanel.IsVisible = string.Equals(profile.EmulatorType, "TDV2215", StringComparison.OrdinalIgnoreCase);
+
+        bool previous = _suppressSelectionChange;
+        _suppressSelectionChange = true;
+        _printerModeCombo.SelectedIndex = (int)RetroTerm.Core.Terminal.Emulators.TDV.Tdv2215PrinterModes.FromStored(profile.Tdv2215PrinterMode);
+        _suppressSelectionChange = previous;
+    }
+
+    // The display names as the array CreateLabeledComboBox takes.
+    private static string[] CopyOf(System.Collections.Generic.IReadOnlyList<string> names)
+    {
+        var copy = new string[names.Count];
+        for (int i = 0; i < names.Count; i++) copy[i] = names[i];
+        return copy;
     }
 
     private void BuildProtocolSubPanels()
@@ -2809,6 +2854,7 @@ public partial class ManageConnectionsWindow : Window
         RefreshSizeBox();
         if (_languageCombo != null) _languageCombo.SelectedItem = profile.Language;
         UpdateGraphicsBoardCheck();
+        UpdatePrinterModeCombo();
         // Terminal colours: select the matching list entry without writing anything back.
         LoadColourControls(profile);
         if (_gatewaySelectFirstFreeCheck != null) _gatewaySelectFirstFreeCheck.IsChecked = profile.GatewaySelectFirstFree;

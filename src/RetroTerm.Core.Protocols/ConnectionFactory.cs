@@ -363,6 +363,12 @@ public static class ConnectionFactory
         public bool Tdv2200GraphicsBoardFitted { get; set; } = true;
 
         /// <summary>
+        /// TDV 2215 only: the Printer Mode set-up switch, "local" (the default), "remote" or "log"
+        /// (HostConfiguration.Tdv2215PrinterMode).
+        /// </summary>
+        public string Tdv2215PrinterMode { get; set; } = "local";
+
+        /// <summary>
         /// Whether the Delete key sends DEL (0x7F) rather than its terminal's own sequence.
         /// </summary>
         public bool DeleteSendsDel { get; set; }

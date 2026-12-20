@@ -204,16 +204,82 @@ public class Tdv2215KeyCodesTests
     }
 
     [Fact]
-    public async Task PrintIsNotKnownBecausePrinterModeIsNotModelled()
+    public async Task PrintInLocalRemoteModePrintsTheScreenHereAndSendsNothing()
     {
-        // Shift+G52 sends FCh (line 157); 24F8 depends on Printer Mode, which RetroTerm lacks here.
-        var (_, session, connection) = await Tdv2215Async(extendedControl: true);
+        // The default (TDV2215.md 4.2.14: "The default setting is LOCAL/REM."). Shift+G52 is FCh
+        // (layout file line 157); 24F8 runs print_screen 3EF0 and sends nothing.
+        var (emulator, session, connection) = await Tdv2215Async(extendedControl: true);
+        Assert.Equal(Tdv2215PrinterMode.LocalRemote, emulator.PrinterMode);
+        await ReceiveAsync(session, connection, "HELLO");
+        var printer = new RecordingPrinter();
+        emulator.PrintSink = printer;
 
         Tdv2215KeyPress? press = await session.PressTdv2215KeyAsync("G52", true, false);
 
         Assert.NotNull(press);
-        Assert.Equal(Tdv2215KeyOutcome.NotKnown, press.Outcome);
+        Assert.Equal(Tdv2215KeyOutcome.Nothing, press.Outcome);
         Assert.Empty(Sent(connection));
+        Assert.Contains("HELLO", System.Text.Encoding.ASCII.GetString(printer.Bytes.ToArray()));
+
+        // FDh (Ctrl+G52, ROM 5AAh) does something only in Remote mode.
+        printer.Bytes.Clear();
+        press = await session.PressTdv2215KeyAsync("G52", false, true);
+        Assert.Equal(Tdv2215KeyOutcome.Nothing, press!.Outcome);
+        Assert.Empty(Sent(connection));
+        Assert.Empty(printer.Bytes);
+    }
+
+    [Fact]
+    public async Task PrintInRemoteModeSendsCsiIAndCsi4I()
+    {
+        var (emulator, session, connection) = await Tdv2215Async(extendedControl: true);
+        emulator.PrinterMode = Tdv2215PrinterMode.Remote;
+        var printer = new RecordingPrinter();
+        emulator.PrintSink = printer;
+
+        await session.PressTdv2215KeyAsync("G52", true, false);
+        Assert.Equal(new byte[] { 0x1B, 0x5B, 0x69 }, Sent(connection));
+        connection.ClearSentData();
+
+        await session.PressTdv2215KeyAsync("G52", false, true);
+        Assert.Equal(new byte[] { 0x1B, 0x5B, 0x34, 0x69 }, Sent(connection));
+        Assert.Empty(printer.Bytes);   // "no action is taken locally"
+    }
+
+    [Fact]
+    public async Task PrintInRemoteModeWithoutExtendedControlAndInLogModeSendsNothing()
+    {
+        var (emulator, session, connection) = await Tdv2215Async(extendedControl: false);
+        emulator.PrinterMode = Tdv2215PrinterMode.Remote;
+        await session.PressTdv2215KeyAsync("G52", true, false);
+        Assert.Empty(Sent(connection));
+
+        var (logEmulator, logSession, logConnection) = await Tdv2215Async(extendedControl: true);
+        logEmulator.PrinterMode = Tdv2215PrinterMode.Log;
+        var printer = new RecordingPrinter();
+        logEmulator.PrintSink = printer;
+        await logSession.PressTdv2215KeyAsync("G52", true, false);
+        await logSession.PressTdv2215KeyAsync("G52", false, true);
+        Assert.Empty(Sent(logConnection));
+        Assert.Empty(printer.Bytes);   // "The PRINT key will be ignored in this mode."
+    }
+
+    private sealed class RecordingPrinter : RetroTerm.Core.Terminal.Printing.IPrintSink
+    {
+        public System.Collections.Generic.List<byte> Bytes { get; } = new System.Collections.Generic.List<byte>();
+
+        public void Write(System.ReadOnlySpan<byte> data)
+        {
+            for (int i = 0; i < data.Length; i++) Bytes.Add(data[i]);
+        }
+
+        public void FormFeed()
+        {
+        }
+
+        public void EndJob()
+        {
+        }
     }
 
     [Fact]

@@ -463,6 +463,12 @@ namespace RetroTerm.Core.Configuration
         public const string GraphicsBoardArgument = "graphics_board";
 
         /// <summary>
+        /// The name of the argument that sets a TDV 2215's Printer Mode switch
+        /// (HostConfiguration.Tdv2215PrinterMode): local, remote or log.
+        /// </summary>
+        public const string PrinterModeArgument = "printer_mode";
+
+        /// <summary>
         /// The name of the argument setting the IND$FILE transfer buffer size
         /// (HostConfiguration.Ibm3270TransferBufferSize).
         /// </summary>
@@ -741,6 +747,13 @@ namespace RetroTerm.Core.Configuration
                 new CommandParameter(GraphicsBoardArgument, CommandParameterType.Bool, required: false, defaultValue: null,
                     "TDV 2200 only: true (the default) has the graphics board (TD720) fitted, so the terminal answers its identify "
                     + "request ESC \" 17 h as NOTIS-BG expects; false behaves as a terminal without the board"),
+
+                // TDV 2215 Printer Mode (Ronny, 20 December 2026): declared here with the others so
+                // CONNECT, CONNSAVE and terminal_open take it from one place.
+                new CommandParameter(PrinterModeArgument, CommandParameterType.String, required: false, defaultValue: null,
+                    "TDV 2215 only: the Printer Mode set-up switch, what the PRINT key does. local (the default, LOCAL/REM): PRINT "
+                    + "prints the screen here and sends nothing; remote: PRINT sends CSI i and Ctrl+PRINT CSI 4 i to the host "
+                    + "(with Extended Control on); log: PRINT is ignored"),
 
                 // IND$FILE transfer buffer size (Ronny, 30 November 2026): declared here with the
                 // others so CONNECT, CONNSAVE and terminal_open take it from one place.
@@ -1273,6 +1286,26 @@ namespace RetroTerm.Core.Configuration
                 choices.GraphicsBoard = args.GetBool(GraphicsBoardArgument, true) ? null : false;
             }
 
+            if (args.Contains(PrinterModeArgument))
+            {
+                if (!string.Equals(terminal, "TDV2215", StringComparison.OrdinalIgnoreCase))
+                {
+                    return "'" + PrinterModeArgument + "' only applies with terminal=TDV2215";
+                }
+
+                string? word = args.GetString(PrinterModeArgument);
+                if (!RetroTerm.Core.Terminal.Emulators.TDV.Tdv2215PrinterModes.TryParse(word, out var mode))
+                {
+                    return RetroTerm.Core.Terminal.Emulators.TDV.Tdv2215PrinterModes.Refusal(word);
+                }
+
+                // Stored the way the window stores it: the default, local, is null.
+                choices.PrinterModeGiven = true;
+                choices.PrinterMode = mode == RetroTerm.Core.Terminal.Emulators.TDV.Tdv2215PrinterMode.LocalRemote
+                    ? null
+                    : RetroTerm.Core.Terminal.Emulators.TDV.Tdv2215PrinterModes.Name(mode);
+            }
+
             if (args.Contains(TransferBufferSizeArgument))
             {
                 if (!isTn3270)
@@ -1579,6 +1612,13 @@ namespace RetroTerm.Core.Configuration
             if (session.Emulator is RetroTerm.Core.Terminal.Emulators.TDV.TDV2200Emulator tdv2200)
             {
                 tdv2200.GraphicsBoardFitted = parameters?.Tdv2200GraphicsBoardFitted ?? true;
+            }
+
+            // TDV 2215 Printer Mode, always set, so a connection that does not say gets the
+            // manual's default LOCAL/REM. A plain value the session thread reads at a PRINT key.
+            if (session.Emulator is RetroTerm.Core.Terminal.Emulators.TDV.TDV2215Emulator tdv2215)
+            {
+                tdv2215.PrinterMode = RetroTerm.Core.Terminal.Emulators.TDV.Tdv2215PrinterModes.FromStored(parameters?.Tdv2215PrinterMode);
             }
 
             // The IND$FILE transfer buffer size, always set, so a connection that does not ask
@@ -2109,6 +2149,16 @@ namespace RetroTerm.Core.Configuration
         public bool? GraphicsBoard { get; set; }
 
         /// <summary>
+        /// Whether printer_mode was given.
+        /// </summary>
+        public bool PrinterModeGiven { get; set; }
+
+        /// <summary>
+        /// The TDV 2215 Printer Mode word, remote or log; null is the default, local.
+        /// </summary>
+        public string? PrinterMode { get; set; }
+
+        /// <summary>
         /// Whether transfer_buffer_size was given.
         /// </summary>
         public bool TransferBufferSizeGiven { get; set; }
@@ -2180,6 +2230,7 @@ namespace RetroTerm.Core.Configuration
             if (UnderlineEmptyFieldsGiven) config.Ibm3270UnderlineEmptyInputFields = UnderlineEmptyFields;
             if (KeepLockedKeysGiven) config.Ibm3270KeepKeysTypedWhileLocked = KeepLockedKeys;
             if (GraphicsBoardGiven) config.Tdv2200GraphicsBoardFitted = GraphicsBoard;
+            if (PrinterModeGiven) config.Tdv2215PrinterMode = PrinterMode;
             if (TransferBufferSizeGiven) config.Ibm3270TransferBufferSize = TransferBufferSize;
             if (TransferHostGiven) config.Ibm3270FileTransferHost = TransferHost;
         }
@@ -2230,6 +2281,7 @@ namespace RetroTerm.Core.Configuration
             parameters.Ibm3270UnderlineEmptyInputFields = UnderlineEmptyFields == true;
             parameters.Ibm3270KeepKeysTypedWhileLocked = KeepLockedKeys == true;
             parameters.Tdv2200GraphicsBoardFitted = GraphicsBoard != false;
+            parameters.Tdv2215PrinterMode = PrinterMode ?? "local";
             parameters.Ibm3270TransferBufferSize = TransferBufferSize ?? RetroTerm.Core.Transfer.HostFileTransferSettings.DefaultBufferSize;
             parameters.Ibm3270FileTransferHost = TransferHost ?? "tso";
         }

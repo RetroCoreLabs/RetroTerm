@@ -1529,7 +1529,14 @@ from TDV 2215 Functional Specifications 8.5 and 7.9.2. Not stated there, so chos
     - MODE pressed twice (F8h F8h): 36DE, 0040, 25B4, 3755 not read. MODE itself is G53 with Shift
       (settled by the keyboard ROM, below) and is pressed by SENDKEY G53 with shift and by the
       on-screen G53 with Shift;
-    - PRINT (FCh, FDh): RetroTerm has no Printer Mode set-up (Local, Remote, Log) for the 2215;
+    - PRINT (FCh, FDh) by Printer Mode (done 20 December 2026): a per-connection setting
+      (printer_mode: local, the manual's default LOCAL/REM in 4.2.14; remote; log), in Manage
+      Connections for a TDV 2215 and in CONNSAVE/CONNECT/terminal_open. Local/Rem. prints the screen
+      through RetroTerm's local print (the CSI 0 i path) and sends nothing; Remote sends CSI i, and
+      FDh CSI 4 i, with Extended Control on; Log does nothing. Still open: the host cannot set
+      switch 69 (SM/RM), the line-by-line printing of Log mode is not modelled, and print_screen
+      3EF0 itself is not read, so whether the 2215 adds a form feed or prints the status line is
+      RetroTerm's local print rule, not the firmware's;
     - any key in Transparent operation: send_byte_to_host calls 3675 first, not read;
     - a push key whose text holds another push key code (A0h-AFh) or a local key (F8h-FDh);
     - the push key text length (12, 32 or 48 bytes by `pushkey_length_for_number` 1EA5) is not

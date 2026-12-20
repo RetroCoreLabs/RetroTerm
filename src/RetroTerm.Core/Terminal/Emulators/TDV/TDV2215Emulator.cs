@@ -609,6 +609,47 @@ public class TDV2215Emulator : TDVEmulatorBase
     public Tdv4024KeyboardState Keyboard4024 { get; } = new Tdv4024KeyboardState();
 
     /// <summary>
+    /// The Printer Mode set-up switch (PM, switch 69): what the PRINT key does. The default is
+    /// LOCAL/REM (TDV 2215 Functional Specifications 4.2.14: "The default setting is LOCAL/REM.").
+    /// Set from the connection (HostConfiguration.Tdv2215PrinterMode); the host's own SM/RM of
+    /// switch 69 is not modelled (BUGS.md B53).
+    /// </summary>
+    public Tdv2215PrinterMode PrinterMode { get; set; } = Tdv2215PrinterMode.LocalRemote;
+
+    // FCh and FDh, PRINT (24F8 and 2517, read by Printer Mode 5F28, docs/spec/TDV1200/ROM/
+    // ghidra-command-lists.md rows FCh and FDh). FCh: Local/Rem. prints the screen (print_screen
+    // 3EF0) and sends nothing; Remote sends CSI i with Extended Control on; Log does nothing. FDh:
+    // Remote only, CSI 4 i with Extended Control on; otherwise nothing. The manual says the same in
+    // 4.2.14: in REMOTE "The PRINT key generates the code MC and no action is taken locally", in
+    // LOCAL/REMOTE "the PRINT key ... initiates a local printout of the screen contents, and the MC
+    // code is not sent", in LOG "The PRINT key will be ignored in this mode."
+    private Tdv2215KeyOutcome PressPrintKey(int code, System.Collections.Generic.List<byte> output)
+    {
+        switch (PrinterMode)
+        {
+            case Tdv2215PrinterMode.LocalRemote:
+                if (code != 0xFC) return Tdv2215KeyOutcome.Nothing;
+
+                // print_screen 3EF0 through RetroTerm's own local print: the same path as a host
+                // CSI 0 i (MC 0), so the printout goes wherever the session's printer goes.
+                PrintScreen();
+                FinishHostPrint();
+                return Tdv2215KeyOutcome.Nothing;
+
+            case Tdv2215PrinterMode.Remote:
+                if (!IsExtendedMode) return Tdv2215KeyOutcome.Nothing;
+                output.Add(0x1B);
+                output.Add(0x5B);
+                if (code == 0xFD) output.Add(0x34);
+                output.Add(0x69);
+                return Tdv2215KeyOutcome.Sent;
+
+            default:
+                return Tdv2215KeyOutcome.Nothing;
+        }
+    }
+
+    /// <summary>
     /// Handles one keyboard code the way the 2215 firmware does, and sends to the host what it sends.
     /// </summary>
     /// <remarks>
@@ -674,6 +715,8 @@ public class TDV2215Emulator : TDVEmulatorBase
                 return Tdv2215KeyOutcome.NotKnown;
             }
         }
+
+        if (code == 0xFC || code == 0xFD) return PressPrintKey(code, output);
 
         Tdv2215KeyOutcome outcome = Tdv2215KeyCodes.Translate(code, IsExtendedMode, PushKeys, output, out reason);
 

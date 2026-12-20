@@ -230,12 +230,13 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
                 // FBh CLEAR (24CF): local, nothing sent.
                 case Tdv4024Keyboard.ClearCode: return Tdv2215KeyOutcome.Clear;
 
-                // FCh, FDh PRINT (24F8, 2517): depend on Printer Mode (5F28), which RetroTerm does
-                // not model for the 2215.
+                // FCh, FDh PRINT (24F8, 2517): depend on Printer Mode (5F28). This table alone does
+                // not know the mode, so it says not known; TDV2215Emulator.
+                // PressKeyboardCode handles these two by its PrinterMode before it gets here.
                 case 0xFC:
                 case 0xFD:
                     reason = "PRINT (keyboard code " + code.ToString("X2")
-                        + "h) depends on the Printer Mode set-up (Local, Remote, Log), which RetroTerm does not have for the TDV 2215";
+                        + "h) depends on the Printer Mode set-up (Local, Remote, Log), which this table is not given; TDV2215Emulator decides it";
                     return Tdv2215KeyOutcome.NotKnown;
             }
 
