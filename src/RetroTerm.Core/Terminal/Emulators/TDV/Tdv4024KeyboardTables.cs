@@ -98,10 +98,12 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
     ///    The 4580 file uses the same layout (G14 LOKAL "FA (00)"), and the 4580's measured keys.json
     ///    gives such a key the same code for Normal and Shift.
     ///  - The three Norwegian letter keys are written in the file in Latin-1 (C6, D8, C5): Æ, Ø, Å.
-    ///  - G53 has TWO rows: line 103 ("---", Shift 93) and line 153 ("MODE", Shift F8). The file
-    ///    does not say which one is in the ROM, so both are kept and the Shift code of G53 is not
-    ///    settled (<see cref="Tdv4024Keyboard.KeyboardCode"/> refuses it).
-    /// The file has no Lock or Ctrl+Shift column, so neither is offered.
+    ///  - The file has TWO rows named G53: line 103 ("---", Shift 93) and line 153 ("MODE", Shift
+    ///    F8). Until 20 December 2026 both were kept and the Shift code of G53 was refused. The ROM
+    ///    itself (961292 2.2716.u8) settles it: G53 is F8h and line 103 is really key G51. That row
+    ///    is held here as G51; the comment on it gives the ROM addresses.
+    /// The file has no Lock or Ctrl+Shift column. What the ROM does with them (Ctrl first, Lock as a
+    /// held Shift) is in <see cref="Tdv4024Keyboard.KeyboardCode(string, bool, bool, bool, bool)"/>.
     /// </remarks>
     internal static class Tdv4024KeyboardTables
     {
@@ -178,7 +180,14 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
             new Tdv4024Key("E14", "---", 0x37, 0x8F, 0x8F, -1, 100),
             new Tdv4024Key("D99", "---", 0x37, 0x90, 0x90, -1, 101),
             new Tdv4024Key("C99", "---", 0x37, 0x91, 0x91, -1, 102),
-            new Tdv4024Key("G53", "---", 0x34, -1, 0x93, -1, 103),
+            // The layout file writes this row as "G53: --- 34 (00) 93 (00)", but it is key G51. The
+            // ROM is the authority (961292 2.2716.u8, the 8048 keyboard ROM, read byte by byte
+            // 20 December 2026): key 27h is G53 and key 2Fh is G51 (key-table map in "Keyboards
+            // Technical Info.txt", offsets 20h-2Fh = F50 F49 F53 F52 F51 F54 G54 G53 D49 F48 G52
+            // G48 F47 E49 G49 G51). G53 is flags 427h = 34, Shift 527h = F8 (MODE, line 153); G51 is
+            // flags 42Fh = 34, Normal 4AFh = 00, Shift 52Fh = 93. So 93h belongs to G51, and the
+            // file's "G53" on line 103 is a slip in the file. The legend "---" is the file's.
+            new Tdv4024Key("G51", "---", 0x34, -1, 0x93, -1, 103),
             new Tdv4024Key("E47", "---", 0x37, 0x96, 0x96, -1, 104),
             new Tdv4024Key("E49", "---", 0x37, 0x97, 0x97, -1, 105),
             new Tdv4024Key("A49", "TABRight", 0x37, 0x99, 0x99, -1, 106),

@@ -598,6 +598,17 @@ public class TDV2215Emulator : TDVEmulatorBase
     private bool _breakTakesTheNextKey;
 
     /// <summary>
+    /// The 2215's keyboard, the 4024: whether LOCK is latched and CAPS is on. Read and changed by
+    /// TerminalSession.PressTdv2215KeyAsync on the session thread only.
+    /// </summary>
+    /// <remarks>
+    /// Not cleared by a terminal reset: the keyboard is a unit of its own with its own processor
+    /// (the 8048 running 961292 2). Whether the 2215's reset sends the keyboard a command that
+    /// changes LOCK or CAPS is not read, so a terminal reset leaves them as they are.
+    /// </remarks>
+    public Tdv4024KeyboardState Keyboard4024 { get; } = new Tdv4024KeyboardState();
+
+    /// <summary>
     /// Handles one keyboard code the way the 2215 firmware does, and sends to the host what it sends.
     /// </summary>
     /// <remarks>
@@ -615,7 +626,7 @@ public class TDV2215Emulator : TDVEmulatorBase
     /// byte, which the 2215 never sends from its keyboard (2589 sends 1B 5B).
     /// </remarks>
     /// <param name="code">
-    /// The keyboard code, from <see cref="Tdv4024Keyboard.KeyboardCode"/>.
+    /// The keyboard code, from <see cref="Tdv4024Keyboard.KeyboardCode(string, bool, bool, bool, bool)"/>.
     /// </param>
     /// <param name="output">
     /// The bytes for the host are added here.

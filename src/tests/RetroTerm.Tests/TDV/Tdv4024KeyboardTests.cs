@@ -108,7 +108,7 @@ public class Tdv4024KeyboardTests
         ("E14", 0x8F, 0x8F, -1), // line 100: ---
         ("D99", 0x90, 0x90, -1), // line 101: ---
         ("C99", 0x91, 0x91, -1), // line 102: ---
-        ("G53", -1, 0x93, -1), // line 103: ---
+        ("G51", -1, 0x93, -1), // line 103: --- (written "G53" in the file; key 2Fh, G51, in the ROM: 52Fh = 93h)
         ("E47", 0x96, 0x96, -1), // line 104: ---
         ("E49", 0x97, 0x97, -1), // line 105: ---
         ("A49", 0x99, 0x99, -1), // line 106: TABRight
@@ -174,15 +174,107 @@ public class Tdv4024KeyboardTests
             Assert.True(Tdv4024Keyboard.HasKey(row.Position), row.Position);
             Assert.Equal(row.Normal, Tdv4024Keyboard.KeyboardCode(row.Position, shift: false, ctrl: false));
             Assert.Equal(row.Ctrl, Tdv4024Keyboard.KeyboardCode(row.Position, shift: false, ctrl: true));
-            if (row.Position == "G53")
-            {
-                // Two rows that disagree on Shift (lines 103 and 153): not settled, so refused.
-                Assert.Throws<NotSupportedException>(() => Tdv4024Keyboard.KeyboardCode("G53", shift: true, ctrl: false));
-                continue;
-            }
-
             Assert.Equal(row.Shift, Tdv4024Keyboard.KeyboardCode(row.Position, shift: true, ctrl: false));
         }
+    }
+
+    /// <summary>
+    /// The layout file's two "G53" rows, settled by the keyboard ROM 961292 2.2716.u8 (20 December
+    /// 2026): key 27h is G53, flags 427h = 34h, Shift 527h = F8h (MODE); key 2Fh is G51, flags
+    /// 42Fh = 34h, Normal 4AFh = 00, Shift 52Fh = 93h.
+    /// </summary>
+    [Fact]
+    public void TheRomSettlesG53AsModeAndPutsLine103OnG51()
+    {
+        Assert.Equal(0xF8, Tdv4024Keyboard.KeyboardCode("G53", shift: true, ctrl: false));
+        Assert.Equal("MODE", Tdv4024Keyboard.Legend("G53"));
+        Assert.True(Tdv4024Keyboard.HasKey("G51"));
+        Assert.Equal(0x93, Tdv4024Keyboard.KeyboardCode("G51", shift: true, ctrl: false));
+        Assert.Equal(-1, Tdv4024Keyboard.KeyboardCode("G51", shift: false, ctrl: false));
+        Assert.Equal(-1, Tdv4024Keyboard.KeyboardCode("G51", shift: false, ctrl: true));
+    }
+
+    /// <summary>
+    /// Ctrl is tested before Shift (961292 2.asm ProccessKey lines 267-273), and the Ctrl path reads
+    /// only the Ctrl table (lines 342-358): Ctrl+Shift sends the Ctrl code, and a key without the
+    /// Ctrl flag sends nothing.
+    /// </summary>
+    [Fact]
+    public void CtrlWithShiftSendsTheCtrlCode()
+    {
+        Assert.Equal(0x01, Tdv4024Keyboard.KeyboardCode("C1", shift: true, ctrl: true));    // A: Ctrl 01h
+        Assert.Equal(0xFD, Tdv4024Keyboard.KeyboardCode("G52", shift: true, ctrl: true));   // PRINT: Ctrl FDh
+        Assert.Equal(-1, Tdv4024Keyboard.KeyboardCode("E1", shift: true, ctrl: true));      // 1: no Ctrl flag
+    }
+
+    /// <summary>
+    /// Lock takes the Shift path (jb2 ProcessKeyWithSHIFT); a key flagged "Shift, but not
+    /// Caps/Lock" (bit 2 without bit 1) sends its Shift code only with Shift itself held (L0145).
+    /// </summary>
+    [Fact]
+    public void LockActsAsAHeldShiftButNotForShiftOnlyKeys()
+    {
+        Assert.Equal(0x41, Tdv4024Keyboard.KeyboardCode("C1", false, false, lockOn: true, capsOn: false)); // A
+        Assert.Equal(0x21, Tdv4024Keyboard.KeyboardCode("E1", false, false, lockOn: true, capsOn: false)); // ! (flags 17h, bit 1)
+        Assert.Equal(-1, Tdv4024Keyboard.KeyboardCode("G54", false, false, lockOn: true, capsOn: false));  // BREAK, flags 3Dh
+        Assert.Equal(-1, Tdv4024Keyboard.KeyboardCode("G52", false, false, lockOn: true, capsOn: false));  // PRINT, flags 3Ch
+        Assert.Equal(-1, Tdv4024Keyboard.KeyboardCode("G53", false, false, lockOn: true, capsOn: false));  // MODE, flags 34h
+        Assert.Equal(0xF9, Tdv4024Keyboard.KeyboardCode("G54", true, false, lockOn: true, capsOn: false)); // Shift held: F9h
+        Assert.Equal(0xF8, Tdv4024Keyboard.KeyboardCode("G53", true, false, lockOn: true, capsOn: false)); // Shift held: MODE
+    }
+
+    /// <summary>
+    /// Caps alone (ProcessKeyWithCAPS lines 368-374): "treat Caps as Normal" (bit 4) keys send the
+    /// Normal code, others go the Shift way with Shift not held.
+    /// </summary>
+    [Fact]
+    public void CapsShiftsTheLettersOnly()
+    {
+        Assert.Equal(0x41, Tdv4024Keyboard.KeyboardCode("C1", false, false, lockOn: false, capsOn: true)); // A: flags 0Fh
+        Assert.Equal(0x31, Tdv4024Keyboard.KeyboardCode("E1", false, false, lockOn: false, capsOn: true)); // 1: flags 17h, bit 4
+        Assert.Equal(0xFE, Tdv4024Keyboard.KeyboardCode("G54", false, false, lockOn: false, capsOn: true)); // BREAK: flags 3Dh has bit 4, so Normal FEh
+        Assert.Equal(-1, Tdv4024Keyboard.KeyboardCode("G52", false, false, lockOn: false, capsOn: true));   // PRINT: bit 4, Normal not used
+        Assert.Equal(0x41, Tdv4024Keyboard.KeyboardCode("C1", true, false, lockOn: false, capsOn: true));   // Shift is tested before Caps
+        Assert.Equal(0x21, Tdv4024Keyboard.KeyboardCode("E1", true, false, lockOn: false, capsOn: true));   // so Shift+1 is still !
+    }
+
+    /// <summary>
+    /// LOCK latches until Shift (DoLOCK, DoSHIFT); CAPS toggles per press (DoCAPS); both start off
+    /// (Init clears data memory). Pressed on their own they send nothing.
+    /// </summary>
+    [Fact]
+    public async Task LockAndCapsAreKeptByTheKeyboardAndSendNothing()
+    {
+        var emulator = new TDV2215Emulator(80, 25, 100);
+        var (session, connection) = await ConnectAsync(emulator);
+        Assert.False(emulator.Keyboard4024.LockOn);
+        Assert.False(emulator.Keyboard4024.CapsOn);
+
+        Tdv2215KeyPress? press = await session.PressTdv2215KeyAsync("C0", false, false);
+        Assert.NotNull(press);
+        Assert.Equal(Tdv2215KeyOutcome.Nothing, press.Outcome);
+        Assert.True(emulator.Keyboard4024.LockOn);
+
+        await session.PressTdv2215KeyAsync("C1", false, false);   // A under Lock
+        await session.PressTdv2215KeyAsync("C1", false, false);   // still latched
+        await session.PressTdv2215KeyAsync("B99", false, false);  // SHIFT lets it go
+        Assert.False(emulator.Keyboard4024.LockOn);
+        await session.PressTdv2215KeyAsync("C1", false, false);   // a again
+
+        await session.PressTdv2215KeyAsync("E0", false, false);
+        Assert.True(emulator.Keyboard4024.CapsOn);
+        await session.PressTdv2215KeyAsync("C1", false, false);   // A under Caps
+        await session.PressTdv2215KeyAsync("E0", false, false);
+        Assert.False(emulator.Keyboard4024.CapsOn);
+
+        await session.PressTdv2215KeyAsync("C0", false, false);
+        await session.PressTdv2215KeyAsync("C1", true, false);    // Shift held with a key also lets Lock go
+        Assert.False(emulator.Keyboard4024.LockOn);
+
+        var sent = new System.Collections.Generic.List<byte>();
+        var chunks = connection.GetSentData();
+        for (int i = 0; i < chunks.Count; i++) sent.AddRange(chunks[i]);
+        Assert.Equal(new byte[] { 0x41, 0x41, 0x61, 0x41, 0x41 }, sent.ToArray());
     }
 
     [Fact]

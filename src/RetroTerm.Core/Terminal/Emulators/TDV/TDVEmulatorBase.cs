@@ -82,6 +82,14 @@ public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.
                     continue;
                 }
 
+                // G51 is on the 4024 (ROM 52Fh = 93h, found 20 December 2026), but the bar takes its
+                // button from the 4580's G51, FUNK, which the 2215 does not have. Ronny, 20 December
+                // 2026: the FUNK button stays off the 2215 row.
+                if (onlyOnThe4024 && grid == "G51")
+                {
+                    continue;
+                }
+
                 // The button presses the key by its legend when SENDKEY resolves that legend to
                 // this same key, and by its grid position otherwise (an alias can take a legend:
                 // "TAB" names the TAB RIGHT key, A49, not F47).

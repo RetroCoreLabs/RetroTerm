@@ -171,6 +171,19 @@ public class SpecialKeysBarTests
         Assert.DoesNotContain("TDV.P1", names);
     }
 
+    [Fact]
+    public void TheTdv2215BarHasNoFunkButton()
+    {
+        // G51 is a key on the 4024 (ROM 52Fh = 93h), but the FUNK button stays off the 2215 row
+        // (Ronny, 20 December 2026).
+        var keys = ((ISpecialKeysTerminal)EmulatorFactory.CreateEmulator("TDV2215")).SpecialKeys;
+        for (int i = 0; i < keys.Count; i++)
+        {
+            Assert.NotEqual("TDV.FUNK", keys[i].KeyName);
+            Assert.NotEqual("TDV.G51", keys[i].KeyName);
+        }
+    }
+
     [AvaloniaFact]
     public async Task ThePa1ButtonSendsAid6C()
     {

@@ -1285,15 +1285,16 @@ public partial class TerminalSession : IDisposable
     /// </summary>
     /// <remarks>
     /// <para><b>The two steps</b></para>
-    /// The keyboard turns the key into a code (<see cref="Tdv4024Keyboard.KeyboardCode"/>, the layout
+    /// The keyboard turns the key into a code (<see cref="Tdv4024Keyboard.KeyboardCode(string, bool, bool, bool, bool)"/>, the layout
     /// file 961292 rev 2); the 2215 firmware turns the code into host bytes
     /// (<see cref="TDV2215Emulator.PressKeyboardCode"/>, key_code_dispatch 21BA). Ronny, 20 December
     /// 2026; BUGS.md B53. The TDV 2200 and the TDV 1200 do not come here.
     ///
     /// <para><b>What is not done</b></para>
-    /// A press the layout file does not settle (Ctrl with Shift, G53 with Shift) and a code whose
-    /// handling is not read (LINE, PRINT, MODE twice) sends nothing and is written to the log with
-    /// the reason; nothing is made up in their place.
+    /// A code whose handling is not read (LINE, PRINT, MODE twice) sends nothing and is written to the log
+    /// with the reason; nothing is made up in its place. Ctrl with Shift sends the Ctrl code, and
+    /// LOCK and CAPS are kept by the keyboard (<see cref="TDV2215Emulator.Keyboard4024"/>), both as
+    /// the keyboard ROM does (961292 2.asm).
     /// </remarks>
     /// <param name="gridPosition">
     /// The key's grid position (the same names on the 4580 and the 4024).
@@ -1355,16 +1356,27 @@ public partial class TerminalSession : IDisposable
 
         Tdv2215KeyPress press = await _pump.RunAsync(() =>
         {
-            if (!Tdv4024Keyboard.HasKey(gridPosition))
+            if (!Tdv4024Keyboard.HasKey(gridPosition) && !Tdv4024Keyboard.IsSpecialKey(gridPosition))
             {
                 return new Tdv2215KeyPress(Tdv2215KeyOutcome.NotKnown, Array.Empty<byte>(),
                     "there is no key at " + gridPosition + " on the 4024 keyboard");
             }
 
+            // SHIFT, LOCK, CTRL and CAPS pressed on their own change the keyboard's own state and
+            // send the terminal nothing (961292 2.asm CheckSpecialKeys).
+            Tdv4024KeyboardState keyboard = tdv2215.Keyboard4024;
+            if (keyboard.PressSpecialKey(gridPosition))
+            {
+                return new Tdv2215KeyPress(Tdv2215KeyOutcome.Nothing, Array.Empty<byte>(), null);
+            }
+
+            // Shift held with the key: the ROM's DoSHIFT has run, which lets LOCK go.
+            if (shift) keyboard.ShiftWasHeld(ctrl);
+
             int code;
             try
             {
-                code = Tdv4024Keyboard.KeyboardCode(gridPosition, shift, ctrl);
+                code = Tdv4024Keyboard.KeyboardCode(gridPosition, shift, ctrl, keyboard.LockOn, keyboard.CapsOn);
             }
             catch (NotSupportedException unsettled)
             {

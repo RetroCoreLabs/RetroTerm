@@ -1526,8 +1526,9 @@ from TDV 2215 Functional Specifications 8.5 and 7.9.2. Not stated there, so chos
     unchanged. Typed PC characters (the text path) still go out as the character's byte, which is
     what 00h-7Fh does on the 2215. Still open, each sends NOTHING and logs why:
     - LINE (FAh): 3FB8 and 3FE2 not read;
-    - MODE pressed twice (F8h F8h): 36DE, 0040, 25B4, 3755 not read; MODE is also only reachable as
-      G53 with Shift, which is not settled (below), so no key surface presses it yet;
+    - MODE pressed twice (F8h F8h): 36DE, 0040, 25B4, 3755 not read. MODE itself is G53 with Shift
+      (settled by the keyboard ROM, below) and is pressed by SENDKEY G53 with shift and by the
+      on-screen G53 with Shift;
     - PRINT (FCh, FDh): RetroTerm has no Printer Mode set-up (Local, Remote, Log) for the 2215;
     - any key in Transparent operation: send_byte_to_host calls 3675 first, not read;
     - a push key whose text holds another push key code (A0h-AFh) or a local key (F8h-FDh);
@@ -1537,16 +1538,37 @@ from TDV 2215 Functional Specifications 8.5 and 7.9.2. Not stated there, so chos
     - BREAK (F9h) gives the connection RetroTerm's own break (telnet BREAK) and uses up the next
       key code (24BD); what bit 4 of the line chip's register 5 does on a real line is not read;
     - CLEAR (FBh) without a privacy message: the lamps and the rest of 24CF are not modelled;
-    - Lock and Caps on the 4024 are not modelled;
+    - Lock and Caps (done 20 December 2026, from the keyboard ROM, below) are kept by the keyboard
+      (`Tdv4024KeyboardState`, held by `TDV2215Emulator.Keyboard4024`) and pressed as C0 (LOCK) and
+      E0 (CAPS) through `PressTdv2215KeyAsync`, so SENDKEY TDV.LOCK / TDV.CAPS work. Still open: the
+      Lock and Caps lamps (P2 bits 6 and 7) are shown nowhere; the 4580 drawing on the 2215 keeps
+      LOCK and CAPS as its own toggles, which never reach the session (the 4024 drawing will); a
+      PC Caps Lock acts on typed text only, which goes out as the character's byte; with Ctrl and
+      Shift both held the Lock is left latched, because the ROM lets it go only if Shift went down
+      before Ctrl (CheckSpecialKeys handles CTRL first) and RetroTerm does not know the order;
+    - SENDKEY on a 2215 turns a key NAME into a position through the 4580's table, so a name presses
+      the 4580's place for it: TDV.ESC presses G0 (DEL on the 4024), TDV.MODE presses C99 (91h on
+      the 4024), TDV.DEL presses E14 (8Fh). Grid positions (SENDKEY G53) are right;
     - the special keys bar of a 2215 now lists only positions the 4024 has (FUNK, G51, is gone),
       but its buttons still carry the 4580 legends;
     - a desktop key press is handed to the session thread before it is sent, while a typed
       character is sent at once, so a character typed in the same instant could overtake a key;
   - the on-screen keyboard draws the 4580 for the 2215 too (G13 shows ORD);
-  - not settled from the file: the Shift code of G53 (two rows, line 103 gives 93h, line 153 "MODE"
-    gives F8h; `KeyboardCode` refuses it); Ctrl with Shift (no column; not taken as CLEAR); what Lock
-    does on keys flagged "Shift, but not Caps/Lock"; and BREAK G54, whose row gives FE/F9/F4 while the
-    file's "Other codes" list calls F9 "BREAK pressed" and FE "BREAK released".
+  - **Settled by the keyboard ROM (20 December 2026).** The 8048 ROM 961292 2 (file 961292
+    2.2716.u8, checked byte by byte, with its disassembly 961292 2.asm) settles what the layout file
+    left open: G53 with Shift is F8h, MODE (ROM 527h = F8h, flags 427h = 34h); the file's line 103
+    "G53 --- 93" is really key G51 (ROM 52Fh = 93h, flags 42Fh = 34h, Normal 4AFh = 00), so G51 is a
+    4024 key with Shift = 93h; Ctrl with Shift sends the Ctrl code (ProccessKey tests Ctrl first,
+    lines 267-273; the Ctrl path reads only the Ctrl table, 342-358); Lock latches like a held Shift
+    until Shift is pressed (DoLOCK 452-457, DoSHIFT 445-448, line 403); keys flagged "Shift, but not
+    Caps/Lock" (G54 BREAK 3Dh, G52 PRINT 3Ch, G53 MODE and G51 34h) send their Shift code only with
+    Shift itself held (L0145, 325-330); Caps toggles per press (DoCAPS 469-482) and sends the Normal
+    code for keys flagged "Caps as Normal", the Shift way for the rest (368-374). All in
+    `Tdv4024Keyboard.KeyboardCode` and `Tdv4024KeyboardState`, Tdv4024KeyboardTests. The FUNK button
+    stays off the 2215's special keys bar although G51 is a key (Ronny).
+  - **Still open: BREAK G54.** Its key-table row gives FE/F9/F4, and the ROM also has a special-line
+    path (ProccessBreak/StartBreak/EndBreak: F9h when pressed with Shift held, FEh when let go).
+    Which one the key is wired to needs the 4024 schematic (sintran.com) or a real keyboard.
 - **The TDV 1200 and TDV 2200** do not list PM; there ESC ^ goes on to the parser as before.
 - **8-bit PM (9E hex)** is not recognised; only ESC ^.
 

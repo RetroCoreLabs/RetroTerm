@@ -297,16 +297,38 @@ public class Tdv2215KeyCodesTests
     }
 
     [Fact]
-    public async Task APressTheLayoutFileDoesNotSettleSendsNothing()
+    public async Task CtrlWithShiftSendsTheCtrlCode()
     {
-        // Ctrl with Shift has no column in the layout file (BUGS.md B53).
+        // Ctrl with Shift has no column in the layout file; the keyboard ROM tests Ctrl first and
+        // reads only the Ctrl table (961292 2.asm lines 267-273, 342-358). Until 20 December 2026
+        // this press was refused as not settled.
         var (_, session, connection) = await Tdv2215Async(extendedControl: true);
 
         Tdv2215KeyPress? press = await session.PressTdv2215KeyAsync("C1", true, true);
 
         Assert.NotNull(press);
-        Assert.Equal(Tdv2215KeyOutcome.NotKnown, press.Outcome);
+        Assert.Equal(Tdv2215KeyOutcome.Sent, press.Outcome);
+        Assert.Equal(new byte[] { 0x01 }, Sent(connection));
+    }
+
+    [Fact]
+    public async Task ShiftG53IsModeAndShiftG51SendsEsc53()
+    {
+        // G53 with Shift is F8h, MODE (ROM 527h): local, nothing sent. G51 with Shift is 93h (ROM
+        // 52Fh), which 236C/2537 sends as ESC then 93h - 40h = 53h, with Extended Control on.
+        var (_, session, connection) = await Tdv2215Async(extendedControl: true);
+
+        Tdv2215KeyPress? mode = await session.PressTdv2215KeyAsync("G53", true, false);
+        Assert.NotNull(mode);
+        Assert.Equal(Tdv2215KeyOutcome.Nothing, mode.Outcome);
         Assert.Empty(Sent(connection));
+
+        // The MODE press leaves the firmware looking at the next code first (249E); a code other
+        // than F8h is handled as usual.
+        Tdv2215KeyPress? g51 = await session.PressTdv2215KeyAsync("G51", true, false);
+        Assert.NotNull(g51);
+        Assert.Equal(Tdv2215KeyOutcome.Sent, g51.Outcome);
+        Assert.Equal(new byte[] { 0x1B, 0x53 }, Sent(connection));
     }
 
     [Fact]
