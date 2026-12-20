@@ -25,7 +25,7 @@ Answered later the same day: the live TK5 tests use the running Hercules named i
 
 - [ ] TDV 2215: draw the 4024 on the on-screen keyboard, from its layout file, themed (Ronny, 20 December 2026).
 - [ ] TDV 2215: a Printer Mode setting (Local, Remote, Log) so PRINT sends CSI i / CSI 4 i in Remote mode (Ronny, 20 December 2026).
-- [ ] TDV 2215: settle the four unclear 4024 entries (G53 Shift, Ctrl+Shift, Lock, BREAK codes) from the keyboard ROM, the Tandberg folder and the web (Ronny, 20 December 2026). The FUNK button stays off the 2215 row (Ronny).
+- [ ] TDV 2215: apply what the 4024 keyboard ROM (961292 2, 8048; checked byte by byte 20 December 2026) settles: G53 with Shift = F8h MODE (ROM 527h), and the layout file's line 103 "G53 --- 93" is really G51 (ROM 52Fh = 93h, flags 42Fh = 34h); Ctrl+Shift sends the Ctrl code (Ctrl tested first); Lock latches like a held Shift until Shift is pressed, and keys flagged "Shift but not Caps/Lock" send nothing under Lock or Caps alone. BREAK stays open: the ROM has two paths (key table FE/F9/F4, or the special line: F9 with Shift held, FE on release) and which one the key is wired to needs the 4024 schematic (sintran.com) or a real keyboard. The FUNK button stays off the 2215 row (Ronny).
 
 ## Phase P - printers, each side with its own setup (Ronny, 13 December 2026)
 
