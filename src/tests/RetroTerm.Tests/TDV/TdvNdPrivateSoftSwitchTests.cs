@@ -64,7 +64,10 @@ public class TdvNdPrivateSoftSwitchTests
     [Fact]
     public void RollPageFollowsBothOfItsNumbers()
     {
-        var emulator = new TDV2200Emulator(80, 24);
+        // Each number on a model that owns it (Ronny, 20 December 2026: each model obeys only its
+        // own documentation): '>' 3 is the TDV 1200's (ND-12054-1 5.64), 47 the TDV 2215's and the
+        // TDV 2200/9 S firmware's (table 91BA).
+        var emulator = new TDV1200Emulator(80, 24);
         Assert.False(emulator.PageMode);
 
         Feed(emulator, "[>3h");
@@ -73,12 +76,13 @@ public class TdvNdPrivateSoftSwitchTests
         Feed(emulator, "[>3l");
         Assert.False(emulator.PageMode);
 
-        // The 2215's own number for the same switch.
-        Feed(emulator, "[47h");
-        Assert.True(emulator.PageMode);
+        // The 2215's own number for the same switch, on a TDV 2200.
+        var tdv2200 = new TDV2200Emulator(80, 24);
+        Feed(tdv2200, "[47h");
+        Assert.True(tdv2200.PageMode);
 
-        Feed(emulator, "[47l");
-        Assert.False(emulator.PageMode);
+        Feed(tdv2200, "[47l");
+        Assert.False(tdv2200.PageMode);
     }
 
     /// <summary>
@@ -95,11 +99,22 @@ public class TdvNdPrivateSoftSwitchTests
     [Fact]
     public void TheKeyClickIsSetOppositeWaysByTheTwoManuals()
     {
-        var emulator = new TDV2200Emulator(80, 24);
-        Assert.False(emulator.KeyClickEnabled);
+        // ND-1200 mode 4 on a TDV 1200, 2215 mode 53 on a TDV 2200 (which owns 53 by its firmware
+        // table 91BA): since 20 December 2026 each model obeys only its own documentation.
+        var nd1200 = new TDV1200Emulator(80, 24);
+        Assert.False(nd1200.KeyClickEnabled);
 
         // ND-1200: SET enables.
-        Feed(emulator, "[>4h");
+        Feed(nd1200, "[>4h");
+        Assert.True(nd1200.KeyClickEnabled);
+
+        // ND-1200: RESET disables.
+        Feed(nd1200, "[>4l");
+        Assert.False(nd1200.KeyClickEnabled);
+
+        var emulator = new TDV2200Emulator(80, 24);
+        // 2215: RESET turns it ON.
+        Feed(emulator, "[53l");
         Assert.True(emulator.KeyClickEnabled);
 
         // 2215: SET turns it OFF.
@@ -109,10 +124,6 @@ public class TdvNdPrivateSoftSwitchTests
         // 2215: RESET turns it back ON.
         Feed(emulator, "[53l");
         Assert.True(emulator.KeyClickEnabled);
-
-        // ND-1200: RESET disables.
-        Feed(emulator, "[>4l");
-        Assert.False(emulator.KeyClickEnabled);
     }
 
     /// <summary>
@@ -129,7 +140,7 @@ public class TdvNdPrivateSoftSwitchTests
     [InlineData(6, false)]
     public void TheLabelModesHideOnSetAndShowOnReset(int mode, bool isPushKeys)
     {
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV1200Emulator(80, 24);
 
         Feed(emulator, "[>" + mode + "h");
         Assert.True(isPushKeys ? emulator.PushKeyLabelsHidden : emulator.ProgramKeyLabelsHidden);
@@ -147,7 +158,7 @@ public class TdvNdPrivateSoftSwitchTests
     [Fact]
     public void ResetToInitialStateReturnsAllFour()
     {
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV1200Emulator(80, 24);
 
         Feed(emulator, "[>3h");
         Feed(emulator, "[>4h");
@@ -190,7 +201,7 @@ public class TdvNdPrivateSoftSwitchTests
 
         Assert.Equal(0, ParameterThreeOfReportTwo(emulator, wire));
 
-        emulator.ProcessData(Encoding.ASCII.GetBytes(Escape + "[31h"));    // bit 0
+        emulator.ProcessData(Encoding.ASCII.GetBytes(Escape + "[>1h"));    // bit 0 (the 1200's number; 31 is the 2215's)
         Assert.Equal(1, ParameterThreeOfReportTwo(emulator, wire));
 
         emulator.ProcessData(Encoding.ASCII.GetBytes(Escape + "[>3h"));    // bit 1
@@ -208,8 +219,11 @@ public class TdvNdPrivateSoftSwitchTests
         emulator.ProcessData(Encoding.ASCII.GetBytes(Escape + "[>7h"));    // bits 5-6: COMMA
         Assert.Equal(63, ParameterThreeOfReportTwo(emulator, wire));
 
-        emulator.ProcessData(Encoding.ASCII.GetBytes(Escape + "[80h"));    // bit 7
-        Assert.Equal(191, ParameterThreeOfReportTwo(emulator, wire));
+        // Bit 7, the numeric pad: mode 80 is the TDV 2200's (User's Guide 11.2) and no TDV 1200
+        // document gives a host a way to set it, so since 20 December 2026 the 1200 ignores
+        // CSI 80 h and the bit stays clear.
+        emulator.ProcessData(Encoding.ASCII.GetBytes(Escape + "[80h"));
+        Assert.Equal(63, ParameterThreeOfReportTwo(emulator, wire));
     }
 
     /// <summary>

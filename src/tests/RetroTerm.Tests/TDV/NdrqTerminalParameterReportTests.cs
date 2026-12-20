@@ -121,20 +121,22 @@ public class NdrqTerminalParameterReportTests
         Send(emulator, Escape + "[4h");
         Assert.Equal("ESC[2;2;16;0x", AskFor(emulator, wire, 2));
 
-        // p2 bit 1, smooth scroll. The TDV number is 60, RT Roll Type.
-        Send(emulator, Escape + "[60h");
+        // p2 bit 1, smooth scroll. The TDV 1200's number is DEC private 4 (ND-12054-1 5.64);
+        // 60, RT Roll Type, is the 2215's and is not obeyed on a 1200 since 20 December 2026.
+        Send(emulator, Escape + "[?4h");
         Assert.Equal("ESC[2;2;18;0x", AskFor(emulator, wire, 2));
 
-        // p3 bit 0, beginning of line wrap. The TDV number is 31.
-        Send(emulator, Escape + "[31h");
+        // p3 bit 0, beginning of line wrap. The TDV 1200's number is '>' 1 (31 is the 2215's).
+        Send(emulator, Escape + "[>1h");
         Assert.Equal("ESC[2;2;18;1x", AskFor(emulator, wire, 2));
 
-        // p3 bit 7, numeric pad to Function mode. TDV 2200/9 S User's Guide section 11.2.
+        // p3 bit 7, numeric pad: mode 80 is the TDV 2200's (User's Guide 11.2); no TDV 1200
+        // document lets a host set it, so on the 1200 CSI 80 h leaves the bit clear.
         Send(emulator, Escape + "[80h");
-        Assert.Equal("ESC[2;2;18;129x", AskFor(emulator, wire, 2));
+        Assert.Equal("ESC[2;2;18;1x", AskFor(emulator, wire, 2));
 
         // And back down again - a bit that never clears is a bit nobody is reading.
-        Send(emulator, Escape + "[4l" + Escape + "[60l" + Escape + "[31l" + Escape + "[80l");
+        Send(emulator, Escape + "[4l" + Escape + "[?4l" + Escape + "[>1l" + Escape + "[80l");
         Assert.Equal("ESC[2;0;16;0x", AskFor(emulator, wire, 2));
     }
 

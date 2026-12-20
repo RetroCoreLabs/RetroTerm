@@ -12,14 +12,14 @@ using Xunit;
 namespace RetroTerm.Tests.TDV;
 
 /// <summary>
-/// Mode 61, the Clear Lamps switch, belongs to the TDV 2215 only.
+/// Mode 61, the Clear Lamps switch, belongs to the TDV 2215 and the TDV 2200, not the TDV 1200.
 /// </summary>
 /// <remarks>
-/// Only the TDV 2215 Functional Specifications give mode 61 (sections 4.2.10 and 8.7.1). The TDV
-/// 1200 manual (ND-12054-1 5.64) and the TDV 2200/9 S User's Guide do not list it. From 93f58ce
-/// to 4 December 2026 the mode table obeyed it on every model, because the table's "documented
-/// in" field was only a record. On the 1200 and 2200 CSI 61 h is now not a TDV mode: it goes to
-/// the ANSI modes, which do not know it and count it, and SYN goes on clearing the lamps.
+/// The TDV 2215 Functional Specifications give mode 61 (sections 4.2.10 and 8.7.1). The TDV 2200/9 S
+/// User's Guide does not list it, but the 2200/9 S firmware's own mode table (U32 91BA, read by the
+/// SM/RM code at U93 3AD2) does - read 20 December 2026, so the 2200 obeys it as the real terminal
+/// does. The TDV 1200 manual (ND-12054-1 5.64) does not list it: on the 1200 CSI 61 h goes to the
+/// ANSI modes, which do not know it and count it, and SYN goes on clearing the lamps.
 /// </remarks>
 public class ClearLampsSwitchModelTests
 {
@@ -45,7 +45,6 @@ public class ClearLampsSwitchModelTests
 
     [Theory]
     [InlineData("1200")]
-    [InlineData("2200")]
     public void Mode61IsNotATdvModeOnModelsWhoseManualLacksIt(string model)
     {
         var emulator = Create(model);
@@ -58,7 +57,6 @@ public class ClearLampsSwitchModelTests
 
     [Theory]
     [InlineData("1200")]
-    [InlineData("2200")]
     public void SynStillClearsTheLampsAfterMode61OnThoseModels(string model)
     {
         var emulator = Create(model);
@@ -70,10 +68,12 @@ public class ClearLampsSwitchModelTests
         Assert.Equal((false, false, false), emulator.KeyboardLights);
     }
 
-    [Fact]
-    public void The2215StillObeysMode61()
+    [Theory]
+    [InlineData("2215")]
+    [InlineData("2200")]
+    public void The2215And2200ObeyMode61(string model)
     {
-        var emulator = Create("2215");
+        var emulator = Create(model);
 
         Send(emulator, "\u001b[61h");
 

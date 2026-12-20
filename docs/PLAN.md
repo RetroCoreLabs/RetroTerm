@@ -14,7 +14,6 @@ Answered by Ronny 20 December 2026: mode table = obey only each model's manual; 
 - R-A A3 and A4c. TDV 1200 chips under heatsinks (processor part number, U33, which chip is the 82586): needs a photo of the board without heatsinks.
 - R10. TDV 2200 graphics board: only port 00 bit 5 is left (T6), and it needs the schematic.
 - Mode table, per row: the table already has a "only where the manual lists it" switch per row (src/RetroTerm.Core/Terminal/Emulators/TDV/TDVEmulatorBase.ModeTable.cs); only row 61 uses it. Turning it on for the others makes e.g. CSI 31 h do nothing on a TDV 1200, which a host may rely on. Needs Ronny to choose: obey only the manual, or keep all models obeying all rows.
-- TDV 2215 CLEAR key: which key on the TDV 2215 keyboard is CLEAR (and its code) is not in the manual text we hold. Needs a keyboard photo or the key code. Unblocks the 2215 half of B53.
 - R4. Port bit names checked against a TDV 2200 schematic: no 9 S schematic is held.
 - T17, T2/T3/T1/T12, T19, T8, T6, T9. Each waits on a hardware fact (factory tab stops, graphics board wiring, printer model, graphics board crystal, port 00 bit 5, photos and codes per keyboard) - see Phase T.
 - B (items 8, 9, 9a, 9b). Ronny looks at the app: the print windows and sample PDF, the IBM keyboards and 3270 colours, Alt+Shift+letter in ISPF, Automatic Replies and All Tabs.
@@ -227,8 +226,8 @@ Done so far: CSI > list, 2215 2115-mode text, VEM mode 7, 2215 SGR gated by GRM,
 
 - [ ] Clean-up asked for 4 December 2026: one declared mode table per family (number, name, models, manual section, handler) instead of the long switches in TDVEmulatorBase.HandleNDPrivateSequence; shared model code into TDVEmulatorBase; each step its own commit with the suite green
 - [ ] Answers needed from Ronny: BUGS.md B45, B47, B48, B49, B50, B51, B52, B53
-- [ ] Mode table: every row except 61 is still obeyed by all three models although its manual lists fewer; decide per row, from the manuals
-- [ ] A keyboard key that calls the CLEAR key (TDVEmulatorBase.PressClearKey) on the TDV 2215 (on the TDV 2200 Ctrl+F4 does it since 12 December 2026), and the rest of what CLEAR does (BUGS.md B53)
+- [x] (Done 20 December 2026, Ronny chose: obey only each model's documentation; the 2200 from its firmware table 91BA.) Mode table: every row except 61 is still obeyed by all three models although its manual lists fewer; decide per row, from the manuals
+- [ ] (Found 20 December 2026: on both TDV 2215 keyboards, 4024 and 4076, CLEAR is key G13 and sends FBh - the keyboard layout files in the Tandberg ROM-Files folder, lines 156 and 154.) A keyboard key that calls the CLEAR key (TDVEmulatorBase.PressClearKey) on the TDV 2215 (on the TDV 2200 Ctrl+F4 does it since 12 December 2026), and the rest of what CLEAR does (BUGS.md B53)
 
 ## Settings folders (after the TDV work)
 

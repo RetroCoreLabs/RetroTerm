@@ -60,7 +60,7 @@ public class TdvDecimalSeparatorModeTests
     [Fact]
     public void ItStartsOnPeriod()
     {
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV1200Emulator(80, 24);
 
         Assert.Equal(TDVEmulatorBase.TDVDecimalSeparator.Period, emulator.DecimalSeparatorMode);
     }
@@ -75,7 +75,7 @@ public class TdvDecimalSeparatorModeTests
     [Fact]
     public void EachSetAdvancesOnePositionAndStopsAtSequence()
     {
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV1200Emulator(80, 24);
 
         Feed(emulator, "[>7h");
         Assert.Equal(TDVEmulatorBase.TDVDecimalSeparator.Comma, emulator.DecimalSeparatorMode);
@@ -106,7 +106,7 @@ public class TdvDecimalSeparatorModeTests
     [InlineData(3)]
     public void ResetReturnsToPeriodFromAnyPosition(int setsFirst)
     {
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV1200Emulator(80, 24);
 
         for (int i = 0; i < setsFirst; i++)
         {
@@ -126,7 +126,7 @@ public class TdvDecimalSeparatorModeTests
     [Fact]
     public void ResetToInitialStateReturnsToPeriod()
     {
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV1200Emulator(80, 24);
         Feed(emulator, "[>7h");
 
         // Same trap as the theory above: without this the test passes on a terminal that never
@@ -149,7 +149,7 @@ public class TdvDecimalSeparatorModeTests
     [Fact]
     public void PlainModeSevenIsNotTheDecimalSeparator()
     {
-        var emulator = new TDV2200Emulator(80, 24);
+        var emulator = new TDV1200Emulator(80, 24);
 
         // The marked form first, to prove this emulator IS listening to mode 7 on the ND private
         // marker - otherwise the assertion below passes on a terminal that ignores both.

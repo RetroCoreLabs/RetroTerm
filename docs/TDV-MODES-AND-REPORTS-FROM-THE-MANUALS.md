@@ -588,7 +588,7 @@ No SINTRAN type in these files names the TDV 2215.
 | Thing | TDV 2200 | TDV 1200 | Where |
 |---|---|---|---|
 | Lines x columns | 25 x 80 | 25 x 80 | SINTRAN types 53-113, header word 6 (README) |
-| Mode numbers | plain modes; mode 80 numeric pad | plain modes 7 and 66, and '>' modes 1-7 | `TDVEmulatorBase.ModeTable.cs` rows; ND-12054-1 5.64; 2200/9 S User's Guide 11.2. Every model still obeys every row except 61 (2215 only) |
+| Mode numbers | plain modes; mode 80 numeric pad | plain modes 7 and 66, and '>' modes 1-7 | `TDVEmulatorBase.ModeTable.cs` rows; ND-12054-1 5.64; 2200/9 S User's Guide 11.2. Since 20 December 2026 each model obeys only its own rows (Ronny's choice): the 2215 its manual 8.7.1, the 1200 ND-12054-1 5.64 ('>' 1-7, 7, 62, 66), the 2200/9 S its firmware's mode table at U32 91BA plus mode 80 |
 | Lamps | `CSI n;.. S` light, `T` blink, `R` clear; `DCS L nm ST` | `CSI ? n A/B/C` (NDCLED/NDSLED/NDBLED) | `TDV2200Emulator.HandleTDV2200Sequence` and `HandleDCSSequence`; `TDVEmulatorBase.HandleNDSpecificSequence` (the '?' lamps are decoded for every model). ND-12054-1 lists DCS L ("included for historical reasons") but the 1200 does not decode it here |
 | Soft keys, NDSSKL `CSI s w` | not decoded | decoded, level kept, nothing drawn by level | `TDV1200Emulator`; BUGS.md B51 |
 | SEE `CSI s Q` / `CSI > s Q` | not decoded as SEE | decoded; ICH, DCH and insert mode follow the extent | `TDV1200Emulator`; ND-12054-1 5.65 |

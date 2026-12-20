@@ -53,11 +53,14 @@ public abstract partial class TDVEmulatorBase
     /// number together, so a sequence with another final cannot reach a mode handler at all.
     ///
     /// <para><b>Models</b></para>
-    /// <see cref="DocumentedIn"/> records which manuals give the mode. It does not decide whether
-    /// a model obeys it: every TDV model obeys every row, as before the table existed - except a
-    /// row marked <see cref="OnlyWhereDocumented"/>, which only the models in DocumentedIn own
-    /// (compared with <see cref="Model"/>). Marking a row is a behaviour change, and each one
-    /// needs its manual read first. Marked so far: mode 61 (4 December 2026).
+    /// <see cref="DocumentedIn"/> records which models' documentation gives the mode, and only
+    /// those models obey it (compared with <see cref="Model"/>). Until 20 December 2026 every
+    /// model obeyed every row except 61; Ronny then chose "obey only the manual". The sources:
+    /// TDV 2215 Functional Specifications 8.7.1; for the TDV 2200/9 S its firmware's own mode
+    /// table (U32 91BA, read by the SM/RM code at U93 3AD2, which lists 7, 31, 32, 36, 40, 42,
+    /// 43, 47, 53, 54, 55, 56, 60, 61, 62, 66, 67, 68, 69, 72, 79, 80 and 86) and the User's Guide
+    /// 11.2; for the TDV 1200 ND-12054-1 5.64. <see cref="OnlyWhereDocumented"/> is kept and
+    /// defaults to true, so a row that should be obeyed by every model can still say so.
     /// </remarks>
     private readonly struct ModeEntry
     {
@@ -83,10 +86,10 @@ public abstract partial class TDVEmulatorBase
         /// What SM (true) or RM (false) does. A static lambda, so calling it allocates nothing.
         /// </param>
         /// <param name="onlyWhereDocumented">
-        /// True when only the models in <paramref name="documentedIn"/> own the row; false (the
-        /// default) when every TDV model does.
+        /// True (the default) when only the models in <paramref name="documentedIn"/> own the
+        /// row; false when every TDV model does.
         /// </param>
-        public ModeEntry(byte marker, int number, string name, TdvModels documentedIn, string section, Action<TDVEmulatorBase, bool> apply, bool onlyWhereDocumented = false)
+        public ModeEntry(byte marker, int number, string name, TdvModels documentedIn, string section, Action<TDVEmulatorBase, bool> apply, bool onlyWhereDocumented = true)
         {
             Marker = marker;
             Number = number;
@@ -204,53 +207,54 @@ public abstract partial class TDVEmulatorBase
             static (t, set) => t.StepDecimalSeparatorMode(set)),
 
         // ---- Plain (ANSI) modes, CSI n h / l. TDV 2215 section 8.7.1 and ND-12054-1 5.64 first table.
-        new(NoMarker, 7, "VEM Vertical Editing Mode", TdvModels.Tdv1200 | TdvModels.Tdv2215, "2215 8.7.1, ND-12054-1 5.64",
+        new(NoMarker, 7, "VEM Vertical Editing Mode", TdvModels.Tdv1200 | TdvModels.Tdv2200 | TdvModels.Tdv2215, "2215 8.7.1, ND-12054-1 5.64, 2200/9 S firmware table 91BA",
             // RESET is FOLLOWING, SET is PRECEDING: 2215 8.7.1 (RM FOL, 1.SM PRE) and ND-12054-1
             // 5.64 (Reset FOLLOWING, Set PRECEDING) agree. ND-12054-1 chapter 4.4 prints the
             // opposite; the two tables are followed and the conflict is BUGS.md B49.
             static (t, set) => t.VerticalEditingPreceding = set),
-        new(NoMarker, 31, "BOL Beginning of Line Wrap", TdvModels.Tdv2215, "2215 8.7.1",
+        new(NoMarker, 31, "BOL Beginning of Line Wrap", TdvModels.Tdv2200 | TdvModels.Tdv2215, "2215 8.7.1, 2200/9 S firmware table 91BA",
             // The 2215's number for NDBLWM.
             static (t, set) => t.ReverseWrapMode = set),
-        new(NoMarker, 32, "CR Cursor Return", TdvModels.Tdv2215, "2215 8.7.1",
+        new(NoMarker, 32, "CR Cursor Return", TdvModels.Tdv2200 | TdvModels.Tdv2215, "2215 8.7.1, 2200/9 S firmware table 91BA",
             // RESET is CR, SET is CRLF. That is LNM's meaning under the 2215's own number: whether
             // a carriage return also moves down a line. DEC calls it mode 20 and this program
             // already keeps the flag, so the two numbers meet on one state rather than this model
             // growing a second copy that could disagree with the first.
             static (t, set) => t.NewLineMode = set),
-        new(NoMarker, 36, "EOL End of Line Wrap", TdvModels.Tdv2215, "2215 8.7.1",
+        new(NoMarker, 36, "EOL End of Line Wrap", TdvModels.Tdv2200 | TdvModels.Tdv2215, "2215 8.7.1, 2200/9 S firmware table 91BA",
             // A real TDV2200 termcap sets this.
             static (t, set) => t.SetEndOfLineWrap(set)),
-        new(NoMarker, 47, "RPM Roll/Page", TdvModels.Tdv2215, "2215 8.7.1",
+        new(NoMarker, 47, "RPM Roll/Page", TdvModels.Tdv2200 | TdvModels.Tdv2215, "2215 8.7.1, 2200/9 S firmware table 91BA",
             // RESET is ROLL, SET is PAGE. Same switch as ND private mode 3, and the same way round.
             static (t, set) => t.PageMode = set),
-        new(NoMarker, 53, "KC Key Click", TdvModels.Tdv2215, "2215 8.7.1",
+        new(NoMarker, 53, "KC Key Click", TdvModels.Tdv2200 | TdvModels.Tdv2215, "2215 8.7.1, 2200/9 S firmware table 91BA",
             // RESET is ON, SET is OFF. THE POLARITY IS INVERTED HERE, and it is not a slip.
             // Section 8.7.1's table gives 53 as RM = ON, 1.SM = OFF, while ND-1200 section 5.64
             // gives its own mode 4 as RESET = DISABLE, SET = ENABLE. Two manuals, one switch,
             // opposite directions, so each sequence is written with ITS OWN manual's polarity and
             // they meet in one flag.
             static (t, set) => t.KeyClickEnabled = !set),
-        new(NoMarker, 55, "AR Auto Repeat", TdvModels.Tdv2215, "2215 8.7.1",
+        new(NoMarker, 55, "AR Auto Repeat", TdvModels.Tdv2200 | TdvModels.Tdv2215, "2215 8.7.1, 2200/9 S firmware table 91BA",
             // RM is ON, 1.SM is OFF. Inverted, like the key click, and for the same reason: the
             // 2215's table names the ordinary state first. DEC's own number for this switch is
             // private mode 8, DECARM, where SET means repeat - so the two run opposite ways and
             // both are obeyed.
             static (t, set) => t.AutoRepeatKeys = !set),
-        new(NoMarker, 60, "RT Roll Type", TdvModels.Tdv2215, "2215 8.7.1",
+        new(NoMarker, 60, "RT Roll Type", TdvModels.Tdv2200 | TdvModels.Tdv2215, "2215 8.7.1, 2200/9 S firmware table 91BA",
             // RESET is STEP, SET is SMOOTH.
             static (t, set) => t.SmoothScrollMode = set),
-        new(NoMarker, 61, "CLL Clear Lamps", TdvModels.Tdv2215, "2215 4.2.10 and 8.7.1",
+        new(NoMarker, 61, "CLL Clear Lamps", TdvModels.Tdv2200 | TdvModels.Tdv2215, "2215 4.2.10 and 8.7.1, 2200/9 S firmware table 91BA",
             // RESET is BOTH, 1.SM is KEY, 2.SM is SYN: which of the CLEAR key and SYN clear the
             // keyboard lamps L1 to L3.
-            // Only the 2215's manual gives it (ND-12054-1 5.64 and the 2200/9 S User's Guide do
-            // not), so only the 2215 owns it; on the others CSI 61 h goes to the ANSI modes.
-            static (t, set) => t.StepClearLampsSwitch(set), onlyWhereDocumented: true),
-        new(NoMarker, 62, "GRM Graphic Rendition Mode", TdvModels.Tdv2215, "2215 8.7.1",
+            // The 2215's manual gives it and so does the 2200/9 S firmware's mode table (91BA,
+            // read 20 December 2026); ND-12054-1 5.64 does not, so on the 1200 CSI 61 h goes to
+            // the ANSI modes.
+            static (t, set) => t.StepClearLampsSwitch(set)),
+        new(NoMarker, 62, "GRM Graphic Rendition Mode", TdvModels.Tdv1200 | TdvModels.Tdv2200 | TdvModels.Tdv2215, "2215 8.7.1, ND-12054-1 5.64, 2200/9 S firmware table 91BA",
             // RESET is ATTR, 1.SM is UNDERLINE, 2.SM is SGR. THREE positions, and a real PED
             // initialisation string sends it: ESC [ 62;36;66 l.
             static (t, set) => t.StepGraphicRenditionMode(set)),
-        new(NoMarker, 66, "EC Extended Control", TdvModels.Tdv1200 | TdvModels.Tdv2215, "2215 8.7.1 and 3.1, ND-12054-1 5.64 and 8.1",
+        new(NoMarker, 66, "EC Extended Control", TdvModels.Tdv1200 | TdvModels.Tdv2200 | TdvModels.Tdv2215, "2215 8.7.1 and 3.1, ND-12054-1 5.64 and 8.1, 2200/9 S firmware table 91BA",
             // RESET is the 2115 side. THE POLARITY IS THE OPPOSITE OF WHAT THIS PROGRAM USED TO
             // ASSUME, and it is not an inference. 2215 section 3.1: "When this switch is set to OFF,
             // the terminal works like a TDV 2115 from the host computer's point of view." ND-1200's
@@ -263,7 +267,7 @@ public abstract partial class TDVEmulatorBase
             // mode and is meaningless unless the byte before it went in. A second termcap does the
             // mirror image: ESC Q then ESC [ 66 h.
             static (t, set) => t.Handle2115CompatibilityMode(!set)),
-        new(NoMarker, 68, "CT Cursor Type", TdvModels.Tdv2215, "2215 8.7.1",
+        new(NoMarker, 68, "CT Cursor Type", TdvModels.Tdv2200 | TdvModels.Tdv2215, "2215 8.7.1, 2200/9 S firmware table 91BA",
             // RESET is LINE, SET is BLOCK. Whether the cursor BLINKS is a different switch - the
             // manual puts it among the convenience options that NDRQ report type 3 covers - so the
             // blink of whatever style is current is carried across rather than reset here.
