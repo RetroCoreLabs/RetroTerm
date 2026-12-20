@@ -44,8 +44,18 @@ for a printer connection in Manage Connections; jobs are listed in View, Printer
 
 ![An IBM 1403 line printer tab receives a TK5 job, the print preview lists seven sheets of tractor paper, and each sheet is shown in turn on green-banded paper with sprocket holes.](images/tour/mvs-printing.gif)
 
+## SINTRAN III and PED
+
+A TDV 2200 tab on an emulated ND-100 running SINTRAN III version K. Log in, list the files of a
+user holding the SINTRAN NPL source, open the terminal driver (3300 lines) in PED, the ND Program
+Editor of 1983, move down and add a comment past column 80 (PED scrolls the window sideways), open
+PED's help with the HJELP key and page through it, then leave with the SLUTT key; PED asks whether
+to save the change. Recorded live through RetroTerm's MCP screenshot, terminal area only.
+
+![A SINTRAN III login on a TDV 2200, LIST-FILES of 45 NPL source files, PED showing the NPL terminal driver, a comment typed in, PED's help menu and its page on navigation keys, then PED asking to save before exit and the logout.](images/tour/sintran-ped.gif)
+
 ## Still to come
 
-Tours that need a live machine are not made yet: SINTRAN with PED, LED and the ND-500, NOTIS
+Tours that need a live machine are not made yet: LED and the ND-500, NOTIS
 charts, submitting the MVS job in TSO, file transfer with Kermit and IBM Host Files, Unix with
 colour and htop, and an AI assistant driving the terminal over MCP.
