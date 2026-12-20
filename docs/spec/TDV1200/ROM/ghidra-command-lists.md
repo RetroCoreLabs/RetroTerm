@@ -192,9 +192,132 @@ Each read in the routine named; what the byte is called in the set-up menu is NO
 - 46EF (same routine): when set, a line feed also sets 543F (GUESS: new line, CR with LF).
 - 46F2 (print_screen, E000:78DE): when 0, print screen prints only the scroll region.
 
+### Set-up menu items: text, byte, values, effect (read 20 December 2026)
+
+**How an item is tied to its byte (read in the code).** A menu page is a record at RAM 46DC
+built by E000:8A40: current values 46E6, saved copy 1B7B, item count, item list at RAM 4028.
+The page builders (E000:8AEA, cases 0-7 by the table at E000:8F99, and E000:8FB0 for the
+communication pages) store item numbers into 4028 one by one. menu_draw_page_from_record
+(F000:A9AE) passes each item number to locate_block_by_number (F000:5BEA), which reads far
+table 54CE entry 5 (RAM 54E2). U15 fills that entry at E000:0000 from the list C3C2:347E: entry 5
+= C3C2:62F2, whose group 0 is C3C2:6156 (linear C9D76). There each item has 4 bytes: a text
+pointer (C3C2:offset), the number of choices, and the setting index n; the byte is 46E6 + n. At
+the text pointer: the item's text number, then one text number per choice. The value stored is
+the choice's place in that list counted from 0 (the page shows choice [46E6 + n] at column 50,
+F000:AAB0). Texts below are message numbers looked up in U15's English table (byte 7263 = 1,
+see "Menu Language"). The item table and texts were read from the U15 dump with a short script
+that follows those steps; the first entry (5C 5E 11 00) matches Ghidra's hexdump at C9D76.
+
+"Effect" lists only what was read; "start" is the value written by set_setup_to_start_values
+(E000:304B) when the saved copy has no 98h marker. A "case" is apply_setup_byte_n (E000:5CB8).
+
+**Pages** (title message, items in order, from the page builders):
+- CONVENIENCE MENU (1144, E000:8B1D): Menu Language, Cursor Type, Cursor Blink, Cursor Update,
+  Key Click, Margin Bell, Warning Bell, Sound Level, Auto Repeat, Repeat Delay, Scroll Type,
+  Video Timeout, Soft Key Nationality, Caps/Shift-Lock (only when 544A = 6), Default Soft Key
+  Level, Status Line.
+- DISPLAY MENU (1142, E000:8C56): Columns, Auto Wrap, VT100, National Character Set (only when
+  4735 = 0), Representation of Bold, 25 Lines Display.
+- GENERAL MENU (1658, E000:8D18): Mode, ID VT100, User Defined Keys, User Features, Character
+  Set Mode, Nat. Char. Set = Keyb. Nat., 8 Bit Character Set, Keypad, Cursor Keys, New Line.
+- PRINTER MENU (1024, E000:8E05): Print Mode, Print Region, Print Terminator, Printed Data Type.
+- KEYBOARD MENU (1141, E000:8E5C): CAPS On at Power Up, Keyboard Nationality, Enable Break,
+  Answerback, Compose Sequence, <X]-Key, Control 2 Key, Prefix on Control/Alt Key.
+- SYSTEM MENU (1149, E000:8FE8): Baud Rate Table, Communication Channel, Printer Channel, OnLine
+  Key, DMA Receiver, Transparent Mode. The DMA Receiver line is one of four items chosen by 471A /
+  4727 (E000:9028): items that show "ILLEGAL VALUE" for a channel whose Echo byte is 1.
+- COMM. A and COMM. B pages (E000:90B4, E000:91DF): the channel 0 and channel 1 lines below. The
+  speed lines come in two item versions; E000:90CC picks the 75-19200 list when 470D = 1.
+
+Items with a table entry but put on no page by these builders: 4707 (item 1Ah, no text),
+4712 (item 25h), 4736-473C (printer type, print direction, print density, sixel, mouse), and
+Mode item 55h (with a fifth choice "4010/14") and ID VT100 item 56h ("DVT240").
+
+| Byte | Menu text | Values (stored = place) | Start | Effect read in the code |
+|---|---|---|---|---|
+| 46E6 | Answer-back | 0 None, 1-16 P1-P16 | 0 | E000:33AA: non-zero calls F000:A1A4(value - 1). What F000:A1A4 sends: NOT KNOWN |
+| 46E7 | Auto Wrap | 0 Off, 1 On | 1 | E000:23CB: 0 jumps past the wrap code to E000:2471 (rest not read) |
+| 46E8 | Enable Break | 0 No, 1 Yes | 1 | E000:3322: when 1, F000:9012(channel 470E, 1), wait F000:54CA(time), F000:9012(channel, 0); 0 does nothing. E000:335B gates a second break routine the same way |
+| 46E9 | Columns | 0 = 80, 1 = 132 | 0 | get_84h_or_50h_by_flag_46e9; when changed on the page, E000:8CD5 calls F000:8513, E000:39CE, E000:56CE and E000:75C2 (not read) |
+| 46EA | Control 2 Key | 0 Control, 1 Function | 0 | case 4: call_handler_73ac_by_46ea (ACIA command; which byte: NOT KNOWN) |
+| 46EB | Margin Bell | 0 Off, 1 On | 0 | E000:5B9C: on (and 5472 set) compares column 543F with a position minus 8 (rest not read) |
+| 46EC | Mode | 0 VT52, 1 VT100, 2 VT200 7 bits, 3 VT200 8 bits (4 "4010/14" only in item 55h) | 2 | the operating level (above); so level 0 is VT52 mode. case 6: set_40be_by_46ec, set_character_set_words_by_46ec(0) |
+| 46ED | ID VT100 | 0 DVT100, 1 DVT101, 2 DVT102, 3 DVT220 | 3 | the CSI c answer at level 1 (Answers table above) |
+| 46EE | Keyboard Nationality | 0 International, 1 German, 2 French, 3 Danish, 4 Norwegian, 5 Swedish, 6 Swiss (German), 7 Swiss (French) | 4 | case 8: load_table_73b4(46EE, 1) and the keyboard tables; when 4735 set, set_46f8_from_46ee |
+| 46EF | New Line | 0 CR, 1 CRLF | 0 | line_feed_vt_ff: 1 also sets 543F (column 1) on LF |
+| 46F0 | Print Terminator | 0 None, 1 FF | 1 | E000:79AC (print routine): when 1 calls E000:0110(0Ch); that this sends the FF: not read |
+| 46F1 | Print Mode | 0 Normal, 1 Auto, 2 Controller | 0 | case 0Bh: 2 sets the receive routine 40BC to 1D85h (level 0) or 1C90h; below 2 puts 02B4h back. 1: line feed prints the line |
+| 46F2 | Print Region | 0 Scroll Region, 1 Full Page | 1 | print_screen: 0 prints only the scroll region |
+| 46F3 | Scroll Type | 0 No Scroll, 1 Jump, 2 Slow Smooth, 3 Medium Smooth, 4 Fast Smooth | 1 | case 0Dh: code 0, 0, 5, 6, 7 to set_6dd6_and_6de0_by_code |
+| 46F5 | User Defined Keys | 0 UnLocked, 1 Locked | 0 | CSI ?25 n answers ?20n / ?21n |
+| 46F6 | User Features | 0 UnLocked, 1 Locked | 0 | E000:0A4C: when 1 the call E000:1EA6 is skipped (which sequence: NOT KNOWN) |
+| 46F7 | VT100 | 0 Ascii, 1 UK, 2 National | 0 | case 11h at level 0 or 1: non-zero sets 3FFC := 14h and set_byte_7262(1), 0 clears both |
+| 46F8 | National Character Set | 0 English, 1 German, 2 French, 3 Finnish, 4 Danish/Norwegian, 5 Swedish, 6 Italian, 7 Spanish, 8 Swiss | 0 | case 12h: set_character_set_words_by_46ec(1) |
+| 46F9 | Cursor Keys | 0 Normal, 1 Application | 0 | E000:6C23: tested for 1 in the key routine for codes B0h-EDh |
+| 46FA | Keypad | 0 Numeric, 1 Application | 1 | case 14h: set_54ca_and_handler(1) |
+| 46FB | Representation of Bold | 0 Normal, 1 Inverse Video, 2 Underline, 3 Low Intensity, 4 Blink, 5 Bold | 5 | case 15h: 544F (the bit SGR 1 sets) := 00h, 40h, 04h, 08h, 20h, 10h |
+| 46FC | Character Set Mode | 0 Multinational, 1 National | 0 | case 16h: set_character_set_words_by_46ec(0) |
+| 4704 | Cursor Type | 0 None, 1 Block, 2 Line | 1 | E000:2F9C: F000:716E(1, shape, 4705); 0 passes 0, 1 flag 0, 2 flag 1 (F000:716E not read) |
+| 4705 | Cursor Blink | 0 Off, 1 On | 0 | the third argument of the same call |
+| 4706 | Key Click | 0 Off, 1 On | 0 | case 20h: ACIA command 9 (on) / 0Ah (off), which set / clear bit 0 of 73A7 |
+| 4707 | (no text, item 1Ah) | 0 Off, 1 On | 1 | case 21h: ACIA command 0Fh (0) / 0Eh (1) |
+| 4708 | Warning Bell | 0 Off, 1 On | 1 | NOT KNOWN (no reader read) |
+| 4709 | Auto Repeat | 0 Off, 1 Slow, 2 Medium, 3 Fast | 2 | case 23h: ACIA 0Dh (off) or 0Ch, then 1Bh / 1Ah / 19h for 1 / 2 / 3 |
+| 470A | Repeat Delay | 0 Short, 1 Long | 0 | case 24h: ACIA 18h (0) / 17h (1) |
+| 470B | Caps/Shift-Lock | 0 Caps Lock, 1 Shift Lock, 2 Off | 0 | case 25h, only when 544A = 7: ACIA 08, 9122h, 1121h / 06, 9121h, 1122h / 06, 08, 9122h, 9121h |
+| 470C | Default Soft Key Level | 0 PUSH KEYS, 1 ROOT, 2 FUNC. KEYS | 2 | E000:25DC: 0 -> E000:8320, 1 -> E000:8282, 2 -> E000:84C5 |
+| 470D | Baud Rate Table | 0 Table 1, 1 Table 2 | 0 | ACR bit 7 of the DUART; 1 shows the 75-19200 speed list, 0 the 50-38400 list |
+| 470E | Communication Channel | 0 Channel A, 1 Channel B | 0 | which DUART channel is the host line (case 28h sets it up when changed) |
+| 470F | Printer Channel | 0 None, 1 Channel A, 2 Channel B | 0 | ESC W pass-through and printer output channel (E000:5CA5); CSI ?15 n answer |
+| 4710 | OnLine Key | 0 Online, 1 Toggle | 0 | case 2Ah: pick_rom_lists_by_setup_and_run |
+| 4711 | DMA Receiver | 0 Off, 1 Channel A, 2 Channel B | 0 | case 2Bh: refused (back to 0) for a channel whose Echo byte (471A / 4727) is 1 |
+| 4712 | Scroll Type (item 25h) | 0 Disabled, 1 Enabled | 0 | NOT KNOWN: no reference to 4712 in Ghidra, no case, no page |
+| 4713 | Video Timeout | 0 Off, 1 On | 1 | case 2Dh: set_7792_minutes_times_60(4713) |
+| 4714 | Transparent Mode | 0 Disabled, 1 Enabled | 0 | case 2Eh: set_word_40bc_by_flag_4714; send_raw_byte_to_host also puts sent bytes on screen when set |
+| 4715 / 4722 | Transmit Speed (A / B) | place in the list: Table 1 50, 110, 134.5, 200, 300, 600, 1200, 2400, 4800, 9600, 38400; Table 2 75, 110, 134.5, 150, 300 ... 9600, 19200 | 9 (9600) | DUART CSR via set_up_duart_channel_from_setup |
+| 4716 / 4723 | Receive Speed (A / B) | as Transmit Speed | 9 | same |
+| 4717 / 4724 | Communication Code Parity | 0 None, 1 Even, 2 Odd, 3 Mark, 4 Space, 5-8 Even / Odd / Mark / Space No Check | 0 | DUART MR1 (0-4 checked against the data sheet; what 5-8 change: NOT KNOWN) |
+| 4718 / 4725 | Communication Code Stop-Bit(s) | 0 1 bit, 1 2 bits | 0 | DUART MR2 |
+| 4719 / 4726 | Communication Code Length | 0 7 bits, 1 8 bits | 1 | DUART MR1; 4719 also: 7 bits sends C1 controls as ESC + byte - 40h |
+| 471A / 4727 | Echo On Transmitted Codes | 0 / 1, choice texts in the ROM "External" / "Internal" | 0 | blocks DMA Receiver on that channel when 1; channel set-up |
+| 471B | Channel A Interface Select | 0 External, 1 Internal | 1 | E000:2B1E: passed to F000:8986 at start (not read) |
+| 471C / 4728 | Handshake on Transmit | 0 None, 1 XON/XOFF, 2 CTS/DSR (B: DSR) | 1 | channel set-up when changed (copies 5489 / 548A) |
+| 471D / 4729 | Handshake on Receive | 0 None, 1 XON/XOFF, 2 DTR | 1 | acted on only for the host channel (470E); 0 clears flag 5467 |
+| 471E | Modem | 0 Inhibit, 1 Leased, 2 Dialled | 0 | case 38h: pick_rom_lists_by_setup_and_run; E000:3362 picks a break path by it |
+| 471F / 472A | Transmission Delay | 0 None, 1 20 ms, 2 40 ms, 3 60 ms | 0 | set_7371_or_7373_by_level(channel, value) |
+| 4720 / 472B | Handshake Threshold | 0 1/16, 1 1/8, 2 1/4 Buffer | 0 | channel set-up when changed |
+| 4721 / 472C | Inverted Busy Signal | 0 No, 1 Yes | 0 | set_flow_control_settings(channel, receive, transmit, 4721 / 472C) |
+| 472D | Sound Level | 0 Low, 1 Medium, 2 High | 1 | case 47h: ACIA 15h / 14h / 13h |
+| 472E | Status Line | 0 Off, 1 On | 1 | case 48h: set_word_7024_c000_or_8200, set_word_6ffc_8307_or_8302 |
+| 472F | Printed Data Type | 0 Multinational, 1 National Only, 2 Nat + Linedraw | 1 | read by the print routines E000:7958, 8218, 7B10 (not read) |
+| 4730 | CAPS On at Power Up | 0 Off, 1 On | 0 | case 4Ah: ACIA command 5 (on) / 6 (off) |
+| 4731 | 25 Lines Display | 0 Off, 1 On | 0 | last text row = 24 + 4731 (E000:8AAA) |
+| 4732 | TD Cursor Pad | 0 Off, 1 On | 0 | NOT KNOWN: no reference found |
+| 4733 | Compose Sequence | 0 Three Stroke, 1 Two Stroke | 0 | read at E000:6882, 7185, 719E (not read) |
+| 4734 | Soft Key Nationality | 0 Permanent, 1 Transient, 2-10 English ... Swiss | 0 | read at E000:82D7, 94DD, 951C, 9552 (not read) |
+| 4735 | Nat. Char. Set = Keyb. Nat. | 0 No, 1 Yes | 1 | case 4Fh: 46F8 from 46EE; with 1 the National Character Set line is left off the DISPLAY page |
+| 4736-473C | Printer Type (PT88/PT89, DEC Mono, Epson), Print Direction, Print Density, Sixel Graphics Level, Sixel Print Option, Mouse Channel, Mouse Resolution | as the texts | 0 | NOT KNOWN: no reference to these bytes found, and no page shows them |
+| 473D | Menu Language | 0 English, 1 German, 2 French | 0 | case 57h: set_byte_7263(1 / 2 / 3), redraw. So 7263 is the menu language |
+| 473E | <X]-Key | 0 Delete, 1 Backspace | 0 | E000:33CB: the key code 7Fh is sent as 7Fh (0) or 08h (1) |
+| 473F | Prefix on Control/Alt Key | 0 Disabled, 1 Enabled | 1 | read at E000:6405, 70E0 (not read) |
+| 4740 | 8 Bit Character Set | 0 DEC Supp., 1 ISO Latin | 0 | case 5Ah: loads table entry 1 / 6 at 80h (0) or 4 / 9 at A1h (1) |
+| 4741 | Cursor Update | 0 Slow, 1 Fast | 0 | read at E000:0738, 0962, 0E0D, 0E9E, 49E9 (not read) |
+
+Bytes 46F4 and 46FD-4703 have no menu item in the table (46F4 is the back-space key choice read
+at E000:6D4B; how it is set: not read).
+
+**Against ND-12054-1** (the manual describes the ND native firmware, not this VT220 ROM):
+- Most of the manual's set-up items (editing modes, Graphic rendition comb, Overstrike, colours,
+  the GRAPHICS MENU, TAB RACK, TERMINAL ID) have no item in this ROM's table.
+- Baud rate tables: the manual's Table 1 has 75 and 150; this ROM's 50-38400 list has neither.
+- Start values: the manual says Table 2, Channel B and OnLine key Toggle are the defaults; this
+  ROM's start values are 470D = 0 (Table 1), 470E = 0 (Channel A), 4710 = 0 (Online).
+- Video timeout is in the manual's SYSTEM MENU; here it is on the CONVENIENCE page.
+- Agrees: Printer channel None, DMA receiver Off, Video timeout On; Mouse channel's choices.
+
 ## Still to do for C1
 
-- The device-string meanings, set-up switches.
+- The device-string meanings; the set-up items still marked NOT KNOWN or "not read" above.
 - U15 placement: the start code at F000:FF8E-FFB0 programs the chip selects: LMCS 3FF8,
   UMCS C038, MMCS 41F8, PACS 0039, MPCS A0BF. UMCS C038 makes the upper chip select cover
   C0000-FFFFF (256 KB), so U5 (F0000) and U15 (code used at C0000 and E0000) both sit in
