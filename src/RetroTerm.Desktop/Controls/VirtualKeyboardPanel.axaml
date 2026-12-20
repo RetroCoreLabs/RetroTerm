@@ -29,7 +29,7 @@
 
                 <!-- Language selection -->
                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10">
-                    <TextBlock Text="Layout:" VerticalAlignment="Center" Foreground="{DynamicResource PrimaryTextBrush}" />
+                    <TextBlock Name="LayoutLabel" Text="Layout:" VerticalAlignment="Center" Foreground="{DynamicResource PrimaryTextBrush}" />
                     <ComboBox Name="LayoutComboBox" MinWidth="150" VerticalAlignment="Center">
                         <ComboBoxItem Content="Norwegian" Tag="Norwegian" />
                         <ComboBoxItem Content="Danish" Tag="Danish" />
@@ -129,7 +129,7 @@
                     </Border>
 
                     <!-- ND 246 branding -->
-                    <TextBlock Text="ND 246" FontSize="10" FontWeight="Bold" Foreground="#8B4513" VerticalAlignment="Center" Margin="10,0,0,0" />
+                    <TextBlock Name="BrandingText" Text="ND 246" FontSize="10" FontWeight="Bold" Foreground="#8B4513" VerticalAlignment="Center" Margin="10,0,0,0" />
                 </StackPanel>
             </Grid>
         </Border>

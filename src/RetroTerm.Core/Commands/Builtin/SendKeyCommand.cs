@@ -89,8 +89,24 @@ public sealed class SendKeyCommand : ISessionCommand
             return await PressVtKeyAsync(session, keySpec, args.GetBool("shift", false), cancellationToken).ConfigureAwait(false);
         }
 
-        // Name → grid position; a grid position itself (G53) also works.
-        var grid = TDV2200KeyRegistry.GetGridForName(keySpec);
+        // A TDV 2215 has its own keyboard, the 4024, whose names sit on other places than the
+        // 4580's (ESC is G0 on the 4580 and DEL on the 4024), so a name is looked up in the 4024's
+        // layout file, and a name the 4024 does not have is refused (BUGS.md B53).
+        string? grid;
+        if (session.Emulator is TDV2215Emulator)
+        {
+            if (!Tdv4024Keyboard.TryFindPosition(keySpec, out grid) || grid == null)
+            {
+                return CommandResult.Fail("'" + keySpec + "' is not a key of the TDV 2215's keyboard (the 4024): "
+                    + "use its legend from the layout file (CLEAR, MODE, ESC, LOCK) or its grid position (G53) - nothing was sent");
+            }
+        }
+        else
+        {
+            // Name → grid position; a grid position itself (G53) also works.
+            grid = TDV2200KeyRegistry.GetGridForName(keySpec);
+        }
+
         if (grid == null && TDV2200KeyRegistry.TryGetKey(keySpec, out _))
         {
             grid = keySpec;

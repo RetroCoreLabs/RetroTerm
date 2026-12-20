@@ -184,6 +184,33 @@ public class SpecialKeysBarTests
         }
     }
 
+    [Fact]
+    public void TheTdv2215BarCarriesThe4024Legends()
+    {
+        // G13 is CLEAR on the 4024 (layout file line 156), ORD on the 4580; G48 has no name in the
+        // file ("---"), so its button shows the position. Each presses its key by position.
+        var keys = ((ISpecialKeysTerminal)EmulatorFactory.CreateEmulator("TDV2215")).SpecialKeys;
+        bool clear = false;
+        for (int i = 0; i < keys.Count; i++)
+        {
+            Assert.NotEqual("ORD", keys[i].Label);
+            Assert.NotEqual("---", keys[i].Label);
+            if (keys[i].KeyName == "TDV.G13")
+            {
+                Assert.Equal("CLEAR", keys[i].Label);
+                clear = true;
+            }
+        }
+
+        Assert.True(clear, "G13 is not on the 2215 bar");
+
+        // The 2200's bar is unchanged: the 4580's names.
+        var keys2200 = ((ISpecialKeysTerminal)EmulatorFactory.CreateEmulator("TDV2200")).SpecialKeys;
+        var labels = new List<string>();
+        for (int i = 0; i < keys2200.Count; i++) labels.Add(keys2200[i].Label);
+        Assert.Contains("FUNK", labels);
+    }
+
     [AvaloniaFact]
     public async Task ThePa1ButtonSendsAid6C()
     {

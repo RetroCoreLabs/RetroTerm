@@ -253,6 +253,61 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
             }
         }
 
+        /// <summary>
+        /// Finds a 4024 key by a name: its legend in the layout file (CLEAR, MODE, ESC, TABLeft), a
+        /// special key's name (SHIFT, LOCK, CTRL, CAPS), or its position (G53).
+        /// </summary>
+        /// <param name="name">
+        /// The name, in any case.
+        /// </param>
+        /// <param name="position">
+        /// The key's position when found; otherwise null.
+        /// </param>
+        /// <returns>
+        /// True when exactly one key answers to the name. A legend the file gives several keys
+        /// ("---") or none ("") is not a name.
+        /// </returns>
+        /// <remarks>
+        /// SENDKEY on a 2215 asks here first: the 4580's names put some keys elsewhere (ESC is G0 on
+        /// the 4580 and DEL on the 4024), so the 4580 table would press the wrong key.
+        /// </remarks>
+        public static bool TryFindPosition(string name, out string? position)
+        {
+            position = null;
+            if (string.IsNullOrWhiteSpace(name)) return false;
+
+            if (HasKey(name) || IsSpecialKey(name))
+            {
+                position = name;
+                return true;
+            }
+
+            switch (name.ToUpperInvariant())
+            {
+                case "SHIFT": position = "B99"; return true;
+                case "LOCK": position = "C0"; return true;
+                case "CTRL": position = "D0"; return true;
+                case "CAPS": position = "E0"; return true;
+            }
+
+            Tdv4024Key[] keys = Tdv4024KeyboardTables.Keys;
+            for (int i = 0; i < keys.Length; i++)
+            {
+                string legend = keys[i].Legend;
+                if (legend.Length == 0 || legend == "---") continue;
+                if (!string.Equals(legend, name, StringComparison.OrdinalIgnoreCase)) continue;
+                if (position != null && position != keys[i].Position)
+                {
+                    position = null;
+                    return false;
+                }
+
+                position = keys[i].Position;
+            }
+
+            return position != null;
+        }
+
         // The ROM's choice of table (961292 2.asm, ProccessKey lines 267-273 and the paths after it),
         // worked from the row's flag byte. Flag bits, from the layout file's header: bit 0 used with
         // Normal, bit 1 used with Shift/Caps/Lock, bit 2 used with Shift but not Caps/Lock, bit 3

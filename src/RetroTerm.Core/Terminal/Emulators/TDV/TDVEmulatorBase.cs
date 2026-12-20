@@ -94,6 +94,18 @@ public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.
                 // this same key, and by its grid position otherwise (an alias can take a legend:
                 // "TAB" names the TAB RIGHT key, A49, not F47).
                 string name = TDV2200KeyRegistry.GetGridForName(key.Name) == grid ? key.Name : grid;
+                if (onlyOnThe4024)
+                {
+                    // The 2215's button carries the 4024's legend from its layout file (CLEAR on
+                    // G13, not the 4580's ORD), or the position for a key the file gives no name
+                    // ("---"). It presses the key by its position, which SENDKEY on a 2215 takes
+                    // straight to the 4024 (Tdv4024Keyboard.TryFindPosition).
+                    string legend = Tdv4024KeyVisualLayout.CapLegend(grid);
+                    string label = legend.Length == 0 || legend == "---" ? grid : legend;
+                    picked.Add(new RetroTerm.Core.Terminal.Input.SpecialKey(label, "TDV." + grid));
+                    continue;
+                }
+
                 picked.Add(new RetroTerm.Core.Terminal.Input.SpecialKey(key.Name, "TDV." + name));
             }
         }

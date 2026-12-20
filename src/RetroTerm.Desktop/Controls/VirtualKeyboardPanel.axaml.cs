@@ -32,6 +32,14 @@ namespace RetroTerm.Desktop.Controls
         private Button? _resetBindingsButton;
         private bool _showKeyNo = false;
 
+        // The TDV 2215's own keyboard, the 4024, is drawn instead of the 4580 (Ronny, 20 December
+        // 2026). Its keys live here, not in _visualKeys, so nothing of the 4580's drawing is used.
+        private bool _draws4024;
+        private readonly Dictionary<string, Border> _keys4024 = new Dictionary<string, Border>();
+        private TextBlock? _layoutLabel;
+        private TextBlock? _brandingText;
+        private bool _canvasThemed;
+
         // LED indicator ellipses (TDV2200 hardware LEDs)
         private Ellipse? _ledL1, _ledL2, _ledL3, _ledL4;
         private Ellipse? _ledLine, _ledCar, _ledWait, _ledError, _ledOn;
@@ -121,6 +129,33 @@ namespace RetroTerm.Desktop.Controls
             }
         }
 
+        /// <summary>
+        /// True to draw the TDV 2215's keyboard, the 4024 (Tdv4024KeyVisualLayout), instead of the
+        /// TDV 2200's NOTIS 4580; set by the window when the tab in front is a TDV 2215.
+        /// </summary>
+        /// <remarks>
+        /// The 4024 is drawn in the theme's colours only, and every press goes to the session's
+        /// TDV 2215 key path (<see cref="PressTdv2215Key"/>); the national layouts, the key bindings
+        /// and the 4580's own colours are not used for it. Setting it back to false draws the 4580
+        /// exactly as before.
+        /// </remarks>
+        public bool Draws4024Keyboard
+        {
+            get => _draws4024;
+            set
+            {
+                if (_draws4024 == value) return;
+                _draws4024 = value;
+                ShowToolbarFor4024(value);
+                RenderKeyboard();
+            }
+        }
+
+        /// <summary>
+        /// The drawn 4024 keys by grid position, for the tests.
+        /// </summary>
+        internal IReadOnlyDictionary<string, Border> Keys4024ForTesting => _keys4024;
+
         public VirtualKeyboardPanel()
         {
             InitializeComponent();
@@ -149,6 +184,8 @@ namespace RetroTerm.Desktop.Controls
             _layoutComboBox = this.FindControl<ComboBox>("LayoutComboBox");
             _showKeyNoCheckBox = this.FindControl<CheckBox>("ShowKeyNoCheckBox");
             _resetBindingsButton = this.FindControl<Button>("ResetBindingsButton");
+            _layoutLabel = this.FindControl<TextBlock>("LayoutLabel");
+            _brandingText = this.FindControl<TextBlock>("BrandingText");
 
             // Get LED indicators (TDV2200 hardware LEDs)
             _ledL1 = this.FindControl<Ellipse>("LedL1");
@@ -206,6 +243,21 @@ namespace RetroTerm.Desktop.Controls
 
             _canvas.Children.Clear();
             _visualKeys.Clear();
+            _keys4024.Clear();
+
+            if (_draws4024)
+            {
+                Render4024Keyboard();
+                return;
+            }
+
+            // Back from the 4024: the 4580 is drawn on white, as the XAML sets it.
+            if (_canvasThemed)
+            {
+                _canvas.ClearValue(Panel.BackgroundProperty);
+                _canvas.Background = Brushes.White;
+                _canvasThemed = false;
+            }
 
             var layout = _viewModel.Layout;
             if (layout == null) return;
@@ -466,6 +518,192 @@ namespace RetroTerm.Desktop.Controls
         }
 
         // --- Metadata-driven rendering methods ---
+
+        /// <summary>
+        /// Draws the TDV 2215's keyboard, the 4024, in the theme's colours.
+        /// </summary>
+        /// <remarks>
+        /// Places and legends come from <see cref="Tdv4024KeyVisualLayout"/> (the key grid drawing
+        /// and the 4024 layout file). Typing keys (Normal code 20h-7Eh) sit on the control colour,
+        /// every other key on the section colour, and the 2215's local keys (MODE, BREAK, LINE,
+        /// CLEAR, PRINT) carry an accent-coloured frame so they stand out. Every colour is a theme
+        /// brush bound with DynamicResource, so a theme change recolours the keyboard at once.
+        /// </remarks>
+        private void Render4024Keyboard()
+        {
+            if (_canvas == null) return;
+
+            _canvas[!Panel.BackgroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("PanelBackgroundBrush");
+            _canvasThemed = true;
+
+            TDVKeyVisualMetadata[] keys = Tdv4024KeyVisualLayout.GetAllKeys();
+            for (int i = 0; i < keys.Length; i++)
+            {
+                TDVKeyVisualMetadata meta = keys[i];
+                Border cap = Create4024Key(meta);
+                Canvas.SetLeft(cap, meta.X);
+                Canvas.SetTop(cap, meta.Y);
+                _canvas.Children.Add(cap);
+                _keys4024[meta.GridPosition] = cap;
+                Update4024KeyVisual(meta.GridPosition, KeyVisualState.Normal);
+            }
+        }
+
+        /// <summary>
+        /// Makes one 4024 key: a rounded cap with its legend, its tooltip and its pointer handlers.
+        /// </summary>
+        /// <param name="meta">
+        /// The key's place and kind.
+        /// </param>
+        /// <returns>
+        /// The key's cap, not yet on the canvas.
+        /// </returns>
+        private Border Create4024Key(TDVKeyVisualMetadata meta)
+        {
+            string legend = Tdv4024KeyVisualLayout.CapLegend(meta.GridPosition);
+            bool named = legend.Length > 0 && legend != "---";
+
+            var face = new Canvas { Width = meta.Width - 4, Height = meta.Height - 4 };
+
+            // A legend of two short signs ("1 !", "0 []") is printed as on a real keycap: the Shift
+            // sign on top, the Normal sign below. Anything else is one centred line.
+            int space = legend.IndexOf(' ');
+            if (named && space == 1 && space < legend.Length - 1 && legend.Length - space - 1 <= 2)
+            {
+                face.Children.Add(Legend4024(legend.Substring(space + 1), 15, face.Width, 4, "PrimaryTextBrush"));
+                face.Children.Add(Legend4024(legend.Substring(0, space), 15, face.Width, face.Height - 24, "PrimaryTextBrush"));
+            }
+            else
+            {
+                string text = named ? legend : (legend.Length == 0 ? string.Empty : "---");
+                double size = text.Length <= 3 ? 16 : text.Length <= 5 ? 12 : 10;
+                face.Children.Add(Legend4024(text, size, face.Width, (face.Height - size - 6) / 2,
+                    named ? "PrimaryTextBrush" : "SecondaryTextBrush"));
+            }
+
+            if (_showKeyNo)
+            {
+                face.Children.Add(Legend4024(meta.GridPosition, 9, face.Width, face.Height - 13, "SecondaryTextBrush"));
+            }
+
+            var cap = new Border
+            {
+                Width = meta.Width,
+                Height = meta.Height,
+                CornerRadius = new CornerRadius(5),
+                Padding = new Thickness(1),
+                Child = face,
+                Cursor = new Cursor(StandardCursorType.Hand),
+            };
+
+            ToolTip.SetTip(cap, Tooltip4024(meta.GridPosition, legend));
+            cap.PointerPressed += (_, e) => OnKeyPointerPressed(meta, e);
+            cap.PointerReleased += (_, e) => OnKeyPointerReleased(meta, e);
+            cap.PointerEntered += (_, e) => OnKeyPointerEntered(meta, e);
+            cap.PointerExited += (_, e) => OnKeyPointerExited(meta, e);
+            return cap;
+        }
+
+        // One centred line of a 4024 keycap, coloured by a theme brush.
+        private static TextBlock Legend4024(string text, double size, double width, double top, string brushKey)
+        {
+            var block = new TextBlock
+            {
+                Text = text,
+                FontSize = size,
+                FontWeight = FontWeight.SemiBold,
+                TextAlignment = TextAlignment.Center,
+                Width = width,
+                IsHitTestVisible = false,
+            };
+            SetThemeForeground(block, brushKey);
+            Canvas.SetTop(block, top);
+            return block;
+        }
+
+        // The key's tooltip: its position, its legend and the codes the keyboard sends.
+        private static string Tooltip4024(string position, string legend)
+        {
+            var sb = new System.Text.StringBuilder(64);
+            sb.Append(position);
+            if (legend.Length > 0) sb.Append("  ").Append(legend);
+            if (Tdv4024Keyboard.HasKey(position))
+            {
+                sb.Append("\nNormal ").Append(Code4024(Tdv4024Keyboard.KeyboardCode(position, false, false)));
+                sb.Append(", Shift ").Append(Code4024(Tdv4024Keyboard.KeyboardCode(position, true, false)));
+                sb.Append(", Ctrl ").Append(Code4024(Tdv4024Keyboard.KeyboardCode(position, false, true)));
+            }
+            else
+            {
+                sb.Append("\nA special key: the keyboard keeps it, nothing is sent");
+            }
+
+            return sb.ToString();
+        }
+
+        private static string Code4024(int code) => code < 0 ? "-" : code.ToString("X2") + "h";
+
+        /// <summary>
+        /// Colours one 4024 key for its state, from the theme only.
+        /// </summary>
+        /// <param name="gridPosition">
+        /// The key.
+        /// </param>
+        /// <param name="state">
+        /// Normal, hover or pressed.
+        /// </param>
+        private void Update4024KeyVisual(string gridPosition, KeyVisualState state)
+        {
+            if (!_keys4024.TryGetValue(gridPosition, out Border? cap)) return;
+
+            bool typing = false;
+            if (Tdv4024Keyboard.HasKey(gridPosition))
+            {
+                int normal = Tdv4024Keyboard.KeyboardCode(gridPosition, false, false);
+                typing = normal >= 0x20 && normal <= 0x7E;
+            }
+
+            bool local = Tdv4024KeyVisualLayout.IsLocalKey(gridPosition);
+            bool held = _viewModel != null && _viewModel.IsStickyModifier(gridPosition);
+
+            string face = state == KeyVisualState.Pressed || held ? "SelectedBackgroundBrush"
+                : typing ? "ControlBackgroundBrush" : "SectionBackgroundBrush";
+            string frame = state == KeyVisualState.Hover ? "FocusBorderBrush"
+                : local ? "AccentBrush" : "BorderBrush";
+
+            cap[!Border.BackgroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension(face);
+            SetThemeBorder(cap, frame);
+            cap.BorderThickness = new Thickness(state == KeyVisualState.Hover || local ? 2 : 1);
+        }
+
+        /// <summary>
+        /// Shows the toolbar parts that apply: the national layout list and the key bindings are the
+        /// 4580's, so they are hidden while the 4024 is drawn, and the name shows the terminal.
+        /// </summary>
+        /// <param name="for4024">
+        /// True while the 4024 is drawn.
+        /// </param>
+        private void ShowToolbarFor4024(bool for4024)
+        {
+            if (_layoutComboBox != null) _layoutComboBox.IsVisible = !for4024;
+            if (_layoutLabel != null) _layoutLabel.IsVisible = !for4024;
+            if (_resetBindingsButton != null) _resetBindingsButton.IsVisible = !for4024;
+            if (_brandingText != null)
+            {
+                if (for4024)
+                {
+                    _brandingText.Text = "TDV 2215  -  keyboard 4024";
+                    SetThemeForeground(_brandingText, "AccentBrush");
+                }
+                else
+                {
+                    // The 4580's own name and colour, as the XAML has them.
+                    _brandingText.ClearValue(TextBlock.ForegroundProperty);
+                    _brandingText.Text = "ND 246";
+                    _brandingText.Foreground = new SolidColorBrush(Color.FromRgb(0x8B, 0x45, 0x13));
+                }
+            }
+        }
 
         /// <summary>
         /// Render grid position text (debug overlay when "Show Key No" is active).
@@ -1122,6 +1360,12 @@ namespace RetroTerm.Desktop.Controls
         /// </summary>
         private void UpdateKeyVisual(string gridPosition, KeyVisualState state)
         {
+            if (_draws4024)
+            {
+                Update4024KeyVisual(gridPosition, state);
+                return;
+            }
+
             if (!_visualKeys.TryGetValue(gridPosition, out var visualKey))
                 return;
 
@@ -1334,6 +1578,13 @@ namespace RetroTerm.Desktop.Controls
             // (TerminalSession.TryPressTdv2215Key, BUGS.md B53); LOCK and the registry below are
             // the TDV 2200's.
             if (PressTdv2215Key != null && PressTdv2215Key(meta.GridPosition, shift, ctrl))
+            {
+                return;
+            }
+
+            // A 4024 key that no TDV 2215 session took (the tab changed under the click): it is not
+            // a 4580 key, so nothing of the TDV 2200's path below may send for it.
+            if (_draws4024)
             {
                 return;
             }

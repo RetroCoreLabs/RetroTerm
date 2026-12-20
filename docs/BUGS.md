@@ -1541,19 +1541,25 @@ from TDV 2215 Functional Specifications 8.5 and 7.9.2. Not stated there, so chos
     - Lock and Caps (done 20 December 2026, from the keyboard ROM, below) are kept by the keyboard
       (`Tdv4024KeyboardState`, held by `TDV2215Emulator.Keyboard4024`) and pressed as C0 (LOCK) and
       E0 (CAPS) through `PressTdv2215KeyAsync`, so SENDKEY TDV.LOCK / TDV.CAPS work. Still open: the
-      Lock and Caps lamps (P2 bits 6 and 7) are shown nowhere; the 4580 drawing on the 2215 keeps
-      LOCK and CAPS as its own toggles, which never reach the session (the 4024 drawing will); a
+      Lock and Caps lamps (P2 bits 6 and 7) are shown nowhere, not on the on-screen 4024 either; a
       PC Caps Lock acts on typed text only, which goes out as the character's byte; with Ctrl and
       Shift both held the Lock is left latched, because the ROM lets it go only if Shift went down
       before Ctrl (CheckSpecialKeys handles CTRL first) and RetroTerm does not know the order;
-    - SENDKEY on a 2215 turns a key NAME into a position through the 4580's table, so a name presses
-      the 4580's place for it: TDV.ESC presses G0 (DEL on the 4024), TDV.MODE presses C99 (91h on
-      the 4024), TDV.DEL presses E14 (8Fh). Grid positions (SENDKEY G53) are right;
-    - the special keys bar of a 2215 now lists only positions the 4024 has (FUNK, G51, is gone),
-      but its buttons still carry the 4580 legends;
+    - SENDKEY names on a 2215 (done 20 December 2026): a name is looked up in the 4024's layout
+      file first (`Tdv4024Keyboard.TryFindPosition`: legend, SHIFT/LOCK/CTRL/CAPS, or position), so
+      TDV.ESC presses F53, and a 4580 name the 4024 does not have (TDV.HJELP) is refused. Until then
+      TDV.ESC pressed G0, which is DEL on the 4024;
+    - the special keys bar of a 2215 (done 20 December 2026) carries the 4024's legends (CLEAR on
+      G13), or the position for a key the file gives no name, and presses keys by position;
     - a desktop key press is handed to the session thread before it is sent, while a typed
       character is sent at once, so a character typed in the same instant could overtake a key;
-  - the on-screen keyboard draws the 4580 for the 2215 too (G13 shows ORD);
+  - **The on-screen keyboard of a 2215 is the 4024 (done 20 December 2026).** `Tdv4024KeyVisualLayout`
+    puts each key where the key grid drawing in "Keyboards Technical Info" puts its name, with its
+    layout-file legend; `VirtualKeyboardPanel.Draws4024Keyboard` draws it in theme brushes only and
+    sends every press to `TryPressTdv2215Key` (LOCK and CAPS included); the 4580 for the 2200 is
+    drawn as before. Still open: the drawing gives no key sizes, so every key is drawn the same size
+    and the space bar's width (B2 to B9) is a choice; the national layout list and key bindings are
+    hidden for the 4024, as they are the 4580's;
   - **Settled by the keyboard ROM (20 December 2026).** The 8048 ROM 961292 2 (file 961292
     2.2716.u8, checked byte by byte, with its disassembly 961292 2.asm) settles what the layout file
     left open: G53 with Shift is F8h, MODE (ROM 527h = F8h, flags 427h = 34h); the file's line 103

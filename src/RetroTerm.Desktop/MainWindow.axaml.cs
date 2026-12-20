@@ -4221,7 +4221,8 @@ public partial class MainWindow : Window
         // for this terminal type" (Ronny, 3 December 2026), not the TDV panel it used to get.
         _virtualKeyboardWindow.ShowKeyboardsFor(
             (_activeTab?.Session?.Emulator as RetroTerm.Core.Terminal.Input.Keyboards.IHasOnScreenKeyboards)?.OnScreenKeyboards,
-            _activeTab?.Session?.Emulator is TDVEmulatorBase);
+            _activeTab?.Session?.Emulator is TDVEmulatorBase,
+            _activeTab?.Session?.Emulator is TDV2215Emulator);
         _virtualKeyboardWindow.UpdateConnectionLamps(
             _activeTab?.Session?.Status ?? ConnectionStatus.Disconnected);
     }
