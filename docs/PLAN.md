@@ -112,7 +112,7 @@ needs a machine.
 - [x] R6. Every routine in TDV2200-9S-main named (11 December 2026): no FUN_ left; 12 false functions made at
   internal jump targets removed (FalseFunctions.java finds them). Names say only what was read; many comments
   still end "rest not read". Left: nothing for the names - the reading goes on in R7.
-- [ ] R-A-SEQ. TDV 1200 sequences: written and compared with ND-12054-1 in
+- [ ] R-A-SEQ. (20 December 2026: `<6`, `<7`, `<8` read as far as the code shows, in the sequences document; left: the text of message 0674h, what RAM 7399 controls, which keys reach e000:70E0 and 6405, and CSI w levels 0, 1 and 4.) TDV 1200 sequences: written and compared with ND-12054-1 in
   docs/spec/TDV1200/ROM/TDV1200-FIRMWARE-SEQUENCES.md. Only details inside called routines are left (what
   the `<6`/`<7`/`<8` stores change on screen, CSI w levels 0, 1 and 4); low value, do with R-END.
 - [x] R7. A comment on every routine in TDV2200-9S-main: done 13 December 2026 (four agents by address range, every
