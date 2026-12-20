@@ -7,6 +7,8 @@
 
 ## Queued for Ronny (the loop of 20 December 2026 - asked together at the end)
 
+Answered by Ronny 20 December 2026: mode table = obey only each model's manual; Phase C runs against the Hercules already running (not Docker); Phase P TK5 setup is the RetroCore session's; hardware facts are to be looked for in the Tandberg documentation folder (E-side HW\Tandberg) first.
+
 - P. Print a job from a RetroCore System/370 to RetroTerm's line printer: no TK5 is installed for RetroCore on this PC (no Media folder, RetroCore not running). Needs TK5 installed and booted in RetroCore (RetroCore's own install script; its sessions' work). Unblocks the last Phase P item.
 - C (items 13-17). The TK5 test container: Docker is not running (neither Docker Desktop on Windows nor the docker daemon in WSL). Needs Docker started. Unblocks all of Phase C.
 - R-A A3 and A4c. TDV 1200 chips under heatsinks (processor part number, U33, which chip is the 82586): needs a photo of the board without heatsinks.
