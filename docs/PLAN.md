@@ -1,8 +1,8 @@
 # RetroTerm — what is left to do
 
 **Full path:** `docs\PLAN.md`
-**Updated:** 14 December 2026
-**Next:** Phase P (printers), then Phase X (14 December 2026 follow-ups), then the Phase T cases that wait on hardware facts.
+**Updated:** 20 December 2026
+**Next:** Phase P's last item (print a job from a running RetroCore System/370 - needs that machine), then Phase R and C (Ghidra, no machine), Phase T (waits on hardware facts), then Phases B to G. Phase X is done.
 
 
 ## Phase P - printers, each side with its own setup (Ronny, 13 December 2026)
@@ -11,7 +11,7 @@ Needs neither Ronny nor a machine, except the last two items (a running RetroCor
 
 - [ ] Connect RetroTerm's line printer to a running RetroCore System/370 and print a job.
 
-## Phase X - follow-ups found 14 December 2026 (no machine unless said)
+## Phase X - follow-ups found 14 December 2026 - ALL DONE 20 December 2026
 
 Done that day, for the record: ESC A to ESC L draw every U63 picture in RetroTerm (ee8a9c6d, 768-code render test) and
 in RetroCore (test ff8aa2a02, pushed); 7Fh inside a drawing is a coordinate again (9092add3, reported by the
