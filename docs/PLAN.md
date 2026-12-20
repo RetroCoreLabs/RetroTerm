@@ -120,7 +120,7 @@ needs a machine.
   (character - 20h), proven by the User's Guide figure 10.1 (scan page 32-33, on the NAS) against the U63 dots, and
   RetroTerm already does it (WriteGraphicPageCharacter). Open hardware questions found on the way (TRAP wiring, tick
   rate, which timer counter clocks which line, 5E0B, 5EF8) are in TDV2200-9S-FIRMWARE-FINDINGS.md.
-- [ ] R8. Strings named and commented. Set-up menu done 11 December 2026: word table 920B decoded, all 41
+- [x] R8. (Closed 20 December 2026: every printable run of 6+ bytes in U93 and U32 checked against the listing; all are the set-up texts, the 2420 banner, the 9FCA/9FDB texts or tables and code bytes, all defined or commented.) Strings named and commented. Set-up menu done 11 December 2026: word table 920B decoded, all 41
   menu items tied to their set-up byte (5F00 + item byte) with every choice, table in the findings document;
   printer Format 5F2D -> 5F08 / 5F0A (9E16) read. Other texts listed and labelled in Ghidra too
   (ERROR NO., PUSH-KEY MENU, set-up help lines, EAROM error). Left: nothing known; close after a last check.
