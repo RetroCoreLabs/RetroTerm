@@ -590,7 +590,7 @@ public class ConnectionProfileViewModel : INotifyPropertyChanged
 
     /// <summary>
     /// Telnet and TN3270: seconds between telnet NOPs while connected (HostConfiguration.KeepaliveSeconds);
-    /// 0 for none, null for the default of 240 (TelnetKeepalive.DefaultSeconds).
+    /// 0 for none, null for the default (TelnetKeepalive.DefaultSeconds, off since 21 December 2026).
     /// </summary>
     public int? KeepaliveSeconds
     {

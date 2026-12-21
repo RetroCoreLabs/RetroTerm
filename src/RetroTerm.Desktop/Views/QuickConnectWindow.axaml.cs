@@ -527,6 +527,10 @@ public partial class QuickConnectWindow : Window
             EmulatorType = emulator,
             Width = width,
             Height = height,
+            // Quick Connect never sends a telnet keepalive (Ronny, 21 December 2026: "quick
+            // connect should ALWAYS be default off"). Set here, not left to the default, so a
+            // later change of TelnetKeepalive.DefaultSeconds cannot turn it on for this dialog.
+            KeepaliveSeconds = RetroTerm.Core.Protocols.TelnetKeepalive.Off,
         };
 
         // The font, checked by the same rule as every other surface; the default is no choice.

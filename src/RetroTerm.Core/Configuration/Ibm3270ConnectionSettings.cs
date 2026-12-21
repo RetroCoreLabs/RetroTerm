@@ -1213,8 +1213,9 @@ namespace RetroTerm.Core.Configuration
                     return badSeconds;
                 }
 
-                // Stored as given, 0 included: nothing stored means the default of 240 seconds
-                // (TelnetKeepalive.DefaultSeconds), so off has to be written down as 0.
+                // Stored as given, 0 included: nothing stored means the default
+                // (TelnetKeepalive.DefaultSeconds, off since 21 December 2026), and a chosen off
+                // is written down as 0 so it stays off if the default ever changes again.
                 choices.KeepaliveGiven = true;
                 choices.KeepaliveSeconds = seconds;
             }
@@ -1765,19 +1766,20 @@ namespace RetroTerm.Core.Configuration
                 sb.Append('\n');
 
                 sb.Append("keepalive: ");
-                // Nothing stored is the default of 240 seconds (TelnetKeepalive.DefaultSeconds).
+                // Nothing stored is the default (TelnetKeepalive.DefaultSeconds, off since 21 December 2026).
                 int keepalive = config.KeepaliveSeconds ?? RetroTerm.Core.Protocols.TelnetKeepalive.DefaultSeconds;
                 if (keepalive > 0)
                 {
                     sb.Append("a telnet NOP every ").Append(keepalive.ToString(CultureInfo.InvariantCulture)).Append(" seconds");
-                    if (!config.KeepaliveSeconds.HasValue)
-                    {
-                        sb.Append(" (the default)");
-                    }
                 }
                 else
                 {
                     sb.Append("off");
+                }
+
+                if (!config.KeepaliveSeconds.HasValue)
+                {
+                    sb.Append(" (the default)");
                 }
 
                 sb.Append('\n');

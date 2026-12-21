@@ -33,17 +33,20 @@ namespace RetroTerm.Core.Protocols;
 public sealed class TelnetKeepalive : IDisposable
 {
     /// <summary>
-    /// The setting that means no keepalive. It has to be chosen: a connection with no stored
-    /// keepalive gets DefaultSeconds.
+    /// The setting that means no keepalive. A connection with no stored keepalive gets
+    /// DefaultSeconds, which is also Off.
     /// </summary>
     public const int Off = 0;
 
     /// <summary>
-    /// The keepalive a connection gets when none is chosen: 240 seconds, the default in IBM
-    /// Vista TN3270 V1.30. Ronny decided on 30 November 2026 that the keepalive is on by default
-    /// at this value, for new connections and for saved ones that never stored a keepalive.
+    /// The keepalive a connection gets when none is chosen: OFF. Ronny decided on 21 December 2026
+    /// that the keepalive is an option that is off by default, because the telnet on an ND
+    /// machine (SINTRAN) does not like the NOPs. This replaces his decision of 30 November 2026,
+    /// which had it on at 240 seconds (the default in IBM Vista TN3270 V1.30). Holds for new
+    /// connections and for saved ones that never stored a keepalive; 10 to 3600 seconds can still
+    /// be chosen per connection. Quick Connect sets Off itself, whatever this is.
     /// </summary>
-    public const int DefaultSeconds = 240;
+    public const int DefaultSeconds = Off;
 
     /// <summary>
     /// The shortest interval accepted, in seconds.

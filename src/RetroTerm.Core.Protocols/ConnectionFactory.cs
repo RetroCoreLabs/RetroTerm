@@ -310,7 +310,7 @@ public static class ConnectionFactory
 
         /// <summary>
         /// Telnet and TN3270: seconds between telnet NOPs while connected (TelnetKeepalive), 0 for
-        /// none. 240 unless set (TelnetKeepalive.DefaultSeconds, Ronny's decision of 30 November 2026).
+        /// none. Off unless set (TelnetKeepalive.DefaultSeconds, Ronny's decision of 21 December 2026).
         /// </summary>
         public int KeepaliveSeconds { get; set; } = TelnetKeepalive.DefaultSeconds;
 

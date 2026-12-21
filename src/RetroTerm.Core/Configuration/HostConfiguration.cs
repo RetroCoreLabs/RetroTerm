@@ -223,8 +223,9 @@ public class HostConfiguration
     /// <summary>
     /// Telnet and TN3270 connections: seconds between telnet NOPs (IAC NOP, RFC 854) while the
     /// connection is open, 10 to 3600, or 0 for no keepalive. Null means nothing was chosen and
-    /// the connection gets TelnetKeepalive.DefaultSeconds (240, Ronny's decision of 30 November
-    /// 2026); off is therefore stored as 0, so it survives a save and a load.
+    /// the connection gets TelnetKeepalive.DefaultSeconds (off, Ronny's decision of 21 December
+    /// 2026, which replaced 240 seconds); a chosen off is stored as 0, so it survives a save and a
+    /// load even if the default changes.
     /// </summary>
     public int? KeepaliveSeconds { get; set; }
 

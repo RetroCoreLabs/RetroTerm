@@ -2459,7 +2459,7 @@ public partial class ManageConnectionsWindow : Window
     /// <summary>
     /// The label above the keepalive box.
     /// </summary>
-    public const string KeepaliveLabel = "Keepalive in seconds   (a telnet NOP while connected; 10 to 3600, 0 is off, empty is 240)";
+    public const string KeepaliveLabel = "Keepalive in seconds   (a telnet NOP while connected; 10 to 3600, 0 or empty is off)";
 
     // The telnet keepalive (CONNSAVE keepalive; PLAN item from the Vista TN3270 comparison,
     // 30 November 2026). A refused number is said under the box, and the stored value stays as
@@ -2509,8 +2509,9 @@ public partial class ManageConnectionsWindow : Window
             problem.IsVisible = refused != null;
             if (refused == null)
             {
-                // Empty is no choice (null), which is the default of 240 seconds; 0 is off and is
-                // stored as 0 so it survives a save and a load (Ronny, 30 November 2026).
+                // Empty is no choice (null), which is the default - off since 21 December 2026 (it
+                // was 240 seconds); 0 is a chosen off and is stored as 0 so it survives a save and
+                // a load (Ronny, 30 November 2026).
                 _viewModel.CurrentProfile.KeepaliveSeconds = seconds;
             }
         };
