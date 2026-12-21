@@ -103,6 +103,16 @@ live through RetroTerm's MCP screenshot, terminal area only.
 
 ![SINTRAN III running NTH Kermit: RECEIVE, the file listed on the ND, then SEND HELLO:TXT back to the PC.](images/tour/kermit-sintran.gif)
 
+## IBM host file transfer (IND$FILE)
+
+An IBM 3279 tab on TK5 at the TSO READY prompt. RetroTerm sends a text file from the PC to the data
+set HERC01.TOUR.HELLO.TEXT with IND$FILE PUT, TSO's LIST shows the records that arrived, and
+IND$FILE GET fetches it back to the PC (in text mode each record comes back ending in CR LF). The
+same transfers are in the Host Files window and in scripts as HOSTSEND and HOSTRECEIVE. Recorded
+live through RetroTerm's MCP screenshot, terminal area only.
+
+![TSO READY after the upload, then LIST of HERC01.TOUR.HELLO.TEXT showing the three lines sent from the PC.](images/tour/ibm-host-files.gif)
+
 ## Still to come
 
-Tours that need a live machine are not made yet: file transfer with IBM Host Files, and an AI assistant driving the terminal over MCP.
+Tours that need a live machine are not made yet: an AI assistant driving the terminal over MCP.
