@@ -27,6 +27,14 @@ Answered later the same day: the live TK5 tests use the running Hercules named i
 - [x] (Done 20 December 2026: Tdv2215PrinterMode, printer_mode on the connection, Manage Connections list; Tdv2215KeyCodesTests, Tdv2215PrinterModeSettingTests. What stays open is in BUGS.md B53.) TDV 2215: a Printer Mode setting (Local, Remote, Log) so PRINT sends CSI i / CSI 4 i in Remote mode (Ronny, 20 December 2026).
 - [x] (Done 20 December 2026: Tdv4024Keyboard.KeyboardCode with Lock and Caps, Tdv4024KeyboardState held by TDV2215Emulator.Keyboard4024, the G51 row; Tdv4024KeyboardTests. BREAK G54 stays open in BUGS.md B53.) TDV 2215: apply what the 4024 keyboard ROM (961292 2, 8048; checked byte by byte 20 December 2026) settles: G53 with Shift = F8h MODE (ROM 527h), and the layout file's line 103 "G53 --- 93" is really G51 (ROM 52Fh = 93h, flags 42Fh = 34h); Ctrl+Shift sends the Ctrl code (Ctrl tested first); Lock latches like a held Shift until Shift is pressed, and keys flagged "Shift but not Caps/Lock" send nothing under Lock or Caps alone. BREAK stays open: the ROM has two paths (key table FE/F9/F4, or the special line: F9 with Shift held, FE on release) and which one the key is wired to needs the 4024 schematic (sintran.com) or a real keyboard. The FUNK button stays off the 2215 row (Ronny).
 
+## After the showcase GIFs: review the 4024 on-screen keyboard with Ronny (Ronny, 21 December 2026)
+
+Ronny, on the 4024 keyboard drawn for the TDV 2215 (commits e810ba70 and fae77503): "i dont think that is a finished high quality keyboard. its very odd." Do this once every GIF in docs\TOUR.md is done.
+
+- [ ] Go through the drawn 4024 with Ronny, key by key and row by row, side by side with the key grid drawing in "Keyboards Technical Info" and any photo of a real 4024
+- [ ] Analyse the documentation again (layout file 961292 rev 2, the keyboard ROM, the technical info drawing): key sizes, gaps, row offsets, the special keys, legends; write down where the drawing and the documents disagree
+- [ ] Fix what the review finds, render it in two themes and look at it, then show Ronny again
+
 ## Phase P - printers, each side with its own setup (Ronny, 13 December 2026)
 
 Needs neither Ronny nor a machine, except the last two items (a running RetroCore System/370).
