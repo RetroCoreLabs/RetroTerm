@@ -75,7 +75,15 @@ columns and a legend. Recorded live through RetroTerm's MCP screenshot, terminal
 
 ![NOTIS-BG on a TDV 2200: the main menu, the archive fetch form, the chart description of a column chart, the data table of cars sold in January to March, the display form, and the finished chart "Car sales overview, first quarter 1986" with three columns per month.](images/tour/notis-bg-chart.gif)
 
+## Unix over SSH as an xterm
+
+An xterm tab over SSH to an Ubuntu machine: a coloured directory listing, fastfetch with its logo
+and colour swatches, htop with its meters and coloured process list, and Midnight Commander's two
+blue panels with the function key bar. Recorded live through RetroTerm's MCP screenshot, terminal
+area only.
+
+![An xterm session on Ubuntu: ls with colours, fastfetch, htop and Midnight Commander.](images/tour/unix-xterm.gif)
+
 ## Still to come
 
-Tours that need a live machine are not made yet: submitting the MVS job in TSO, file transfer with Kermit and IBM Host Files, Unix with
-colour and htop, and an AI assistant driving the terminal over MCP.
+Tours that need a live machine are not made yet: submitting the MVS job in TSO, file transfer with Kermit and IBM Host Files, and an AI assistant driving the terminal over MCP.
