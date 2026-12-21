@@ -54,8 +54,19 @@ to save the change. Recorded live through RetroTerm's MCP screenshot, terminal a
 
 ![A SINTRAN III login on a TDV 2200, LIST-FILES of 45 NPL source files, PED showing the NPL terminal driver, a comment typed in, PED's help menu and its page on navigation keys, then PED asking to save before exit and the logout.](images/tour/sintran-ped.gif)
 
+## LED on the ND-500, editing PLANC
+
+A TDV 2200 tab on an emulated ND-100 with an ND-5000 processor, SINTRAN III VSX/500 L. LED, the
+ND-500 screen editor, opens the PLANC source of the CHAT program (7015 lines). The LANGUAGE command
+asks its question and gets PLANC (the status line says Planc), MOVE-TO jumps to line 1019, the
+PAGEDOWN key moves through the code, the HJELP key opens LED's own help, which pages the same way,
+HJELP again goes back to the code, and the EXIT key leaves LED. Recorded live through RetroTerm's
+MCP screenshot, terminal area only.
+
+![LED on the ND-500 with the CHAT PLANC source: the language set to PLANC, a move to line 1019, a page down in the code, LED's help pages, back to the code, and the exit to the SINTRAN prompt.](images/tour/nd500-led-planc.gif)
+
 ## Still to come
 
-Tours that need a live machine are not made yet: LED and the ND-500, NOTIS
+Tours that need a live machine are not made yet: NOTIS
 charts, submitting the MVS job in TSO, file transfer with Kermit and IBM Host Files, Unix with
 colour and htop, and an AI assistant driving the terminal over MCP.
