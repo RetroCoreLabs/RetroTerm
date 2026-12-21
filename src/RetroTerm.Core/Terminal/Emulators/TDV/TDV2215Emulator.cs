@@ -600,6 +600,9 @@ public class TDV2215Emulator : TDVEmulatorBase
     /// <summary>
     /// The 2215's keyboard, the 4024: whether LOCK is latched and CAPS is on. Read and changed by
     /// TerminalSession.PressTdv2215KeyAsync on the session thread only.
+    /// Since 21 December 2026 no key surface presses keys through it: the 4024 had no photo or
+    /// manual behind it, photos of a TDV 2215 keyboard (the Tandberg hardware folder) show the 4580
+    /// shape, and a 2215 types through the TDV 2200's path again (Ronny; BUGS.md B53).
     /// </summary>
     /// <remarks>
     /// Not cleared by a terminal reset: the keyboard is a unit of its own with its own processor

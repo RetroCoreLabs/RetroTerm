@@ -1262,10 +1262,13 @@ public partial class TerminalSession : IDisposable
             return true;
         }
 
-        // The same for the TDV 2215, on its own keyboard, the 4024: CLEAR is key G13 and sends FBh
-        // (layout file 961292 rev 2, line 156; Tdv4024Keyboard). The grid position names the same
-        // place on both keyboards, so whatever presses G13 on a 2215 (the PC map's Alt+O, a click on
-        // the on-screen G13 key, SENDKEY G13) is CLEAR there. Ronny, 20 December 2026; BUGS.md B53.
+        // The same for the TDV 2215: key G13 is CLEAR while its privacy message is up, whatever
+        // presses it (the PC map's Alt+O, a click on the on-screen G13 key, SENDKEY G13). Ronny's
+        // decision, 20 December 2026; BUGS.md B53. G13 comes from the "4024" layout file (961292 rev
+        // 2, line 156, code FBh), which is why Tdv4024Keyboard answers here. That keyboard had no
+        // photo or manual behind it and was unwired from the 2215's key surfaces 21 December 2026
+        // (Ronny): the 2215 now types through the TDV 2200's 4580 path, where G13 is ORD. Only this
+        // CLEAR rule is kept, on the same position G13.
         if (Emulator is TDV2215Emulator tdv2215 && tdv2215.PrivacyMessage.IsActive
             && Tdv4024Keyboard.IsClearKey(gridPosition, shift, ctrl))
         {
@@ -1280,8 +1283,9 @@ public partial class TerminalSession : IDisposable
     }
 
     /// <summary>
-    /// Presses one key of the TDV 2215's own keyboard, the 4024, and sends the host what a real
-    /// 2215 sends for it. Used by every key surface on a 2215 instead of TDV2200KeyRegistry.
+    /// Presses one key of the "4024" keyboard and sends the host what the 2215 firmware sends for
+    /// its code. No key surface calls this since 21 December 2026: a TDV 2215 types through the TDV
+    /// 2200's registry (the 4580) again.
     /// </summary>
     /// <remarks>
     /// <para><b>The two steps</b></para>
@@ -1290,6 +1294,13 @@ public partial class TerminalSession : IDisposable
     /// (<see cref="TDV2215Emulator.PressKeyboardCode"/>, key_code_dispatch 21BA). Ronny, 20 December
     /// 2026; BUGS.md B53. The TDV 2200 and the TDV 1200 do not come here.
     ///
+    /// <para><b>Unwired 21 December 2026</b></para>
+    /// The 4024 was taken to be the 2215's keyboard from a text chart of key-matrix names; there is
+    /// no photo or manual of a 4024. Photos of a TDV 2215 keyboard (the Tandberg hardware folder)
+    /// show the same shape as the 4580, and on the 4024 table G0 (ESC on the 4580) is DEL, so PC
+    /// Escape sent 7F. Ronny had the desktop keyboard, the on-screen keyboard and SENDKEY of a 2215
+    /// put back on the TDV 2200's path; this method and its tests are kept.
+    ///
     /// <para><b>What is not done</b></para>
     /// A code whose handling is not read (LINE, PRINT, MODE twice) sends nothing and is written to the log
     /// with the reason; nothing is made up in its place. Ctrl with Shift sends the Ctrl code, and
@@ -1297,7 +1308,8 @@ public partial class TerminalSession : IDisposable
     /// the keyboard ROM does (961292 2.asm).
     /// </remarks>
     /// <param name="gridPosition">
-    /// The key's grid position (the same names on the 4580 and the 4024).
+    /// The key's grid position on the 4024's layout file. The 4580 uses the same kind of names for
+    /// other keys (G0 is ESC on the 4580 and DEL on the 4024), so a 4580 position must not be passed.
     /// </param>
     /// <param name="shift">
     /// True when Shift is held.

@@ -1,7 +1,7 @@
 # RetroTerm — what is left to do
 
 **Full path:** `docs\PLAN.md`
-**Updated:** 20 December 2026
+**Updated:** 21 December 2026
 **Next:** Phase P's last item (print a job from a running RetroCore System/370 - needs that machine), then Phase R and C (Ghidra, no machine), Phase T (waits on hardware facts), then Phases B to G. Phase X is done.
 
 
@@ -27,7 +27,16 @@ Answered later the same day: the live TK5 tests use the running Hercules named i
 - [x] (Done 20 December 2026: Tdv2215PrinterMode, printer_mode on the connection, Manage Connections list; Tdv2215KeyCodesTests, Tdv2215PrinterModeSettingTests. What stays open is in BUGS.md B53.) TDV 2215: a Printer Mode setting (Local, Remote, Log) so PRINT sends CSI i / CSI 4 i in Remote mode (Ronny, 20 December 2026).
 - [x] (Done 20 December 2026: Tdv4024Keyboard.KeyboardCode with Lock and Caps, Tdv4024KeyboardState held by TDV2215Emulator.Keyboard4024, the G51 row; Tdv4024KeyboardTests. BREAK G54 stays open in BUGS.md B53.) TDV 2215: apply what the 4024 keyboard ROM (961292 2, 8048; checked byte by byte 20 December 2026) settles: G53 with Shift = F8h MODE (ROM 527h), and the layout file's line 103 "G53 --- 93" is really G51 (ROM 52Fh = 93h, flags 42Fh = 34h); Ctrl+Shift sends the Ctrl code (Ctrl tested first); Lock latches like a held Shift until Shift is pressed, and keys flagged "Shift but not Caps/Lock" send nothing under Lock or Caps alone. BREAK stays open: the ROM has two paths (key table FE/F9/F4, or the special line: F9 with Shift held, FE on release) and which one the key is wired to needs the 4024 schematic (sintran.com) or a real keyboard. The FUNK button stays off the 2215 row (Ronny).
 
+## TDV 2215 keyboard: the 4024 is unwired (Ronny, 21 December 2026)
+
+The 4024 assignment had no photo or manual behind it; photos in the Tandberg hardware folder show the TDV 2215 keyboard has the 4580 shape. PC keys, the on-screen keyboard, the special keys bar and SENDKEY of a 2215 use the TDV 2200 (4580) path again; PC Escape sends 1B. See BUGS.md B53.
+
+- [ ] TDV 2215 keyboard: which keyboard (item no.) and legends; source needed - photos show the 4580 shape
+- [ ] PRINT on a 2215: the Printer Mode setting is kept but no key reaches it now (G52 sends the 2200's ESC [ 4 4 _); decide once the keyboard question above is settled (BUGS.md B53)
+
 ## After the showcase GIFs: review the 4024 on-screen keyboard with Ronny (Ronny, 21 December 2026)
+
+Overtaken by the unwiring above: the 4024 drawing is no longer shown. Kept until Ronny says the items go.
 
 Ronny, on the 4024 keyboard drawn for the TDV 2215 (commits e810ba70 and fae77503): "i dont think that is a finished high quality keyboard. its very odd." Do this once every GIF in docs\TOUR.md is done.
 

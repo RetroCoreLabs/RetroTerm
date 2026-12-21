@@ -726,6 +726,9 @@ public partial class TerminalCanvas : Control
     /// Presses a TDV key on a TDV 2215, through its own keyboard (the 4024) and its firmware's
     /// table, before the TDV 2200 key registry is asked; set by the window to the session's
     /// TryPressTdv2215Key, which answers false for every other terminal.
+    /// Since 21 December 2026 nothing sets it: the 4024 had no photo or manual behind it, photos of
+    /// a TDV 2215 keyboard (the Tandberg hardware folder) show the 4580 shape, and a 2215 types
+    /// through the TDV 2200's path again (Ronny; BUGS.md B53).
     /// </summary>
     public GraphicsBoardKeyTaker? PressTdv2215Key { get; set; }
 
@@ -1840,7 +1843,8 @@ public partial class TerminalCanvas : Control
             // A TDV 2215 sends what its own keyboard and firmware send for the key, not what the
             // TDV 2200's registry gives (TerminalSession.TryPressTdv2215Key, BUGS.md B53). Typed
             // characters below do not come here: a PC character is already the 00h-7Fh byte the
-            // 2215 sends unchanged.
+            // 2215 sends unchanged. The window no longer sets PressTdv2215Key (21 December 2026,
+            // Ronny; BUGS.md B53), so a 2215 goes on to the TDV 2200's mapper below.
             if (PressTdv2215Key != null && _keyboardMapper is TDV2200KeyboardMapper
                 && TDV2200KeyboardMapper.TryResolveTdvKey(keyCode, modifiers, out string grid2215, out bool shift2215, out bool ctrl2215)
                 && PressTdv2215Key(grid2215, shift2215, ctrl2215))

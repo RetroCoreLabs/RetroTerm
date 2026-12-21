@@ -17,8 +17,9 @@ namespace RetroTerm.Tests.TDV;
 
 /// <summary>
 /// The drawing of the TDV 2215's keyboard, the 4024 (Tdv4024KeyVisualLayout): every key of its layout
-/// file and every special key, at the place the key grid drawing gives, with the file's legend; and
-/// SENDKEY on a 2215 finding keys by the 4024's names (Ronny, 20 December 2026).
+/// file and every special key, at the place the key grid drawing gives, with the file's legend
+/// (Ronny, 20 December 2026); and, since the 4024 was unwired 21 December 2026, SENDKEY on a 2215
+/// taking the TDV 2200's names.
 /// </summary>
 [Collection("TDVKeyBinding")]
 public class Tdv4024KeyVisualLayoutTests
@@ -94,27 +95,41 @@ public class Tdv4024KeyVisualLayoutTests
     }
 
     [Fact]
-    public async Task SendKeyOnATdv2215FindsKeysByThe4024sNames()
+    public async Task SendKeyOnATdv2215UsesThe4580NamesLikeATdv2200()
+    {
+        // Until 21 December 2026 SENDKEY on a 2215 looked names up on the "4024" keyboard first
+        // (ESC was F53 there, HJELP was refused). The 4024 had no photo or manual behind it and was
+        // unwired (Ronny; BUGS.md B53): a 2215 now takes the TDV 2200's names and bytes.
+        string[] names = { "ESC", "HJELP", "G0" };
+        for (int n = 0; n < names.Length; n++)
+        {
+            string on2200 = await SendKeyAsync(new TDV2200Emulator(80, 25), names[n]);
+            string on2215 = await SendKeyAsync(new TDV2215Emulator(80, 25, 100), names[n]);
+            Assert.Equal(on2200, on2215);
+        }
+
+        Assert.Equal("\u001b", await SendKeyAsync(new TDV2215Emulator(80, 25, 100), "ESC"));
+    }
+
+    // SENDKEY with the key's name on a fresh session of the given terminal; the bytes sent, as text.
+    private static async Task<string> SendKeyAsync(TDVEmulatorBase emulator, string name)
     {
         var registry = new CommandRegistry();
         registry.Register(new SendKeyCommand());
-        using var session = new TerminalSession(new TDV2215Emulator(80, 25, 100), "names");
+        using var session = new TerminalSession(emulator, "names");
         var connection = new InMemoryConnection();
         await session.ConnectAsync(connection, TestContext.Current.CancellationToken);
-
-        // ESC is F53 on the 4024 (code DBh, which sends 1B alone, 23FE); on the 4580 the name
-        // ESC is G0, which is DEL (7Fh) on the 4024.
-        CommandResult esc = await registry.ExecuteAsync("SENDKEY", session, new CommandArgs().Set("key", "ESC"),
-            TestContext.Current.CancellationToken);
-        Assert.True(esc.Success, esc.Error);
-        Assert.Equal("\u001b", connection.GetLastSentAsString());
-
-        // HJELP is a 4580 key the 4024 does not have: refused, nothing sent.
         connection.ClearSentData();
-        CommandResult hjelp = await registry.ExecuteAsync("SENDKEY", session, new CommandArgs().Set("key", "HJELP"),
+
+        CommandResult result = await registry.ExecuteAsync("SENDKEY", session, new CommandArgs().Set("key", name),
             TestContext.Current.CancellationToken);
-        Assert.False(hjelp.Success);
-        Assert.Empty(connection.GetSentData());
+        Assert.True(result.Success, result.Error);
+        await session.FlushAsync();
+
+        var all = new System.Text.StringBuilder();
+        IReadOnlyList<byte[]> chunks = connection.GetSentData();
+        for (int i = 0; i < chunks.Count; i++) all.Append(System.Text.Encoding.Latin1.GetString(chunks[i]));
+        return all.ToString();
     }
 
     private static TDVKeyVisualMetadata Find(string position)

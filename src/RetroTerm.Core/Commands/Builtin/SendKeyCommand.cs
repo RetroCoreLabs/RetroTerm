@@ -89,23 +89,12 @@ public sealed class SendKeyCommand : ISessionCommand
             return await PressVtKeyAsync(session, keySpec, args.GetBool("shift", false), cancellationToken).ConfigureAwait(false);
         }
 
-        // A TDV 2215 has its own keyboard, the 4024, whose names sit on other places than the
-        // 4580's (ESC is G0 on the 4580 and DEL on the 4024), so a name is looked up in the 4024's
-        // layout file, and a name the 4024 does not have is refused (BUGS.md B53).
-        string? grid;
-        if (session.Emulator is TDV2215Emulator)
-        {
-            if (!Tdv4024Keyboard.TryFindPosition(keySpec, out grid) || grid == null)
-            {
-                return CommandResult.Fail("'" + keySpec + "' is not a key of the TDV 2215's keyboard (the 4024): "
-                    + "use its legend from the layout file (CLEAR, MODE, ESC, LOCK) or its grid position (G53) - nothing was sent");
-            }
-        }
-        else
-        {
-            // Name → grid position; a grid position itself (G53) also works.
-            grid = TDV2200KeyRegistry.GetGridForName(keySpec);
-        }
+        // Name → grid position; a grid position itself (G53) also works. A TDV 2215 uses the same
+        // names as a TDV 2200 (the 4580), so TDV.ESC presses G0 and sends 1B. From 20 December 2026
+        // a 2215 looked names up on the "4024" keyboard first, which had no photo or manual behind
+        // it; photos of a TDV 2215 keyboard (the Tandberg hardware folder) show the 4580 shape, and
+        // the 4024 lookup was unwired 21 December 2026 (Ronny; BUGS.md B53).
+        string? grid = TDV2200KeyRegistry.GetGridForName(keySpec);
 
         if (grid == null && TDV2200KeyRegistry.TryGetKey(keySpec, out _))
         {
@@ -124,31 +113,9 @@ public sealed class SendKeyCommand : ISessionCommand
             return CommandResult.Ok("sent " + keySpec + " to the graphics board's cross-hair");
         }
 
-        // A TDV 2215 types through its own keyboard (the 4024) and its own firmware's table, not
-        // through TDV2200KeyRegistry (BUGS.md B53).
-        Tdv2215KeyPress? press2215 = await session.PressTdv2215KeyAsync(grid, args.GetBool("shift", false), false).ConfigureAwait(false);
-        if (press2215 != null)
-        {
-            if (press2215.Outcome == Tdv2215KeyOutcome.NotKnown)
-            {
-                return CommandResult.Fail("TDV 2215 key '" + keySpec + "': nothing was sent - " + press2215.Reason);
-            }
-
-            var said = new StringBuilder(64);
-            said.Append("sent ").Append(keySpec).Append(" on the TDV 2215 (");
-            if (press2215.Bytes.Length == 0)
-            {
-                said.Append(press2215.Outcome == Tdv2215KeyOutcome.Break ? "break" : "nothing goes to the host");
-            }
-
-            for (int i = 0; i < press2215.Bytes.Length; i++)
-            {
-                if (i > 0) said.Append(' ');
-                said.Append(press2215.Bytes[i].ToString("X2"));
-            }
-
-            return CommandResult.Ok(said.Append(')').ToString());
-        }
+        // A TDV 2215 types through the TDV 2200's registry below, as it did before 20 December 2026;
+        // the 4024 key path (TerminalSession.PressTdv2215KeyAsync) is no longer called from here
+        // (unwired 21 December 2026, Ronny; BUGS.md B53).
 
         // Extended control mode unless the emulator runs in 2115 compatibility,
         // which uses the simple ASCII (C0) codes.

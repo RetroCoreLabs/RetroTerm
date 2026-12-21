@@ -138,6 +138,9 @@ namespace RetroTerm.Desktop.Controls
         /// TDV 2215 key path (<see cref="PressTdv2215Key"/>); the national layouts, the key bindings
         /// and the 4580's own colours are not used for it. Setting it back to false draws the 4580
         /// exactly as before.
+        /// Since 21 December 2026 nothing sets it: the 4024 had no photo or manual behind it,
+        /// photos of a TDV 2215 keyboard (the Tandberg hardware folder) show the 4580 shape, and a
+        /// 2215 types through the TDV 2200's path again (Ronny; BUGS.md B53).
         /// </remarks>
         public bool Draws4024Keyboard
         {
@@ -1576,7 +1579,8 @@ namespace RetroTerm.Desktop.Controls
 
             // On a TDV 2215 the key goes through its own keyboard (the 4024) and firmware table
             // (TerminalSession.TryPressTdv2215Key, BUGS.md B53); LOCK and the registry below are
-            // the TDV 2200's.
+            // the TDV 2200's. The window no longer sets PressTdv2215Key (21 December 2026, Ronny;
+            // BUGS.md B53), so a 2215 goes on to the TDV 2200's path below.
             if (PressTdv2215Key != null && PressTdv2215Key(meta.GridPosition, shift, ctrl))
             {
                 return;

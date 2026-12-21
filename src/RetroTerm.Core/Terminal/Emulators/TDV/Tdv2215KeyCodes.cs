@@ -96,6 +96,9 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
     /// firmware and is not touched. The 2215 has no 128-word key table like the 2200/9 S: its
     /// firmware splits the codes by range into compare chains and two jump tables, and the code
     /// comes from its own keyboard, the 4024 (<see cref="Tdv4024Keyboard"/>).
+    /// No key surface reaches this table since 21 December 2026: the 4024 had no photo or manual
+    /// behind it, photos of a TDV 2215 keyboard (the Tandberg hardware folder) show the 4580 shape,
+    /// and a 2215 types through TDV2200KeyRegistry again (Ronny; BUGS.md B53).
     ///
     /// <para><b>State that is not here</b></para>
     /// MODE's second press, BREAK eating the next key, and the privacy message's wait for CLEAR

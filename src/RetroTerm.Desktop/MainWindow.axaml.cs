@@ -715,7 +715,11 @@ public partial class MainWindow : Window
         // 6. Wire control events
         control.InputReceived += (input) => OnTabInput(tab, input);
         control.TakeGraphicsBoardKey = (grid, shift, ctrl) => tab.Session.TryGiveKeyToGraphicsBoard(grid, shift, ctrl);
-        control.PressTdv2215Key = (grid, shift, ctrl) => tab.Session.TryPressTdv2215Key(grid, shift, ctrl);
+        // control.PressTdv2215Key is left unset on purpose: a TDV 2215 types through the TDV 2200's
+        // key path again (the 4580 registry), as it did before 20 December 2026. The "4024"
+        // keyboard that path led to had no photo or manual behind it, and on it G0 is DEL, so PC
+        // Escape sent 7F. Photos of a TDV 2215 keyboard (the Tandberg hardware folder) show the
+        // 4580 shape. Unwired 21 December 2026 (Ronny); BUGS.md B53.
         control.KeyMirrored += (vk, mods, pressed) => OnTabKeyMirrored(tab, vk, mods, pressed);
         control.ScrollOffsetChanged += (offset) => OnTabScrollOffsetChanged(tab, offset);
         control.RegisGraphicsInputChanged += (mode) => OnTabRegisGraphicsInputChanged(tab, mode);
@@ -4145,8 +4149,8 @@ public partial class MainWindow : Window
             _virtualKeyboardWindow.InputReceived += OnVirtualKeyboardInput;
             _virtualKeyboardWindow.TakeGraphicsBoardKey = (grid, shift, ctrl)
                 => _activeTab != null && _activeTab.Session.TryGiveKeyToGraphicsBoard(grid, shift, ctrl);
-            _virtualKeyboardWindow.PressTdv2215Key = (grid, shift, ctrl)
-                => _activeTab != null && _activeTab.Session.TryPressTdv2215Key(grid, shift, ctrl);
+            // PressTdv2215Key is left unset: the on-screen keyboard of a TDV 2215 is the 4580 again
+            // and presses through the TDV 2200's path (unwired 21 December 2026, Ronny; BUGS.md B53).
             _virtualKeyboardWindow.LayoutChanged += OnVirtualKeyboardLayoutChanged;
             _virtualKeyboardWindow.DescribedKeyPressed += OnDescribedKeyPressed;
             WireKeyboardSnap(_virtualKeyboardWindow);

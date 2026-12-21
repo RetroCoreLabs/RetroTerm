@@ -103,9 +103,16 @@ namespace RetroTerm.Desktop.Views
         }
 
         /// <summary>
-        /// Shows the keyboard for the active tab's terminal, drawing the TDV 2215's own keyboard (the
-        /// 4024) when the tab is a TDV 2215.
+        /// Shows the keyboard for the active tab's terminal. A TDV 2215 gets the same 4580 picture as
+        /// a TDV 2200.
         /// </summary>
+        /// <remarks>
+        /// From 20 December 2026 a TDV 2215 got a drawing of the "4024" keyboard instead. That
+        /// keyboard had no photo or manual behind it (a text chart of key-matrix names, sizes made
+        /// up), and photos of a TDV 2215 keyboard in the Tandberg hardware folder show the 4580
+        /// shape, so the drawing was unwired 21 December 2026 (Ronny; BUGS.md B53). The panel can
+        /// still draw it (<see cref="VirtualKeyboardPanel.Draws4024Keyboard"/>); nothing turns it on.
+        /// </remarks>
         /// <param name="keyboards">
         /// The terminal's described keyboards, or null.
         /// </param>
@@ -113,17 +120,17 @@ namespace RetroTerm.Desktop.Views
         /// True when the terminal is a TDV.
         /// </param>
         /// <param name="isTdv2215">
-        /// True when the terminal is a TDV 2215: the panel draws the 4024 instead of the 4580
-        /// (Ronny, 20 December 2026).
+        /// True when the terminal is a TDV 2215. It no longer changes what is drawn (see remarks).
         /// </param>
         public void ShowKeyboardsFor(IReadOnlyList<KeyboardDescription>? keyboards, bool isTdv, bool isTdv2215)
         {
             if (_virtualKeyboard != null)
             {
-                _virtualKeyboard.Draws4024Keyboard = isTdv && isTdv2215;
+                _virtualKeyboard.Draws4024Keyboard = false;
             }
 
-            ShowKeyboardsForCore(keyboards, isTdv, isTdv && isTdv2215);
+            _ = isTdv2215;
+            ShowKeyboardsForCore(keyboards, isTdv, isTdv2215: false);
         }
 
         private void ShowKeyboardsForCore(IReadOnlyList<KeyboardDescription>? keyboards, bool isTdv, bool isTdv2215)

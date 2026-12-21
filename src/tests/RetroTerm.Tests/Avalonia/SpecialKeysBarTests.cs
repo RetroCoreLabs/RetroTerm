@@ -172,43 +172,27 @@ public class SpecialKeysBarTests
     }
 
     [Fact]
-    public void TheTdv2215BarHasNoFunkButton()
+    public void TheTdv2215BarIsTheTdv2200Bar()
     {
-        // G51 is a key on the 4024 (ROM 52Fh = 93h), but the FUNK button stays off the 2215 row
-        // (Ronny, 20 December 2026).
-        var keys = ((ISpecialKeysTerminal)EmulatorFactory.CreateEmulator("TDV2215")).SpecialKeys;
-        for (int i = 0; i < keys.Count; i++)
-        {
-            Assert.NotEqual("TDV.FUNK", keys[i].KeyName);
-            Assert.NotEqual("TDV.G51", keys[i].KeyName);
-        }
-    }
-
-    [Fact]
-    public void TheTdv2215BarCarriesThe4024Legends()
-    {
-        // G13 is CLEAR on the 4024 (layout file line 156), ORD on the 4580; G48 has no name in the
-        // file ("---"), so its button shows the position. Each presses its key by position.
-        var keys = ((ISpecialKeysTerminal)EmulatorFactory.CreateEmulator("TDV2215")).SpecialKeys;
-        bool clear = false;
-        for (int i = 0; i < keys.Count; i++)
-        {
-            Assert.NotEqual("ORD", keys[i].Label);
-            Assert.NotEqual("---", keys[i].Label);
-            if (keys[i].KeyName == "TDV.G13")
-            {
-                Assert.Equal("CLEAR", keys[i].Label);
-                clear = true;
-            }
-        }
-
-        Assert.True(clear, "G13 is not on the 2215 bar");
-
-        // The 2200's bar is unchanged: the 4580's names.
+        // Until 21 December 2026 the 2215 bar carried the "4024" keyboard's keys and legends (CLEAR
+        // on G13, no FUNK). The 4024 had no photo or manual behind it and was unwired (Ronny;
+        // BUGS.md B53): the 2215 bar is the 4580's again, FUNK and ORD included. ORD (G13) still
+        // ends a 2215 privacy message, by its position (TerminalSession.TryGiveKeyToGraphicsBoard).
+        var keys2215 = ((ISpecialKeysTerminal)EmulatorFactory.CreateEmulator("TDV2215")).SpecialKeys;
         var keys2200 = ((ISpecialKeysTerminal)EmulatorFactory.CreateEmulator("TDV2200")).SpecialKeys;
+
+        Assert.Equal(keys2200.Count, keys2215.Count);
+        for (int i = 0; i < keys2200.Count; i++)
+        {
+            Assert.Equal(keys2200[i].Label, keys2215[i].Label);
+            Assert.Equal(keys2200[i].KeyName, keys2215[i].KeyName);
+        }
+
         var labels = new List<string>();
-        for (int i = 0; i < keys2200.Count; i++) labels.Add(keys2200[i].Label);
+        for (int i = 0; i < keys2215.Count; i++) labels.Add(keys2215[i].Label);
         Assert.Contains("FUNK", labels);
+        Assert.Contains("ORD", labels);
+        Assert.DoesNotContain("CLEAR", labels);
     }
 
     [AvaloniaFact]

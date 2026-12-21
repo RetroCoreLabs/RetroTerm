@@ -35,13 +35,15 @@ public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.
     /// </summary>
     private static readonly RetroTerm.Core.Terminal.Input.SpecialKey[] TdvSpecialKeys = BuildTdvSpecialKeys(onlyOnThe4024: false);
 
-    // The TDV 2215's bar: only the keys its own keyboard, the 4024, has (Tdv4024Keyboard). A key
-    // that is only on the 4580 (FUNK, G51) is not a key a 2215 can press (BUGS.md B53).
-    private static readonly RetroTerm.Core.Terminal.Input.SpecialKey[] Tdv2215SpecialKeys = BuildTdvSpecialKeys(onlyOnThe4024: true);
+    // Every TDV model, the TDV 2215 included, gets the same bar from the 4580's registry. From 20
+    // December 2026 the 2215 had a bar of its own with the "4024" keyboard's keys and legends
+    // (BuildTdvSpecialKeys(onlyOnThe4024: true)); that keyboard had no photo or manual behind it,
+    // photos of a TDV 2215 keyboard (the Tandberg hardware folder) show the 4580 shape, and the 2215
+    // bar was unwired 21 December 2026 (Ronny; BUGS.md B53).
 
     /// <inheritdoc/>
     public System.Collections.Generic.IReadOnlyList<RetroTerm.Core.Terminal.Input.SpecialKey> SpecialKeys
-        => Model == TdvModels.Tdv2215 ? Tdv2215SpecialKeys : TdvSpecialKeys;
+        => TdvSpecialKeys;
 
     /// <summary>
     /// Picks the keys for the bar out of the registry: every key no PC key reaches (virtual-key
@@ -50,7 +52,8 @@ public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.
     /// space (it sends only in numeric pad function mode).
     /// </summary>
     /// <param name="onlyOnThe4024">
-    /// True for the TDV 2215: leave out every position the 4024 keyboard does not have.
+    /// True to leave out every position the "4024" keyboard does not have and to use its legends.
+    /// Nothing passes true since 21 December 2026, when the TDV 2215 went back to the 4580's bar.
     /// </param>
     /// <returns>
     /// The keys in grid order, top row first.

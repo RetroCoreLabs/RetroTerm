@@ -1511,6 +1511,29 @@ from TDV 2215 Functional Specifications 8.5 and 7.9.2. Not stated there, so chos
 - **The characters are drawn as plain ASCII**, not through the national ISO 646 variant or the
   character set in use, and with no attributes. Not stated.
 - **CLEAR before ST.** Not described; it removes the message all the same.
+- **The 4024 is UNWIRED from the 2215 (21 December 2026, Ronny).** Everything below that says the
+  2215 types through, draws or names keys by the 4024 describes 20 December 2026 and is no longer
+  what happens. The 4024 work (commits e810ba70, 7731f988, 8fafc1e2, fae77503) assumed the TDV 2215
+  uses the "4024" keyboard and drew it from a text chart of key-matrix names with sizes made up;
+  there is no photo or manual of a 4024. Photos of a TDV 2215 keyboard (the Tandberg hardware
+  folder, TDV-2200 photos) show the same physical layout as the 4580/NOTIS keyboard. The defect it
+  caused: a PC key on a 2215 was resolved to a 4580 grid position (PC Escape is G0, ESC) and that
+  position was then looked up on the 4024 table, where G0 is DEL, so PC Escape sent 7F. Now, as
+  before 20 December 2026: the desktop keyboard, the on-screen keyboard (the 4580 picture, title
+  "TDV2200 Virtual Keyboard"), the special keys bar (the 4580's keys and names, FUNK and ORD
+  included) and SENDKEY (TDV.ESC is G0, 1B; TDV.HJELP is accepted) of a 2215 all go through the
+  TDV 2200's registry. The 4024 classes, tables and their own tests are kept, not called from any
+  key surface (`Tdv2215PcKeysSendWhatATdv2200SendsTests`). What stays:
+  - CLEAR: G13 (PC Alt+O, the on-screen ORD key, SENDKEY ORD or G13) still ends a 2215 privacy
+    message and sends nothing (`TerminalSession.TryGiveKeyToGraphicsBoard`); with no message up,
+    G13 sends the 4580's ORD (ESC [ 0 8 _).
+  - PRINT: G52 (the 4580's SKRIV, PC Alt+P) sends the TDV 2200's bytes, ESC [ 4 4 _ (Shift:
+    ESC [ 4 5 _). The Printer Mode setting is kept (printer_mode, Manage Connections, CONNSAVE) but
+    no key reaches the code that reads it (`TDV2215Emulator.PressPrintKey`), so it changes nothing
+    today: Local/Rem. no longer prints the screen and Remote no longer sends CSI i.
+  - OPEN: which keyboard (item number) and legends the TDV 2215 really has; a source is needed (a
+    manual, a keyboard label or a photo of the legends). The photos show the 4580 shape. Until
+    then the LOCK/CAPS, MODE, BREAK and code-table items below are the 4024's and not used.
 - **The CLEAR key on the 2215 (done 20 December 2026).** The 2215 now has its own keyboard, the
   4024 (`Tdv4024Keyboard`, every row of the layout file 961292 rev 2). CLEAR is G13, code FBh (line 156).
   `TerminalSession.TryGiveKeyToGraphicsBoard` takes G13 while a 2215 privacy message is up and calls
