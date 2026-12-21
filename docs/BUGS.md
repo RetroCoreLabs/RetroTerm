@@ -1823,3 +1823,17 @@ after a reset). **Changed 5 December 2026 (Ronny: do what the ROM does):** TDV22
 Seen 6 December 2026, fast gate (`Category!=Slow&Category!=Hercules`): 14 failed, 9296 passed, 1 skipped. Named among the failures: `Line25DrawsIbmsPicturesForWaitInIbmsColumns`, `WithoutTheExtendedDataStreamInsertIsAtPosition41`, `TypingOnAProtectedPositionShowsGoElsewhere`, `WhileTheSscpOwnsTheScreenColumnTwoDrawsTheSystemOperatorSymbol`, `OverflowIsXOperatorMoreThanAndInsertIsTheCaretAtPosition52`. Run straight afterwards on the same binaries with `FullyQualifiedName~Ibm3270StatusLine`, all 14 passed. The change under test was a comment and BUGS.md only; three full runs earlier the same day passed these tests. So the result depends on what ran before them in the same process (shared state, or timing), as B57 did for the gateway lights. The failure messages were not kept (the run's output was filtered); the next step is a full run with the class's messages captured, then the test that runs before it.
 
 Second full run the same evening (results kept as a .trx outside the repository): no test failed, but the test process died part way, so 8735 of 9311 ran. Its output: Skia `SkBitmap.cpp(252): fatal error: assertf(this->tryAllocPixels(info, rowBytes)) ... [w:800 h:480]`, then `Fatal error. 0xC000001D` in `SKCanvas.DrawBitmap` called from `PdfPrintSink.ComposePage` during `PdfPrintSinkTests.AWholePrintJobGoesFromTheTerminalToAPdfFile`. Measured right after: commit charge 141.7 GB of the 143.7 GB commit limit, with 65.5 GB of physical memory free. A bitmap allocation that fails fits a machine at its commit limit; whether the 14 line-25 failures were the same thing is NOT shown, because their messages were not kept. To settle: run the full suite again when the commit charge is well below the limit, and keep the output. Done 7 December 2026, after Windows had been restarted: commit charge 59.7 GB of 143.7 GB, the same fast gate on the same commit (ffb4209), full output kept: 9310 passed, 0 failed, 1 skipped (Kermit 123 passed), the 14 line-25 tests and the PDF print test among the passes. So both runs failed with the machine at its commit limit and pass with it well below; the line-25 failures' own messages were never captured, so that they had the same cause is shown only by this pass, not by their messages. Closed; reopen if they fail again with memory free.
+
+## B78 - Print Screen leaves out the graphics picture (open)
+
+Found 22 December 2026 while recording the tour. A TDV 2200 tab showing the NOTIS-BG car sales
+column chart (drawn on the TD720 graphics board) was printed with PRINTSCREEN output=pdf (the same
+command the View menu's "Print Screen to PDF" uses). The PDF page holds only the heading line
+("Terminal - localhost:21010" and the date); the chart, which filled the screen, is not on it.
+
+`src\RetroTerm.Core\Commands\Builtin\PrintScreenCommand.cs` hands the work to `ScreenPrinter.Print`,
+and the ScreenPrinter sources hold no mention of graphics, vectors, Tektronix, ReGIS, Sixel or the
+TD720 picture: it prints the text cells only. Graphics reach a PDF today only when the HOST asks the
+TD720 board for a hard copy (ESC ETB, `TDV2200Emulator.cs` around line 1015, `Td720HardCopy.cs`).
+
+Not yet decided: whether Print Screen should draw the picture in (as the screenshot command does).
