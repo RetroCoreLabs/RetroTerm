@@ -65,8 +65,17 @@ MCP screenshot, terminal area only.
 
 ![LED on the ND-500 with the CHAT PLANC source: the language set to PLANC, a move to line 1019, a page down in the code, LED's help pages, back to the code, and the exit to the SINTRAN prompt.](images/tour/nd500-led-planc.gif)
 
+## NOTIS-BG business graphics
+
+A TDV 2200 tab on an emulated ND-100, SINTRAN III version K, user NOTIS. NOTIS-BG, Norsk Data's
+business graphics program of the 1980s, fetches the chart description of its first example (a
+column chart) and its data table (cars sold per month) from the archive, and the draw key
+(Shift+PRINT) draws the chart with the TDV 2200's graphics board: titles, axes, hatched and filled
+columns and a legend. Recorded live through RetroTerm's MCP screenshot, terminal area only.
+
+![NOTIS-BG on a TDV 2200: the main menu, the archive fetch form, the chart description of a column chart, the data table of cars sold in January to March, the display form, and the finished chart "Car sales overview, first quarter 1986" with three columns per month.](images/tour/notis-bg-chart.gif)
+
 ## Still to come
 
-Tours that need a live machine are not made yet: NOTIS
-charts, submitting the MVS job in TSO, file transfer with Kermit and IBM Host Files, Unix with
+Tours that need a live machine are not made yet: submitting the MVS job in TSO, file transfer with Kermit and IBM Host Files, Unix with
 colour and htop, and an AI assistant driving the terminal over MCP.
