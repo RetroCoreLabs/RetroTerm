@@ -122,6 +122,13 @@ through RetroTerm's MCP, which sets the theme and the side panel the same way th
 
 ![RetroTerm's window: Settings on the Appearance page, the Amber CRT, Synthwave and Light themes, and the narrow side panel.](images/tour/app-themes-settings.gif)
 
-## Still to come
+## An AI assistant at the keyboard: MCP, scripts and the protocol monitor
 
-Tours that need a live machine are not made yet: an AI assistant driving the terminal over MCP.
+RetroTerm runs an MCP server inside the program, so an AI assistant can open sessions, type,
+wait for the screen and read it back. Here an assistant ran a short script on the SINTRAN tab
+(`SEND "WHO-IS-ON\r"`, `WAITIDLE 1500`, `SEND "TIME\r"`) and docked the Protocol Monitor beside the
+terminal, which shows every byte sent and received, decoded and in hex. The second picture is the
+Script Editor docked in the same place, with the command list and its help. Everything in this
+GIF, including the docking, was done over MCP.
+
+![The SINTRAN tab after a script ran, with the Protocol Monitor and then the Script Editor docked beside it.](images/tour/mcp-script-monitor.gif)
