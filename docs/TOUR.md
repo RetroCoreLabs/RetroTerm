@@ -93,6 +93,16 @@ terminal area only.
 
 ![TK5's logon screen, the TSO welcome, the ISPF primary option menu, the SYS2 data set list, the SYS2.JCLLIB member list and an ALGOL sample job browsed in ISPF.](images/tour/tk5-tso-ispf.gif)
 
+## Kermit file transfer to SINTRAN
+
+A TDV 2200 tab on an emulated ND-100, SINTRAN III version K, running NTH Kermit for ND-10/100
+3.1e (from a 1989 floppy). Kermit on the ND is told to RECEIVE and RetroTerm sends a text file from
+the PC; LIST-FILES shows it arrived. Then Kermit on the ND SENDs it back and RetroTerm receives it
+into a folder on the PC; the copy that came back is byte for byte the file that went out. Recorded
+live through RetroTerm's MCP screenshot, terminal area only.
+
+![SINTRAN III running NTH Kermit: RECEIVE, the file listed on the ND, then SEND HELLO:TXT back to the PC.](images/tour/kermit-sintran.gif)
+
 ## Still to come
 
-Tours that need a live machine are not made yet: file transfer with Kermit and IBM Host Files, and an AI assistant driving the terminal over MCP.
+Tours that need a live machine are not made yet: file transfer with IBM Host Files, and an AI assistant driving the terminal over MCP.
