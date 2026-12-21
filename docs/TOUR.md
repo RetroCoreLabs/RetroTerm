@@ -113,6 +113,15 @@ live through RetroTerm's MCP screenshot, terminal area only.
 
 ![TSO READY after the upload, then LIST of HERC01.TOUR.HELLO.TEXT showing the three lines sent from the PC.](images/tour/ibm-host-files.gif)
 
+## The window: settings, themes and the side panel
+
+The whole RetroTerm window with a SINTRAN tab open: the Settings tab on its Appearance page, then
+the same session in the Amber CRT, Synthwave '84 and Light themes (the terminal and every control
+follow the theme), and finally the side panel opened as a narrow strip of icons. Recorded live
+through RetroTerm's MCP, which sets the theme and the side panel the same way the menus do.
+
+![RetroTerm's window: Settings on the Appearance page, the Amber CRT, Synthwave and Light themes, and the narrow side panel.](images/tour/app-themes-settings.gif)
+
 ## Still to come
 
 Tours that need a live machine are not made yet: an AI assistant driving the terminal over MCP.
