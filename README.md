@@ -24,7 +24,7 @@ did, and let a script or an LLM do the typing when you would rather not.**
 
 ![RetroTerm on Windows showing its welcome screen: the RETROTERM banner in green block letters, the list of emulated terminals, protocols, graphics and features, and the build stamp.](docs/images/welcome-screen.png)
 
-![The TDV2200 virtual keyboard window, Norwegian layout: every key of the ND 246 keyboard drawn as a button, with the function key rows, the editing block and the numeric pad.](docs/images/virtual-keyboard.png)
+![The TDV 2200 virtual keyboard, Norwegian NOTIS layout: every key drawn as a button with the PC key it is bound to, the function key rows, the editing block, the numeric pad and the status lamps.](docs/images/virtual-keyboard.png)
 
 ## Why it exists
 
@@ -60,6 +60,10 @@ each one is written once.
   and the ND-100 gateway.
 - **Transfer files with Kermit**, trace the protocol with unique log ids, and debug an
   ND-100 through OPCOM - registers, memory, CPU control, boot.
+
+![RetroTerm at work, recorded live: a NOTIS-BG chart on a TDV 2200, LED editing PLANC on the ND-500, Unix tools in an xterm, TSO and ISPF on an IBM 3279, and a Kermit transfer to SINTRAN III.](docs/images/hero.gif)
+
+More in [the tour](docs/TOUR.md).
 
 ### The terminals
 
