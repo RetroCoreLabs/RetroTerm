@@ -84,6 +84,15 @@ area only.
 
 ![An xterm session on Ubuntu: ls with colours, fastfetch, htop and Midnight Commander.](images/tour/unix-xterm.gif)
 
+## TSO and ISPF on MVS 3.8j
+
+An IBM 3279 tab over TN3270 to TK5, the MVS 3.8j turnkey system running on Hercules. Log on to
+TSO, ISPF's primary option menu, the data set list for SYS2, the member list of SYS2.JCLLIB, and a
+JCL member browsed and paged down with PF8. Recorded live through RetroTerm's MCP screenshot,
+terminal area only.
+
+![TK5's logon screen, the TSO welcome, the ISPF primary option menu, the SYS2 data set list, the SYS2.JCLLIB member list and an ALGOL sample job browsed in ISPF.](images/tour/tk5-tso-ispf.gif)
+
 ## Still to come
 
-Tours that need a live machine are not made yet: submitting the MVS job in TSO, file transfer with Kermit and IBM Host Files, and an AI assistant driving the terminal over MCP.
+Tours that need a live machine are not made yet: file transfer with Kermit and IBM Host Files, and an AI assistant driving the terminal over MCP.
