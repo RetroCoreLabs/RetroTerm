@@ -361,6 +361,11 @@ public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.
     /// </summary>
     public bool Is2115CompatibilityMode => CompatibilityHandler.Is2115CompatibilityMode;
 
+    /// <summary>
+    /// Whether the Carriage Return set-up switch is at CRLF (CSI 32 h; mode 32 in the mode table
+    /// keeps it in NewLineMode), so a received CR also moves down a row on the models that do so.
+    /// </summary>
+    internal bool CarriageReturnSetUpIsCrLf => NewLineMode;
 
     public override void ResetToInitialState()
     {

@@ -312,6 +312,15 @@ public class TDV2115CompatibilityHandler
             case 0x0C: // FF - Roll up (page up/scroll up)
                 RollUp();
                 return true;
+            case 0x0D when is2200 && _emulator.CarriageReturnSetUpIsCrLf:
+                // The TDV 2200 with its Carriage Return set-up at CRLF: a received CR goes to
+                // column 1 of the NEXT row, in state A as in state B. Measured on the real
+                // TDV 2200/9 S firmware, 22 December 2026
+                // (docs\spec\TDV1200\ROM\measured-cr-lf-so-csi-x-2026-12-22.txt, Q1 b and e,
+                // set-ups A CRLF and A CRLF Echo Internal). Not changed for the 2215 and 1200:
+                // nothing has been measured on them.
+                CursorToStartOfLine();
+                return ProcessTDV2115ControlCharacter((char)0x0A);
             case 0x0D: // CR - Cursor return (cursor to start of line)
                 CursorToStartOfLine();
                 return true;

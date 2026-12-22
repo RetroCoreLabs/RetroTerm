@@ -1011,6 +1011,53 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         public override bool ObeysSgrOnlyInSgrPosition => true;
 
         /// <summary>
+        /// CSI n X on the TDV 2200: erases n cells from the cursor, running over the end of a row
+        /// into the next one, and stops after the last cell of the screen.
+        /// </summary>
+        /// <param name="row">
+        /// The cursor row.
+        /// </param>
+        /// <param name="col">
+        /// The cursor column.
+        /// </param>
+        /// <param name="count">
+        /// How many cells to erase.
+        /// </param>
+        /// <remarks>
+        /// Measured on the real TDV 2200/9 S firmware, 22 December 2026
+        /// (docs\spec\TDV1200\ROM\measured-cr-lf-so-csi-x-2026-12-22.txt, Q3, state B): CSI 24;70 H
+        /// CSI 100 X erased row 24 from column 70 and all of row 25, and left row 1 alone; CSI
+        /// 25;70 H CSI 20 X erased row 25 from column 70 only. The cursor stays, nothing is sent,
+        /// and the erased cells read 00/00. The base stops at the end of the cursor's row.
+        /// </remarks>
+        protected override void EraseCharacters(int row, int col, int count)
+        {
+            int r = row;
+            int c = col;
+            for (int i = 0; i < count && r < Height; i++)
+            {
+                Buffer[r, c] = TerminalCell.Empty;
+                c++;
+                if (c >= Width)
+                {
+                    c = 0;
+                    r++;
+                }
+            }
+        }
+
+        /// <summary>
+        /// The TDV 2200's LF moves down one row and keeps the column whatever the Carriage Return
+        /// set-up says.
+        /// </summary>
+        /// <remarks>
+        /// Measured on the real TDV 2200/9 S firmware, 22 December 2026
+        /// (docs\spec\TDV1200\ROM\measured-cr-lf-so-csi-x-2026-12-22.txt, Q1 d, set-ups A CR and
+        /// A CRLF): "after 0A: cursor row 2 col 4" in both.
+        /// </remarks>
+        protected override bool LineFeedReturnsInNewLineMode => false;
+
+        /// <summary>
         /// Override HandleExecute to intercept SI/SO control codes and properly manage
         /// character set invocation. SI (0x0F) and SO (0x0E) need to update _invokedCharacterSet
         /// to ensure correct FontNumber is used after LS2/LS3 locking shifts.
@@ -1024,6 +1071,40 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
 
             switch (control)
             {
+                case 0x0D: // CR
+                case 0x0A: // LF
+                    // Measured on the real TDV 2200/9 S firmware, 22 December 2026
+                    // (docs\spec\TDV1200\ROM\measured-cr-lf-so-csi-x-2026-12-22.txt, Q1 d):
+                    // in state B a CR or LF right after ESC [ does nothing at all and ends the
+                    // sequence, so the bytes after it are drawn as text ("41 42 1B 5B 0D 31 6D
+                    // 41" shows A B 1 m A, the cursor never leaving column 3 for the CR). Only
+                    // the position straight after ESC [ was measured, so a CR or LF after a
+                    // parameter byte still goes the ordinary way (docs\BUGS.md B80). In state A
+                    // ESC [ is no sequence at all (ConsumeByteAfterEscape is not reached; the
+                    // 2115 handling shows the '['), so this cannot arise there.
+                    if (Parser.State == Parsing.ParserState.CsiEntry && !Is2115CompatibilityMode)
+                    {
+                        Parser.Reset();
+                        return;
+                    }
+
+                    if (control == 0x0D && NewLineMode && !TektronixMode)
+                    {
+                        // The same measurement, Q1 b and c: with the Carriage Return set-up at
+                        // CRLF (CSI 32 h, NewLineMode here) a received CR goes to column 1 of
+                        // the NEXT row; at CR (CSI 32 l) to column 1 of the same row, which is
+                        // the base's CR. States A and B alike, and an echoed RETURN (Q1 e) the
+                        // same way. What CR does on row 25 with CRLF was not measured; it takes
+                        // the line feed's path (HandleLineFeed), as a received LF there does.
+                        base.HandleExecute(control);
+                        HandleLineFeed();
+                        return;
+                    }
+
+                    // A received LF keeps the column whatever the set-up says: see
+                    // LineFeedReturnsInNewLineMode.
+                    break;
+
                 case 0x0E: // SO - Shift Out to G1
                     // Graphic Rendition Mode ATTR. (5F24 = 0, state A): SO starts the attribute
                     // loop (U93 25AB -> 25C2) instead of a character-set shift.

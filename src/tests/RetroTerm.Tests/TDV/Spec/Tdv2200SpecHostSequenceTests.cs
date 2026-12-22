@@ -181,7 +181,7 @@ public class Tdv2200SpecHostSequenceTests
         if (listed <= 12) problems.Append("  ").Append(text).Append('\n');
     }
 
-    private static (string Code, string Attr) Read(TDV2200Emulator emulator, int row, int column)
+    internal static (string Code, string Attr) Read(TDV2200Emulator emulator, int row, int column)
     {
         emulator.Buffer.TryGetCell(row, column, out TerminalCell cell);
         uint code = TdvCharacterGenerator.HasRomCode(cell) ? TdvCharacterGenerator.RomCode(cell) : cell.Codepoint;

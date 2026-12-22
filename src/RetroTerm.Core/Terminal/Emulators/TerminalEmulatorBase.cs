@@ -2579,6 +2579,13 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
         };
     }
 
+    /// <summary>
+    /// Whether a received LF, VT or FF also returns the cursor to column 1 while NewLineMode is
+    /// set. True for the DEC terminals (LNM, VT420 manual); a terminal whose own firmware keeps
+    /// the column overrides it.
+    /// </summary>
+    protected virtual bool LineFeedReturnsInNewLineMode => true;
+
     protected virtual void HandleExecute(byte control)
     {
         // DECTEK: the C0 codes that mean something else after an ESC while the terminal is a 4014.
@@ -2624,7 +2631,7 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
             case 0x0B: // VT - Vertical Tab
             case 0x0C: // FF - Form Feed
                 HandleLineFeed();
-                if (NewLineMode)
+                if (NewLineMode && LineFeedReturnsInNewLineMode)
                 {
                     Cursor.CarriageReturn();
                 }

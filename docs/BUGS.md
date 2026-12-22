@@ -66,6 +66,32 @@ watchdog or settle timer thread had not yet added the FAILED or done report. The
 reported first. `TheOutcomeIsReportedBeforeTheCallerIsToldTheCommandFinished` fails with the old order
 and passes with the new one.
 
+## B80 - TDV 2200: CR with the CRLF set-up, LF, a CR or LF right after ESC [, and CSI n X differed from the 9 S firmware (fixed 22 December 2026; one part open)
+
+Measured on the real TDV 2200/9 S firmware in RetroCore, 22 December 2026:
+docs\spec\TDV1200\ROM\measured-cr-lf-so-csi-x-2026-12-22.txt. Tests:
+src\tests\RetroTerm.Tests\TDV\Tdv2200CrLfSoAndEraseFollowTheFirmwareTests.cs (one per case, 22 results).
+
+Fixed, each test red first:
+- A received CR with the Carriage Return set-up at CRLF (CSI 32 h) now goes to column 1 of the next row,
+  in state A and state B, and an echoed RETURN the same way (Q1 b, c, e). RetroTerm's CR never moved down.
+- A received LF keeps the column whatever the set-up (Q1 d). RetroTerm's base returned the carriage under
+  mode 32/20 set; the TDV 2200 now overrides that (LineFeedReturnsInNewLineMode). Tdv2215AnsiModeTableTests
+  watched LF for mode 32 and now watches CR, as measured.
+- State B: a CR or LF straight after ESC [ does nothing and ends the sequence, so "41 42 1B 5B 0D 31 6D 41"
+  shows A B 1 m A (Q1 d).
+- CSI n X erases over the end of the row into the next and stops after row 25, column 80 (Q3).
+
+Already matched, kept as tests: the RETURN key sends 0D in both states; CR with the CR set-up; CSI 32 h/l
+send nothing and leave the cursor; ESC [ 1 m in state B; state A ESC [ drawn as text ('[' as cell 02/40);
+the state A SO block (marks 11/0F, the rest of the screen attribute 01, E at column 5).
+
+Only for the TDV 2200: the 2215 and 1200 are unchanged (nothing measured on them).
+
+Open: only the position straight after ESC [ was measured. A CR or LF after a parameter byte (ESC [ 1 CR)
+still runs and the sequence goes on. Needs a measurement. Also not measured: CR with CRLF on row 25.
+Odd line in the measurement, not acted on: with Echo Internal the A key (C1) sent 16h and drew nothing.
+
 ## B79 - Tektronix ESC ENQ: the status byte is 68h, which the 4014 manual does not allow (fixed, 22 December 2026)
 
 `Tek4014Emulator.IdentificationStatusByte` is 68h. The 4014 user manual, "Status Byte

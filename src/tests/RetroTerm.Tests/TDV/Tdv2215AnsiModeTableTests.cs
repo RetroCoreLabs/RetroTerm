@@ -67,23 +67,27 @@ public class Tdv2215AnsiModeTableTests
     {
         var emulator = new TDV2200Emulator(80, 24);
 
-        // Observed through what a line feed DOES, which is the whole meaning of the switch: with
-        // it set, LF also returns the carriage.
+        // Observed through what a received carriage return DOES on the TDV 2200, which is the
+        // meaning of the switch there: with it set (CRLF) a CR also moves down a row; with it
+        // reset (CR) it stays on the row. Measured on the real TDV 2200/9 S firmware,
+        // 22 December 2026 (docs\spec\TDV1200\ROM\measured-cr-lf-so-csi-x-2026-12-22.txt, Q1 c).
+        // Until that measurement this test watched a LINE FEED return the carriage, which the
+        // firmware does not do: its LF keeps the column under both settings (Q1 d).
         emulator.ProcessData(Encoding.ASCII.GetBytes("abc"));
         Feed(emulator, "[32h");
-        emulator.ProcessData(new byte[] { 0x0A });
-        Assert.Equal(0, emulator.Cursor.Column);
+        emulator.ProcessData(new byte[] { 0x0D });
+        Assert.Equal((1, 0), (emulator.Cursor.Row, emulator.Cursor.Column));
 
         emulator.ProcessData(Encoding.ASCII.GetBytes("abc"));
         Feed(emulator, "[32l");
-        emulator.ProcessData(new byte[] { 0x0A });
-        Assert.Equal(3, emulator.Cursor.Column);
+        emulator.ProcessData(new byte[] { 0x0D });
+        Assert.Equal((1, 0), (emulator.Cursor.Row, emulator.Cursor.Column));
 
         // DEC's number for the same switch, on the same emulator, reaching the same state.
         emulator.ProcessData(Encoding.ASCII.GetBytes("de"));
         Feed(emulator, "[20h");
-        emulator.ProcessData(new byte[] { 0x0A });
-        Assert.Equal(0, emulator.Cursor.Column);
+        emulator.ProcessData(new byte[] { 0x0D });
+        Assert.Equal((2, 0), (emulator.Cursor.Row, emulator.Cursor.Column));
     }
 
     /// <summary>
