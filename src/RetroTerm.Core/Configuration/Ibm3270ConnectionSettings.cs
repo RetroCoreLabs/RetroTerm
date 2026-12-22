@@ -715,7 +715,7 @@ namespace RetroTerm.Core.Configuration
                 new CommandParameter(KeepaliveArgument, CommandParameterType.Int, required: false, defaultValue: null,
                     "Telnet or TN3270 (display or printer): seconds between telnet NOPs (IAC NOP, RFC 854) while connected, which keep an idle "
                     + "connection open through a firewall and find a dead line early. 10 to 3600, or 0 for none; "
-                    + "240 when not given (the default, as in IBM Vista TN3270)"),
+                    + "none when not given (the default since 21 December 2026: the telnet on an ND machine does not like the NOPs)"),
 
                 // mvsMF beside the terminal (the Protocol tab's tick, address and user ID, added
                 // 30 November 2026). Declared here so CONNECT, CONNSAVE and terminal_open all take
@@ -2086,7 +2086,7 @@ namespace RetroTerm.Core.Configuration
         public bool KeepaliveGiven { get; set; }
 
         /// <summary>
-        /// Seconds between telnet NOPs, 0 for none, null for the default (240).
+        /// Seconds between telnet NOPs, 0 for none, null for the default (none, TelnetKeepalive.DefaultSeconds).
         /// </summary>
         public int? KeepaliveSeconds { get; set; }
 
