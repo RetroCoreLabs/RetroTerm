@@ -239,6 +239,55 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         /// </summary>
         public RetroTerm.Core.Terminal.Graphics.NorskDataGraphicsModule? GraphicsModule => _graphicsModule;
 
+        /// <summary>
+        /// Dots per inch, across and down, of the TD720 picture on a printed screen.
+        /// </summary>
+        /// <remarks>
+        /// The same both ways, so the picture keeps the screen's shape (the board's dots are shown
+        /// square); 96 puts the 720 dots across 7.5 inches, inside an A4 or Letter page.
+        /// </remarks>
+        internal const int ScreenPictureDotsPerInch = 96;
+
+        /// <summary>
+        /// The TD720 board's picture (Td720Picture), top row first, when any dot is drawn; null
+        /// when the picture is empty. Read on the session thread, so it is the picture as the host
+        /// last left it.
+        /// </summary>
+        /// <remarks>
+        /// The board keeps y from the BOTTOM (row 0 is the lowest), so screen row r is board y
+        /// 335 - r. Every dot is taken as the board holds it; the cross-hair is part of the picture
+        /// only when the board has drawn it (it draws it by inverting dots).
+        /// </remarks>
+        /// <returns>
+        /// The picture, or null.
+        /// </returns>
+        public override RetroTerm.Core.Terminal.Printing.DotPicture? PrintableScreenPicture()
+        {
+            if (_graphicsModule == null) return null;
+            RetroTerm.Core.Terminal.Graphics.Td720Picture picture = _graphicsModule.Picture;
+            const int width = RetroTerm.Core.Terminal.Graphics.Td720Picture.Width;
+            const int height = RetroTerm.Core.Terminal.Graphics.Td720Picture.Height;
+            var dots = new bool[width * height];
+            bool any = false;
+            for (int row = 0; row < height; row++)
+            {
+                int y = height - 1 - row;
+                int start = row * width;
+                for (int x = 0; x < width; x++)
+                {
+                    if (picture.IsLit(x, y))
+                    {
+                        dots[start + x] = true;
+                        any = true;
+                    }
+                }
+            }
+
+            return any
+                ? new RetroTerm.Core.Terminal.Printing.DotPicture(width, height, dots, ScreenPictureDotsPerInch, ScreenPictureDotsPerInch)
+                : null;
+        }
+
         /// <inheritdoc/>
         protected override void OnDisplayColoursChanged()
         {

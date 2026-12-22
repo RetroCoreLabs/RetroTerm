@@ -4106,6 +4106,21 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
     }
 
     /// <summary>
+    /// The screen's graphics picture as the shared print path prints it (PRINTSCREEN, the View
+    /// menu's print items; Printing.ScreenPrinter), or null when this terminal has no picture to
+    /// print or nothing is drawn.
+    /// </summary>
+    /// <remarks>
+    /// Null here: only a terminal that keeps its picture as dots overrides it (the TDV 2200's TD720
+    /// board, Td720Picture). The colour planes of ReGIS, Sixel and Tektronix vectors are not printed
+    /// by the screen print yet (BUGS.md B78). Called on the session thread.
+    /// </remarks>
+    /// <returns>
+    /// The picture, or null.
+    /// </returns>
+    public virtual Printing.DotPicture? PrintableScreenPicture() => null;
+
+    /// <summary>
     /// The screen's lines as the shared print path prints them (PRINTSCREEN, the View menu's
     /// print items; Printing.ScreenPrinter): every row of the screen as drawn, top to bottom.
     /// </summary>

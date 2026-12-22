@@ -144,7 +144,9 @@ namespace RetroTerm.Core.Terminal.Printing
                 target = new TextPrintJobOutput(null, session.Title);
             }
 
-            PrintJob job = ScreenPrint.BuildJob(HeadingFor(session), localTime, session.Emulator.PrintableScreenLines());
+            // The graphics picture goes with the lines (BUGS.md B78: until 22 December 2026 a TDV
+            // 2200 chart printed as a page with only the heading on it).
+            PrintJob job = ScreenPrint.BuildJob(HeadingFor(session), localTime, session.Emulator.PrintableScreenLines(), session.Emulator.PrintableScreenPicture());
             return target.Write(job, Interlocked.Increment(ref s_printed), localTime);
         }
 

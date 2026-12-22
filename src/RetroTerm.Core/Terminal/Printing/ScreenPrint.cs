@@ -61,6 +61,29 @@ namespace RetroTerm.Core.Terminal.Printing
         /// The job: one page.
         /// </returns>
         public static PrintJob BuildJob(string? heading, DateTime localTime, IReadOnlyList<string> screenLines)
+            => BuildJob(heading, localTime, screenLines, null);
+
+        /// <summary>
+        /// Builds the one-page job for a screen that may carry a graphics picture.
+        /// </summary>
+        /// <param name="heading">
+        /// The heading text; the date and time are added (<see cref="HeadingLine"/>).
+        /// </param>
+        /// <param name="localTime">
+        /// The time printed in the heading.
+        /// </param>
+        /// <param name="screenLines">
+        /// The screen's lines, top to bottom, as they are to be printed.
+        /// </param>
+        /// <param name="picture">
+        /// The screen's graphics picture (TerminalEmulatorBase.PrintableScreenPicture), or null.
+        /// The PDF puts it on the page above the lines; a text print writes it beside the text
+        /// file as a PNG.
+        /// </param>
+        /// <returns>
+        /// The job: one page.
+        /// </returns>
+        public static PrintJob BuildJob(string? heading, DateTime localTime, IReadOnlyList<string> screenLines, DotPicture? picture)
         {
             if (screenLines == null) throw new ArgumentNullException(nameof(screenLines));
             var page = new List<string>(screenLines.Count + 2)
@@ -73,7 +96,9 @@ namespace RetroTerm.Core.Terminal.Printing
                 page.Add(screenLines[i].TrimEnd(' '));
             }
 
-            return new PrintJob(new List<List<string>> { page }, 0, PrintJob.KindScreen);
+            return picture == null
+                ? new PrintJob(new List<List<string>> { page }, 0, PrintJob.KindScreen)
+                : new PrintJob(new List<List<string>> { page }, 0, PrintJob.KindScreen, new List<DotPicture?> { picture });
         }
     }
 }
