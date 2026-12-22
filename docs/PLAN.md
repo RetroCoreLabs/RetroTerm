@@ -14,7 +14,15 @@ T-A. The shared spec
 - [x] T-A1. (Done 22 December 2026: host-sequences.json, keys.json and the schema are byte for byte the same; pc-keymap.json has the same data (JSON compared equal) and differs only in line endings; README.md says the same about pc-keymap 1.1.0 in other words; RetroTermWeb also has SPEC.md and the font folder, which RetroTerm's tests do not use.) Check that RetroTerm's copy of the spec (src\tests\RetroTerm.Tests\TDV\Spec) is the same version and the same files as RetroTermWeb's spec/tdv2200; list every difference.
 
 T-B. Findings that ndterm/ndtermx should have (done in RetroTermWeb directly, test first)
-- [ ] T-B1. Compare what the TDV 2200/9 S and TDV 2215 firmware reading found (docs\spec\TDV1200\ROM: TDV2200-9S-FIRMWARE-FINDINGS.md, ghidra-command-lists.md) with what ndterm/ndtermx do (their c/docs and spec); list every difference with its source, then fix each in ndterm/ndtermx with a failing test first.
+- [x] T-B1. (Done 22 December 2026, read-only comparison; sources checked: ghidra-command-lists.md line 390 ESC dispatch "anything else | ignored", lines 399-402 CSI with a private marker dropped, TDV2200-9S-FIRMWARE-FINDINGS.md lines 91-95 mode list without 4.) Results for ndterm (RetroTermWeb 546b9a3), each with its firmware source:
+  - [ ] T-B1a. Print screen: ndterm sends '?' for cells outside 20h-7Eh, sends trailing spaces, never sends the form feeds; the firmware prints those cells as blanks, sends no trailing spaces, and sends FF by set-up bits (findings lines 160-164). Fix in ndterm, test first.
+  - [ ] T-B1b. CSI n U, national set (findings line 84): missing in ndterm (only 4 sets, ESC % I/N/S/G); RetroTerm has it. Add to ndterm, test first.
+  - [ ] T-B1c. DCS T A / DCS T C, read the cell at the cursor (findings line 65): missing in ndterm AND RetroTerm.
+  - [ ] T-B1d. CSI 5 i printer relay, Printer Mode Log, margin bell at column 72, the Bell set-up, modes 40/42/43/53/54/67/69/72/79/86, host XON/XOFF: missing in ndterm.
+  - [ ] T-B1e. Extras the 9 S firmware ignores but ndterm acts on: ESC c/D/E/M/7/8/=/>, ESC ( n and ESC % x set changes, CSI ? and CSI > sequences, CSI 4 h insert mode. RetroTerm keeps such extras by Ronny's decision of 12 December 2026; whether ndterm keeps them too is Ronny's call.
+  - [ ] T-B1f. CSI n X past the end of the screen: ndterm erases nothing; what the firmware does (findings line 77) is not settled - measure on the firmware.
+  - [ ] T-B1g. RetroTerm: ESC c reaches the base reset although the 9 S firmware ignores it; check against the 12 December decision before changing.
+- [ ] T-B1 (old wording, replaced by the list above). Compare what the TDV 2200/9 S and TDV 2215 firmware reading found (docs\spec\TDV1200\ROM: TDV2200-9S-FIRMWARE-FINDINGS.md, ghidra-command-lists.md) with what ndterm/ndtermx do (their c/docs and spec); list every difference with its source, then fix each in ndterm/ndtermx with a failing test first.
 - [ ] T-B2. From now on every RetroTerm TDV fix says whether ndterm/ndtermx need the same, and does it there too.
 
 T-C. RetroTerm TDV items a manual can settle (test first, each from a quoted manual line; no source = written as none)
