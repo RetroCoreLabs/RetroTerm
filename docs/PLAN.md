@@ -22,7 +22,6 @@ T-B. Findings that ndterm/ndtermx should have (done in RetroTermWeb directly, te
   - [ ] T-B1e. Extras the 9 S firmware ignores but ndterm acts on: ESC c/D/E/M/7/8/=/>, ESC ( n and ESC % x set changes, CSI ? and CSI > sequences, CSI 4 h insert mode. RetroTerm keeps such extras by Ronny's decision of 12 December 2026; whether ndterm keeps them too is Ronny's call.
   - [ ] T-B1f. CSI n X past the end of the screen: ndterm erases nothing; what the firmware does (findings line 77) is not settled - measure on the firmware.
   - [ ] T-B1g. RetroTerm: ESC c reaches the base reset although the 9 S firmware ignores it; check against the 12 December decision before changing.
-- [ ] T-B1 (old wording, replaced by the list above). Compare what the TDV 2200/9 S and TDV 2215 firmware reading found (docs\spec\TDV1200\ROM: TDV2200-9S-FIRMWARE-FINDINGS.md, ghidra-command-lists.md) with what ndterm/ndtermx do (their c/docs and spec); list every difference with its source, then fix each in ndterm/ndtermx with a failing test first.
 - [ ] T-B2. From now on every RetroTerm TDV fix says whether ndterm/ndtermx need the same, and does it there too.
 
 T-C. RetroTerm TDV items a manual can settle (test first, each from a quoted manual line; no source = written as none)
