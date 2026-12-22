@@ -1824,7 +1824,7 @@ Seen 6 December 2026, fast gate (`Category!=Slow&Category!=Hercules`): 14 failed
 
 Second full run the same evening (results kept as a .trx outside the repository): no test failed, but the test process died part way, so 8735 of 9311 ran. Its output: Skia `SkBitmap.cpp(252): fatal error: assertf(this->tryAllocPixels(info, rowBytes)) ... [w:800 h:480]`, then `Fatal error. 0xC000001D` in `SKCanvas.DrawBitmap` called from `PdfPrintSink.ComposePage` during `PdfPrintSinkTests.AWholePrintJobGoesFromTheTerminalToAPdfFile`. Measured right after: commit charge 141.7 GB of the 143.7 GB commit limit, with 65.5 GB of physical memory free. A bitmap allocation that fails fits a machine at its commit limit; whether the 14 line-25 failures were the same thing is NOT shown, because their messages were not kept. To settle: run the full suite again when the commit charge is well below the limit, and keep the output. Done 7 December 2026, after Windows had been restarted: commit charge 59.7 GB of 143.7 GB, the same fast gate on the same commit (ffb4209), full output kept: 9310 passed, 0 failed, 1 skipped (Kermit 123 passed), the 14 line-25 tests and the PDF print test among the passes. So both runs failed with the machine at its commit limit and pass with it well below; the line-25 failures' own messages were never captured, so that they had the same cause is shown only by this pass, not by their messages. Closed; reopen if they fail again with memory free.
 
-## B78 - Print Screen leaves out the graphics picture (TDV 2200 fixed 22 December 2026; ReGIS, Sixel and Tektronix still open)
+## B78 - Print Screen leaves out the graphics picture (FIXED 22 December 2026)
 
 **Fixed for the TDV 2200** (Ronny chose the fix, 22 December 2026): `ScreenPrinter.Print` now passes
 `TerminalEmulatorBase.PrintableScreenPicture()` with the lines, and `TDV2200Emulator` answers with
@@ -1833,9 +1833,16 @@ screen's shape). The PDF puts the picture on the page above the lines; a text pr
 PNG beside the text file. Test: `ScreenPrintPictureTests`, seen red with the picture left out and
 green with it.
 
-**Still open:** the colour planes of ReGIS, Sixel and Tektronix vectors on the VT and xterm terminals
-are not printed by Print Screen; `PrintableScreenPicture` returns null for them. A printed picture is
-a one-colour dot picture (DotPicture), so printing those needs a decision on how colours print.
+**Fixed for the colour graphics too** (Ronny chose "colour, as on screen", 22 December 2026): the
+base `PrintableScreenPicture` composites the graphics layer (ReGIS, Sixel, Tektronix vectors) and
+hands it over as a colour DotPicture; transparent pixels stay white paper, every other pixel prints
+in its screen colour, square, scaled to 7.5 inches across. The PDF and the preview draw each dot in
+its colour (`PdfPrintSink.ToBitmap` reads `DotPicture.ColourAt`), a text print writes an RGB PNG.
+Tests: `ScreenPrintPictureTests.AVt340ScreenPrintsItsReGisPictureInColour` (seen red with the
+picture left out) and `AColourPictureWritesAnRgbPng`.
+
+Not checked: a ReGIS screen whose background was erased to an opaque colour prints that colour
+across the whole picture, since only transparent pixels count as paper.
 
 Found 22 December 2026 while recording the tour. A TDV 2200 tab showing the NOTIS-BG car sales
 column chart (drawn on the TD720 graphics board) was printed with PRINTSCREEN output=pdf (the same

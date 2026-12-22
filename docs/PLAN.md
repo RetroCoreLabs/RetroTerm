@@ -34,10 +34,6 @@ The 4024 assignment had no photo or manual behind it; photos in the Tandberg har
 - [ ] TDV 2215 keyboard: which keyboard (item no.) and legends; source needed - photos show the 4580 shape
 - [ ] PRINT on a 2215: the Printer Mode setting is kept but no key reaches it now (G52 sends the 2200's ESC [ 4 4 _); decide once the keyboard question above is settled (BUGS.md B53)
 
-## Print Screen: colour graphics (BUGS.md B78, 22 December 2026)
-
-- [ ] Print Screen does not print the ReGIS, Sixel and Tektronix pictures of the VT and xterm terminals (the TDV 2200 board picture prints since ec93e783). A printed picture is one colour of dots today; Ronny decides how colours print (black and white, grey, or a colour picture on the page) before it is built
-
 ## After the showcase GIFs: review the 4024 on-screen keyboard with Ronny (Ronny, 21 December 2026)
 
 Overtaken by the unwiring above: the 4024 drawing is no longer shown. Kept until Ronny says the items go.

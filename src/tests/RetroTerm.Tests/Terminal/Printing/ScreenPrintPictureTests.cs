@@ -9,6 +9,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
+using RetroTerm.Core.Configuration;
 using RetroTerm.Core.Session;
 using RetroTerm.Core.Terminal.Emulators.TDV;
 using RetroTerm.Core.Terminal.Printing;
@@ -84,6 +85,48 @@ public class ScreenPrintPictureTests
         await session.RunOnSessionThreadAsync(() => ScreenPrinter.Print(session, "pdf", false, When));
 
         Assert.False(Assert.Single(output.Jobs).HasPictures);
+    }
+
+    [Fact]
+    public async Task AVt340ScreenPrintsItsReGisPictureInColour()
+    {
+        // Ronny, 22 December 2026: colour, as on screen. A red bar on a VT340's ReGIS plane must
+        // come out red on the printed page, and the empty rest of the plane white paper.
+        var emulator = EmulatorFactory.CreateEmulator("VT340", 80, 24, 100);
+        emulator.ProcessData(System.Text.Encoding.ASCII.GetBytes(
+            "\u001bPpW(I2)P[100,100]V[700,100]P[100,101]V[700,101]\u001b\\"));
+        emulator.Graphics!.Composite();
+        uint screenRed = emulator.Graphics.Output.GetPixel(400, 100).Value;
+        Assert.NotEqual(0u, screenRed >> 24);
+
+        using var session = new TerminalSession(emulator, "unix");
+        var output = new RecordingOutput();
+        session.PrintOutputs = (word, byPerson) => output;
+
+        await session.RunOnSessionThreadAsync(() => ScreenPrinter.Print(session, "pdf", false, When));
+
+        DotPicture picture = Assert.IsType<DotPicture>(Assert.Single(output.Jobs).Picture(0));
+        Assert.True(picture.HasColour);
+        Assert.Equal(screenRed | 0xFF000000, picture.ColourAt(400, 100));
+        Assert.Equal(0xFFFFFFFFu, picture.ColourAt(400, 300));
+        Assert.Equal(picture.ColumnsPerInch, picture.RowsPerInch);
+    }
+
+    [Fact]
+    public void AColourPictureWritesAnRgbPng()
+    {
+        var colours = new uint[] { 0xFFFF0000, 0x00000000, 0xFF0000FF, 0xFF00FF00 };
+        var picture = new DotPicture(2, 2, colours, 96, 96);
+
+        byte[] png = picture.ToPng();
+
+        // IHDR: bit depth 8 at byte 24, colour type 2 (RGB) at byte 25.
+        Assert.Equal(8, png[24]);
+        Assert.Equal(2, png[25]);
+        Assert.Equal(0xFFFF0000u, picture.ColourAt(0, 0));
+        Assert.Equal(0xFFFFFFFFu, picture.ColourAt(1, 0));
+        Assert.False(picture.IsPrinted(1, 0));
+        Assert.True(picture.IsPrinted(1, 1));
     }
 
     private sealed class RecordingOutput : IPrintJobOutput

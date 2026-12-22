@@ -4111,14 +4111,28 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
     /// print or nothing is drawn.
     /// </summary>
     /// <remarks>
-    /// Null here: only a terminal that keeps its picture as dots overrides it (the TDV 2200's TD720
-    /// board, Td720Picture). The colour planes of ReGIS, Sixel and Tektronix vectors are not printed
-    /// by the screen print yet (BUGS.md B78). Called on the session thread.
+    /// Here: the graphics layer (ReGIS, Sixel, Tektronix vectors) composited as the screen shows
+    /// it, printed in colour with the transparent pixels left as white paper (BUGS.md B78; Ronny
+    /// chose "colour, as on screen", 22 December 2026). The pixels are printed square, at whatever
+    /// dots to the inch puts the picture across 7.5 inches, so it fits an A4 or Letter page. A
+    /// terminal that keeps its picture another way overrides it (the TDV 2200's TD720 board,
+    /// Td720Picture). Called on the session thread.
     /// </remarks>
     /// <returns>
     /// The picture, or null.
     /// </returns>
-    public virtual Printing.DotPicture? PrintableScreenPicture() => null;
+    public virtual Printing.DotPicture? PrintableScreenPicture()
+    {
+        var graphics = Graphics;
+        if (graphics == null || !graphics.HasAnythingToDraw()) return null;
+
+        graphics.Composite();
+        ReadOnlySpan<uint> pixels = graphics.Output.Pixels;
+        var colours = pixels.ToArray();
+        int width = graphics.Output.Width;
+        int dotsPerInch = (int)Math.Ceiling(width / 7.5);
+        return new Printing.DotPicture(width, graphics.Output.Height, colours, dotsPerInch, dotsPerInch);
+    }
 
     /// <summary>
     /// The screen's lines as the shared print path prints them (PRINTSCREEN, the View menu's

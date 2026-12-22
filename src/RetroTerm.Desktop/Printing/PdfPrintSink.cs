@@ -248,7 +248,7 @@ public sealed class PdfPrintSink : IPrintSink, IDisposable
     }
 
     /// <summary>
-    /// A dot picture as a bitmap laid out at the page's picture scale: black dots on white paper.
+    /// A dot picture as a bitmap laid out at the page's picture scale: black (or coloured) dots on white paper.
     /// </summary>
     /// <param name="picture">
     /// The picture.
@@ -276,7 +276,7 @@ public sealed class PdfPrintSink : IPrintSink, IDisposable
             int row = (int)(y / pixelsPerRow);
             for (int x = 0; x < width; x++)
             {
-                pixels[(y * width) + x] = picture.IsPrinted((int)(x / pixelsPerColumn), row) ? SKColors.Black : SKColors.White;
+                pixels[(y * width) + x] = new SKColor(picture.ColourAt((int)(x / pixelsPerColumn), row));
             }
         }
 

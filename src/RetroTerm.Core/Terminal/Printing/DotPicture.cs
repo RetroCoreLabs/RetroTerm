@@ -23,6 +23,11 @@ namespace RetroTerm.Core.Terminal.Printing
     {
         private readonly bool[] _dots;
 
+        // The colour of each dot, alpha in the high byte, or null for a one-colour picture (black
+        // dots). Set only by the colour constructor: a terminal's colour graphics printed by Print
+        // Screen (BUGS.md B78; Ronny chose "colour, as on screen", 22 December 2026).
+        private readonly uint[]? _colours;
+
         /// <summary>
         /// Creates a picture from its dots, row by row.
         /// </summary>
@@ -55,6 +60,55 @@ namespace RetroTerm.Core.Terminal.Printing
             _dots = dots;
             ColumnsPerInch = columnsPerInch;
             RowsPerInch = rowsPerInch;
+        }
+
+        /// <summary>
+        /// Creates a colour picture from its pixels, row by row: a pixel whose alpha byte is 0 is
+        /// paper (left white); every other pixel is printed in its own colour.
+        /// </summary>
+        /// <param name="width">
+        /// Columns.
+        /// </param>
+        /// <param name="height">
+        /// Rows.
+        /// </param>
+        /// <param name="colours">
+        /// The pixels, row after row, as 0xAARRGGBB. Taken over, not copied.
+        /// </param>
+        /// <param name="columnsPerInch">
+        /// How many columns make an inch across.
+        /// </param>
+        /// <param name="rowsPerInch">
+        /// How many rows make an inch down.
+        /// </param>
+        public DotPicture(int width, int height, uint[] colours, int columnsPerInch, int rowsPerInch)
+            : this(width, height, PrintedDots(width, height, colours), columnsPerInch, rowsPerInch)
+        {
+            _colours = colours;
+        }
+
+        /// <summary>
+        /// Gets a value indicating whether the picture carries colours; false for black dots.
+        /// </summary>
+        public bool HasColour => _colours != null;
+
+        /// <summary>
+        /// The colour a place is printed in, as 0xFFRRGGBB: white for paper or a place outside the
+        /// picture, black for a dot of a one-colour picture, the pixel's own colour otherwise.
+        /// </summary>
+        /// <param name="x">
+        /// The column, from 0 at the left.
+        /// </param>
+        /// <param name="y">
+        /// The row, from 0 at the top.
+        /// </param>
+        /// <returns>
+        /// The colour, always fully opaque.
+        /// </returns>
+        public uint ColourAt(int x, int y)
+        {
+            if (!IsPrinted(x, y)) return 0xFFFFFFFF;
+            return _colours == null ? 0xFF000000 : (_colours[(y * Width) + x] | 0xFF000000);
         }
 
         /// <summary>
@@ -96,14 +150,17 @@ namespace RetroTerm.Core.Terminal.Printing
         }
 
         /// <summary>
-        /// The picture as a PNG file: black dots on white paper, one pixel per dot, with the dot
-        /// sizes written in the file so a viewer that reads them shows it in the right shape.
+        /// The picture as a PNG file: black dots (or, for a colour picture, each dot in its colour)
+        /// on white paper, one pixel per dot, with the dot sizes written in the file so a viewer
+        /// that reads them shows it in the right shape.
         /// </summary>
         /// <returns>
         /// The PNG file's bytes.
         /// </returns>
         public byte[] ToPng()
         {
+            if (_colours != null) return ToColourPng();
+
             // 1-bit greyscale, 0 black, 1 white. Each row starts with filter byte 0 (none).
             int rowBytes = (Width + 7) / 8;
             var raw = new byte[(rowBytes + 1) * Height];
@@ -135,7 +192,43 @@ namespace RetroTerm.Core.Terminal.Printing
             header[8] = 1;    // bit depth
             header[9] = 0;    // greyscale
             WriteChunk(png, "IHDR", header);
+            WritePhysicalAndData(png, raw);
+            return png.ToArray();
+        }
 
+        // A colour picture's PNG: 8-bit RGB, paper white, filter byte 0 on each row.
+        private byte[] ToColourPng()
+        {
+            int rowBytes = Width * 3;
+            var raw = new byte[(rowBytes + 1) * Height];
+            for (int y = 0; y < Height; y++)
+            {
+                int start = y * (rowBytes + 1);
+                for (int x = 0; x < Width; x++)
+                {
+                    uint colour = ColourAt(x, y);
+                    int at = start + 1 + (x * 3);
+                    raw[at] = (byte)(colour >> 16);
+                    raw[at + 1] = (byte)(colour >> 8);
+                    raw[at + 2] = (byte)colour;
+                }
+            }
+
+            using var png = new MemoryStream();
+            png.Write(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }, 0, 8);
+            var header = new byte[13];
+            WriteBigEndian(header, 0, (uint)Width);
+            WriteBigEndian(header, 4, (uint)Height);
+            header[8] = 8;    // bit depth
+            header[9] = 2;    // truecolour (RGB)
+            WriteChunk(png, "IHDR", header);
+            WritePhysicalAndData(png, raw);
+            return png.ToArray();
+        }
+
+        // The dot sizes and the picture data, then the end chunk: the part both PNG forms share.
+        private void WritePhysicalAndData(MemoryStream png, byte[] raw)
+        {
             // Dots per metre, rounded: an inch is 0.0254 m.
             var physical = new byte[9];
             WriteBigEndian(physical, 0, (uint)Math.Round(ColumnsPerInch / 0.0254));
@@ -145,7 +238,6 @@ namespace RetroTerm.Core.Terminal.Printing
 
             WriteChunk(png, "IDAT", Zlib(raw));
             WriteChunk(png, "IEND", Array.Empty<byte>());
-            return png.ToArray();
         }
 
         // The zlib wrapper PNG asks for around a deflate stream: two header bytes, the stream, and
@@ -211,6 +303,23 @@ namespace RetroTerm.Core.Terminal.Printing
             buffer[at + 1] = (byte)(value >> 16);
             buffer[at + 2] = (byte)(value >> 8);
             buffer[at + 3] = (byte)value;
+        }
+        // The printed dots of a colour picture: every pixel that is not fully transparent.
+        private static bool[] PrintedDots(int width, int height, uint[] colours)
+        {
+            if (colours == null) throw new ArgumentNullException(nameof(colours));
+            if (width <= 0 || height <= 0 || colours.Length != width * height)
+            {
+                throw new ArgumentException("one colour per column and row", nameof(colours));
+            }
+
+            var dots = new bool[colours.Length];
+            for (int i = 0; i < colours.Length; i++)
+            {
+                dots[i] = (colours[i] >> 24) != 0;
+            }
+
+            return dots;
         }
     }
 }
