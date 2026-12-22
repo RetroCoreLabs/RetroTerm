@@ -114,7 +114,67 @@ public class Tek4014EmulatorTests
         emulator.ProcessData(new byte[] { 0x1B, 0x05 });
 
         Assert.Equal(TektronixGinEncoder.StandardReportLength, replies.Count);
-        Assert.Equal(0x68, replies[0]);
+        Assert.Equal(0x35, replies[0]);
+    }
+
+    // THE STATUS BYTE, from the 4014 user manual, "Status Byte Definition" (manual page 3-30,
+    // REV. C January 1977, docs/spec/Tektronix/4014-um.pdf). Bits counted 1 (01h) to 8 (80h):
+    // bit 8 strap (0 here), bit 7 always 0, bit 6 always 1, bit 5 0 = hard copy unit ready (none,
+    // so 1), bit 4 1 = graph mode, bit 3 0 = graph mode, bit 2 1 = margin 2, bit 1 0 = auxiliary
+    // unit connected (none, so 1). BUGS.md B79: it used to be a fixed 68h, which sets bit 7.
+
+    [Fact]
+    public void EscEnqInAlphaAtMarginOneSendsStatus35h()
+    {
+        var emulator = new Tek4014Emulator();
+        var replies = CaptureReplies(emulator);
+
+        emulator.ProcessData(new byte[] { 0x1B, 0x05 });
+
+        Assert.Equal(0x35, replies[0]);
+    }
+
+    [Fact]
+    public void EscEnqInAlphaAtMarginTwoSendsStatus37h()
+    {
+        var emulator = new Tek4014Emulator();
+        var replies = CaptureReplies(emulator);
+        var lineFeeds = new byte[Tek4014Emulator.DefaultRows];
+        for (int i = 0; i < lineFeeds.Length; i++) lineFeeds[i] = 0x0A;
+
+        // A line feed on the last row moves the text to margin 2.
+        emulator.ProcessData(lineFeeds);
+        Assert.Equal(2, emulator.ActiveMargin);
+        emulator.ProcessData(new byte[] { 0x1B, 0x05 });
+
+        Assert.Equal(0x37, replies[0]);
+    }
+
+    [Fact]
+    public void EscEnqInGraphModeSendsStatus39h()
+    {
+        var emulator = new Tek4014Emulator();
+        var replies = CaptureReplies(emulator);
+
+        // GS enters graph mode.
+        emulator.ProcessData(new byte[] { 0x1D, 0x1B, 0x05 });
+
+        Assert.Equal(0x39, replies[0]);
+    }
+
+    [Fact]
+    public void EscEnqInGraphModeAtMarginTwoSendsStatus3Bh()
+    {
+        // The manual ties the margin bit to no mode, so it stays set in graph mode.
+        var emulator = new Tek4014Emulator();
+        var replies = CaptureReplies(emulator);
+        var lineFeeds = new byte[Tek4014Emulator.DefaultRows];
+        for (int i = 0; i < lineFeeds.Length; i++) lineFeeds[i] = 0x0A;
+
+        emulator.ProcessData(lineFeeds);
+        emulator.ProcessData(new byte[] { 0x1D, 0x1B, 0x05 });
+
+        Assert.Equal(0x3B, replies[0]);
     }
 
     [Fact]

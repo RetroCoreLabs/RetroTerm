@@ -1242,8 +1242,10 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
     }
 
     /// <summary>
-    /// The status byte that leads the ESC ENQ answer in DECTEK mode: the 4014 terminal's
-    /// (Tek4014Emulator.IdentificationStatusByte, 68h: bit 7 clear, bit 6 set).
+    /// The status byte that leads the ESC ENQ answer in DECTEK mode on terminals other than xterm:
+    /// 68h. It once copied the 4014 terminal's byte, but the 4014 now builds its byte from the
+    /// manual (35h, 37h or 39h, BUGS.md B79) and this one was not changed with it: the VT340's own
+    /// byte is not known (BUGS.md B72, B75).
     /// </summary>
     private const byte TektronixStatusByte = 0x68;
 
@@ -1300,10 +1302,11 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
             case 0x05: // ESC ENQ - status and position
                 // vttest's Tektronix tests send ESC ENQ after entering the mode and WAIT for the
                 // answer before they draw; with no answer its grid never came (recorded on ubuntu18,
-                // 10 December 2026). The answer is the 4014 terminal's own, built the same way:
-                // status byte 68h, then the GIN position, five bytes (Tek4014Emulator
-                // .SendIdentificationReply). Which position a real 4014 or xterm puts in it (the
-                // beam or the cross-hair) is NOT verified for either terminal; BUGS.md B72.
+                // 10 December 2026). The answer is built the way the 4014 terminal builds its own
+                // (Tek4014Emulator.SendIdentificationReply): a status byte
+                // (CurrentTektronixStatusByte, not the 4014's), then the GIN position, five bytes.
+                // Which position a real 4014 or xterm puts in it (the beam or the cross-hair) is
+                // NOT verified for either terminal; BUGS.md B72.
                 // With no pick waiting the answer is the beam and alpha cursor position, as xterm
                 // gives it (TekEnq with cur_X, cur_Y; xterm 406 Tekproc.c CASE_REPORT). vttest moves
                 // that position with ESC FF, BS and LF and works out its scale from the answers;

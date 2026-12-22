@@ -77,14 +77,41 @@ public sealed class Tek4014Emulator : TerminalEmulatorBase
     public const int DefaultRows = 35;
 
     /// <summary>
-    /// The status byte that leads an identification reply.
+    /// The status byte that leads an identification reply, built from the terminal's state.
     /// </summary>
     /// <remarks>
-    /// 0x68 is the value the ND spec works through, and it satisfies the two bits a host actually
-    /// checks: bit 7 clear and bit 6 set. The rest describe a hard-copy unit and an auxiliary
-    /// device this emulator does not have.
+    /// <para>
+    /// The 4014 user manual, "Status Byte Definition" (manual page 3-30, REV. C January 1977,
+    /// docs/spec/Tektronix/4014-um.pdf), numbers the bits 1 (01h) to 8 (80h): bit 8 depends on a
+    /// strap (0 here), bit 7 is always 0, bit 6 always 1, bit 5 is 0 when a hard copy unit is
+    /// ready, bit 4 (vector bit) is 1 in graph mode, bit 3 is 0 in graph mode, bit 2 is 1 at
+    /// margin 2, and bit 1 is 0 when an auxiliary unit is connected.
+    /// </para>
+    /// <para>
+    /// This terminal has no hard copy unit and no auxiliary unit, so the answer is 35h in alpha at
+    /// margin 1, 37h at margin 2 and 39h in graph mode (3Bh in graph mode at margin 2: the manual
+    /// ties the margin bit to no mode). The C terminal (RetroTermWeb c/src/tek4014.c) builds the
+    /// same byte. It used to be a fixed 68h taken from an ND analysis that counted the bits from 0
+    /// (BUGS.md B79).
+    /// </para>
     /// </remarks>
-    private const byte IdentificationStatusByte = 0x68;
+    /// <returns>
+    /// The status byte for ESC ENQ.
+    /// </returns>
+    private byte CurrentStatusByte()
+    {
+        const byte AlwaysOne = 0x20;          // bit 6
+        const byte NoHardCopyUnit = 0x10;     // bit 5
+        const byte VectorBit = 0x08;          // bit 4: graph mode
+        const byte NotGraphMode = 0x04;       // bit 3
+        const byte MarginTwo = 0x02;          // bit 2
+        const byte NoAuxiliaryUnit = 0x01;    // bit 1
+
+        int status = AlwaysOne | NoHardCopyUnit | NoAuxiliaryUnit;
+        status |= _plotter.InGraphicsMode ? VectorBit : NotGraphMode;
+        if (ActiveMargin == 2) status |= MarginTwo;
+        return (byte)status;
+    }
 
     private readonly GraphicsPlane _drawing;
     private readonly GraphicsPlane _crosshair;
@@ -690,7 +717,7 @@ public sealed class Tek4014Emulator : TerminalEmulatorBase
         Span<byte> reply = stackalloc byte[TektronixGinEncoder.NorskDataReportLength];
 
         Gin.Arm();
-        if (!Gin.TryBuildReport(IdentificationStatusByte, reply, out int length)) return;
+        if (!Gin.TryBuildReport(CurrentStatusByte(), reply, out int length)) return;
 
         SendResponse(reply.Slice(0, length));
     }

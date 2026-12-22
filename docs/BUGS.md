@@ -66,6 +66,30 @@ watchdog or settle timer thread had not yet added the FAILED or done report. The
 reported first. `TheOutcomeIsReportedBeforeTheCallerIsToldTheCommandFinished` fails with the old order
 and passes with the new one.
 
+## B79 - Tektronix ESC ENQ: the status byte is 68h, which the 4014 manual does not allow (fixed, 22 December 2026)
+
+`Tek4014Emulator.IdentificationStatusByte` is 68h. The 4014 user manual, "Status Byte
+Definition" (REV. C, January 1977, `docs/spec/Tektronix/4014-um.pdf`), numbers the bits 1
+(lowest) to 8: bit 7 always 0, bit 6 always 1, bit 5 hard copy unit (0 = ready), bit 4 vector
+(1 in graph mode), bit 3 graph mode (0 = graph mode), bit 2 margin 2, bit 1 auxiliary unit (0 =
+connected). 68h has bit 7 (40h) set. With no hard copy and no auxiliary unit the byte is 35h in
+alpha, 37h at margin 2, 39h in graph mode. The TD720 board ROM, routine 07BA, sends 35h in text
+mode as well (`docs/spec/TDV2200/TDV2200-GRAPHIC-OPTION-TD720.md`).
+
+Where 68h came from: `docs/spec/Tektronix/nd-graphic-terminal-analysis.md`, "Example valid status
+byte", with its bits counted from 0. The ND test program graphic-term-b00 it analyses only stores
+the byte and checks that 7 bytes came. Ronny decided on 22 December 2026: the manual, in C and C#.
+The C library (RetroTermWeb `c/src/tek4014.c`, commit 2ac203c, test `tek4014_status_byte`) does
+it already. Not touched here: the DECTEK (xterm/VT340) answer of B72, which has its own source.
+
+Fixed: `Tek4014Emulator.CurrentStatusByte` builds the byte from the terminal's state (graph mode
+from the plotter, margin 2 from `ActiveMargin`). The manual ties the margin bit to no mode, so graph
+mode at margin 2 gives 3Bh, as the C library does. Tests in `Tek4014EmulatorTests`:
+`EscEnqInAlphaAtMarginOneSendsStatus35h`, `EscEnqInAlphaAtMarginTwoSendsStatus37h`,
+`EscEnqInGraphModeSendsStatus39h`, `EscEnqInGraphModeAtMarginTwoSendsStatus3Bh`, and
+`EscEnqAnswersWithFiveBytesAndNoModelIdentification` changed from 68h to 35h. All five failed on the
+old code (each read 68h) and pass with the fix.
+
 ## B77 - TDV 2200 light pen: one tab reported every hit at the top-left corner (closed, not reproduced, 13 December 2026)
 
 Test server, graphics menu K, on a TDV 2200 tab opened over MCP, hits made with MOUSECLICK (right

@@ -140,7 +140,12 @@ byte nd_ext2 = buffer[6] & 0x007F;                  // → [B-0x76]
 | 2 | 0/1 | Margin 2 exists |
 | 1 | 0/1 | Auxiliary Unit Sensing (0 = aux device connected) |
 
-**Example valid status byte**: 0x68 = `0110_1000`
+**Correction, 22 December 2026:** the example below counts the bits from 0, but the manual
+numbers them 1 (lowest) to 8, so 0x68 breaks "bit 7 always 0". A valid byte is 0x35 in alpha
+(0x37 at margin 2, 0x39 in graph mode) with no hard copy and no auxiliary unit; the TD720 ROM
+sends 0x35 in text mode. See docs/BUGS.md B79.
+
+**Example valid status byte (wrong, kept for the record)**: 0x68 = `0110_1000`
 - Bit 7=0 ✓, Bit 6=1 ✓, Bit 5=1 (no hardcopy), Bit 4=0, Bit 3=1 (not in graph), Bit 2=0, Bit 1=0
 
 ### Coordinate Encoding (Tektronix 4014 standard)
