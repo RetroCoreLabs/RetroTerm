@@ -2,8 +2,36 @@
 
 **Full path:** `docs\PLAN.md`
 **Updated:** 22 December 2026
-**Next:** the 4024 keyboard review with Ronny (next session, his choice of 22 December 2026); then Phase P's last item (print a job from a running RetroCore System/370 - needs that machine), then Phase R and C (Ghidra, no machine), Phase T (waits on hardware facts), then Phases B to G. Phase X is done.
+**Next:** the TDV plan below (Ronny, 22 December 2026): first T-A1, then T-B1, then T-C.
 
+
+
+## TDV plan: RetroTerm and ndterm/ndtermx together (Ronny, 22 December 2026)
+
+Two programs emulate the TDV terminals: RetroTerm (C#, this repository) and ndterm/ndtermx (C, the RetroTermWeb repository in WSL, owned by its own session: requests are written for Ronny to pass on, never edited from here). Both follow the measured TDV 2200/9 S spec. State read 22 December 2026: RetroTermWeb's c/docs/tdv-spec-bugs.md says the C library passes all 653 host sequences, 1142 keys and 117 PC keys (state of 12 December); RetroTerm fails 77 host sequences (B61, red by Ronny's decision of 12 December).
+
+T-A. The shared spec
+- [ ] T-A1. Check that RetroTerm's copy of the spec (src\tests\RetroTerm.Tests\TDV\Spec) is the same version and the same files as RetroTermWeb's spec/tdv2200; list every difference.
+
+T-B. Findings that ndterm/ndtermx should have (one request file for that session)
+- [ ] T-B1. Compare what the TDV 2200/9 S and TDV 2215 firmware reading found (docs\spec\TDV1200\ROM: TDV2200-9S-FIRMWARE-FINDINGS.md, ghidra-command-lists.md) with what ndterm/ndtermx do (their c/docs and spec); write every difference, with its source, into one request file; Ronny passes it on.
+- [ ] T-B2. From now on every RetroTerm TDV fix says whether ndterm/ndtermx need the same, and adds it to the request file.
+
+T-C. RetroTerm TDV items a manual can settle (test first, each from a quoted manual line; no source = written as none)
+- [ ] T-C1. NDVIDEO's final byte (ND-1200 manual 5.59 gives 7F)
+- [ ] T-C2. PAGE mode does not change what the screen does
+- [ ] T-C3. STX, ETX and EOT outside 2115 mode (2215 manual 8.4)
+- [ ] T-C4. GRM, mode 62: start with the rendered test
+- [ ] T-C5. 61 CLL, the lamp-clear setting (BOTH, KEY, SYN; 2215 manual 8.7.1)
+
+T-D. Blocked on a source or hardware (each stays open until a source is found)
+- [ ] T-D1. TDV 2215 keyboard: which keyboard (item number) and legends
+- [ ] T-D2. Phase T items T17, T2/T3/T1/T12, T19, T8, T6, T9 and R10
+- [ ] T-D3. NDSS1 to NDSS9, the character-set numbers, TDV 2200 ROM banks 3 to 7, a bare SI on the 2215
+- [ ] T-D4. The two ND model identification bytes; graphics mode 8 rectangle-fill coordinates
+
+T-E. Ronny
+- [ ] T-E1. Answers on BUGS.md B45, B47 to B53
 
 ## Queued for Ronny (the loop of 20 December 2026 - asked together at the end)
 
