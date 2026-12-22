@@ -8,14 +8,14 @@
 
 ## TDV plan: RetroTerm and ndterm/ndtermx together (Ronny, 22 December 2026)
 
-Two programs emulate the TDV terminals: RetroTerm (C#, this repository) and ndterm/ndtermx (C, the RetroTermWeb repository in WSL, owned by its own session: requests are written for Ronny to pass on, never edited from here). Both follow the measured TDV 2200/9 S spec. State read 22 December 2026: RetroTermWeb's c/docs/tdv-spec-bugs.md says the C library passes all 653 host sequences, 1142 keys and 117 PC keys (state of 12 December); RetroTerm fails 77 host sequences (B61, red by Ronny's decision of 12 December).
+Two programs emulate the TDV terminals: RetroTerm (C#, this repository) and ndterm/ndtermx (C, the RetroTermWeb repository in WSL; since 22 December 2026 this session owns its changes and validation, Ronny). Both follow the measured TDV 2200/9 S spec. State read 22 December 2026: RetroTermWeb's c/docs/tdv-spec-bugs.md says the C library passes all 653 host sequences, 1142 keys and 117 PC keys (state of 12 December); RetroTerm fails 77 host sequences (B61, red by Ronny's decision of 12 December).
 
 T-A. The shared spec
 - [ ] T-A1. Check that RetroTerm's copy of the spec (src\tests\RetroTerm.Tests\TDV\Spec) is the same version and the same files as RetroTermWeb's spec/tdv2200; list every difference.
 
-T-B. Findings that ndterm/ndtermx should have (one request file for that session)
-- [ ] T-B1. Compare what the TDV 2200/9 S and TDV 2215 firmware reading found (docs\spec\TDV1200\ROM: TDV2200-9S-FIRMWARE-FINDINGS.md, ghidra-command-lists.md) with what ndterm/ndtermx do (their c/docs and spec); write every difference, with its source, into one request file; Ronny passes it on.
-- [ ] T-B2. From now on every RetroTerm TDV fix says whether ndterm/ndtermx need the same, and adds it to the request file.
+T-B. Findings that ndterm/ndtermx should have (done in RetroTermWeb directly, test first)
+- [ ] T-B1. Compare what the TDV 2200/9 S and TDV 2215 firmware reading found (docs\spec\TDV1200\ROM: TDV2200-9S-FIRMWARE-FINDINGS.md, ghidra-command-lists.md) with what ndterm/ndtermx do (their c/docs and spec); list every difference with its source, then fix each in ndterm/ndtermx with a failing test first.
+- [ ] T-B2. From now on every RetroTerm TDV fix says whether ndterm/ndtermx need the same, and does it there too.
 
 T-C. RetroTerm TDV items a manual can settle (test first, each from a quoted manual line; no source = written as none)
 - [ ] T-C1. NDVIDEO's final byte (ND-1200 manual 5.59 gives 7F)
