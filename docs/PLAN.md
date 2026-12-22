@@ -19,7 +19,7 @@ T-B. Findings that ndterm/ndtermx should have (done in RetroTermWeb directly, te
   - [ ] T-B1b. CSI n U, national set (findings line 84): missing in ndterm (only 4 sets, ESC % I/N/S/G); RetroTerm has it. Add to ndterm, test first.
   - [ ] T-B1c. DCS T A / DCS T C, read the cell at the cursor (findings line 65): missing in ndterm AND RetroTerm.
   - [ ] T-B1d. CSI 5 i printer relay, Printer Mode Log, margin bell at column 72, the Bell set-up, modes 40/42/43/53/54/67/69/72/79/86, host XON/XOFF: missing in ndterm.
-  - [ ] T-B1e. Extras the 9 S firmware ignores but ndterm acts on: ESC c/D/E/M/7/8/=/>, ESC ( n and ESC % x set changes, CSI ? and CSI > sequences, CSI 4 h insert mode. RetroTerm keeps such extras by Ronny's decision of 12 December 2026; whether ndterm keeps them too is Ronny's call.
+  - [x] T-B1e. (Decided 22 December 2026, Ronny: ndterm keeps them, like RetroTerm.) Extras the 9 S firmware ignores but ndterm acts on: ESC c/D/E/M/7/8/=/>, ESC ( n and ESC % x set changes, CSI ? and CSI > sequences, CSI 4 h insert mode. RetroTerm keeps such extras by Ronny's decision of 12 December 2026; whether ndterm keeps them too is Ronny's call.
   - [ ] T-B1f. CSI n X past the end of the screen: ndterm erases nothing; what the firmware does (findings line 77) is not settled - measure on the firmware.
   - [ ] T-B1g. RetroTerm: ESC c reaches the base reset although the 9 S firmware ignores it; check against the 12 December decision before changing.
 - [ ] T-B2. From now on every RetroTerm TDV fix says whether ndterm/ndtermx need the same, and does it there too.
