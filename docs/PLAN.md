@@ -1,8 +1,8 @@
 # RetroTerm — what is left to do
 
 **Full path:** `docs\PLAN.md`
-**Updated:** 21 December 2026
-**Next:** Phase P's last item (print a job from a running RetroCore System/370 - needs that machine), then Phase R and C (Ghidra, no machine), Phase T (waits on hardware facts), then Phases B to G. Phase X is done.
+**Updated:** 22 December 2026
+**Next:** the 4024 keyboard review with Ronny (next session, his choice of 22 December 2026); then Phase P's last item (print a job from a running RetroCore System/370 - needs that machine), then Phase R and C (Ghidra, no machine), Phase T (waits on hardware facts), then Phases B to G. Phase X is done.
 
 
 ## Queued for Ronny (the loop of 20 December 2026 - asked together at the end)
@@ -34,11 +34,15 @@ The 4024 assignment had no photo or manual behind it; photos in the Tandberg har
 - [ ] TDV 2215 keyboard: which keyboard (item no.) and legends; source needed - photos show the 4580 shape
 - [ ] PRINT on a 2215: the Printer Mode setting is kept but no key reaches it now (G52 sends the 2200's ESC [ 4 4 _); decide once the keyboard question above is settled (BUGS.md B53)
 
+## Print Screen: colour graphics (BUGS.md B78, 22 December 2026)
+
+- [ ] Print Screen does not print the ReGIS, Sixel and Tektronix pictures of the VT and xterm terminals (the TDV 2200 board picture prints since ec93e783). A printed picture is one colour of dots today; Ronny decides how colours print (black and white, grey, or a colour picture on the page) before it is built
+
 ## After the showcase GIFs: review the 4024 on-screen keyboard with Ronny (Ronny, 21 December 2026)
 
 Overtaken by the unwiring above: the 4024 drawing is no longer shown. Kept until Ronny says the items go.
 
-Ronny, on the 4024 keyboard drawn for the TDV 2215 (commits e810ba70 and fae77503): "i dont think that is a finished high quality keyboard. its very odd." Do this once every GIF in docs\TOUR.md is done.
+Ronny, on the 4024 keyboard drawn for the TDV 2215 (commits e810ba70 and fae77503): "i dont think that is a finished high quality keyboard. its very odd." Every GIF in docs\TOUR.md is done (22 December 2026); Ronny chose to do this review in the next session.
 
 - [ ] Go through the drawn 4024 with Ronny, key by key and row by row, side by side with the key grid drawing in "Keyboards Technical Info" and any photo of a real 4024
 - [ ] Analyse the documentation again (layout file 961292 rev 2, the keyboard ROM, the technical info drawing): key sizes, gaps, row offsets, the special keys, legends; write down where the drawing and the documents disagree
