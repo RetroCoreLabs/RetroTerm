@@ -11,7 +11,7 @@
 Two programs emulate the TDV terminals: RetroTerm (C#, this repository) and ndterm/ndtermx (C, the RetroTermWeb repository in WSL; since 22 December 2026 this session owns its changes and validation, Ronny). Both follow the measured TDV 2200/9 S spec. State read 22 December 2026: RetroTermWeb's c/docs/tdv-spec-bugs.md says the C library passes all 653 host sequences, 1142 keys and 117 PC keys (state of 12 December); RetroTerm fails 77 host sequences (B61, red by Ronny's decision of 12 December).
 
 T-A. The shared spec
-- [ ] T-A1. Check that RetroTerm's copy of the spec (src\tests\RetroTerm.Tests\TDV\Spec) is the same version and the same files as RetroTermWeb's spec/tdv2200; list every difference.
+- [x] T-A1. (Done 22 December 2026: host-sequences.json, keys.json and the schema are byte for byte the same; pc-keymap.json has the same data (JSON compared equal) and differs only in line endings; README.md says the same about pc-keymap 1.1.0 in other words; RetroTermWeb also has SPEC.md and the font folder, which RetroTerm's tests do not use.) Check that RetroTerm's copy of the spec (src\tests\RetroTerm.Tests\TDV\Spec) is the same version and the same files as RetroTermWeb's spec/tdv2200; list every difference.
 
 T-B. Findings that ndterm/ndtermx should have (done in RetroTermWeb directly, test first)
 - [ ] T-B1. Compare what the TDV 2200/9 S and TDV 2215 firmware reading found (docs\spec\TDV1200\ROM: TDV2200-9S-FIRMWARE-FINDINGS.md, ghidra-command-lists.md) with what ndterm/ndtermx do (their c/docs and spec); list every difference with its source, then fix each in ndterm/ndtermx with a failing test first.
