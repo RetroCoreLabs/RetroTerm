@@ -12,11 +12,9 @@ Answered later the same day: the live TK5 tests use the running Hercules named i
 
 - P. Print a job from a RetroCore System/370 to RetroTerm's line printer: no TK5 is installed for RetroCore on this PC (no Media folder, RetroCore not running). Needs TK5 installed and booted in RetroCore (RetroCore's own install script; its sessions' work). Unblocks the last Phase P item.
 - C (items 13-17). The TK5 test container: Docker is not running (neither Docker Desktop on Windows nor the docker daemon in WSL). Needs Docker started. Unblocks all of Phase C.
-- R-A A3 and A4c. TDV 1200 chips under heatsinks (processor part number, U33, which chip is the 82586): needs a photo of the board without heatsinks.
 - R10. TDV 2200 graphics board: only port 00 bit 5 is left (T6), and it needs the schematic.
 - Mode table, per row: the table already has a "only where the manual lists it" switch per row (src/RetroTerm.Core/Terminal/Emulators/TDV/TDVEmulatorBase.ModeTable.cs); only row 61 uses it. Turning it on for the others makes e.g. CSI 31 h do nothing on a TDV 1200, which a host may rely on. Needs Ronny to choose: obey only the manual, or keep all models obeying all rows.
 - Phase C, live TK5 run 20 December 2026 on the Docker test container (s3270 from the wc3270 folder put on the PATH for the run): 44 tests, 40 passed. Red: Tk5AttnTests (B9, red by Ronny's decision of 24 November), the two class G print jobs (B10, no byte reached the printer this time), buffer size 32767 (B6, s3270 hangs; RetroIO item 18), and the termtest colour walk once (line 25 differed in the full run, passed when run alone: flaky, not yet in BUGS). On Ronny's own TK5 the run left HERC03 logged on after the 32767 hang (B39), so later tests were refused there.
-- R4. Port bit names checked against a TDV 2200 schematic: no 9 S schematic is held.
 - T17, T2/T3/T1/T12, T19, T8, T6, T9. Each waits on a hardware fact (factory tab stops, graphics board wiring, printer model, graphics board crystal, port 00 bit 5, photos and codes per keyboard) - see Phase T.
 - B (items 8, 9, 9a, 9b). Ronny looks at the app: the print windows and sample PDF, the IBM keyboards and 3270 colours, Alt+Shift+letter in ISPF, Automatic Replies and All Tabs.
 - D (items 18, 19). RetroIO changes (IND$FILE record size and buffer limits; refusing extended orders without -E) are in the RetroIO session's repository.
@@ -108,10 +106,10 @@ comments and bookmarks may be written into `/TDV1200-main`.
 
 Phases in order. A loop can do all of A1-A8 alone (no machine, no Ronny); things that need his
 clicks or a look at the real board are asked together at the end.
-- [ ] A3. Processor part number (80186 or 80188) and U33: both under heatsinks in every photo; the
+- [x] A3. (Closed 22 December 2026, Ronny: it changes nothing RetroTerm does; what was found stays in the firmware documents.) Processor part number (80186 or 80188) and U33: both under heatsinks in every photo; the
   other chips are listed in the README beside the ROMs (9 December 2026). Needs a photo without
   heatsinks (needs Ronny)
-- [ ] A4c. Ports 0280/0300 drive an Intel 82586 (memory layout checked against its 1983 manual, see README-Ghidra.md); still to settle: which chip on the board it is (hidden under the heat sink or the clip, needs a look at the real board) and what the four 6-bit registers at 0180-0183 control
+- [x] A4c. (Closed 22 December 2026, Ronny: it changes nothing RetroTerm does; what was found stays in the firmware documents.) Ports 0280/0300 drive an Intel 82586 (memory layout checked against its 1983 manual, see README-Ghidra.md); still to settle: which chip on the board it is (hidden under the heat sink or the clip, needs a look at the real board) and what the four 6-bit registers at 0180-0183 control
 
 #### R-B. TDV 2200/9 S, after the TDV 1200
 Rules: the retro-rom-reverse-engineering skill (method) and ghidra-re (driving Ghidra). Every name from symbols or from code that was read, never a
@@ -133,7 +131,7 @@ needs a machine.
   key_code_string_pointers at 3D09 (128 words, one per keyboard code AND 7Fh, read at 3CF7) and its strings from 3E0B.
   9D94 is part of the printer character table 9A16-9E15 (read by 99F2 with a computed address, 13 December 2026).
   Left: what each key string holds.
-- [ ] R4. Ports listed 10 December 2026 (159 IN/OUT, 28 ports) and tied to chips from RetroCore's TDV machine, with
+- [x] R4. (Closed 22 December 2026, Ronny: it changes nothing RetroTerm does; what was found stays in the firmware documents.) Ports listed 10 December 2026 (159 IN/OUT, 28 ports) and tied to chips from RetroCore's TDV machine, with
   the firmware evidence that agrees; map in the plate at 0000; every IN/OUT carries the register name and latch bit names (PortComments.java). Left: check the RetroCore bit names against the 2200 schematic when one is available.
 - [x] R5. RAM variables named: done 13 December 2026 (two agents): every work-RAM address the code names directly has a
   plate comment, about 210 in all, most with a name. Left, meaning not known: 580A, 581C, 5823, 594D, 5951, 5952, 5DF9,
@@ -141,7 +139,7 @@ needs a machine.
 - [x] R6. Every routine in TDV2200-9S-main named (11 December 2026): no FUN_ left; 12 false functions made at
   internal jump targets removed (FalseFunctions.java finds them). Names say only what was read; many comments
   still end "rest not read". Left: nothing for the names - the reading goes on in R7.
-- [ ] R-A-SEQ. (20 December 2026: `<6`, `<7`, `<8` read as far as the code shows, in the sequences document; left: the text of message 0674h, what RAM 7399 controls, which keys reach e000:70E0 and 6405, and what CSI w levels 0, 1 and 4 show (they load key table 9 or 10 into 73B4 and step state 5440; what those mean on screen is not traced).) TDV 1200 sequences: written and compared with ND-12054-1 in
+- [x] R-A-SEQ. (Closed 22 December 2026, Ronny: it changes nothing RetroTerm does; what was found stays in the firmware documents.) (20 December 2026: `<6`, `<7`, `<8` read as far as the code shows, in the sequences document; left: the text of message 0674h, what RAM 7399 controls, which keys reach e000:70E0 and 6405, and what CSI w levels 0, 1 and 4 show (they load key table 9 or 10 into 73B4 and step state 5440; what those mean on screen is not traced).) TDV 1200 sequences: written and compared with ND-12054-1 in
   docs/spec/TDV1200/ROM/TDV1200-FIRMWARE-SEQUENCES.md. Only details inside called routines are left (what
   the `<6`/`<7`/`<8` stores change on screen, CSI w levels 0, 1 and 4); low value, do with R-END.
 - [x] R7. A comment on every routine in TDV2200-9S-main: done 13 December 2026 (four agents by address range, every
@@ -169,7 +167,7 @@ each terminal acts on, proven from the code, written to `docs/spec/TDV1200/ROM/g
 It names port 8089; the Ghidra in use here is 8090. Read only: no ROM file is changed. The
 2200/9 S findings listed in that file came from a plain disassembler: each is checked in Ghidra
 before it is used.
-- [ ] C1. TDV 1200: written in ghidra-command-lists.md (control codes, ESC, CSI, answers, device strings, settings, rectangle commands absent); left: 80186 or 80188 (needs the chip seen, with A3) and (20 December 2026: all 75 set-up items now listed with text, byte, values; about 55 effects read) the effects of 4708, 4712, 4732, 4736-473C (no code reads them) and the partly read ones listed in the sectionords
+- [x] C1. (Closed 22 December 2026, Ronny: it changes nothing RetroTerm does; what was found stays in the firmware documents.) TDV 1200: written in ghidra-command-lists.md (control codes, ESC, CSI, answers, device strings, settings, rectangle commands absent); left: 80186 or 80188 (needs the chip seen, with A3) and (20 December 2026: all 75 set-up items now listed with text, byte, values; about 55 effects read) the effects of 4708, 4712, 4732, 4736-473C (no code reads them) and the partly read ones listed in the sectionords
 - [x] C3. (Done 20 December 2026: command list in ghidra-command-lists.md; the open points are marked NOT KNOWN there.) TDV 2215: new Ghidra program (8085; U31 at 0000, U32 at 2000, U33 at 4000, folder
   `TDV-2200 Base Unit TDV-2215`), the same lists. Blocked: this Ghidra server has no import tool
 - [x] C4. (2215 column filled 20 December 2026.) The grid is written for the 1200 and the 2200/9 S; the 2215 column waits for C3
