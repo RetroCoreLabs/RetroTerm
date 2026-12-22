@@ -122,6 +122,15 @@ through RetroTerm's MCP, which sets the theme and the side panel the same way th
 
 ![RetroTerm's window: Settings on the Appearance page, the Amber CRT, Synthwave and Light themes, and the narrow side panel.](images/tour/app-themes-settings.gif)
 
+## Graphics printed to PDF
+
+NOTIS-BG draws its car sales column chart on a TDV 2200's graphics board; View, Print Screen to PDF
+(here PRINTSCREEN over MCP) then prints the screen, and the PDF page carries the board's picture dot
+for dot, in black on white paper, with the tab's heading under it. Recorded live on a private copy
+of the D102 pack.
+
+![The NOTIS-BG car sales chart on the TDV 2200 screen, then the same chart on the printed PDF page.](images/tour/graphics-to-pdf.gif)
+
 ## An AI assistant at the keyboard: MCP, scripts and the protocol monitor
 
 RetroTerm runs an MCP server inside the program, so an AI assistant can open sessions, type,
