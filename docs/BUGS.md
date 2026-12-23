@@ -66,6 +66,47 @@ watchdog or settle timer thread had not yet added the FAILED or done report. The
 reported first. `TheOutcomeIsReportedBeforeTheCallerIsToldTheCommandFinished` fails with the old order
 and passes with the new one.
 
+## B81 - TDV PAGE mode, STX/ETX/EOT, GRM erase, CLEAR and the lamps, NDVIDEO: what was done from the manuals on 23 December 2026, and what is left open
+
+Done (plan items T-C1 to T-C5), each from a quoted manual line and, where it exists, the firmware:
+
+- PAGE mode (2215 4.2.8, 2200/9 S firmware LF 257F and End of Line Wrap, ND-12054-1 5.33): a line feed
+  or a wrap on the bottom line no longer rolls, on the 1200, 2200 and 2215, in 2115 mode too; RI on the
+  top line no longer rolls down on the 1200 (5.62). `TdvPageModeTests`.
+- TDV 2215 STX, ETX and EOT with Extended Control on (8.4, firmware ctrl_code_table 2973); STX blanks the
+  drawn screen and keeps the text (8.4 "Blanks the screen without erasing the display memory"); EOT
+  erases the whole row and goes to column 1 (8.4, firmware 29BF), in both states.
+  `Tdv2215VideoAndEraseLineOutside2115ModeTests`, `TdvTextVideoAndGrmEraseRenderTests`.
+- TDV 2215: a change of GRM by CSI 62 h / l erases the screen and homes the cursor (4.2.3, firmware
+  "If 5F24 changed, the screen is cleared (0109)"). `TdvTextVideoAndGrmEraseRenderTests`.
+- TDV 2215 CLEAR key: clears L1-L3 in BOTH and KEY, not in SYN (4.2.10, 6.3.6, firmware 24CF).
+  `ClearLampsSwitchTests.TheClearKeyClearsTheLampsUnlessTheSwitchIsSyn`.
+- TDV 1200 NDVIDEO, `CSI n DEL` (ND-12054-1 5.59): the parser takes DEL as the final byte on the 1200,
+  1 hides the text picture (buffer kept), 0 shows it. `Tdv1200NdVideoTests`. See B36.
+
+Left open, each with no source or outside these items:
+
+- TDV 2200: STX and ETX go to the graphics board on the 9 S firmware (24B4/24BA, codes 87h/86h), not to
+  video off; RetroTerm still takes them as video off/on in 2115 mode only (no blanking). Not changed.
+- TDV 2200: whether a GRM change erases the screen is not recorded in the 9 S findings; not changed
+  (`TdvGraphicRenditionModeTests` pins no erase). The 2215 firmware's "Extended Control off and 5F24 = 2
+  sets 5F24 to 0" is not done.
+- TDV 2200 and 1200: the CLEAR key and the lamps. The 2200's FBh = CLEAR is a GUESS in the findings; the
+  1200's manual has no mode 61. Not changed. On the 2215, whether CLEAR also clears the lamps while a
+  privacy message is up (the 2EE9 path) is not read; only the privacy message is removed there.
+- TDV 2215 with video off: `TDV2115CompatibilityHandler` still skips cursor moves, erases and rolls while
+  STX is in force (`_videoOn` checks). 8.4 says only that the screen is blanked; whether the firmware's
+  flag 5E26 gates anything else is not read.
+- TDV 1200 in 2115 mode: ND-12054-1 chapter 8.3 says STX and ETX are "ignored" and lists ENQ, ACK, NAK
+  and SYN as ignored; RetroTerm acts on all of them in 2115 mode on the 1200. Not changed here.
+- TDV 1200 page mode: 5.9 (CR with CRLF on the last line, "CR is ignored") keeps the column-1 move here;
+  the "parameter error" of 5.33, 5.60 and 5.62 is not latched.
+- TDV 2215 VT on the bottom line in 2115 mode rolls the screen (`TDV2115CompatibilityHandler` 0x0B);
+  8.4 says "No effect if already on the bottom line". Not changed here.
+- TDV 2200: whether `CSI n DEL` ends a sequence (the 9 S CSI reader takes "a final byte (40h and up)",
+  ghidra-command-lists.md, and drops finals not in its table) was not checked by a test against the spec
+  suite, so the 2200 parser still breaks the sequence on DEL.
+
 ## B80 - TDV 2200: CR with the CRLF set-up, LF, a CR or LF right after ESC [, and CSI n X differed from the 9 S firmware (fixed 22 December 2026; one part open)
 
 Measured on the real TDV 2200/9 S firmware in RetroCore, 22 December 2026:
@@ -945,7 +986,7 @@ the cursor position stays on line 25 where RetroTerm draws it. Do not ask about 
 
 Both look like a wait on something that is slower under load, but that is not checked. Neither may be fixed by a longer wait or a rerun (CLAUDE.md, "Never wait on the clock and then assert"); find what each one waits for.
 
-## B36 - TDV NDVIDEO (alpha video on/off) is not built, and the code had it under the wrong byte
+## B36 - TDV NDVIDEO (alpha video on/off): built for the TDV 1200 on 23 December 2026 (B81); two parts open
 
 Found 30 November 2026 while clearing the "TDV1200 alpha and graphics mode switching are empty
 cases" plan item. ND-12054-1 (ND Display Terminal 1200), section 2.8 and section 5.59: NDVIDEO is
@@ -965,7 +1006,14 @@ Not built, because it needs two things that do not exist: the shared parser
 inside a sequence, so this is a TDV-only rule), and the renderer has to be able to hide the text
 plane while leaving graphics on screen. Also still wrong: `EscapeSequenceDecoder` (the protocol trace)
 names the less-than final "NDVIDEO" (`EscapeSequenceDecoderTests` line 165), and the test server's
-demo screen sends `ESC [ ? 1 < 7F` as text. Open until the parser and renderer work is done.
+demo screen sends `ESC [ ? 1 < 7F` as text.
+
+**Built 23 December 2026 (B81):** on the TDV 1200 the parser takes DEL as a CSI final
+(`EscapeSequenceParser.DelEndsControlSequence`), `TDV1200Emulator.HandleAlphaVideo` keeps the state,
+and the published frame is drawn empty while it is off (`ScreenFrame.BlankText`); the buffer keeps the
+text. Read, not stated by the manual: the cursor goes with the text, and the state starts on and RIS
+puts it on. Still open: the protocol-trace name and the test server's demo line above, and the TDV
+2200 (see B81).
 
 ## B35 - TDV 2200 graphics extension operations: the manual that defines them is not held
 

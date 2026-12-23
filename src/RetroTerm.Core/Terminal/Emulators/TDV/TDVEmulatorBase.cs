@@ -320,6 +320,12 @@ public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.
     public virtual bool PrivacyMessageMovesTheCursor => false;
 
     /// <summary>
+    /// Whether an SS2 or SS3 is waiting for the next byte, which is then drawn from the shifted
+    /// set even when it is a control code. Only the TDV 2215 keeps a pending single shift.
+    /// </summary>
+    public virtual bool SingleShiftPending => false;
+
+    /// <summary>
     /// The CLEAR key, as far as it is built: removes a privacy message and replays the input
     /// held since its ST.
     /// </summary>
@@ -509,6 +515,7 @@ public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.
         }
 
         bool enable = final == 'h';
+        TDVGraphicRenditionMode renditionBefore = GraphicRenditionMode;
 
         for (int i = 0; i < parameters.Length; i++)
         {
@@ -527,6 +534,14 @@ public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.
             {
                 SetAnsiMode(parameters[i], enable);
             }
+        }
+
+        // The GRM switch changed: the screen is erased, once, after the whole list.
+        if (ErasesTheScreenWhenGraphicRenditionModeChanges && GraphicRenditionMode != renditionBefore)
+        {
+            ErasePage();
+            CursorHome();
+            OnInvalidated();
         }
 
         return true;
@@ -647,13 +662,25 @@ public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.
     /// section 8.7.1's ANSI mode 47, RPM. Both give RESET as ROLL and SET as PAGE, so both
     /// sequences meet here without any polarity argument.
     ///
-    /// <para><b>State and report only, for now</b></para>
-    /// Nothing reads this yet - the screen still rolls. What PAGE operation does to scrolling on a
-    /// real TDV is a behaviour change worth its own piece of work, and inventing it would be
-    /// exactly the fault the mode alignment of 11 September 2026 exists to undo. Setting it and
-    /// reading it back through NDRQ report 2 works today, which is what a host asks for first.
+    /// <para><b>What PAGE does (since 23 December 2026)</b></para>
+    /// The screen no longer rolls at the bottom line: see <see cref="RollsAtTheBottom"/>. TDV 2215
+    /// Functional Specifications 4.2.8: "When the switch setting is PAGE, no roll-up will take
+    /// place, and action on the bottom line will encounter the same effects as action on a line
+    /// when the EOL switch (section 4.2.7) is set to STOP." The TDV 2200/9 S firmware does the
+    /// same (LF 257F "at the bottom scrolls only in Roll mode"; End of Line Wrap on row 25 "in Page
+    /// mode the cursor stays", docs/spec/TDV1200/ROM/TDV2200-9S-FIRMWARE-FINDINGS.md), and so does
+    /// ND-12054-1 for the TDV 1200 (5.33 LF: "If page mode is set, the sequence is
+    /// ignored"). FF and ETB still roll: 4.2.8, "The setting of the Roll/Page switch will not
+    /// affect the execution of the ROLL UP or ROLL DOWN commands." The 1200's "parameter error"
+    /// is not latched (no error condition is latched anywhere yet).
     /// </remarks>
     public bool PageMode { get; protected set; }
+
+    /// <summary>
+    /// False while the Roll/Page switch is at PAGE: a line feed or a wrap on the bottom line does
+    /// not roll the screen. See <see cref="PageMode"/>.
+    /// </summary>
+    protected override bool RollsAtTheBottom => !PageMode;
 
     /// <summary>
     /// Whether the keyboard clicks when a key is pressed.
@@ -887,7 +914,9 @@ public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.
     /// <para><b>The switch is held, and the semantics are NOT implemented</b></para>
     /// On a real 2215, ATTR. makes SGR do nothing and turns SO Y SI into an attribute cell that
     /// occupies a position on the screen; UNDERLINE turns SO and SI into underline on and off; and
-    /// changing the switch at all ERASES THE SCREEN (section 4.2.3). None of that happens here.
+    /// changing the switch at all ERASES THE SCREEN (section 4.2.3). The erase is done on the 2215
+    /// since 23 December 2026 (<see cref="ErasesTheScreenWhenGraphicRenditionModeChanges"/>);
+    /// the SO and SI meanings below are not.
     /// Doing it properly means deciding what SO and SI mean in each position - they already have
     /// two meanings, character-set shift in native operation and underline in 2115 operation - and
     /// that is a decision with a visible effect on every TDV session, so it is Ronny's rather than
@@ -923,6 +952,21 @@ public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.
     /// starts after a reset is not given by its manual and is not changed here.
     /// </remarks>
     public virtual bool GraphicRenditionHasSgrPosition => true;
+
+    /// <summary>
+    /// Whether a change of the Graphic Rendition Mode switch by SM or RM erases the screen and
+    /// homes the cursor. True for the TDV 2215 only.
+    /// </summary>
+    /// <remarks>
+    /// TDV 2215 Functional Specifications 4.2.3: "When the GRM switch is changed, the screen will
+    /// be erased." The 2215 firmware agrees and says where the cursor goes: after the CSI h / l
+    /// list, "If 5F24 changed, the screen is cleared (0109) and the receive routine is chosen
+    /// again", 0109 being clear_screen_and_home (docs/spec/TDV1200/ROM/ghidra-command-lists.md,
+    /// "CSI h / CSI l numbers"). Compared once, after the whole list, as the firmware does, so a
+    /// list that walks the switch away and back again erases nothing. Not on the TDV 2200: its
+    /// 9 S firmware findings do not record an erase, and the 1200's manual does not state one.
+    /// </remarks>
+    protected virtual bool ErasesTheScreenWhenGraphicRenditionModeChanges => false;
 
     /// <summary>
     /// SGR, with the Graphic Rendition Mode switch obeyed where the model's manual says so.
@@ -1002,8 +1046,9 @@ public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.
     /// <remarks>
     /// TDV 2215 section 4.2.10: "The three lamps L1, L2, L3 on the keyboard can either be cleared by
     /// the CLEAR key, the SYN code or both." Section 8.7.1 mode 61: RM BOTH, 1.SM KEY, 2.SM SYN.
-    /// The power-on list in chapter 4 gives "Clear Lamps Both". Only the SYN half is done: no
-    /// CLEAR key clears the lamps yet, in any position.
+    /// The power-on list in chapter 4 gives "Clear Lamps Both". SYN obeys it on every model that
+    /// has the switch (<see cref="SynClearsLamps"/>); the CLEAR key obeys it on the TDV 2215
+    /// (<see cref="ClearKeyClearsLamps"/>, since 23 December 2026).
     /// </remarks>
     public TDVClearLampsSwitch ClearLampsSwitch { get; protected set; }
 
@@ -1011,6 +1056,18 @@ public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.
     /// True when SYN clears the keyboard lamps: the Clear Lamps switch is in BOTH or SYN.
     /// </summary>
     public bool SynClearsLamps => ClearLampsSwitch != TDVClearLampsSwitch.Key;
+
+    /// <summary>
+    /// True when the CLEAR key clears the keyboard lamps: the Clear Lamps switch is in BOTH or KEY.
+    /// </summary>
+    /// <remarks>
+    /// TDV 2215 4.2.10: "When the switch is in the KEY position, the lamps are cleared by the CLEAR
+    /// key (6.3.9). The BOTH position combines the two above cases." The 2215 firmware's CLEAR
+    /// (key code FBh, 24CF) does the same: with Clear Lamps = Syn only code 08h goes to the
+    /// keyboard, otherwise it also runs clear_lamps 3607
+    /// (docs/spec/TDV1200/ROM/ghidra-command-lists.md, "Keyboard codes").
+    /// </remarks>
+    public bool ClearKeyClearsLamps => ClearLampsSwitch != TDVClearLampsSwitch.Syn;
 
     /// <summary>
     /// One SM or RM of mode 61: RM goes to BOTH, each SM steps BOTH, KEY, SYN and stays at SYN.

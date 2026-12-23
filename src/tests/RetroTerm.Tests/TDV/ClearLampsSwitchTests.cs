@@ -76,4 +76,34 @@ public class ClearLampsSwitchTests
 
         Assert.Equal((lampsStayLit, lampsStayLit, lampsStayLit), emulator.KeyboardLights);
     }
+
+    /// <summary>
+    /// The CLEAR key (keyboard code FBh) obeys the switch too: it clears L1 to L3 in BOTH and KEY,
+    /// and not in SYN.
+    /// </summary>
+    /// <remarks>
+    /// 4.2.10: "When the switch is in the KEY position, the lamps are cleared by the CLEAR key
+    /// (6.3.9). The BOTH position combines the two above cases." 6.3.6 CLEAR: "Depending on the
+    /// CLL switch the CLEAR key may also clear the ACK, NAK and ENQ indicators on the keyboard."
+    /// The 2215 firmware's CLEAR (24CF) runs clear_lamps 3607 unless Clear Lamps is Syn. Until
+    /// 23 December 2026 the CLEAR key cleared no lamp in any position.
+    /// </remarks>
+    [Theory]
+    [InlineData("[61l", false)]               // BOTH: CLEAR clears
+    [InlineData("[61h", false)]               // KEY: CLEAR clears
+    [InlineData("[61;61h", true)]             // SYN: only SYN clears
+    public void TheClearKeyClearsTheLampsUnlessTheSwitchIsSyn(string sequence, bool lampsStayLit)
+    {
+        var emulator = Tdv2215();
+        Send(emulator, Escape + sequence);
+        Send(emulator, "" + Enq + Ack + Nak);
+        Assert.Equal((true, true, true), emulator.KeyboardLights);
+
+        var output = new System.Collections.Generic.List<byte>();
+        Tdv2215KeyOutcome outcome = emulator.PressKeyboardCode(Tdv4024Keyboard.ClearCode, output, out _);
+
+        Assert.Equal(Tdv2215KeyOutcome.Clear, outcome);
+        Assert.Empty(output);
+        Assert.Equal((lampsStayLit, lampsStayLit, lampsStayLit), emulator.KeyboardLights);
+    }
 }

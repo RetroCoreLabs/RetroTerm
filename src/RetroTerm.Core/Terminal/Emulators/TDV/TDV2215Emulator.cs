@@ -585,6 +585,21 @@ public class TDV2215Emulator : TDVEmulatorBase
     public override bool ObeysSgrOnlyInSgrPosition => true;
 
     /// <summary>
+    /// TDV 2215 4.2.3: "When the GRM switch is changed, the screen will be erased." See the base.
+    /// </summary>
+    protected override bool ErasesTheScreenWhenGraphicRenditionModeChanges => true;
+
+    /// <inheritdoc/>
+    public override bool SingleShiftPending => _pendingSingleShift != 0;
+
+    /// <summary>
+    /// STX has switched the video off: TDV 2215 8.4, STX VIDEO OFF "Blanks the screen without
+    /// erasing the display memory"; ETX "Cancels the STX action, makes the text reappear on the
+    /// screen". The firmware's STX (29B3) sets bit 3 of port 60, the video-off line.
+    /// </summary>
+    protected override bool TextVideoOff => !CompatibilityHandler.VideoOn;
+
+    /// <summary>
     /// The TDV 2215 has PM, the privacy message: Functional Specifications 8.5 and 7.9.2.
     /// See <see cref="TDVEmulatorBase.SupportsPrivacyMessage"/>.
     /// </summary>
@@ -726,9 +741,15 @@ public class TDV2215Emulator : TDVEmulatorBase
         if (code == Tdv2215KeyCodes.ModeCode && outcome == Tdv2215KeyOutcome.Nothing) _modeWasPressed = true;
         if (outcome == Tdv2215KeyOutcome.Break) _breakTakesTheNextKey = true;
 
-        // CLEAR with no privacy message up: the lamps and the rest of 24CF are not modelled
-        // (BUGS.md B53); PressClearKey does what is modelled.
-        if (outcome == Tdv2215KeyOutcome.Clear) PressClearKey();
+        // CLEAR with no privacy message up (24CF): the keyboard lamps L1 to L3 go out unless the
+        // Clear Lamps switch is at SYN (4.2.10; the firmware runs clear_lamps 3607 unless
+        // 5F20 = 2). The ERROR lamp (code 08h to the keyboard), the printer routines (5815, 013C
+        // not read) are not modelled (BUGS.md B53).
+        if (outcome == Tdv2215KeyOutcome.Clear)
+        {
+            if (ClearKeyClearsLamps) CompatibilityHandler.ClearLampsForTheClearKey();
+            PressClearKey();
+        }
 
         return outcome;
     }

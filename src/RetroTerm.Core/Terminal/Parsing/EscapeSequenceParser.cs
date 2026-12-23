@@ -85,6 +85,17 @@ public class EscapeSequenceParser
     public bool NorskDataGraphicsSequences { get; set; }
 
     /// <summary>
+    /// Whether DEL (hex 7F) is a final byte of a control sequence.
+    /// </summary>
+    /// <remarks>
+    /// OFF BY DEFAULT. ECMA-48 has no final byte above 7E, and a DEL inside a CSI sequence
+    /// breaks it here. The ND Display Terminal 1200 has one sequence that ends in DEL: NDVIDEO,
+    /// <c>CSI n DEL</c> (ND-12054-1 sections 2.8 and 5.59, "HEX SEQUENCE: 7F"), so that model
+    /// turns this on. Only a CSI with no intermediate byte is ended this way.
+    /// </remarks>
+    public bool DelEndsControlSequence { get; set; }
+
+    /// <summary>
     /// Which Norsk Data group the last dispatched sequence was: the double quote of
     /// <c>ESC "</c> or the slash of <c>ESC /</c>.
     /// </summary>
@@ -889,9 +900,10 @@ public class EscapeSequenceParser
             CollectIntermediate(b);
             _state = ParserState.CsiIntermediate;
         }
-        else if ((b >= 0x40 && b <= 0x7E) || b == '<' || b == '>' || b == '=')
+        else if ((b >= 0x40 && b <= 0x7E) || b == '<' || b == '>' || b == '=' || (b == 0x7F && DelEndsControlSequence))
         {
-            // Final byte (standard range 0x40-0x7E plus TDV-specific <, >, =)
+            // Final byte (standard range 0x40-0x7E plus TDV-specific <, >, =, and DEL where the
+            // terminal has a sequence ending in it - see DelEndsControlSequence)
             FinalByte = b;
             OnCsiDispatch?.Invoke(this);
             _state = ParserState.Ground;

@@ -337,4 +337,35 @@ public sealed class ScreenFrame
     {
         CursorVisible = false;
     }
+
+    /// <summary>
+    /// Draws the text picture of this frame as an empty screen, cursor included, without touching
+    /// the buffer it was taken from.
+    /// </summary>
+    /// <remarks>
+    /// For a terminal whose text video is switched off by the host: TDV 2215 STX, "Blanks the
+    /// screen without erasing the display memory", and TDV 1200 NDVIDEO 1, "Turn off alpha video".
+    /// The buffer keeps every character, so the text comes back unchanged when video is switched on
+    /// again, and reports and screen reads still see it. Graphics are drawn on their own plane and
+    /// are not affected. Call after <see cref="CaptureFrom"/>.
+    /// </remarks>
+    public void BlankText()
+    {
+        int count = Width * Height;
+        var blank = TerminalCell.Empty;
+        for (int i = 0; i < count; i++)
+        {
+            _cells[i] = blank;
+        }
+
+        if (HasRowAboveTop)
+        {
+            for (int col = 0; col < Width; col++)
+            {
+                _rowAboveTop[col] = blank;
+            }
+        }
+
+        CursorVisible = false;
+    }
 }

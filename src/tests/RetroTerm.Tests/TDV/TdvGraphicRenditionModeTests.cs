@@ -165,12 +165,12 @@ public class TdvGraphicRenditionModeTests
     }
 
     /// <summary>
-    /// TODAY, changing the switch does not erase the screen - and on a real 2215 it would.
+    /// On the TDV 2200, changing the switch does not erase the screen.
     /// </summary>
     /// <remarks>
-    /// Same kind of test as the one above. Section 4.2.3: "When the GRM switch is changed, the
-    /// screen will be erased." Building that will make this test fail, which is the point of
-    /// writing it down.
+    /// The 2215 erases (section 4.2.3, "When the GRM switch is changed, the screen will be erased",
+    /// and its firmware; done 23 December 2026, TdvTextVideoAndGrmEraseRenderTests). The 2200/9 S
+    /// firmware findings record no erase, so the 2200 is left as it was; this pins that.
     /// </remarks>
     [Fact]
     public void ChangingTheSwitchDoesNotEraseTheScreen_WhichARealTerminalWouldDo()

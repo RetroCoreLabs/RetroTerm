@@ -1,8 +1,8 @@
 # RetroTerm — what is left to do
 
 **Full path:** `docs\PLAN.md`
-**Updated:** 22 December 2026
-**Next:** the TDV plan below (Ronny, 22 December 2026): first T-A1, then T-B1, then T-C.
+**Updated:** 23 December 2026
+**Next:** the TDV plan below: T-B1c, T-B1d, T-B1f, then the open parts of BUGS.md B81.
 
 
 
@@ -26,11 +26,11 @@ T-B. Findings that ndterm/ndtermx should have (done in RetroTermWeb directly, te
 - [ ] T-B2. From now on every RetroTerm TDV fix says whether ndterm/ndtermx need the same, and does it there too.
 
 T-C. RetroTerm TDV items a manual can settle (test first, each from a quoted manual line; no source = written as none)
-- [ ] T-C1. NDVIDEO's final byte (ND-1200 manual 5.59 gives 7F)
-- [ ] T-C2. PAGE mode does not change what the screen does
-- [ ] T-C3. STX, ETX and EOT outside 2115 mode (2215 manual 8.4)
-- [ ] T-C4. GRM, mode 62: start with the rendered test
-- [ ] T-C5. 61 CLL, the lamp-clear setting (BOTH, KEY, SYN; 2215 manual 8.7.1)
+- [x] T-C1. (Done 23 December 2026, TDV 1200, BUGS.md B81/B36; 2200 left open.) NDVIDEO's final byte (ND-1200 manual 5.59 gives 7F)
+- [x] T-C2. (Done 23 December 2026, 1200/2200/2215, BUGS.md B81.) PAGE mode does not change what the screen does
+- [x] T-C3. (Done 23 December 2026, TDV 2215 only; 2200 firmware sends STX/ETX to the graphics board, 1200 no source; BUGS.md B81.) STX, ETX and EOT outside 2115 mode (2215 manual 8.4)
+- [x] T-C4. (Done 23 December 2026, TDV 2215 erases on a change; 2200 no source; BUGS.md B81.) GRM, mode 62: start with the rendered test
+- [x] T-C5. (Done 23 December 2026, TDV 2215 CLEAR key; 2200/1200 no source; BUGS.md B81.) 61 CLL, the lamp-clear setting (BOTH, KEY, SYN; 2215 manual 8.7.1)
 
 T-D. Blocked on a source or hardware (each stays open until a source is found)
 - [ ] T-D1. TDV 2215 keyboard: which keyboard (item number) and legends

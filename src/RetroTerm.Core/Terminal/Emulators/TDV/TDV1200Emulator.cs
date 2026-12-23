@@ -29,6 +29,27 @@ public class TDV1200Emulator : TDVEmulatorBase
     /// </summary>
     public override bool GraphicRenditionHasSgrPosition => false;
 
+    /// <summary>
+    /// RI on the first line does not roll the screen down in PAGE mode.
+    /// </summary>
+    /// <remarks>
+    /// ND-12054-1 5.62 RI, ERROR HANDLING: "If the cursor is on the first line within the cursor
+    /// boundary, the action taken depends on the 'Scroll/Page Mode' switch: If scroll mode is set,
+    /// the work area or screen will scroll down. If page mode is set, the sequence is ignored, and
+    /// a parameter error occurs." The parameter error is not latched (none is, yet). Only the TDV
+    /// 1200's manual says this; the 2215 and 2200 are left as they were.
+    /// </remarks>
+    protected override void HandleReverseLineFeed()
+    {
+        if (PageMode && Cursor.Row == ScrollTop)
+        {
+            Cursor.ClearPendingWrap();
+            return;
+        }
+
+        base.HandleReverseLineFeed();
+    }
+
     /// <inheritdoc/>
     public override Profiles.TerminalProfile Profile => TdvProfile;
 
@@ -66,6 +87,49 @@ public class TDV1200Emulator : TDVEmulatorBase
         _g3CharacterSet = TDVCharacterSets.TDVCharacterSetType.Math;
 
         // Initialize component handlers (reusing TDV2200 functionality)
+
+        // NDVIDEO ends in DEL (ND-12054-1 5.59). See HandleAlphaVideo.
+        Parser.DelEndsControlSequence = true;
+    }
+
+    /// <summary>
+    /// Whether NDVIDEO has turned the alpha (text) video off.
+    /// </summary>
+    /// <remarks>
+    /// ND-12054-1 5.59, NDVIDEO - Alpha Video on/off: <c>CSI n DEL</c>, default 0, "0 Turn on alpha
+    /// video, 1 Turn off alpha video". The text stays in memory and comes back with NDVIDEO 0;
+    /// graphics are a separate picture and are not touched (the set-up switch "Graphics video
+    /// status" governs those). The manual gives no power-on or RIS state for it (5.59's "DEFAULT:
+    /// n=0" is the parameter's default); it starts on here, and RIS puts it on. Nor does it say
+    /// whether the text cursor goes with the alpha video; here it does (it is drawn as part of the
+    /// text picture). Both are readings, not stated facts (docs/BUGS.md B36).
+    /// </remarks>
+    public bool AlphaVideoOff { get; private set; }
+
+    /// <inheritdoc/>
+    protected override bool TextVideoOff => AlphaVideoOff;
+
+    /// <summary>
+    /// NDVIDEO, <c>CSI n DEL</c>: 0 (or no number) turns the alpha video on, 1 turns it off.
+    /// </summary>
+    /// <param name="parameters">
+    /// The parameters as parsed.
+    /// </param>
+    /// <remarks>
+    /// ND-12054-1 5.59 defines only 0 and 1. Any other number, or more than one, is not acted on
+    /// and is counted as an unrecognised sequence.
+    /// </remarks>
+    private void HandleAlphaVideo(ReadOnlySpan<int> parameters)
+    {
+        int n = parameters.Length == 0 ? 0 : parameters[0];
+        if (parameters.Length > 1 || (n != 0 && n != 1))
+        {
+            CountUnrecognisedSequence("CSI " + n.ToString(System.Globalization.CultureInfo.InvariantCulture) + " DEL (NDVIDEO)");
+            return;
+        }
+
+        AlphaVideoOff = n == 1;
+        OnInvalidated();
     }
 
     /// <summary>
@@ -76,6 +140,9 @@ public class TDV1200Emulator : TDVEmulatorBase
     public override void ResetToInitialState()
     {
         base.ResetToInitialState();
+
+        // NDVIDEO: alpha video on after a reset. Not stated by ND-12054-1 (BUGS.md B36).
+        AlphaVideoOff = false;
 
         // Reset component handlers (may be null during base constructor call)
         CompatibilityHandler?.Reset();
@@ -131,6 +198,21 @@ public class TDV1200Emulator : TDVEmulatorBase
         // also routed CSI A/B/C/D/H/J/K through a stub that claimed to handle them and did
         // nothing, which silently swallowed all cursor movement and erase in 2115 mode.
         // 2115 mode does not change those sequences on any TDV model.
+
+        // NDVIDEO, CSI n DEL (ND-12054-1 5.59). Only without a marker or an intermediate byte.
+        if (parser.FinalByte == 0x7F)
+        {
+            if (parser.Intermediates.Length == 0 && privateMarker == 0)
+            {
+                HandleAlphaVideo(parameters);
+            }
+            else
+            {
+                CountUnrecognisedSequence("CSI with a marker or intermediate and DEL");
+            }
+
+            return;
+        }
 
         // NDSSKL and SEE carry no intermediate byte; with one they are some other sequence, and
         // go on to the base class as before.

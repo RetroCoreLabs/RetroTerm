@@ -509,8 +509,26 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
             target.HideCursor();
         }
 
+        // Text video switched off by the host (a TDV's STX or NDVIDEO): the picture shows no text,
+        // the buffer keeps it. See TextVideoOff.
+        if (TextVideoOff)
+        {
+            target.BlankText();
+        }
+
         System.Threading.Volatile.Write(ref _publishedFrame, target);
     }
+
+    /// <summary>
+    /// Whether the host has switched the text picture off while keeping the text in memory.
+    /// False for every terminal that has no such control.
+    /// </summary>
+    /// <remarks>
+    /// Read once per published frame. When true the frame is drawn as an empty screen with no
+    /// cursor (<see cref="ScreenFrame.BlankText"/>); the buffer, reports and screen reads are
+    /// unchanged.
+    /// </remarks>
+    protected virtual bool TextVideoOff => false;
 
     /// <summary>
     /// Takes the published frame for reading, so the pump will not write it until
@@ -2242,6 +2260,15 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
 
         int rowBeforeWrap = Cursor.Row;
 
+        // A terminal that does not roll at the bottom (a TDV in PAGE mode) treats a wrap off the
+        // last line as End of Line Wrap STOP: no wrap, and the character overwrites the last
+        // column. See RollsAtTheBottom.
+        if (rowBeforeWrap == ScrollBottom && !RollsAtTheBottom)
+        {
+            Cursor.ClearPendingWrap();
+            return;
+        }
+
         // Record that this line carries on onto the next one. Nothing else can tell afterwards:
         // in the grid, a line that filled up and continued looks exactly like one that ended with
         // a newline. Screen-to-text reads need it, and reflow on resize is impossible without it.
@@ -2306,7 +2333,7 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
         // split in half across the edge of the screen.
         if (width == 2 && Cursor.Column >= LastUsableColumn(Cursor.Row))
         {
-            if (AutoWrapMode)
+            if (AutoWrapMode && (Cursor.Row != ScrollBottom || RollsAtTheBottom))
             {
                 Buffer.SetLineWrapped(Cursor.Row, true);
                 int rowBeforeWrap = Cursor.Row;
@@ -2585,6 +2612,18 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
     /// the column overrides it.
     /// </summary>
     protected virtual bool LineFeedReturnsInNewLineMode => true;
+
+    /// <summary>
+    /// Whether a line feed or a wrap off the bottom line of the scrolling region rolls the screen
+    /// up. True for every terminal except a TDV with its Roll/Page switch at PAGE.
+    /// </summary>
+    /// <remarks>
+    /// Read by <see cref="HandleLineFeed"/> and by the end-of-line wrap. When false, a line feed on
+    /// the bottom line leaves the cursor where it is, and a character written past the last column
+    /// of the bottom line overwrites that column, as with End of Line Wrap STOP (TDV 2215
+    /// Functional Specifications 4.2.8).
+    /// </remarks>
+    protected virtual bool RollsAtTheBottom => true;
 
     protected virtual void HandleExecute(byte control)
     {
@@ -6305,7 +6344,8 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
 
         if (Cursor.Row == ScrollBottom)
         {
-            ScrollUp();
+            // A terminal in PAGE mode does not roll: the cursor stays on the last line.
+            if (RollsAtTheBottom) ScrollUp();
             return;
         }
 

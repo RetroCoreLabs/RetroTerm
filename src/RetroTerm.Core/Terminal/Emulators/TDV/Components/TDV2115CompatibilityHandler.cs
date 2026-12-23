@@ -80,6 +80,15 @@ public class TDV2115CompatibilityHandler
     }
 
     /// <summary>
+    /// Turns all three keyboard lamps off, for the CLEAR key (TDV 2215 6.3.6 and 4.2.10). The
+    /// caller decides from the Clear Lamps switch whether the key clears them.
+    /// </summary>
+    public void ClearLampsForTheClearKey()
+    {
+        ClearLamps();
+    }
+
+    /// <summary>
     /// Turns all three keyboard lamps off (SYN).
     /// </summary>
     private void ClearLamps()
@@ -135,9 +144,10 @@ public class TDV2115CompatibilityHandler
     ///  - 0x0E SO / 0x0F SI. Here they mean Underline / Normal, a 2115 attribute feature. Outside
     ///    2115 mode they are Shift Out / Shift In - G1/G0 invocation - which the emulator already
     ///    handles. Routing them here would silently break character-set switching.
-    ///  - 0x02 STX / 0x03 ETX (video off/on) and 0x04 EOT (erase line). The 2215 manual lists them
-    ///    without an EC gate, but the All Models table does not carry them at all. One source
-    ///    short of agreement, so they stay 2115-only rather than being enabled on a guess.
+    ///  - 0x02 STX / 0x03 ETX (video off/on) and 0x04 EOT (erase line), on every model but its own.
+    ///    The TDV 2215 takes them in both states (8.4 and its firmware; see
+    ///    <see cref="ProcessTDV2115ControlCharacter"/>), and the TDV 2200 takes EOT in both (its
+    ///    ROM). Nothing settles them for the TDV 1200 outside 2115 mode.
     ///  - 0x0C FF. Documented as ROLL UP with the cursor left where it is, which is not what a
     ///    form feed does in the base emulator. Changing it is a separate question from cursor
     ///    movement and is not smuggled in with it.
@@ -190,7 +200,18 @@ public class TDV2115CompatibilityHandler
         // The TDV 2200's own ROM acts on EOT in both set-up states (U93 24C0, measured by the
         // shared spec, A/B-c0-top-04), so on that model EOT is live outside 2115 mode too.
         bool is2200 = _emulator.Model == TdvModels.Tdv2200;
-        if (!_is2115CompatibilityMode && !IsNativeModeControlCode((byte)c) && !(is2200 && c == (char)0x04))
+        bool is2215 = _emulator.Model == TdvModels.Tdv2215;
+
+        // The TDV 2215 takes STX, ETX and EOT with Extended Control on as well. Functional
+        // Specifications 8.4 lists them with no EC gate (only HT and ESC are "Affected by the EC
+        // switch"), and its firmware agrees: every code 00h-1Fh goes through ctrl_code_table 2973
+        // whatever 5F22 says, and only HT (2A6C) tests Extended Control
+        // (docs/spec/TDV1200/ROM/ghidra-command-lists.md, "Control characters (TDV 2215)").
+        // A pending SS2 / SS3 keeps the byte for the shifted set (a subscript or superscript
+        // digit), as before: TDV2215Emulator.HandleExecute.
+        bool live2215 = is2215 && !_emulator.SingleShiftPending
+            && (c == (char)0x02 || c == (char)0x03 || c == (char)0x04);
+        if (!_is2115CompatibilityMode && !IsNativeModeControlCode((byte)c) && !(is2200 && c == (char)0x04) && !live2215)
             return false;
 
         switch ((byte)c)
@@ -205,7 +226,11 @@ public class TDV2115CompatibilityHandler
 
             // Screen Operations
             case 0x04: // EOT - Erase line
-                if (is2200)
+                // TDV 2215 8.4: "Erases the active line, moves the cursor to the beginning of the
+                // line." Its firmware (29BF): column 1, then clear_row_h on the cursor row. The
+                // 2200 (U93 24C0) does the same. Before 23 December 2026 the 2215 erased only
+                // from the cursor to the end of the row and left the cursor where it was.
+                if (is2200 || is2215)
                 {
                     // TDV 2200 (U93 24C0): cursor to column 1, then clear_row_h on the cursor row,
                     // the whole row back to the erased state. Not erase-to-end with spaces.
@@ -290,8 +315,9 @@ public class TDV2115CompatibilityHandler
                     {
                         _emulator.Cursor.Row++;
                     }
-                    else
+                    else if (!_emulator.PageMode)
                     {
+                        // TDV 2215 4.2.8: in PAGE "no roll-up will take place"; the cursor stays.
                         RollUp();
                     }
                 }
