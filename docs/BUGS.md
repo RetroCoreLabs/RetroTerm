@@ -66,6 +66,23 @@ watchdog or settle timer thread had not yet added the FAILED or done report. The
 reported first. `TheOutcomeIsReportedBeforeTheCallerIsToldTheCommandFinished` fails with the old order
 and passes with the new one.
 
+## B84 - TDV 2200: ESC P T A / ESC P T C were written down as answering the host; the real 9 S firmware answers nothing (closed 23 December 2026, no code change)
+
+`docs\spec\TDV1200\ROM\TDV2200-9S-FIRMWARE-FINDINGS.md` said ESC P T A ESC \ and ESC P T C ESC \
+read the cell at the cursor and answer with three decimal digits, and the plan (T-B1c) called them
+missing in RetroTerm and ndterm. Measured 23 December 2026 on the real firmware in RetroCore
+(`Nuget/RetroCore.Machines.TDV2200/tests/Tdv2200ReadCellTests.cs`, with a count of every address the
+8085 runs): U32 8C72 runs for each request and both readers run (13B7 the attribute, 1472 the
+character), but the next byte is fetched with 21F1, which waits by taking over the NORMAL receive
+vector 5800; ESC is a control byte and goes the other way, so 21F1 comes back with A = 00h, the check
+for 1Bh at 8C8D fails every time, and 8B8C (send three digits) is never reached. The host gets no
+byte and the screen does not change. The code at 8C72-8C9A was read by the retro-tdv session with
+z80dasm; the measurement is what settled it.
+
+RetroTerm and ndterm already answer nothing and change nothing; both now have a test that pins it
+(`src\tests\RetroTerm.Tests\TDV\Tdv2200ReadCellTests.cs`, ndterm `c/tests/test_tdv.c` read_cell).
+Neither test was seen red, since no code changed.
+
 ## B83 - TDV 2200: the PC number pad's ENTER cannot send ESC [ 81 _ in Numeric Pad Function Mode (open, 23 December 2026)
 
 Fixed the same day: the other PC pad keys (NumPad0-9, Subtract, Decimal) typed their digits while the

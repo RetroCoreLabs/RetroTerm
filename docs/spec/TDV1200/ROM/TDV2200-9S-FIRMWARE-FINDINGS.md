@@ -62,7 +62,7 @@ Manuals used: TDV 2115 manual (RetroTerm `docs/spec/TDV2115/TDV2115.md`), TDV 22
 |---|---|---|
 | ESC P P XX hh hh ... ESC \ | load PUSH key XX (01-16), each character as two hex digits; 12 characters for keys 1-8, 32 for 9-12, 48 for 13-16 | VALIDATED (TDV 2115 section 7.5) |
 | ESC P L n m ESC \ | lamp n 1-4: m = '0' off, '1' on, '2' blink | Read (not in either manual) |
-| ESC P T A ESC \ / ESC P T C ESC \ | reads the cell at the cursor and answers the host with three decimal digits (A: the attribute, read from port 70 by 13B7; C: the character) | Read (not in either manual) |
+| ESC P T A ESC \ / ESC P T C ESC \ | reads the cell at the cursor (A: the attribute, 13B7; C: the character, 1472), then waits for ESC with 21F1, which ESC never reaches, so NOTHING is sent and the screen does not change (8B8C, the three-digit sender, is never called) | MEASURED 23 December 2026 on the firmware in RetroCore (BUGS.md B84); earlier text said it answers - wrong |
 
 ## CSI sequences (ESC [ ...)
 
