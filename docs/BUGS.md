@@ -66,6 +66,23 @@ watchdog or settle timer thread had not yet added the FAILED or done report. The
 reported first. `TheOutcomeIsReportedBeforeTheCallerIsToldTheCommandFinished` fails with the old order
 and passes with the new one.
 
+## B83 - TDV 2200: the PC number pad's ENTER cannot send ESC [ 81 _ in Numeric Pad Function Mode (open, 23 December 2026)
+
+Fixed the same day: the other PC pad keys (NumPad0-9, Subtract, Decimal) typed their digits while the
+host had set the pad to Function mode with CSI 80 h. The key mapper always asked the key table for
+Numeric mode, and the window only handed pad keys to the mapper in VT application keypad mode. Now
+the TDV 2200 reports the mode to the key path and the pad keys send the codes of the TDV-2200/9
+User's Guide section 9.2 (A51 0 sends ESC [ 68 _, and so on) in state B; in state A (Extended Control
+Mode off) they still type the digit, as 9.2 requires. Tests:
+`src\tests\RetroTerm.Tests\TDV\Tdv2200NumericPadFunctionModeTests.cs`.
+
+Still open: pc-keymap.json maps PC NumPadEnter to the 4580 ENTER key B54 (9.2: ESC [ 81 _ in Function
+mode), but the generated `Tdv2200PcKeyMap.cs` has no entry for it, and the key path works on Windows
+virtual-key codes, where pad ENTER and the main Return key are both 13. Avalonia does tell them
+apart through `PhysicalKey.NumPadEnter`, which the canvas does not pass to the mapper. So PC pad ENTER
+presses C13 Return and sends CR in every mode. Fixing it means carrying the physical key to the
+mapper; not done.
+
 ## B82 - SidePanelTests.DoubleClickAndEnterNeverOpenASecondOneTheRowMenuDoes failed once in a full fast gate (open, 23 December 2026)
 
 Failed once in the fast gate run after commit 0c158144 (11,593 passed, 1 failed, 1 skipped), while

@@ -134,6 +134,17 @@ public enum TerminalModes
     /// shifted or not. Named for the departure from the factory default (level 4).
     /// </remarks>
     Vt100OperatingLevel = 512,
+
+    /// <summary>
+    /// TDV 2200: the host has put the numeric pad in Function mode (CSI 80 h), so the pad keys
+    /// send CSI sequences instead of their digits.
+    /// </summary>
+    /// <remarks>
+    /// TDV-2200/9 User's Guide section 9.2 gives the sequences (A51 0 sends ESC [ 68 _ and so on)
+    /// and says they are sent only with Extended Control Mode on; section 11.2 gives CSI 80 h and
+    /// CSI 80 l. Named for the departure from the factory set-up (Numeric), like the flags above.
+    /// </remarks>
+    TdvNumericPadFunction = 1024,
 }
 
 /// <summary>
@@ -723,8 +734,9 @@ public class TDV2200KeyboardMapper : BaseKeyboardMapper
             // 7 December 2026 a binding always sent the state B sequence; the shared TDV 2200 spec
             // measured, for example, HJELP sending nothing and STRYK sending EOT in state A.
             bool extended = !terminalModes.HasFlag(TerminalModes.TDV2115Mode);
+            // A binding to a pad key follows the pad's mode too (CSI 80 h, User's Guide 9.2).
             var seq = Emulators.TDV.TDV2200KeyRegistry.GetSequence(target.GridPosition,
-                extended, false, shifted, passCtrl);
+                extended, terminalModes.HasFlag(TerminalModes.TdvNumericPadFunction), shifted, passCtrl);
             if (seq != null) return seq;
 
             // Nothing from the bound key (a key with no sequence, or Ctrl held on a key the keyboard
@@ -786,18 +798,29 @@ public class TDV2200KeyboardMapper : BaseKeyboardMapper
         //    Function/editing keys → CSI nn _ sequences
         if (!modifiers.HasFlag(KeyModifiers.Alt))
         {
+            // The numeric pad in Function mode (CSI 80 h): the pad keys have no ExtNormal of their own,
+            // only the NumPadFunc column (User's Guide 9.2), so they are let in here while that mode is
+            // set. Until 23 December 2026 this step always asked for numPadFuncMode false and the pad
+            // typed its digits whatever the host had set.
+            bool padFunctionMode = terminalModes.HasFlag(TerminalModes.TdvNumericPadFunction);
             var grid = Emulators.TDV.TDV2200KeyRegistry.GetGridForVK(keyCode);
             if (grid != null && Emulators.TDV.TDV2200KeyRegistry.TryGetKey(grid, out var def)
-                && def.ExtNormal != null)
+                && (def.ExtNormal != null || (padFunctionMode && def.NumPadFunc != null)))
             {
                 bool shift = modifiers.HasFlag(KeyModifiers.Shift);
                 bool ctrl = modifiers.HasFlag(KeyModifiers.Ctrl);
+
+                // With Ctrl a pad key sends nothing in any mode: keys.json gives every pad key a ROM
+                // ctrl code of nothing ("the keyboard sends nothing for this key"), and the keyboard
+                // does not know the pad's mode.
+                if (ctrl && def.ExtNormal == null && (def.Flags & Emulators.TDV.TDVKeyFlags.IsNumericPad) != 0)
+                    return null;
                 // The set-up state decides here too: in TDV 2115 mode (state A, Extended Control off)
                 // a key that sends nothing there must not send its state B sequence. keys.json
                 // measured SLUTT (G54, PC End) sending nothing in state A and ESC [ 48 _ in state B;
                 // asking for state B always sent the latter in both (12 December 2026).
                 bool extendedHere = !terminalModes.HasFlag(TerminalModes.TDV2115Mode);
-                var regSeq = Emulators.TDV.TDV2200KeyRegistry.GetSequence(grid, extendedHere, false, shift, ctrl);
+                var regSeq = Emulators.TDV.TDV2200KeyRegistry.GetSequence(grid, extendedHere, padFunctionMode, shift, ctrl);
                 if (regSeq != null) return regSeq;
                 if (!extendedHere && Emulators.TDV.Tdv4580Keyboard.HasKey(grid)) return null;
             }

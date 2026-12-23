@@ -51,6 +51,9 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         {
             var modes = base.GetActiveModes();
             modes |= Is2115CompatibilityMode ? Input.TerminalModes.TDV2115Mode : Input.TerminalModes.TDV2200Mode;
+            // CSI 80 h (User's Guide 11.2). The key mapper decides what it means; section 9.2 makes it
+            // count only with Extended Control Mode on, which the mapper reads from TDV2115Mode.
+            if (NumericPadFunctionMode) modes |= Input.TerminalModes.TdvNumericPadFunction;
             return modes;
         }
 

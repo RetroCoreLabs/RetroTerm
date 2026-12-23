@@ -1950,8 +1950,12 @@ public partial class TerminalCanvas : Control
     {
         // The rule lives in AvaloniaKeyHelper so the Key Reference window lists exactly the keys
         // this canvas hands to the mapper (28 November 2026), instead of keeping a second copy.
+        // A TDV 2200 pad in Function mode (CSI 80 h) sends CSI sequences, not its digits (User's
+        // Guide 9.2), so its keys go to the mapper then as they do in application keypad mode. The
+        // mapper answers null in the cases that still type the digit, which then takes the text path.
+        TerminalModes modes = GetTerminalModes();
         return AvaloniaKeyHelper.RoutesToMapper(key, modifiers,
-            GetTerminalModes().HasFlag(TerminalModes.ApplicationKeypad));
+            modes.HasFlag(TerminalModes.ApplicationKeypad) || modes.HasFlag(TerminalModes.TdvNumericPadFunction));
     }
 
 
