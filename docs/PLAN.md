@@ -14,7 +14,7 @@ list below and is asked at the end in one go. Items only Ronny, a machine we can
 missing source can settle are NOT in this queue.
 
 Q1. TDV, no machine
-- [ ] Q1a. RetroTerm PC number pad in Numeric Pad Function Mode (running 23 December 2026).
+- [x] Q1a. RetroTerm PC number pad in Numeric Pad Function Mode: done b7140db4 (User's Guide 9.2); PC pad ENTER still open as BUGS.md B83.
 - [ ] Q1b. T-B1c read-cell DCS T A / C in RetroTerm and ndterm (held by the "Tektronix rendering in TDV2200 terminal" session).
 - [ ] Q1c. T-B1d ndterm printer relay CSI 5 i, Printer Mode Log, margin bell, Bell set-up, modes 40-86 (the same session holds it; take it only if it says so).
 - [ ] Q1d. B81 open parts that a source settles: CTRL through SENDKEY/MCP, the two lamp sets in RetroTerm made one.
