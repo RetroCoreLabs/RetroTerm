@@ -45,7 +45,7 @@ T-E. Ronny
 Answered by Ronny 20 December 2026: mode table = obey only each model's manual; Phase C runs against the Hercules already running (not Docker); Phase P TK5 setup is the RetroCore session's; hardware facts are to be looked for in the Tandberg documentation folder (E-side HW\Tandberg) first.
 Answered later the same day: the live TK5 tests use the running Hercules named in %USERPROFILE%\.retroterm\tk5-tests.json (they write data sets and jobs there; the 1 December container-only rule is dropped while the file exists); the TDV 2215 gets the real 4024 keyboard built from its layout file.
 
-- P. Print a job from a RetroCore System/370 to RetroTerm's line printer: no TK5 is installed for RetroCore on this PC (no Media folder, RetroCore not running). Needs TK5 installed and booted in RetroCore (RetroCore's own install script; its sessions' work). Unblocks the last Phase P item.
+- P. (Done: checked by Ronny, 23 December 2026; no test log in the repositories.) Print a job from a RetroCore System/370 to RetroTerm's line printer: no TK5 is installed for RetroCore on this PC (no Media folder, RetroCore not running). Needs TK5 installed and booted in RetroCore (RetroCore's own install script; its sessions' work). Unblocks the last Phase P item.
 - C (items 13-17). The TK5 test container: Docker is not running (neither Docker Desktop on Windows nor the docker daemon in WSL). Needs Docker started. Unblocks all of Phase C.
 - R10. TDV 2200 graphics board: only port 00 bit 5 is left (T6), and it needs the schematic.
 - Mode table, per row: the table already has a "only where the manual lists it" switch per row (src/RetroTerm.Core/Terminal/Emulators/TDV/TDVEmulatorBase.ModeTable.cs); only row 61 uses it. Turning it on for the others makes e.g. CSI 31 h do nothing on a TDV 1200, which a host may rely on. Needs Ronny to choose: obey only the manual, or keep all models obeying all rows.
@@ -66,12 +66,6 @@ The 4024 assignment had no photo or manual behind it; photos in the Tandberg har
 
 - [ ] TDV 2215 keyboard: which keyboard (item no.) and legends; source needed - photos show the 4580 shape
 - [ ] PRINT on a 2215: the Printer Mode setting is kept but no key reaches it now (G52 sends the 2200's ESC [ 4 4 _); decide once the keyboard question above is settled (BUGS.md B53)
-
-## Phase P - printers, each side with its own setup (Ronny, 13 December 2026)
-
-Needs neither Ronny nor a machine, except the last two items (a running RetroCore System/370).
-
-- [ ] Connect RetroTerm's line printer to a running RetroCore System/370 and print a job.
 
 ## Phase X - follow-ups found 14 December 2026 - ALL DONE 20 December 2026
 
