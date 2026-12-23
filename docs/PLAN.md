@@ -2,9 +2,44 @@
 
 **Full path:** `docs\PLAN.md`
 **Updated:** 23 December 2026
-**Next:** the TDV plan below: T-B1c, T-B1d, then the open parts of BUGS.md B81.
+**Next:** the "Without Ronny" queue below, from Q1a down.
 
 
+
+## Without Ronny: the queue to finish on our own (written 23 December 2026)
+
+Work through this from the top, one item per helper, test first, push when green. Skip an item
+another session holds (ask it first). Anything that needs Ronny goes to the "Queued for Ronny"
+list below and is asked at the end in one go. Items only Ronny, a machine we cannot run or a
+missing source can settle are NOT in this queue.
+
+Q1. TDV, no machine
+- [ ] Q1a. RetroTerm PC number pad in Numeric Pad Function Mode (running 23 December 2026).
+- [ ] Q1b. T-B1c read-cell DCS T A / C in RetroTerm and ndterm (held by the "Tektronix rendering in TDV2200 terminal" session).
+- [ ] Q1c. T-B1d ndterm printer relay CSI 5 i, Printer Mode Log, margin bell, Bell set-up, modes 40-86 (the same session holds it; take it only if it says so).
+- [ ] Q1d. B81 open parts that a source settles: CTRL through SENDKEY/MCP, the two lamp sets in RetroTerm made one.
+- [ ] Q1e. TDV hard copy rules from the 2215 manual 7.4.1 / 7.4.3 (only 20h-7Eh to the printer, XON/XOFF handshake, LOG mode by switch 69), and ND-1200 page 80 (MC 0 with Origin Mode prints the work area).
+- [ ] Q1f. One declared mode table per TDV family (number, name, models, manual section, handler), Ronny's clean-up of 4 December 2026.
+- [ ] Q1g. Tick the done duplicates in Phase 4 (NDVIDEO, GRM, 61 CLL, PAGE mode, STX/ETX/EOT, done as T-C1 to T-C5).
+
+Q2. TDV, measured on the real 9 S firmware in RetroCore (method: docs\spec\TDV1200\ROM\measured-*.txt)
+- [ ] Q2a. CTRL with a number-pad key in Function mode; the rest of the CLEAR key (ERROR indicator, printer wait); CR or LF after an intermediate byte inside ESC [; then both programs follow, test first.
+
+Q3. Code health, no machine
+- [ ] Q3a. B82, the side panel test that failed once: run the full fast gate until it fails, keep the message, fix the cause.
+- [ ] Q3b. About 200 Task.Delay-then-assert waits in src\tests\RetroTerm.Tests (CLAUDE.md "Never wait on the clock"): replace with FlushAsync or a deadline poll, file by file, starting with TerminalSessionRealConnectionTests.
+- [ ] Q3c. SessionPreflightTests (recommended 26 August 2026, never built); the two MCP roadmap items (attribute-aware screen read).
+- [ ] Q3d. TestServerApp state per session instead of per process.
+- [ ] Q3e. Settings folders to Documents\RetroTerm (settings, connections, scripts, key bindings, colour schemes, fonts, SSH known hosts), with a move of the old files.
+
+Q4. 3270 against the TK5 test container (never Ronny's TK5 on 3270)
+- [ ] Q4a. Phase C items 15-17: LISTCAT/LISTDS paging, second logon, TRANS messages, DFT abort reply, RECFM=U, HTTPD/FTPD, mvsMF writes and token lifetime; then the Host Files work they unblock.
+- [ ] Q4b. TK5 logon with IBM-3277-2, 3179-2, 3180-2 and 3279-n-E.
+
+Q5. Bigger features, no machine
+- [ ] Q5a. 3270: clickable PF1-PF24 row, block copy and cut, macros on the script language, several sessions to one host with an LU name.
+- [ ] Q5b. One keyboard window: the TDV keyboard onto the shared description (TDV panel tests kept green).
+- [ ] Q5c. Every 3270 feature reachable over MCP, declared on the command metadata.
 
 ## TDV plan: RetroTerm and ndterm/ndtermx together (Ronny, 22 December 2026)
 
