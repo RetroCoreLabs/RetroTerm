@@ -66,6 +66,31 @@ watchdog or settle timer thread had not yet added the FAILED or done report. The
 reported first. `TheOutcomeIsReportedBeforeTheCallerIsToldTheCommandFinished` fails with the old order
 and passes with the new one.
 
+## B86 - TDV 2200: modes 40, 42, 43, 67, 79 and 86, and the host XON/XOFF handshake, are not built in either program (open)
+
+The 9 S firmware takes all of these through its mode table 91BA
+(`docs\spec\TDV1200\ROM\TDV2200-9S-FIRMWARE-FINDINGS.md`, "SM / RM numbers" and the set-up table),
+so a host can set them. Neither RetroTerm nor ndterm (RetroTermWeb) does anything with them today:
+they are not in RetroTerm's TDV mode table (`TDVEmulatorBase.ModeTable.cs`), and ndterm reports them as
+not carried out (`rt_report_mode` in `c/src/tdv_modes.c`). Each is left out for a stated reason:
+
+- 40 Printer Code Format, 42 Printer Speed, 43 Printer Handshake (5F09), 79 Transmission Delay (5F32:
+  None / 14 ms / 28 ms / 42 ms): they set the printer port and the line (parity and data bits, baud
+  rate, the printer's XON/XOFF, a pause between sent characters). Neither program has a serial printer
+  port or a timed line, so there is nothing for them to act on. Holding the value alone would only be a
+  number nothing reads.
+- 86 Display Type (5F1B: Normal / Inverse): no source says what Inverse looks like on the 9 S. To close
+  it: measure CSI 86 h in the RetroCore rig (the video control output, not only the character cells).
+- 67 Communication Handshake (5F30: Off / XON/XOFF / DTR) and the host XON/XOFF: the 2215 manual (4.3.5
+  and 7.4) says the terminal sends XOFF when it cannot take input (a print screen without a print
+  buffer, for one) and XON when it can again. On the 9 S that depends on the receive buffer levels; the
+  handshake code at 3C1A is only read in part, and the levels are not read. To close it: read 3C1A and
+  the receive interrupt's buffer counts, or measure a print screen with the handshake on in the rig
+  once its printer port is wired.
+
+Done in the same piece of work (23 December 2026), so not part of this entry: margin bell (54), Bell
+set-up, key click (53), Printer Mode with LOG (69), Printer Form-feed (72), the CSI 5 i relay.
+
 ## B85 - TDV 2200 and 2215: the margin bell on a double-width line has no measurement (open, left out)
 
 The margin bell on a single-width line is built in RetroTerm (`TDVEmulatorBase.CheckMarginBell`,

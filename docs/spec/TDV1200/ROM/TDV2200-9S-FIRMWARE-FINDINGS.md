@@ -84,7 +84,7 @@ Parameters: a missing number means 1 where the manual says so.
 | CSI n U | 34F0 | national character set: 1-16 -> set n-1; 20 -> the set-up choice. The guide says 1-11 | VALIDATED (2200 guide 11.2), range differs |
 | CSI p;... h / l | 3AC3 / 3B30 | SM moves set-up setting p on to its next choice; RM resets it. Table at 91BA (list below) | VALIDATED (TDV 2115 SM/RM) |
 | CSI p;... m | 3B3A | SGR, only in SGR mode: 0 normal, 2 low intensity, 4 underline, 5 blink, 7 inverse, 8 invisible, 50 leave unchanged; numbers add together | VALIDATED (TDV 2115 SGR) |
-| CSI p i | 3BAC | media copy: 0 print screen; 5 printer relay until exactly ESC [ 4 i | VALIDATED (TDV 2115 MC) |
+| CSI p i | 3BAC | media copy: ignored in Printer Mode LOG (5F28 = 2); 0 print screen; 5 printer relay until exactly ESC [ 4 i, which is not printed (a part that does not go on to match is printed, 3BDD/3BEE/3C04) | VALIDATED (TDV 2115 MC); MEASURED 23 December 2026 in RetroCore (Tdv2200PrinterRelayTests): AB printed, ESC [ 4 i ends it unprinted, the next byte is on the screen |
 
 ### SM / RM numbers (table 91BA: number, set-up byte, choices)
 
@@ -163,7 +163,9 @@ RAM 5855: bits 0-3 = lamp 1-4 on, bits 4-7 = lamp 1-4 blinking. VALIDATED.
 - Blanks are held back and sent as spaces only before the next printed character, so no trailing spaces
   are sent. Read.
 - Printer Mode set-up value 2 = LOG: LF and FF print the cursor's row before moving on (9587), and
-  CSI i is ignored. VALIDATED against TDV 2115 manual 4.2.14 (LOCAL/REM, REMOTE, LOG; LOG prints line by
+  CSI i is ignored. Read 23 December 2026: 9587 calls 9918, which enters the print-screen row loop
+  (994F) for the cursor's row only: the same cell rules, then CR LF, no leading CR and no form feed. CR
+  with the CRLF set-up jumps to the LF routine (25A8 -> 257F), so it prints the row too. VALIDATED against TDV 2115 manual 4.2.14 (LOCAL/REM, REMOTE, LOG; LOG prints line by
   line); that 0 and 1 are LOCAL/REM and REMOTE in that order is taken from the manual, not checked in code.
 
 ## Power-on self test (065F, called from reset at 0239)

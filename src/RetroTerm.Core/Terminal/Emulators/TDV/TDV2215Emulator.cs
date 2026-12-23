@@ -124,6 +124,10 @@ public class TDV2215Emulator : TDVEmulatorBase
     {
         base.ResetToInitialState();
 
+        // Key Click On: the factory soft-switch list, manual 5.3 ("Key Click On"). The base starts it
+        // off for the TDV 1200, whose manual gives no power-on value.
+        KeyClickEnabled = true;
+
         // Reset single shift and locking shift state
         _pendingSingleShift = 0;
         _lockedCharacterSet = 0;

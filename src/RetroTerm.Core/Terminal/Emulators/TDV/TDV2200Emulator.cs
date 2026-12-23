@@ -1657,6 +1657,11 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         {
             base.ResetToInitialState();
 
+            // Key Click On: the 2215 factory list (manual 5.3, "Key Click On"); the 9 S set-up lists
+            // Key Click (5F14) On first. The base starts it off for the TDV 1200, whose manual gives
+            // no power-on value.
+            KeyClickEnabled = true;
+
             // G0/G1 default to US ASCII per TDV spec (base.ResetToInitialState already sets this)
             // G2/G3 for special graphics/math characters when explicitly invoked
             _g0CharacterSet = TDVCharacterSets.TDVCharacterSetType.USASCII;
