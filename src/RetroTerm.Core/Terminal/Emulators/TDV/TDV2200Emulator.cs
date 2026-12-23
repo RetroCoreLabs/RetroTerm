@@ -823,6 +823,9 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
             cell.FontNumber = 0;
             cell.Attributes = CharacterAttributes.Hidden;
             RepaintAttributeMarks();
+
+            // A mark goes through margin_bell_and_advance_cursor (94C8) like a character.
+            CheckMarginBell(row, col);
         }
 
         /// <summary>
@@ -928,6 +931,10 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
             {
                 CharacterSetManager.ClearSingleShiftFlags();
             }
+
+            // The margin bell, after every character written (U32 94C8 -> 9542; measured
+            // 23 December 2026, Tdv2200MarginBellTests in RetroCore).
+            CheckMarginBell(row, col);
         }
 
         #region Overrides

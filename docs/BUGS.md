@@ -66,6 +66,25 @@ watchdog or settle timer thread had not yet added the FAILED or done report. The
 reported first. `TheOutcomeIsReportedBeforeTheCallerIsToldTheCommandFinished` fails with the old order
 and passes with the new one.
 
+## B85 - TDV 2200 and 2215: the margin bell on a double-width line has no measurement (open, left out)
+
+The margin bell on a single-width line is built in RetroTerm (`TDVEmulatorBase.CheckMarginBell`,
+`TdvMarginBellTests`) and in ndterm (`margin_bell` in `c/src/tdv2200.c`, and the web version), from
+the measurement of 23 December 2026 on the real 9 S firmware in RetroCore
+(`Nuget/RetroCore.Machines.TDV2200/tests/Tdv2200MarginBellTests.cs`): one ring on the 72nd character,
+none after CSI 54 h, again on the 72nd after CSI 54 l.
+
+A double-width line is left out on purpose, because the two sources disagree and neither is measured:
+the TDV 2215 manual 7.8.7 says "the bell will sound when position 32 of a double-width line is
+entered", and `docs\spec\TDV1200\ROM\TDV2200-9S-FIRMWARE-FINDINGS.md` line 126 reads the 2200's
+9542 as ringing at 41h = cell 65, character 33 (read, not run). Both programs ring no margin bell on
+a double-width line today. To close it: measure ESC # 6 then 40 characters in the RetroCore rig, then
+build what it shows in both programs, test first.
+
+The same section of the findings (lines 129-130) also says the check is skipped when RAM 5DF9 bits
+1-2 are both set, and calls that the manual's "high speed data transfer" as a GUESS; it is not
+validated, so nothing is built for it.
+
 ## B84 - TDV 2200: ESC P T A / ESC P T C were written down as answering the host; the real 9 S firmware answers nothing (closed 23 December 2026, no code change)
 
 `docs\spec\TDV1200\ROM\TDV2200-9S-FIRMWARE-FINDINGS.md` said ESC P T A ESC \ and ESC P T C ESC \

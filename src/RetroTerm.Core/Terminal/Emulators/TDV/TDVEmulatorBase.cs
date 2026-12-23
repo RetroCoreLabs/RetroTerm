@@ -700,6 +700,37 @@ public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.
     public bool KeyClickEnabled { get; protected set; }
 
     /// <summary>
+    /// The Margin Bell switch (mode 54): true rings the bell when a character is written in the
+    /// 72nd position of a single-width line.
+    /// </summary>
+    /// <remarks>
+    /// On by default (2215 manual 5.3, the factory list). Mode 54 runs like the key click:
+    /// RM is ON, SM is OFF (2215 8.7.1). Measured 23 December 2026 on the real TDV 2200/9 S firmware
+    /// in RetroCore (Tdv2200MarginBellTests): one ring, on the 72nd character; none after CSI 54 h.
+    /// The firmware checks it after every character it writes (94C8, 9542). A double-width line is
+    /// not built: the 2215 manual (7.8.7) says position 32 and the 2200 firmware notes say cell 65,
+    /// and neither is measured (BUGS.md B85).
+    /// </remarks>
+    public bool MarginBellEnabled { get; protected set; } = true;
+
+    /// <summary>
+    /// Rings the margin bell when a character has just been written in the 72nd position of a
+    /// single-width line and the switch is on.
+    /// </summary>
+    /// <param name="row">
+    /// The row the character was written on.
+    /// </param>
+    /// <param name="column">
+    /// The column it was written in, from 0.
+    /// </param>
+    protected void CheckMarginBell(int row, int column)
+    {
+        if (!MarginBellEnabled || column != 71) return;
+        if (Buffer[row, column].DoubleWidth) return;
+        RaiseBell();
+    }
+
+    /// <summary>
     /// The Vertical Editing Mode switch (VEM, mode 7): true is PRECEDING, false is FOLLOWING.
     /// </summary>
     /// <remarks>

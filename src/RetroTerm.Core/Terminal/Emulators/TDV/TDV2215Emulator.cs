@@ -496,6 +496,8 @@ public class TDV2215Emulator : TDVEmulatorBase
         }
 
         // Write character to buffer with correct font number
+        int writtenRow = Cursor.Row;
+        int writtenColumn = Cursor.Column;
         ref var cell = ref Buffer[Cursor.Row, Cursor.Column];
         // The character-generator address (set and code) for the ROM font, and the Unicode
         // character it shows for everything that reads the screen as text. See
@@ -512,6 +514,9 @@ public class TDV2215Emulator : TDVEmulatorBase
         // the base class, because this method having its own copy of the wrap rule is exactly how
         // 2215 came to never scroll at the bottom of a scrolling region while 2200 did.
         Cursor.AdvanceWithin(LastUsableColumn(Cursor.Row));
+
+        // The margin bell, after every character written (2215 8.7.1 mode 54; measured on the 2200).
+        CheckMarginBell(writtenRow, writtenColumn);
 
         OnInvalidated();
     }

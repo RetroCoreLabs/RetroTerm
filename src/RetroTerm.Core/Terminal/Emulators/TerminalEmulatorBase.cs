@@ -801,6 +801,12 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
     public event Action? Bell;
 
     /// <summary>
+    /// Rings the bell: raises <see cref="Bell"/>. For a terminal whose bell rings for something other
+    /// than BEL, such as the TDV margin bell.
+    /// </summary>
+    protected void RaiseBell() => Bell?.Invoke();
+
+    /// <summary>
     /// Event raised when data needs to be sent back to the host (keyboard input, responses)
     /// </summary>
     public event Action<byte[]>? DataToSend;
@@ -2655,7 +2661,7 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
         switch (control)
         {
             case 0x07: // BEL
-                Bell?.Invoke();
+                RaiseBell();
                 break;
 
             case 0x08: // BS - Backspace

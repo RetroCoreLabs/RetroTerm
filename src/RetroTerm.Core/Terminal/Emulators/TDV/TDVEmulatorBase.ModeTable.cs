@@ -234,6 +234,10 @@ public abstract partial class TDVEmulatorBase
             // opposite directions, so each sequence is written with ITS OWN manual's polarity and
             // they meet in one flag.
             static (t, set) => t.KeyClickEnabled = !set),
+        new(NoMarker, 54, "MB Margin Bell", TdvModels.Tdv2200 | TdvModels.Tdv2215, "2215 8.7.1, 2200/9 S firmware table 91BA, measured 23 December 2026",
+            // RM is ON, 1.SM is OFF, like the key click and auto repeat. Measured on the 9 S
+            // firmware: CSI 54 h stops the margin bell, CSI 54 l brings it back.
+            static (t, set) => t.MarginBellEnabled = !set),
         new(NoMarker, 55, "AR Auto Repeat", TdvModels.Tdv2200 | TdvModels.Tdv2215, "2215 8.7.1, 2200/9 S firmware table 91BA",
             // RM is ON, 1.SM is OFF. Inverted, like the key click, and for the same reason: the
             // 2215's table names the ordinary state first. DEC's own number for this switch is
