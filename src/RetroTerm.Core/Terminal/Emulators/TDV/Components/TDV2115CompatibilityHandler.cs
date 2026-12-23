@@ -89,6 +89,21 @@ public class TDV2115CompatibilityHandler
     }
 
     /// <summary>
+    /// Turns lamps 1, 2 and 3 of the TDV 2200's lamp byte off and leaves lamp 4, as its SYN and
+    /// its CLEAR key code FBh do.
+    /// </summary>
+    /// <param name="emulator">
+    /// The terminal whose lamps go out.
+    /// </param>
+    internal static void ClearMessageLampsOneToThree(TDVEmulatorBase emulator)
+    {
+        for (int lamp = 1; lamp <= 3; lamp++)
+        {
+            if (emulator.MessageLEDs.GetState(lamp) != TDVMessageLampState.Off) emulator.MessageLEDs.ClearLamp(lamp);
+        }
+    }
+
+    /// <summary>
     /// Turns all three keyboard lamps off (SYN).
     /// </summary>
     private void ClearLamps()
@@ -146,8 +161,9 @@ public class TDV2115CompatibilityHandler
     ///    handles. Routing them here would silently break character-set switching.
     ///  - 0x02 STX / 0x03 ETX (video off/on) and 0x04 EOT (erase line), on every model but its own.
     ///    The TDV 2215 takes them in both states (8.4 and its firmware; see
-    ///    <see cref="ProcessTDV2115ControlCharacter"/>), and the TDV 2200 takes EOT in both (its
-    ///    ROM). Nothing settles them for the TDV 1200 outside 2115 mode.
+    ///    <see cref="ProcessTDV2115ControlCharacter"/>), and the TDV 2200 takes all three in both
+    ///    (EOT from its ROM, STX and ETX measured on its firmware 23 December 2026). Nothing
+    ///    settles them for the TDV 1200 outside 2115 mode.
     ///  - 0x0C FF. Documented as ROLL UP with the cursor left where it is, which is not what a
     ///    form feed does in the base emulator. Changing it is a separate question from cursor
     ///    movement and is not smuggled in with it.
@@ -211,7 +227,13 @@ public class TDV2115CompatibilityHandler
         // digit), as before: TDV2215Emulator.HandleExecute.
         bool live2215 = is2215 && !_emulator.SingleShiftPending
             && (c == (char)0x02 || c == (char)0x03 || c == (char)0x04);
-        if (!_is2115CompatibilityMode && !IsNativeModeControlCode((byte)c) && !(is2200 && c == (char)0x04) && !live2215)
+        // The TDV 2200 takes STX and ETX in both states too. Measured on its real 9 S firmware,
+        // 23 December 2026 (docs/spec/TDV1200/ROM/measured-open-cases-2026-12-23.txt, case 3):
+        // in state A and in state B, STX switches the video off (VOF on, 5E19 = 01) with the
+        // character RAM and the cursor unchanged, and ETX switches it back on (5E19 = 00). The
+        // byte the main board also puts in the latch to the graphics board (86h) is not modelled.
+        bool live2200 = is2200 && (c == (char)0x02 || c == (char)0x03 || c == (char)0x04);
+        if (!_is2115CompatibilityMode && !IsNativeModeControlCode((byte)c) && !live2200 && !live2215)
             return false;
 
         switch ((byte)c)
@@ -270,6 +292,14 @@ public class TDV2115CompatibilityHandler
                 if (_emulator.SynClearsLamps)
                 {
                     ClearLamps();
+
+                    // The TDV 2200 keeps its four keyboard lamps in one byte (5855), the one
+                    // CSI n S, T and R set; SYN clears lamps 1 to 3 there and never lamp 4.
+                    // Measured on its 9 S firmware, 23 December 2026
+                    // (docs/spec/TDV1200/ROM/measured-open-cases-2026-12-23.txt, case 5, state B):
+                    // after CSI 1;2;3;4 S, host 16 took 5855 from 0F to 08 with Clear Lamps
+                    // Both or Syn, and left it at 0F with Key.
+                    if (is2200) ClearMessageLampsOneToThree(_emulator);
                 }
 
                 return true;

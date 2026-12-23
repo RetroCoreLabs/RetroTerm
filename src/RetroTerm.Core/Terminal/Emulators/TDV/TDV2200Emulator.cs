@@ -1011,6 +1011,20 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         public override bool ObeysSgrOnlyInSgrPosition => true;
 
         /// <summary>
+        /// A change of the Graphic Rendition Mode switch (mode 62) erases the screen and homes the
+        /// cursor on the TDV 2200 as well.
+        /// </summary>
+        /// <remarks>
+        /// Measured on the real TDV 2200/9 S firmware, 23 December 2026
+        /// (docs\spec\TDV1200\ROM\measured-open-cases-2026-12-23.txt, case 4, state B): HELLO,
+        /// then CSI 62 l (5F24 02 to 00): no row has ink, the cursor is at row 1 col 1, and the
+        /// next character is drawn there. Only the change from SGR to ATTR. was measured; the
+        /// base compares the switch before and after the whole list, as the TDV 2215 firmware
+        /// does. In state A ESC [ is no sequence, so CSI 62 h is drawn as text (same case).
+        /// </remarks>
+        protected override bool ErasesTheScreenWhenGraphicRenditionModeChanges => true;
+
+        /// <summary>
         /// CSI n X on the TDV 2200: erases n cells from the cursor, running over the end of a row
         /// into the next one, and stops after the last cell of the screen.
         /// </summary>
@@ -1077,12 +1091,17 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
                     // (docs\spec\TDV1200\ROM\measured-cr-lf-so-csi-x-2026-12-22.txt, Q1 d):
                     // in state B a CR or LF right after ESC [ does nothing at all and ends the
                     // sequence, so the bytes after it are drawn as text ("41 42 1B 5B 0D 31 6D
-                    // 41" shows A B 1 m A, the cursor never leaving column 3 for the CR). Only
-                    // the position straight after ESC [ was measured, so a CR or LF after a
-                    // parameter byte still goes the ordinary way (docs\BUGS.md B80). In state A
-                    // ESC [ is no sequence at all (ConsumeByteAfterEscape is not reached; the
-                    // 2115 handling shows the '['), so this cannot arise there.
-                    if (Parser.State == Parsing.ParserState.CsiEntry && !Is2115CompatibilityMode)
+                    // 41" shows A B 1 m A, the cursor never leaving column 3 for the CR). The
+                    // same after a parameter, measured 23 December 2026
+                    // (docs\spec\TDV1200\ROM\measured-open-cases-2026-12-23.txt, cases 1.0 to
+                    // 1.5): "41 42 1B 5B 31 0D 6D 41", the same with 0A, and "1B 5B 31 3B 0D"
+                    // leave the cursor at column 3 and draw "m A" as text, in the CR and the
+                    // CRLF set-up alike. After an intermediate byte it was not measured, so
+                    // there it still goes the ordinary way. In state A ESC [ is no sequence at
+                    // all (ConsumeByteAfterEscape is not reached; the 2115 handling shows the
+                    // '['), so this cannot arise there.
+                    if ((Parser.State == Parsing.ParserState.CsiEntry || Parser.State == Parsing.ParserState.CsiParam)
+                        && !Is2115CompatibilityMode)
                     {
                         Parser.Reset();
                         return;
@@ -1310,6 +1329,34 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
                 ? (shift ? Tdv4580Modifiers.CtrlShift : Tdv4580Modifiers.Ctrl)
                 : (shift ? Tdv4580Modifiers.Shift : Tdv4580Modifiers.Plain);
             return Tdv4580Keyboard.KeyboardCode(gridPosition, modifiers) == 0xFB;
+        }
+
+        /// <summary>
+        /// The keyboard sent FBh, CLEAR (Ctrl with F54 on the 4580): removes a privacy message
+        /// if one is up; otherwise clears keyboard lamps 1 to 3 when the Clear Lamps setting is
+        /// Both or Key.
+        /// </summary>
+        /// <returns>
+        /// True when a privacy message was removed.
+        /// </returns>
+        /// <remarks>
+        /// The privacy message half is U93 293E, which waits for exactly FBh after ESC \. The
+        /// lamp half was measured on the real TDV 2200/9 S firmware, 23 December 2026
+        /// (docs\spec\TDV1200\ROM\measured-open-cases-2026-12-23.txt, case 5, state B): after
+        /// CSI 1;2;3;4 S, keyboard byte FB sent nothing to the host and took the lamp byte 5855
+        /// from 0F to 08 with Clear Lamps (5F20) at Both or Key, and left it at 0F with Syn. Lamp 4
+        /// is never cleared. The plain and shifted F54 (9B, BF) sent ESC [ 58 _ and ESC [ 59 _ and
+        /// cleared nothing. What FBh does to the lamps while a privacy message is up was not
+        /// measured, so then only the message is removed. The separate ENQ, ACK and NAK lamps
+        /// (KeyboardLights, the 2115 lamps) are left alone: the measurement did not light them.
+        /// </remarks>
+        public bool PressClearKeyCode()
+        {
+            if (PrivacyMessage.IsActive) return PressClearKey();
+
+            if (ClearKeyClearsLamps) TDV2115CompatibilityHandler.ClearMessageLampsOneToThree(this);
+
+            return false;
         }
 
         /// <summary>
@@ -2386,6 +2433,15 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         /// Video display state
         /// </summary>
         public bool VideoOn => CompatibilityHandler.VideoOn;
+
+        /// <summary>
+        /// STX has switched the video off: the picture is blank and the character memory keeps
+        /// the text, until ETX. Measured on the real TDV 2200/9 S firmware, 23 December 2026
+        /// (docs\spec\TDV1200\ROM\measured-open-cases-2026-12-23.txt, case 3): VOF (control
+        /// port 2 bit 3) on and 5E19 = 01 after STX, in states A and B, still so 2,000,000
+        /// instructions later; both back off after ETX.
+        /// </summary>
+        protected override bool TextVideoOff => !CompatibilityHandler.VideoOn;
 
         /// <summary>
         /// LED states (3 LEDs)

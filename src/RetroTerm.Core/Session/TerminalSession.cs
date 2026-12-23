@@ -1255,7 +1255,12 @@ public partial class TerminalSession : IDisposable
         // CLEAR (keyboard code FBh, Ctrl+F4 on the 4580) while a privacy message is up: the TDV
         // 2200 main board waits for exactly that code after ESC \ (U93 293E) and then removes the
         // message. Same surfaces, same session thread, so it is taken here too.
-        if (Emulator is TDV2200Emulator terminal && terminal.PrivacyMessage.IsActive
+        // With no privacy message up the same code clears keyboard lamps 1 to 3 by the Clear Lamps
+        // setting and sends nothing to the host (measured on the 9 S firmware, 23 December 2026,
+        // docs/spec/TDV1200/ROM/measured-open-cases-2026-12-23.txt, case 5), unless the graphics
+        // board holds the keyboard, which then gets the code below.
+        if (Emulator is TDV2200Emulator terminal
+            && (terminal.PrivacyMessage.IsActive || !terminal.GraphicsBoardHasKeyboard)
             && TDV2200Emulator.IsClearKey(gridPosition, shift, ctrl))
         {
             _ = _pump.RunAsync(() => { terminal.PressClearKey(); });

@@ -86,14 +86,23 @@ Done (plan items T-C1 to T-C5), each from a quoted manual line and, where it exi
 
 Left open, each with no source or outside these items:
 
-- TDV 2200: STX and ETX go to the graphics board on the 9 S firmware (24B4/24BA, codes 87h/86h), not to
-  video off; RetroTerm still takes them as video off/on in 2115 mode only (no blanking). Not changed.
-- TDV 2200: whether a GRM change erases the screen is not recorded in the 9 S findings; not changed
-  (`TdvGraphicRenditionModeTests` pins no erase). The 2215 firmware's "Extended Control off and 5F24 = 2
-  sets 5F24 to 0" is not done.
-- TDV 2200 and 1200: the CLEAR key and the lamps. The 2200's FBh = CLEAR is a GUESS in the findings; the
-  1200's manual has no mode 61. Not changed. On the 2215, whether CLEAR also clears the lamps while a
-  privacy message is up (the 2EE9 path) is not read; only the privacy message is removed there.
+- TDV 2200 STX/ETX, GRM erase, CLEAR and the lamps: FIXED 23 December 2026 from a measurement on the real
+  9 S firmware (docs\spec\TDV1200\ROM\measured-open-cases-2026-12-23.txt, cases 3 to 5; tests
+  `Tdv2200OpenCasesFollowTheFirmwareTests`, each red first). STX switches the video off (VOF, 5E19 = 01,
+  memory and cursor kept) and ETX back on, in states A and B; the picture is now blanked. CSI 62 l in
+  state B erases the screen and homes the cursor (`TdvGraphicRenditionModeTests` pinned no erase and now
+  pins the erase). Ctrl+CLEAR (keyboard code FBh, F54 with Ctrl) sends nothing and clears lamps 1-3 of
+  the lamp byte with Clear Lamps Both or Key; SYN clears them with Both or Syn; lamp 4 never. The
+  plain and shifted CLEAR (9B, BF) send ESC [ 58 _ and ESC [ 59 _ and clear nothing (already right).
+  Still open on the 2200: the byte STX also puts in the latch to the graphics board (86h) is not
+  modelled; what FBh does to the lamps while a privacy message is up is not measured (only the message
+  is removed); the SENDKEY command has no Ctrl, so it cannot press Ctrl+CLEAR; RetroTerm keeps two lamp
+  sets on the 2200 (the four of CSI n S, and the three ENQ/ACK/NAK lamps of the 2115 handler), the
+  firmware has one byte, and only the first is cleared by FBh. The 2215 firmware's "Extended Control
+  off and 5F24 = 2 sets 5F24 to 0" is not done.
+- TDV 1200: the CLEAR key and the lamps; its manual has no mode 61. Not changed. On the 2215, whether
+  CLEAR also clears the lamps while a privacy message is up (the 2EE9 path) is not read; only the
+  privacy message is removed there.
 - TDV 2215 with video off: `TDV2115CompatibilityHandler` still skips cursor moves, erases and rolls while
   STX is in force (`_videoOn` checks). 8.4 says only that the screen is blanked; whether the firmware's
   flag 5E26 gates anything else is not read.
@@ -107,7 +116,7 @@ Left open, each with no source or outside these items:
   ghidra-command-lists.md, and drops finals not in its table) was not checked by a test against the spec
   suite, so the 2200 parser still breaks the sequence on DEL.
 
-## B80 - TDV 2200: CR with the CRLF set-up, LF, a CR or LF right after ESC [, and CSI n X differed from the 9 S firmware (fixed 22 December 2026; one part open)
+## B80 - TDV 2200: CR with the CRLF set-up, LF, a CR or LF right after ESC [, and CSI n X differed from the 9 S firmware (fixed 22 and 23 December 2026)
 
 Measured on the real TDV 2200/9 S firmware in RetroCore, 22 December 2026:
 docs\spec\TDV1200\ROM\measured-cr-lf-so-csi-x-2026-12-22.txt. Tests:
@@ -129,8 +138,13 @@ the state A SO block (marks 11/0F, the rest of the screen attribute 01, E at col
 
 Only for the TDV 2200: the 2215 and 1200 are unchanged (nothing measured on them).
 
-Open: only the position straight after ESC [ was measured. A CR or LF after a parameter byte (ESC [ 1 CR)
-still runs and the sequence goes on. Needs a measurement. Also not measured: CR with CRLF on row 25.
+Fixed 23 December 2026, measured on the same firmware (docs\spec\TDV1200\ROM\measured-open-cases-2026-12-23.txt,
+cases 1 and 2; tests src\tests\RetroTerm.Tests\TDV\Tdv2200OpenCasesFollowTheFirmwareTests.cs, red first):
+a CR or LF after a parameter (ESC [ 1 CR, ESC [ 1 LF, ESC [ 1 ; CR) also does nothing and ends the
+sequence, in the CR and CRLF set-ups ("41 42 1B 5B 31 0D 6D 41" shows A B m A, cursor col 5). CR with
+CRLF on row 25 rolls the screen in Roll mode and does not in Page mode (CSI 47 h), the cursor at row 25
+col 1 both ways; RetroTerm already did both, now kept as tests. Still not measured: a CR or LF after an
+intermediate byte inside ESC [; it goes the ordinary way.
 Odd line in the measurement, not acted on: with Echo Internal the A key (C1) sent 16h and drew nothing.
 
 ## B79 - Tektronix ESC ENQ: the status byte is 68h, which the 4014 manual does not allow (fixed, 22 December 2026)

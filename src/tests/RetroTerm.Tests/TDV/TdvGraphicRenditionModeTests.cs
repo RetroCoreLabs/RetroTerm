@@ -165,21 +165,25 @@ public class TdvGraphicRenditionModeTests
     }
 
     /// <summary>
-    /// On the TDV 2200, changing the switch does not erase the screen.
+    /// On the TDV 2200, changing the switch erases the screen and homes the cursor.
     /// </summary>
     /// <remarks>
     /// The 2215 erases (section 4.2.3, "When the GRM switch is changed, the screen will be erased",
-    /// and its firmware; done 23 December 2026, TdvTextVideoAndGrmEraseRenderTests). The 2200/9 S
-    /// firmware findings record no erase, so the 2200 is left as it was; this pins that.
+    /// and its firmware; done 23 December 2026, TdvTextVideoAndGrmEraseRenderTests). Until the same
+    /// day this test pinned NO erase on the 2200, because its 9 S firmware findings recorded none.
+    /// Measured on the real 9 S firmware since (docs\spec\TDV1200\ROM\measured-open-cases-2026-12-23.txt,
+    /// case 4, state B): HELLO then CSI 62 l leaves no row with ink and the cursor at row 1 col 1.
+    /// Tdv2200OpenCasesFollowTheFirmwareTests repeats that case byte for byte.
     /// </remarks>
     [Fact]
-    public void ChangingTheSwitchDoesNotEraseTheScreen_WhichARealTerminalWouldDo()
+    public void ChangingTheSwitchErasesTheScreenAndHomesTheCursor()
     {
         var emulator = new TDV2200Emulator(80, 24);
         emulator.ProcessData(Encoding.ASCII.GetBytes("HELLO"));
 
         Feed(emulator, "[62l");
 
-        Assert.Equal((uint)'H', emulator.Buffer.GetCell(0, 0).Codepoint);
+        Assert.Equal(0u, emulator.Buffer.GetCell(0, 0).Codepoint);
+        Assert.Equal((0, 0), (emulator.Cursor.Row, emulator.Cursor.Column));
     }
 }

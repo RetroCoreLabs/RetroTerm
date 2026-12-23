@@ -955,7 +955,7 @@ public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.
 
     /// <summary>
     /// Whether a change of the Graphic Rendition Mode switch by SM or RM erases the screen and
-    /// homes the cursor. True for the TDV 2215 only.
+    /// homes the cursor. True for the TDV 2215 and the TDV 2200.
     /// </summary>
     /// <remarks>
     /// TDV 2215 Functional Specifications 4.2.3: "When the GRM switch is changed, the screen will
@@ -963,8 +963,9 @@ public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.
     /// list, "If 5F24 changed, the screen is cleared (0109) and the receive routine is chosen
     /// again", 0109 being clear_screen_and_home (docs/spec/TDV1200/ROM/ghidra-command-lists.md,
     /// "CSI h / CSI l numbers"). Compared once, after the whole list, as the firmware does, so a
-    /// list that walks the switch away and back again erases nothing. Not on the TDV 2200: its
-    /// 9 S firmware findings do not record an erase, and the 1200's manual does not state one.
+    /// list that walks the switch away and back again erases nothing. The TDV 2200 does it too,
+    /// measured on its 9 S firmware 23 December 2026 (see its override). Not on the TDV 1200: its
+    /// manual does not state one.
     /// </remarks>
     protected virtual bool ErasesTheScreenWhenGraphicRenditionModeChanges => false;
 
