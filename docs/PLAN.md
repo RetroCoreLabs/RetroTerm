@@ -67,16 +67,6 @@ The 4024 assignment had no photo or manual behind it; photos in the Tandberg har
 - [ ] TDV 2215 keyboard: which keyboard (item no.) and legends; source needed - photos show the 4580 shape
 - [ ] PRINT on a 2215: the Printer Mode setting is kept but no key reaches it now (G52 sends the 2200's ESC [ 4 4 _); decide once the keyboard question above is settled (BUGS.md B53)
 
-## After the showcase GIFs: review the 4024 on-screen keyboard with Ronny (Ronny, 21 December 2026)
-
-Overtaken by the unwiring above: the 4024 drawing is no longer shown. Kept until Ronny says the items go.
-
-Ronny, on the 4024 keyboard drawn for the TDV 2215 (commits e810ba70 and fae77503): "i dont think that is a finished high quality keyboard. its very odd." Every GIF in docs\TOUR.md is done (22 December 2026); Ronny chose to do this review in the next session.
-
-- [ ] Go through the drawn 4024 with Ronny, key by key and row by row, side by side with the key grid drawing in "Keyboards Technical Info" and any photo of a real 4024
-- [ ] Analyse the documentation again (layout file 961292 rev 2, the keyboard ROM, the technical info drawing): key sizes, gaps, row offsets, the special keys, legends; write down where the drawing and the documents disagree
-- [ ] Fix what the review finds, render it in two themes and look at it, then show Ronny again
-
 ## Phase P - printers, each side with its own setup (Ronny, 13 December 2026)
 
 Needs neither Ronny nor a machine, except the last two items (a running RetroCore System/370).

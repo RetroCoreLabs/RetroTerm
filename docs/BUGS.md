@@ -1729,6 +1729,14 @@ from TDV 2215 Functional Specifications 8.5 and 7.9.2. Not stated there, so chos
 - **The TDV 1200 and TDV 2200** do not list PM; there ESC ^ goes on to the parser as before.
 - **8-bit PM (9E hex)** is not recognised; only ESC ^.
 
+**4024 review dropped (Ronny, 23 December 2026):** the 4024 is an odd keyboard little used with
+SINTRAN; its code stays, not shown. Checked that day against the photo
+(TDV-2215-keyboard-deskthority.jpg in the Tandberg archive) and the TDV 2215 Functional
+Specifications (docs/spec/TDV2215/TDV2215-vs.md): DEL at G0 (top left) and ESC/CSI above the
+number pad agree with both. Two places disagree between the manual and layout file 961292 rev 2:
+the manual puts ROLL UP/DOWN either side of cursor DOWN (layout file: either side of cursor UP,
+C47/C49) and PRINT in the top row above the typewriter area (layout file: G52, right block).
+
 ## B54 - TDV 2200 graphics model: the ND sources disagree with what RetroTerm assumes (open, asked)
 
 RetroTerm's ND graphics (`ESC "` sequences, a 1024 x 780 grid) come from
