@@ -2,7 +2,7 @@
 
 **Full path:** `docs\PLAN.md`
 **Updated:** 23 December 2026
-**Next:** the TDV plan below: T-B1f (ndterm against the 22 and 23 December measurements), T-B1c, T-B1d, then the open parts of BUGS.md B81.
+**Next:** the TDV plan below: T-B1c, T-B1d, then the open parts of BUGS.md B81.
 
 
 
@@ -20,8 +20,8 @@ T-B. Findings that ndterm/ndtermx should have (done in RetroTermWeb directly, te
   - [ ] T-B1c. DCS T A / DCS T C, read the cell at the cursor (findings line 65): missing in ndterm AND RetroTerm.
   - [ ] T-B1d. CSI 5 i printer relay, Printer Mode Log, margin bell at column 72, the Bell set-up, modes 40/42/43/53/54/67/69/72/79/86, host XON/XOFF: missing in ndterm.
   - [x] T-B1e. (Decided 22 December 2026, Ronny: ndterm keeps them, like RetroTerm.) Extras the 9 S firmware ignores but ndterm acts on: ESC c/D/E/M/7/8/=/>, ESC ( n and ESC % x set changes, CSI ? and CSI > sequences, CSI 4 h insert mode. RetroTerm keeps such extras by Ronny's decision of 12 December 2026; whether ndterm keeps them too is Ronny's call.
-  - [ ] T-B1f. CSI n X past the end of the row: measured 22 December 2026 (it runs into the next row and stops after row 25; BUGS.md B80, RetroTerm fixed). ndterm erases nothing past the screen end: check ndterm against the measurement. Also check ndterm for B80's CR-with-CRLF, LF keeps the column, CR/LF right after ESC [ or after a parameter in state B, CR with CRLF on row 25 (rolls in Roll, not in Page), and for B81's 2200 STX/ETX video off, CSI 62 l erase, Ctrl+CLEAR (FBh) and SYN clearing lamps 1-3 by Clear Lamps (all measured 23 December 2026, docs\spec\TDV1200\ROM\measured-open-cases-2026-12-23.txt; RetroTerm fixed).
-  - [ ] T-B1g. RetroTerm: ESC c reaches the base reset although the 9 S firmware ignores it; check against the 12 December decision before changing.
+  - [x] T-B1f. (Done 23 December 2026 by the retro-tdv session, checked in RetroTermWeb's log: CSI n X 459539e and 47e0ff6; CR/LF inside ESC [ and CR on row 25 18a6506; STX/ETX, CSI 62 l, CTRL+CLEAR and SYN 728a438, 09e43af and b80c8b0; Page/Roll a174bc0. RetroTerm 0c158144.) CSI n X past the end of the row: measured 22 December 2026 (it runs into the next row and stops after row 25; BUGS.md B80, RetroTerm fixed). ndterm erases nothing past the screen end: check ndterm against the measurement. Also check ndterm for B80's CR-with-CRLF, LF keeps the column, CR/LF right after ESC [ or after a parameter in state B, CR with CRLF on row 25 (rolls in Roll, not in Page), and for B81's 2200 STX/ETX video off, CSI 62 l erase, Ctrl+CLEAR (FBh) and SYN clearing lamps 1-3 by Clear Lamps (all measured 23 December 2026, docs\spec\TDV1200\ROM\measured-open-cases-2026-12-23.txt; RetroTerm fixed).
+  - [x] T-B1g. (Settled 23 December 2026, no change: ESC c is one of the extras RetroTerm keeps by Ronny's rule of 12 December 2026, and the 22 December 2026 decision names ESC c among the extras ndterm keeps too.) RetroTerm: ESC c reaches the base reset although the 9 S firmware ignores it; check against the 12 December decision before changing.
 - [ ] T-B2. From now on every RetroTerm TDV fix says whether ndterm/ndtermx need the same, and does it there too.
 
 T-C. RetroTerm TDV items a manual can settle (test first, each from a quoted manual line; no source = written as none)
