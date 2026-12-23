@@ -17,7 +17,7 @@ Q1. TDV, no machine
 - [x] Q1a. RetroTerm PC number pad in Numeric Pad Function Mode: done b7140db4 (User's Guide 9.2); PC pad ENTER still open as BUGS.md B83.
 - [ ] Q1b. T-B1c read-cell DCS T A / C in RetroTerm and ndterm (held by the "Tektronix rendering in TDV2200 terminal" session).
 - [x] Q1c. T-B1d, done 23 December 2026 (see T-B1d below; what is left is BUGS.md B85 and B86).
-- [ ] Q1d. B81 open parts that a source settles: CTRL through SENDKEY/MCP, the two lamp sets in RetroTerm made one.
+- [x] Q1d. Done 23 December 2026: SENDKEY ctrl=true, and the TDV 2200 lamps are one set (measured in RetroCore). The rest of B81 has no source yet and stays open there. ndterm already has one lamp set (c/src/tdv2200.c: ENQ/ACK/NAK and CSI n S both use rt_set_lamp), so it needs no change.
 - [ ] Q1e. TDV hard copy rules from the 2215 manual 7.4.1 / 7.4.3 (only 20h-7Eh to the printer, XON/XOFF handshake, LOG mode by switch 69), and ND-1200 page 80 (MC 0 with Origin Mode prints the work area).
 - [ ] Q1f. One declared mode table per TDV family (number, name, models, manual section, handler), Ronny's clean-up of 4 December 2026.
 - [ ] Q1g. Tick the done duplicates in Phase 4 (NDVIDEO, GRM, 61 CLL, PAGE mode, STX/ETX/EOT, done as T-C1 to T-C5).

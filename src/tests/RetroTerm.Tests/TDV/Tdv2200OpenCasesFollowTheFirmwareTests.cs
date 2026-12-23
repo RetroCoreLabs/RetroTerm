@@ -225,6 +225,35 @@ public class Tdv2200OpenCasesFollowTheFirmwareTests
         AssertLamps(emulator, !clears, !clears, !clears, true);
     }
 
+    /// <summary>
+    /// ENQ, ACK and NAK light lamps 1, 2 and 3 of the same one lamp byte as CSI n S, so Ctrl+CLEAR and
+    /// SYN put them out whichever lit them, and the keyboard shows them as the same lamps.
+    /// </summary>
+    /// <remarks>
+    /// Measured 23 December 2026 on the 9 S firmware in RetroCore (Tdv2200EnqAckNakLampTests), with
+    /// Extended Control on: lamps start 10, ENQ 11, ACK 13, NAK 17, SYN 10, CSI 1 S 11, SYN 10.
+    /// BUGS.md B81.
+    /// </remarks>
+    [Fact]
+    public void EnqAckNakLightTheSameLampsAsCsiS_SoCtrlClearPutsThemOut()
+    {
+        TDV2200Emulator emulator = Make(stateA: false, crlf: false);
+
+        Host(emulator, new byte[] { 0x05 });
+        AssertLamps(emulator, true, false, false, false);
+        Host(emulator, new byte[] { 0x06, 0x15 });
+        AssertLamps(emulator, true, true, true, false);
+
+        emulator.PressClearKeyCode();
+        AssertLamps(emulator, false, false, false, false);
+        Assert.Equal((false, false, false), emulator.KeyboardLights);
+
+        Host(emulator, new byte[] { 0x05 });
+        Host(emulator, new byte[] { 0x16 });
+        AssertLamps(emulator, false, false, false, false);
+        Assert.Equal((false, false, false), emulator.KeyboardLights);
+    }
+
     [Theory]
     [InlineData(0, true)]    // Both: 5855 0F -> 08
     [InlineData(1, false)]   // Key:  5855 stays 0F

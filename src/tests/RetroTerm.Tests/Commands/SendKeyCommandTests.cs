@@ -59,6 +59,34 @@ public class SendKeyCommandTests : IDisposable
         Assert.Contains("ESC", result.Output); // escaped rendering in the transcript
     }
 
+    /// <summary>
+    /// SENDKEY with ctrl presses Ctrl and the key, so a script can press Ctrl+CLEAR (keyboard code FBh,
+    /// F54 with Ctrl on the 4580): on the 9 S it sends nothing and puts out lamps 1 to 3 with Clear Lamps
+    /// Both, lamp 4 never (measured 23 December 2026, docs\spec\TDV1200\ROM\measured-open-cases-2026-12-23.txt,
+    /// case 5; BUGS.md B81).
+    /// </summary>
+    [Fact]
+    public async Task SendKey_CtrlClear_SendsNothingAndPutsOutLampsOneToThree()
+    {
+        var emulator = new TDV2200Emulator(80, 24);
+        var session = await ConnectAsync(emulator);
+        _connection.SimulateReceive(System.Text.Encoding.ASCII.GetBytes("\x1b[1;2;3;4S"));
+        await session.FlushAsync();
+        _connection.ClearSentData();
+        Assert.NotEqual(TDVMessageLampState.Off, emulator.MessageLEDs.GetState(1));
+
+        var result = await _registry.ExecuteAsync("SENDKEY", session,
+            new CommandArgs().Set("key", "F54").Set("ctrl", "true"), TestContext.Current.CancellationToken);
+        await session.FlushAsync();
+
+        Assert.True(result.Success, result.Error);
+        Assert.Empty(_connection.GetSentData());
+        Assert.Equal(TDVMessageLampState.Off, emulator.MessageLEDs.GetState(1));
+        Assert.Equal(TDVMessageLampState.Off, emulator.MessageLEDs.GetState(2));
+        Assert.Equal(TDVMessageLampState.Off, emulator.MessageLEDs.GetState(3));
+        Assert.NotEqual(TDVMessageLampState.Off, emulator.MessageLEDs.GetState(4));
+    }
+
     [Fact]
     public async Task SendKey_ByGridPosition_Works()
     {

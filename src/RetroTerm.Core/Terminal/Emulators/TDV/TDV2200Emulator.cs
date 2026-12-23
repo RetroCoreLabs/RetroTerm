@@ -2459,6 +2459,20 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         protected override bool TextVideoOff => !CompatibilityHandler.VideoOn;
 
         /// <summary>
+        /// Lamps 1 to 3 as ENQ, ACK and NAK light them, read from the TDV 2200's one lamp byte.
+        /// </summary>
+        /// <remarks>
+        /// The 9 S firmware keeps every keyboard lamp in one byte: ENQ, ACK and NAK set bits 0, 1 and 2,
+        /// the same bits CSI 1, 2 and 3 S set, and SYN and Ctrl+CLEAR clear them whichever lit them
+        /// (measured 23 December 2026, RetroCore Tdv2200EnqAckNakLampTests; BUGS.md B81). So on the
+        /// 2200 these are the message lamps 1 to 3, lit or blinking, not a second set of lamps.
+        /// </remarks>
+        public override (bool L1, bool L2, bool L3) KeyboardLights =>
+            (MessageLEDs.GetState(1) != TDVMessageLampState.Off,
+             MessageLEDs.GetState(2) != TDVMessageLampState.Off,
+             MessageLEDs.GetState(3) != TDVMessageLampState.Off);
+
+        /// <summary>
         /// LED states (3 LEDs)
         /// </summary>
         public bool[] Leds => CompatibilityHandler.Leds;

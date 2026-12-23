@@ -37,7 +37,9 @@ public sealed class SendKeyCommand : ISessionCommand
             "position like G53 or F51. A legend and a grid position can name the SAME key: F1 and " +
             "F51 are one key, because F51 is where the key labelled F1 sits."),
         new CommandParameter("shift", CommandParameterType.Bool, required: false, defaultValue: "false",
-            "Send the shifted variant when the key has one")
+            "Send the shifted variant when the key has one"),
+        new CommandParameter("ctrl", CommandParameterType.Bool, required: false, defaultValue: "false",
+            "TDV keys only: hold Ctrl with the key, as on the 4580 keyboard (for example SENDKEY F54 ctrl=true is Ctrl+CLEAR, keyboard code FBh)")
     };
 
     public async Task<CommandResult> ExecuteAsync(TerminalSession session, CommandArgs args, CancellationToken cancellationToken)
@@ -107,7 +109,11 @@ public sealed class SendKeyCommand : ISessionCommand
 
         // While the TDV 2200 graphics board's cross-hair is up the key goes to the board, not the
         // host - the same rule the desktop keyboard follows (TDV2200Emulator.TryTakeGraphicsBoardKey).
-        if (session.TryGiveKeyToGraphicsBoard(grid, args.GetBool("shift", false), false))
+        // Ctrl goes the same way the desktop keyboard sends it: first to the session's CLEAR and
+        // graphics board rule (Ctrl+F54 is FBh, CLEAR, which clears the lamps and sends nothing on the
+        // 9 S, measured 23 December 2026, BUGS.md B81), then to the registry's 4580 code table.
+        bool ctrl = args.GetBool("ctrl", false);
+        if (session.TryGiveKeyToGraphicsBoard(grid, args.GetBool("shift", false), ctrl))
         {
             await session.FlushAsync().ConfigureAwait(false);
             return CommandResult.Ok("sent " + keySpec + " to the graphics board's cross-hair");
@@ -128,7 +134,7 @@ public sealed class SendKeyCommand : ISessionCommand
         };
 
         var sequence = TDV2200KeyRegistry.GetSequence(grid, extendedMode,
-            numPadFuncMode: false, shift: args.GetBool("shift", false));
+            numPadFuncMode: false, shift: args.GetBool("shift", false), ctrl: ctrl);
         if (sequence == null)
         {
             return CommandResult.Fail($"key '{keySpec}' has no sequence in the current mode "

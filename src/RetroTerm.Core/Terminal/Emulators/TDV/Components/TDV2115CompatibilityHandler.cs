@@ -276,15 +276,22 @@ public class TDV2115CompatibilityHandler
 
                 return true;
 
-            // LED Control
+            // LED Control. The TDV 2200 has ONE lamp byte: ENQ, ACK and NAK set its bits 0, 1 and 2,
+            // the same bits CSI 1, 2 and 3 S set, so SYN and Ctrl+CLEAR put them out whichever lit
+            // them. Measured on the 9 S firmware, 23 December 2026 (RetroCore
+            // Tdv2200EnqAckNakLampTests: start 10, ENQ 11, ACK 13, NAK 17, SYN 10; BUGS.md B81).
+            // The 1200 and 2215 keep the three lamps here; nothing has been measured for them.
             case 0x05: // ENQ - Light 1 on
-                SetLamp(0, true);
+                if (is2200) _emulator.MessageLEDs.Light(1);
+                else SetLamp(0, true);
                 return true;
             case 0x06: // ACK - Light 2 on
-                SetLamp(1, true);
+                if (is2200) _emulator.MessageLEDs.Light(2);
+                else SetLamp(1, true);
                 return true;
             case 0x15: // NAK - Light 3 on
-                SetLamp(2, true);
+                if (is2200) _emulator.MessageLEDs.Light(3);
+                else SetLamp(2, true);
                 return true;
             case 0x16: // SYN - Keyboard lights off, unless the Clear Lamps switch (mode 61) is in
                        // KEY, where only the CLEAR key clears them (TDV 2215 section 4.2.10). SYN is

@@ -183,9 +183,13 @@ Left open, each with no source or outside these items:
   plain and shifted CLEAR (9B, BF) send ESC [ 58 _ and ESC [ 59 _ and clear nothing (already right).
   Still open on the 2200: the byte STX also puts in the latch to the graphics board (86h) is not
   modelled; what FBh does to the lamps while a privacy message is up is not measured (only the message
-  is removed); the SENDKEY command has no Ctrl, so it cannot press Ctrl+CLEAR; RetroTerm keeps two lamp
-  sets on the 2200 (the four of CSI n S, and the three ENQ/ACK/NAK lamps of the 2115 handler), the
-  firmware has one byte, and only the first is cleared by FBh. The 2215 firmware's "Extended Control
+  is removed). FIXED 23 December 2026: SENDKEY takes `ctrl=true` (`SENDKEY F54 ctrl=true` is Ctrl+CLEAR,
+  test `SendKey_CtrlClear_SendsNothingAndPutsOutLampsOneToThree`), and the 2200 has one lamp set:
+  measured in RetroCore (`Tdv2200EnqAckNakLampTests`), ENQ, ACK and NAK set bits 0 to 2 of the same
+  byte as CSI n S, and SYN clears them whichever lit them, so the 2115 handler now lights the message
+  lamps on the 2200 and `KeyboardLights` reads them (test
+  `EnqAckNakLightTheSameLampsAsCsiS_SoCtrlClearPutsThemOut`, red first). Not measured: the same on the
+  1200 and the 2215, which keep two sets. The 2215 firmware's "Extended Control
   off and 5F24 = 2 sets 5F24 to 0" is not done.
 - TDV 1200: the CLEAR key and the lamps; its manual has no mode 61. Not changed. On the 2215, whether
   CLEAR also clears the lamps while a privacy message is up (the 2EE9 path) is not read; only the
