@@ -66,6 +66,15 @@ watchdog or settle timer thread had not yet added the FAILED or done report. The
 reported first. `TheOutcomeIsReportedBeforeTheCallerIsToldTheCommandFinished` fails with the old order
 and passes with the new one.
 
+## B82 - SidePanelTests.DoubleClickAndEnterNeverOpenASecondOneTheRowMenuDoes failed once in a full fast gate (open, 23 December 2026)
+
+Failed once in the fast gate run after commit 0c158144 (11,593 passed, 1 failed, 1 skipped), while
+another session's test run was going at the same time. It passed on its own the same day, and all five
+SidePanelTests passed together. The failure message was not kept, so the cause is not known. Not
+validated, only a place to look: the test makes a double click from two mouse clicks in a row, and
+whether Avalonia counts them as a double click may depend on the time between them.
+Next: when it fails again, keep the full failure message and read it before any theory.
+
 ## B81 - TDV PAGE mode, STX/ETX/EOT, GRM erase, CLEAR and the lamps, NDVIDEO: what was done from the manuals on 23 December 2026, and what is left open
 
 Done (plan items T-C1 to T-C5), each from a quoted manual line and, where it exists, the firmware:
