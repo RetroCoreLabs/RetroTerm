@@ -13,6 +13,11 @@ another session holds (ask it first). Anything that needs Ronny goes to the "Que
 list below and is asked at the end in one go. Items only Ronny, a machine we cannot run or a
 missing source can settle are NOT in this queue.
 
+Q0. Look at what was drawn (found 24 December 2026: these changes were tested but never rendered and looked at)
+- [ ] Q0a. ndterm national letters from the ROM, all 12 sets: render (C and web) and look at the picture.
+- [ ] Q0b. RetroTerm TDV 2200 changes of 22-23 December (STX/ETX, mode 62 erase, CSI X, print screen): RenderedScreenshot, look at the PNG, pin with a pixel assertion.
+- [ ] Q0c. ndterm web STX blanking: read real canvas pixels if the web tests can, otherwise say it was not looked at.
+
 Q1. TDV, no machine
 - [x] Q1a. RetroTerm PC number pad in Numeric Pad Function Mode: done b7140db4 (User's Guide 9.2); PC pad ENTER still open as BUGS.md B83.
 - [x] Q1b. T-B1c read-cell DCS T A / C: done 23 December 2026 (8998d775): the 9 S answers nothing, RetroTerm already did nothing, pinned by a test; BUGS.md B84.
