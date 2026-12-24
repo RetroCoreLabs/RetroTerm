@@ -66,6 +66,33 @@ watchdog or settle timer thread had not yet added the FAILED or done report. The
 reported first. `TheOutcomeIsReportedBeforeTheCallerIsToldTheCommandFinished` fails with the old order
 and passes with the new one.
 
+## B90 - TDV 2215 CLEAR key: the ERROR lamp and the printer restart have nothing to act on in RetroTerm (open)
+
+Read in the 2215 listing, 24 December 2026 (RetroCore DOCS TDV2215_ROM_U31_U32_disassembly.lst):
+
+- CLEAR (FBh) is 24CF. If 5815 is set, 5815 := 0 and 013C runs (JMP 0999). 0999 clears the printer
+  buffer 5DC0-5DF5 (0A6E) and programs the printer port again (OUT 18h, speed from 5F08/5F0A).
+  Then, unless Clear Lamps is SYN, 35FB sends 08h to the keyboard through 004F, sets 5817 := 0
+  and clears L1-L3 (3607). With SYN it only sends 08h through 004F.
+- 08h is the ERROR lamp. 22E8 lights it (08h through 004C, 5817 := 1) when 5814 is set; 2340
+  reads and clears 5814 on every pass of the main loop.
+- 5814 is set by the handlers 22CA (vector 5C2C) and 22D1 (vectors 5C26 and 5C2A). 22CA also
+  sets 5815. 5C2C is reached from the printer port receive code at 04EF-0524 when a byte from the
+  printer (port 19h) is not XON or XOFF and the store at 114B returns with carry. While 5815 is
+  set, the print loop 3F9A sends nothing.
+- 5C26 and 5C2A were not followed to their interrupts. By the manual (6.5.3) they are the host
+  line errors: overflow, parity.
+
+So the manual's "clear the ERROR indicator and reinitialize printer routines" (6.3.6) is: put
+out lamp 08h, and after a receive problem on the printer port, empty the printer buffer, set
+the port up again and let printing go on.
+
+Why nothing is built: RetroTerm has no ERROR lamp, no bytes from the printer back to the
+terminal, and no parity or overflow on the host line (it is a socket). None of the conditions
+that light the lamp or set 5815 can happen. To close it: either decide the lamp is never lit and
+remove this from the plan, or build the printer return channel first. The TDV 2200's CLEAR was
+not read for this.
+
 ## B89 - TDV 2200: CTRL with the number pad's own space key (D54) is not measured (open)
 
 24 December 2026, measured on the 9 S firmware in RetroCore (Tdv2200NumberPadCtrlTests): CTRL with

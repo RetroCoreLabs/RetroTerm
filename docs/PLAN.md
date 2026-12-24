@@ -2,7 +2,7 @@
 
 **Full path:** `docs\PLAN.md`
 **Updated:** 24 December 2026
-**Next:** the "Without Ronny" queue below, from Q2a down.
+**Next:** the "Without Ronny" queue below, from Q3 down.
 
 
 
@@ -25,7 +25,6 @@ Q1. TDV, no machine
 - [x] Q1d. Done 23 December 2026: SENDKEY ctrl=true, and the TDV 2200 lamps are one set (measured in RetroCore). The rest of B81 has no source yet and stays open there. ndterm already has one lamp set (c/src/tdv2200.c: ENQ/ACK/NAK and CSI n S both use rt_set_lamp), so it needs no change.
 
 Q2. TDV, measured on the real 9 S firmware in RetroCore (method: docs\spec\TDV1200\ROM\measured-*.txt)
-- [ ] Q2a. The rest of the CLEAR key (ERROR indicator, printer wait), measured on the firmware; then both programs follow, test first.
 
 Q3. Code health, no machine
 - [ ] Q3a. B82, the side panel test that failed once: run the full fast gate until it fails, keep the message, fix the cause.
