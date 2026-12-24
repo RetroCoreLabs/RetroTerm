@@ -15,7 +15,7 @@ missing source can settle are NOT in this queue.
 
 Q0. Look at what was drawn (found 24 December 2026: these changes were tested but never rendered and looked at)
 - [ ] Q0a. ndterm national letters from the ROM, all 12 sets: render (C and web) and look at the picture.
-- [ ] Q0b. RetroTerm TDV 2200 changes of 22-23 December (STX/ETX, mode 62 erase, CSI X, print screen): RenderedScreenshot, look at the PNG, pin with a pixel assertion.
+- [x] Q0b. Done 24 December 2026: STX/ETX, the mode 62 erase and CSI X over a row end rendered, the PNGs looked at, pinned in Tdv2200FirmwareChangesRenderTests (all three red with the fixes broken). Print screen draws nothing on the screen; its printer bytes are checked one by one in Tdv2200PrintScreenFollowsTheFirmwareTests.
 - [ ] Q0c. ndterm web STX blanking: read real canvas pixels if the web tests can, otherwise say it was not looked at.
 
 Q1. TDV, no machine
