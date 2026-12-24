@@ -4281,12 +4281,37 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
     /// </param>
     protected void PrintRows(int firstRow, int lastRow)
     {
+        PrintRows(firstRow, lastRow, 0, Width - 1);
+    }
+
+    /// <summary>
+    /// Sends a rectangle of the screen to the printer as text: the rows from <paramref name="firstRow"/>
+    /// to <paramref name="lastRow"/>, each from <paramref name="firstColumn"/> to
+    /// <paramref name="lastColumn"/>, by the same rules as the whole-row form.
+    /// </summary>
+    /// <param name="firstRow">
+    /// First row, zero based; clamped to the screen.
+    /// </param>
+    /// <param name="lastRow">
+    /// Last row, zero based and inclusive; clamped to the screen.
+    /// </param>
+    /// <param name="firstColumn">
+    /// First column, zero based; clamped to the screen.
+    /// </param>
+    /// <param name="lastColumn">
+    /// Last column, zero based and inclusive; clamped to the screen.
+    /// </param>
+    protected void PrintRows(int firstRow, int lastRow, int firstColumn, int lastColumn)
+    {
         var sink = PrintSink;
         if (sink == null) return;
 
         if (firstRow < 0) firstRow = 0;
         if (lastRow >= Height) lastRow = Height - 1;
         if (firstRow > lastRow) return;
+        if (firstColumn < 0) firstColumn = 0;
+        if (lastColumn >= Width) lastColumn = Width - 1;
+        if (firstColumn > lastColumn) return;
 
         var line = new StringBuilder(Width + 2);
 
@@ -4295,14 +4320,14 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
             line.Clear();
 
             int lastInk = -1;
-            for (int col = 0; col < Width; col++)
+            for (int col = firstColumn; col <= lastColumn; col++)
             {
                 if (!Buffer.TryGetCell(row, col, out var cell)) break;
 
                 uint code = cell.Codepoint;
                 char c = code == 0 ? ' ' : (char)code;
                 line.Append(c);
-                if (c != ' ') lastInk = col;
+                if (c != ' ') lastInk = col - firstColumn;
             }
 
             line.Length = lastInk + 1;      // drop the trailing blanks

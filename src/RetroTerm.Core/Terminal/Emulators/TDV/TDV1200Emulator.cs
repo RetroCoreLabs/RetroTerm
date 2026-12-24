@@ -152,6 +152,28 @@ public class TDV1200Emulator : TDVEmulatorBase
     }
 
     /// <summary>
+    /// MC 0: the screen to the printer, or only the work area when the Origin Mode switch is set.
+    /// </summary>
+    /// <remarks>
+    /// ND-12054-1 5.35 (page 80): "The contents of the screen are transferred to the printer. If the
+    /// 'Origin Mode' switch is set, only the work area is printed." The work area is the rectangle
+    /// NDWA gives by its upper left (l1, c1) and lower right (l2, c2) corners, both inside it (5.41);
+    /// with none defined it is the whole screen. Origin mode is private mode 6 (5.64).
+    /// </remarks>
+    protected override void PrintScreen()
+    {
+        if (!OriginMode)
+        {
+            base.PrintScreen();
+            return;
+        }
+
+        var (left, top, right, bottom) = WorkAreas.GetCurrentWorkArea();
+        PrintRows(top, bottom, left, right);
+        if (PrintFormFeedMode) PrintSink?.FormFeed();
+    }
+
+    /// <summary>
     /// MC - Media Copy on the ND Display Terminal 1200: the TDV values (0, 4, 5), and the 1200's
     /// own LOG print mode.
     /// </summary>

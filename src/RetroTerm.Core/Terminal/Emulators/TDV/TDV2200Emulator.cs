@@ -2573,46 +2573,19 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         }
 
         /// <summary>
-        /// Printer Mode LOG: prints the cursor's row, as U32 9587 -> 9918 (the print-screen row loop
-        /// for one row, no CR before it). Nothing in the other printer modes.
+        /// One row for Printer Mode LOG: U32 9587 -> 9918, the print-screen row loop for one row with
+        /// no CR before it. LogRow and the wrap hook in the base decide when (U93 257F, 25A8, 259A;
+        /// U32 94E3-9507).
         /// </summary>
-        private void LogRow()
-        {
-            if (PrinterModeSwitch != 2) return;
-            var sink = PrintSink;
-            if (sink == null) return;
-            PrintStoredRow(sink, Cursor.Row);
-        }
-
-        /// <summary>
-        /// The end-of-line wrap prints the row in Printer Mode LOG (U32 94F5, and 9507 on the bottom
-        /// row in Roll mode; in Page mode the wrap stops there before 9587).
-        /// </summary>
+        /// <param name="sink">
+        /// The printer.
+        /// </param>
         /// <param name="row">
-        /// The full row being left.
+        /// The row, zero based.
         /// </param>
-        protected override void OnRowWrapping(int row)
+        protected override void PrintPrinterRow(IPrintSink sink, int row)
         {
-            if (PrinterModeSwitch != 2) return;
-            var sink = PrintSink;
-            if (sink == null) return;
             PrintStoredRow(sink, row);
-        }
-
-        /// <summary>
-        /// Media copy: in Printer Mode LOG every CSI i is ignored (U93 3BAC, 5F28 = 2), print screen
-        /// and the CSI 5 i relay among them.
-        /// </summary>
-        /// <param name="privateMarker">
-        /// The private marker, 0 for none.
-        /// </param>
-        /// <param name="parameter">
-        /// The first parameter.
-        /// </param>
-        protected override void HandleMediaCopy(byte privateMarker, int parameter)
-        {
-            if (PrinterModeSwitch == 2) return;
-            base.HandleMediaCopy(privateMarker, parameter);
         }
 
         /// <summary>

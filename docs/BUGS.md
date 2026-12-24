@@ -66,6 +66,35 @@ watchdog or settle timer thread had not yet added the FAILED or done report. The
 reported first. `TheOutcomeIsReportedBeforeTheCallerIsToldTheCommandFinished` fails with the old order
 and passes with the new one.
 
+## B88 - Ibm3287PrinterSessionHostTests.APrinterWhoseHostWentAwayPrintsAgainOnceReconnected failed once under the full fast gate (open)
+
+24 December 2026, fast gate run: failed in 69 ms; alone it passed 3 times of 3. The gate printed
+only its name, so the message was not kept. The test file had another session's uncommitted
+changes at the time. Next: run the full fast gate with the whole output kept, read the message,
+fix the cause.
+
+## B87 - TDV printing: what the 24 December 2026 work left open (open)
+
+Built that day from the TDV 2215 firmware (print_screen 3EF0, the row loop 3F1C, LOG 36D1, FF 2AC9;
+`docs\spec\TDV1200\ROM\ghidra-command-lists.md`, "TDV 2215") and ND-12054-1 5.35
+(`Tdv2215PrinterFollowsTheFirmwareTests`, `Tdv1200MediaCopyPrintsTheWorkAreaTests`). Left:
+
+- **Where the 2215 firmware and its manual disagree, the firmware is followed.** 7.4.1 says an FF is
+  sent before every hard copy; 3EF0 sends one only by the Printer Form-feed switch (4.2.15, default
+  NONE). 7.4.3 says FF is never sent in LOG; 2AC9 sends FF to the printer after the row. 7.4.1 says
+  only 20h-7Eh are sent; the row loop sends 7Fh as well (it blanks below 21h and from 80h).
+- **The paper starts with an empty line.** The TDV 2200 and 2215 send a CR before the first row,
+  as the firmware does. `HostPrintCollector` ends a line at a bare CR, as a printer with line feed
+  after CR does, so the first line of the page is empty. A printer without that setting would print
+  the first row on the first line. Which printer RetroTerm's paper copies is asked of Ronny.
+- **The XON/XOFF around a hard copy** (7.4.1 Fig. 7.2) is still B86 (mode 67 not built).
+- **The 1200's work area corners.** ND-12054-1 5.41 gives l1, c1 and l2, c2 as the upper left and
+  lower right corners, and with Origin Mode the upper left one is home 1,1, so the corners are inside.
+  `TDVWorkAreas.IsInWorkArea` (src\RetroTerm.Core\Terminal\Emulators\TDV\TDVWorkAreas.cs, lines
+  70-80) treats the boundary rows and columns as outside, and `ShiftWorkAreaLine` in TDV1200Emulator
+  follows it. Print screen uses the corners as inside (the manual). Not yet checked what else reads
+  `IsInWorkArea`; not fixed.
+
 ## B86 - TDV 2200: modes 40, 42, 43, 67, 79 and 86, and the host XON/XOFF handshake, are not built in either program (open)
 
 The 9 S firmware takes all of these through its mode table 91BA

@@ -128,6 +128,9 @@ public class TDV2215Emulator : TDVEmulatorBase
         // off for the TDV 1200, whose manual gives no power-on value.
         KeyClickEnabled = true;
 
+        // The stored set-up's printer mode, not Local/Rem.: the connection's choice survives a reset.
+        PrinterModeSwitch = (int)_storedPrinterMode;
+
         // Reset single shift and locking shift state
         _pendingSingleShift = 0;
         _lockedCharacterSet = 0;
@@ -260,6 +263,21 @@ public class TDV2215Emulator : TDVEmulatorBase
             {
                 return;
             }
+        }
+
+        // Printer Mode LOG, before the control acts, whichever path below carries it: the firmware
+        // has one control table for every host byte (ctrl_code_table 2973). LF (2AA1) and FF (2AC9)
+        // print the cursor row first (36D1); FF then also sends FF to the printer (2ACC-2AD3); CR
+        // with the CRLF set-up goes to LF (2ADC -> 2AA1). After the DLE check above: a DLE address
+        // takes control bytes as its row and column.
+        if (control == 0x0A || (control == 0x0D && NewLineMode))
+        {
+            LogRow();
+        }
+        else if (control == 0x0C)
+        {
+            LogRow();
+            if (PrinterModeSwitch == 2) PrintSink?.FormFeed();
         }
 
         // Handle extended mode controls
@@ -636,12 +654,26 @@ public class TDV2215Emulator : TDVEmulatorBase
     public Tdv4024KeyboardState Keyboard4024 { get; } = new Tdv4024KeyboardState();
 
     /// <summary>
-    /// The Printer Mode set-up switch (PM, switch 69): what the PRINT key does. The default is
+    /// The Printer Mode set-up switch (PM, switch 69): what the PRINT key does, and LOG. The default is
     /// LOCAL/REM (TDV 2215 Functional Specifications 4.2.14: "The default setting is LOCAL/REM.").
-    /// Set from the connection (HostConfiguration.Tdv2215PrinterMode); the host's own SM/RM of
-    /// switch 69 is not modelled (BUGS.md B53).
     /// </summary>
-    public Tdv2215PrinterMode PrinterMode { get; set; } = Tdv2215PrinterMode.LocalRemote;
+    /// <remarks>
+    /// One value, <see cref="TDVEmulatorBase.PrinterModeSwitch"/> (5F28): the host's SM/RM of mode
+    /// 69 steps it (firmware table 3E9A; 7.4.3), and setting this property (the connection's printer
+    /// mode, HostConfiguration.Tdv2215PrinterMode) is the stored set-up, which a reset loads again.
+    /// </remarks>
+    public Tdv2215PrinterMode PrinterMode
+    {
+        get => (Tdv2215PrinterMode)PrinterModeSwitch;
+        set
+        {
+            _storedPrinterMode = value;
+            PrinterModeSwitch = (int)value;
+        }
+    }
+
+    // The connection's printer mode: the set-up a reset loads.
+    private Tdv2215PrinterMode _storedPrinterMode = Tdv2215PrinterMode.LocalRemote;
 
     // FCh and FDh, PRINT (24F8 and 2517, read by Printer Mode 5F28, docs/spec/TDV1200/ROM/
     // ghidra-command-lists.md rows FCh and FDh). FCh: Local/Rem. prints the screen (print_screen
@@ -674,6 +706,84 @@ public class TDV2215Emulator : TDVEmulatorBase
             default:
                 return Tdv2215KeyOutcome.Nothing;
         }
+    }
+
+    /// <summary>
+    /// Print screen as the 2215 firmware (print_screen 3EF0): FF first if Printer Form-feed bit 0, CR,
+    /// every row by the row loop, FF last if bit 1.
+    /// </summary>
+    protected override void PrintScreen()
+    {
+        var sink = PrintSink;
+        if (sink == null) return;
+
+        if ((PrinterFormFeed & 1) != 0) sink.FormFeed();
+        ReadOnlySpan<byte> cr = stackalloc byte[] { 0x0D };
+        sink.Write(cr);
+        for (int row = 0; row < Height; row++) PrintPrinterRow(sink, row);
+        if ((PrinterFormFeed & 2) != 0) sink.FormFeed();
+    }
+
+    /// <summary>
+    /// One row as the 2215's row loop sends it (3F1C-3F7A), then CR LF. Print screen and LOG (36D1
+    /// -> 3EE5) both use it.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Each cell (3F20-3F65)</b></para>
+    /// Attribute 0Fh, hidden, is a blank. A code below 21h or from 80h up is a blank; the firmware
+    /// writes every character of another set with bit 7 set (ESC N x writes x OR 80h, 2DC0; ESC O x
+    /// writes x + 50h, 2DD2), so a cell with a font number other than 0 is a blank. Every other code
+    /// goes out as it is. A blank is not sent at once: the count is kept and that many spaces go out
+    /// before the next printed byte (3F86), so blanks at the end of a row are never sent.
+    /// <para><b>Double width (3F49-3F65)</b></para>
+    /// The firmware keeps a double-width row as 80 cells with attribute 0Eh and prints the first of
+    /// each pair and a blank for the second, which is the manual's "printed as normal characters,
+    /// but at double spacing" (7.4.1). RetroTerm keeps such a row as 40 cells, so each cell gives its
+    /// character and then a blank.
+    /// </remarks>
+    /// <param name="sink">
+    /// The printer.
+    /// </param>
+    /// <param name="row">
+    /// The row, zero based.
+    /// </param>
+    protected override void PrintPrinterRow(RetroTerm.Core.Terminal.Printing.IPrintSink sink, int row)
+    {
+        Span<byte> line = stackalloc byte[(Width * 2) + 2];
+        int length = 0;
+        int heldBlanks = 0;
+
+        for (int column = 0; column < Width; column++)
+        {
+            if (!Buffer.TryGetCell(row, column, out var cell))
+            {
+                heldBlanks++;
+                continue;
+            }
+
+            int code = TdvCharacterGenerator.HasRomCode(cell) ? TdvCharacterGenerator.RomCode(cell) : (int)cell.Codepoint;
+            bool blank = (cell.Attributes & CharacterAttributes.Hidden) != 0
+                || cell.FontNumber != 0
+                || code < 0x21
+                || code >= 0x80;
+
+            if (blank)
+            {
+                heldBlanks++;
+            }
+            else
+            {
+                for (; heldBlanks > 0; heldBlanks--) line[length++] = 0x20;
+                line[length++] = (byte)code;
+            }
+
+            // The second half of a double-width character: one blank more (3F64).
+            if ((cell.Attributes & CharacterAttributes.DoubleWidth) != 0) heldBlanks++;
+        }
+
+        line[length++] = 0x0D;
+        line[length++] = 0x0A;
+        sink.Write(line.Slice(0, length));
     }
 
     /// <summary>

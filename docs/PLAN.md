@@ -2,7 +2,7 @@
 
 **Full path:** `docs\PLAN.md`
 **Updated:** 24 December 2026
-**Next:** the "Without Ronny" queue below, from Q1e down (Q1a to Q1d done).
+**Next:** the "Without Ronny" queue below, from Q2a down.
 
 
 
@@ -23,9 +23,6 @@ Q1. TDV, no machine
 - [x] Q1b. T-B1c read-cell DCS T A / C: done 23 December 2026 (8998d775): the 9 S answers nothing, RetroTerm already did nothing, pinned by a test; BUGS.md B84.
 - [x] Q1c. T-B1d, done 23 December 2026 (see T-B1d below; what is left is BUGS.md B85 and B86).
 - [x] Q1d. Done 23 December 2026: SENDKEY ctrl=true, and the TDV 2200 lamps are one set (measured in RetroCore). The rest of B81 has no source yet and stays open there. ndterm already has one lamp set (c/src/tdv2200.c: ENQ/ACK/NAK and CSI n S both use rt_set_lamp), so it needs no change.
-- [ ] Q1e. TDV hard copy rules from the 2215 manual 7.4.1 / 7.4.3 (only 20h-7Eh to the printer, XON/XOFF handshake, LOG mode by switch 69), and ND-1200 page 80 (MC 0 with Origin Mode prints the work area).
-- [ ] Q1f. One declared mode table per TDV family (number, name, models, manual section, handler), Ronny's clean-up of 4 December 2026.
-- [ ] Q1g. Tick the done duplicates in Phase 4 (NDVIDEO, GRM, 61 CLL, PAGE mode, STX/ETX/EOT, done as T-C1 to T-C5).
 
 Q2. TDV, measured on the real 9 S firmware in RetroCore (method: docs\spec\TDV1200\ROM\measured-*.txt)
 - [ ] Q2a. CTRL with a number-pad key in Function mode; the rest of the CLEAR key (ERROR indicator, printer wait); CR or LF after an intermediate byte inside ESC [; then both programs follow, test first.
@@ -308,7 +305,6 @@ Open questions:
 
 Done so far: CSI > list, 2215 2115-mode text, VEM mode 7, 2215 SGR gated by GRM, NDSSKL and SEE, mode 61 (2215 only), PM privacy message (docs\TDV-EMULATION-CHANGES.md 1 to 9); the rectangle finals in one place; the SINTRAN start/end texts replayed in the TestServer (SintranTerminalTextsTests); the 1200 status line written up as BUGS.md B52.
 
-- [ ] Clean-up asked for 4 December 2026: one declared mode table per family (number, name, models, manual section, handler) instead of the long switches in TDVEmulatorBase.HandleNDPrivateSequence; shared model code into TDVEmulatorBase; each step its own commit with the suite green
 - [ ] Answers needed from Ronny: BUGS.md B45, B47, B48, B49, B50, B51, B52, B53
 - [x] (Done 20 December 2026, Ronny chose: obey only each model's documentation; the 2200 from its firmware table 91BA.) Mode table: every row except 61 is still obeyed by all three models although its manual lists fewer; decide per row, from the manuals
 - [ ] The rest of what the CLEAR key does on the TDV 2215 and 2200 (the ERROR indicator, the printer routines, the lamps under the CLL switch; BUGS.md B53). The key itself is done: G13 on the 2215 (4024 keyboard, 20 December 2026), Ctrl+F4 on the 2200.
@@ -338,10 +334,7 @@ Done so far: CSI > list, 2215 2115-mode text, VEM mode 7, 2215 SGR gated by GRM,
     - [ ] DFT or CUT: does VM/370's IND$FILE use DFT, as TK5 does (`IND-FILE-TRANSFER.md` section 1.3)? RetroTerm has no CUT
 - [ ] Host printing on VT and TDV, what is still open after the 1 December 2026 wiring (MCP-AND-SCRIPTING.md, "A VT or TDV host printing"). Each is described from the manual, not guessed:
   - [ ] A sixel picture (or any printer language) sent in VT printer controller mode prints as nothing: the shared path is text. `PdfPrintSink` can draw sixel but is not on the shared path.
-  - [ ] TDV hard copy rules not followed yet (TDV 2215 Functional Specifications 7.4.1): only X'20'-X'7E' go to the printer and semigraphic and invisible characters print as SPACE. Today the screen prints as drawn (national letters and box characters included). The same section says an FF is sent before a hard copy while the PFF switch (4.2.15, default NONE) says no FF; which wins is not clear from the manual.
-  - [ ] TDV hard copy handshake (7.4.1, Fig. 7.2): with the Handshake switch at XON/XOFF the terminal sends XOFF at MC and XON when the print is done. Not sent; the switch is not modelled.
-  - [ ] TDV 2215 LOG mode is set by SM/RM switch 69 (PM, Printer Mode: LOC/REM, REM, LOG; 7.4.3, 8.7 table) and MC is ignored in LOG mode; switch 69 is not modelled. The 1200's `CSI > 5 i` LOG mode is built.
-  - [ ] ND-12054-1 p. 80: on the 1200, MC 0 prints only the work area when the Origin Mode switch is set. Today the whole screen prints.
+  - [ ] TDV hard copy handshake (7.4.1, Fig. 7.2): with the Handshake switch at XON/XOFF the terminal sends XOFF at MC and XON when the print is done. Not sent; mode 67 is not built (BUGS.md B86).
   - [ ] A print still open when the connection closes (printer controller mode never ended, autoprint still on) is not written; it could be written with the `-incomplete` mark the 3287 jobs use.
   - [ ] The TDV 2200 User's Guide names only the START PRINT and STOP PRINT keys (G52, G51) and Printer Mode switches; no host sequence beyond the 2215's MC is described for it, so the 2200 uses the 2215 rules.
 - [ ] The host's WCC Start Print on a PARTITIONED 3270 screen: a real display prints the designated partition's viewport, as wide as the partition and left-justified (GA23-0059-4 p. 8-6 and 8-7). Not built: `Ibm3270Emulator.LocalCopy` says so as a protocol error and prints nothing. An unpartitioned screen prints (built 30 November 2026). Needs a test host that partitions the screen
@@ -782,37 +775,9 @@ Nothing here should be started to look busy.
       nothing in any corpus asks for it. Its syntax is stepped over rather than misread, which has
       a test.
 
-- [ ] **NDVIDEO's final byte.** ND-1200 section 5.59 gives it as hex 7F and the ASCII form as
-      `CSI n/p`; this program uses `<`, hex 3C. 7F is DEL and is outside the ECMA-48 final range
-      40-7E, so the manual entry is either an OCR artefact or describes something this parser
-      cannot represent. Found during the 11 September mode alignment and deliberately NOT changed -
-      see section 6.5 of `docs\TDV-MODES-AND-REPORTS-FROM-THE-MANUALS.md`. Needs a cleaner scan of
-      ND-12054 or a real terminal.
 
-- [ ] **GRM's semantics - START WITH THE RENDERED TEST.** Mode 62 itself is built and walks its
-      three positions; nothing acts on the position yet. On a real 2215 (section 4.2.3): ATTR makes
-      the terminal ignore SGR entirely and turns `SO Y SI` into an invisible attribute cell that
-      occupies a screen position and governs everything up to the next one; UNDERLINE turns SO and
-      SI into underline on and off; and changing the switch erases the screen.
-      Per his instruction of 11 September, this does NOT come back as a question. The next step is
-      a headless rendered test that captures what ATTR operation should put on screen - the
-      attribute cell invisible, the run after it rendered in that attribute - beside what this
-      program does today, and the PNGs decide. Three tests in
-      `TdvGraphicRenditionModeTests` already pin today's behaviour and are meant to fail when it
-      changes. The one thing a test cannot settle is the power-up position: the 2215 ships on ATTR
-      and this program starts on SGR because SGR is what it does.
 
-- [ ] **61 CLL, the lamp-clear policy.** BOTH, KEY or SYN - 2215 section 8.7.1, three positions,
-      and the message lamps now exist for it to act on. Smaller than GRM and needs no decision,
-      but it does need reading what each position means in section 4.2.
 
-- [ ] **PAGE mode does not change what the screen does.** ND-1200 ND private mode 3 and 2215 ANSI
-      mode 47 are held and reported as of 11 September 2026, so a host can set roll/page and read
-      it back, but the screen still rolls either way. What PAGE operation does when the cursor
-      leaves the last line - and what a terminal does with the rest of the page - is a behaviour
-      change worth its own piece of work, with a manual open. The same is true of the key click
-      (no sound is made) and the two label modes (the virtual keyboard draws its labels
-      regardless, and that window is a standing DO-NOT).
 
 - [ ] **NDSS1 to NDSS9 are not implemented, and the blocker is WHICH SET each one means.**
       ND-1200 sections 2.3 and 5.54 give nine single shifts to the alternate character sets -
@@ -903,11 +868,6 @@ Nothing here should be started to look busy.
       old TODO-PLAN.md, with no manual, capture or source behind any of them. Carry them as
       "find the capture or drop", never as facts.
 
-- [ ] **STX, ETX and EOT outside 2115 mode.** 2215 section 8.4 (`docs\spec\TDV2215\TDV2215.md` lines
-      2367 to 2396) lists them in the general accepted C0 set - video off, video on, erase line -
-      with no Extended Control qualifier, while the test
-      `TDV2200_NormalMode_LeavesTheGenuinelyTwoOneOneFiveOnlyCodesAlone` keeps EOT off in normal
-      mode. Decide with the manual open, and change the test with the citation in it.
 
 - [ ] **TDV printing from the keyboard.** The 2200 guide
       (`docs\spec\TDV2200\OCR\TDV-2200_9-User-s_Guide-ND_combined.md` lines 805 to 809) gives

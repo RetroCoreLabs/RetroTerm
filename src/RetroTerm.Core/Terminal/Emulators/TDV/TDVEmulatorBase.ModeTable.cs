@@ -271,16 +271,17 @@ public abstract partial class TDVEmulatorBase
             // mode and is meaningless unless the byte before it went in. A second termcap does the
             // mirror image: ESC Q then ESC [ 66 h.
             static (t, set) => t.Handle2115CompatibilityMode(!set)),
-        new(NoMarker, 69, "PM Printer Mode", TdvModels.Tdv2200, "2200/9 S firmware table 91BA (5F28), read 23 December 2026",
+        new(NoMarker, 69, "PM Printer Mode", TdvModels.Tdv2200 | TdvModels.Tdv2215, "2200/9 S firmware table 91BA (5F28), read 23 December 2026; 2215 8.7.1 and its firmware table 3E9A",
             // RESET is LOCAL/REM., each SET one on: REMOTE, LOG, and it stays at LOG, as table 91BA
             // steps 61 and 62 (measured). LOG prints the cursor's row before LF, CR with CRLF, FF
-            // and the wrap, and ignores every CSI i (U32 9587, U93 3BAC). The 2215 keeps its own
-            // printer mode from the connection (BUGS.md B53).
+            // and the wrap, and ignores every CSI i (U32 9587, U93 3BAC). The 2215's firmware does
+            // the same (36D1, 358E; 2215 7.4.3: "The PM switch can be set to the LOG state ... by
+            // the host computer sending SM codes"); its FF in LOG also sends FF to the printer.
             static (t, set) => t.PrinterModeSwitch = !set ? 0 : (t.PrinterModeSwitch < 2 ? t.PrinterModeSwitch + 1 : 2)),
-        new(NoMarker, 72, "PFF Printer Form-feed", TdvModels.Tdv2200, "2200/9 S firmware table 91BA (5F2F), read 23 December 2026",
+        new(NoMarker, 72, "PFF Printer Form-feed", TdvModels.Tdv2200 | TdvModels.Tdv2215, "2200/9 S firmware table 91BA (5F2F), read 23 December 2026; 2215 4.2.15 and its firmware table 3E9A",
             // RESET is NONE; each SET steps one choice on, NONE, BEFORE, AFTER, BOTH, and stays at
             // BOTH, as table 91BA steps 61 and 62 (measured). Bit 0 is a form feed before a screen
-            // print (U32 992C), bit 1 one after it (993E). Only the 2200's firmware is read here.
+            // print (U32 992C), bit 1 one after it (993E); the 2215's print_screen 3EF0 the same.
             static (t, set) => t.PrinterFormFeed = !set ? 0 : (t.PrinterFormFeed < 3 ? t.PrinterFormFeed + 1 : 3)),
         new(NoMarker, 68, "CT Cursor Type", TdvModels.Tdv2200 | TdvModels.Tdv2215, "2215 8.7.1, 2200/9 S firmware table 91BA",
             // RESET is LINE, SET is BLOCK. Whether the cursor BLINKS is a different switch - the

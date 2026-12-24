@@ -1087,11 +1087,64 @@ public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.
     public TDVClearLampsSwitch ClearLampsSwitch { get; protected set; }
 
     /// <summary>
-    /// The TDV 2200's Printer Mode set-up (5F28), 0 to 2: Local/Rem., Remote, Log.
+    /// Printer Mode LOG: prints the cursor's row; nothing in the other printer modes.
+    /// </summary>
+    /// <remarks>
+    /// The firmware's LOG routine (TDV 2200/9 S U32 9587, TDV 2215 36D1) returns unless 5F28 = 2 and
+    /// then prints the cursor's row. The models call this before LF, CR with the CRLF set-up and FF,
+    /// as their control routines do.
+    /// </remarks>
+    protected void LogRow()
+    {
+        if (PrinterModeSwitch != 2) return;
+        var sink = PrintSink;
+        if (sink == null) return;
+        PrintPrinterRow(sink, Cursor.Row);
+    }
+
+    /// <summary>
+    /// The end-of-line wrap prints the full row in Printer Mode LOG.
+    /// </summary>
+    /// <remarks>
+    /// TDV 2200/9 S U32 94F5 and 9507, TDV 2215 3659 and 366B: called only when End of Line Wrap is on
+    /// (the wrap itself needs it), and not on the bottom row in Page mode, where the firmware returns
+    /// before the call (9502, 366A) and the base wrap returns before this hook.
+    /// </remarks>
+    /// <param name="row">
+    /// The full row being left.
+    /// </param>
+    protected override void OnRowWrapping(int row)
+    {
+        if (PrinterModeSwitch != 2) return;
+        var sink = PrintSink;
+        if (sink == null) return;
+        PrintPrinterRow(sink, row);
+    }
+
+    /// <summary>
+    /// Sends one row to the printer the way the model's LOG does, CR LF included.
+    /// </summary>
+    /// <remarks>
+    /// Nothing here: a model with Printer Mode LOG gives its own (the 2200 and the 2215 print a row
+    /// by their print-screen row loop).
+    /// </remarks>
+    /// <param name="sink">
+    /// The printer.
+    /// </param>
+    /// <param name="row">
+    /// The row, zero based.
+    /// </param>
+    protected virtual void PrintPrinterRow(RetroTerm.Core.Terminal.Printing.IPrintSink sink, int row)
+    {
+    }
+
+    /// <summary>
+    /// The Printer Mode set-up (5F28) of the TDV 2200 and 2215, 0 to 2: Local/Rem., Remote, Log.
     /// </summary>
     /// <remarks>
     /// A fresh 9 S terminal has 0 (measured 23 December 2026 in RetroCore,
-    /// Tdv2200DefaultSetupTests). Set by mode 69 on the 2200 only.
+    /// Tdv2200DefaultSetupTests); the 2215's factory list says Loc/Rem. Set by mode 69 on both
+    /// (2200 table 91BA, 2215 table 3E9A); on the 2215 the connection's printer mode sets it too.
     /// </remarks>
     public int PrinterModeSwitch { get; protected set; }
 
@@ -1101,7 +1154,8 @@ public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.
     /// <remarks>
     /// Bit 0 sends a form feed before a screen print (U32 992C), bit 1 one after it (993E). A
     /// fresh 9 S terminal has 0, None (measured 23 December 2026 in RetroCore,
-    /// Tdv2200DefaultSetupTests). Set by mode 72 on the 2200 only.
+    /// Tdv2200DefaultSetupTests); the 2215's factory list says None. Set by mode 72 on both (2200
+    /// table 91BA, 2215 table 3E9A; the 2215's print_screen 3EF0 reads bit 0 and bit 1 the same way).
     /// </remarks>
     public int PrinterFormFeed { get; protected set; }
 
@@ -2195,6 +2249,10 @@ public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.
     /// </param>
     protected override void HandleMediaCopy(byte privateMarker, int parameter)
     {
+        // Printer Mode LOG ignores every CSI i, print screen and the relay among them: TDV 2200/9 S
+        // U93 3BAC and TDV 2215 358E return when 5F28 = 2. PrinterModeSwitch is 0 on the 1200.
+        if (PrinterModeSwitch == 2) return;
+
         if (privateMarker != 0)
         {
             return;

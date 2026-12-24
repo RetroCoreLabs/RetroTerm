@@ -166,13 +166,18 @@ public class HostPrintTests
     [Fact]
     public void TdvHardCopyPrintsTheScreen()
     {
-        // MC 0, the default: "Initiate a hard copy" (TDV 2215 section 8.7).
+        // MC 0, the default: "Initiate a hard copy" (TDV 2215 section 8.7). Since 24 December 2026
+        // the bytes follow the 2215 firmware (print_screen 3EF0): a CR first, then each row with CR
+        // LF. This collector ends a line at a bare CR (a printer with line feed after CR), so the
+        // first line of the page is empty and the screen's first row is the second line.
         var emulator = Build("TDV2215", out var jobs);
         Feed(emulator, "ON SCREEN");
 
         Feed(emulator, "\x1b[i");
 
-        Assert.Equal("ON SCREEN", Assert.Single(jobs).Page(0)[0]);
+        var page = Assert.Single(jobs).Page(0);
+        Assert.Equal("", page[0]);
+        Assert.Equal("ON SCREEN", page[1]);
     }
 
     [Fact]
