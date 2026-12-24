@@ -66,6 +66,20 @@ watchdog or settle timer thread had not yet added the FAILED or done report. The
 reported first. `TheOutcomeIsReportedBeforeTheCallerIsToldTheCommandFinished` fails with the old order
 and passes with the new one.
 
+## B92 - BellServiceAudibleTests.Play_DoesNotBlockCaller failed once under the fast gate (open)
+
+24 December 2026, fast gate: failed in 500 ms. Alone it passed 3 times of 3, in 142-175 ms. The test
+times BellService.Play() with a stopwatch and asserts under 25 ms, so a busy machine can fail it
+whether or not Play blocks. The failure text was not kept. Next: assert on what Play does (the
+waveOutOpen work handed to another thread) instead of on the clock.
+
+## B91 - ScreenPrintPictureTests.APrintedTdv2200ScreenCarriesTheDrawnPicture failed once (open)
+
+24 December 2026, in a run of every test with "Print" in its name: `Assert.False(picture.IsPrinted(0, 335))`
+got True. It passed alone twice, and the same filtered run passed 436 of 436 straight after. The
+change being tested (the paper's CR) does not reach the dot printer model, which keeps its own head
+position. Next: find what state another test leaves behind for the graphics board or the dot printer.
+
 ## B90 - TDV 2215 CLEAR key: the ERROR lamp and the printer restart have nothing to act on in RetroTerm (open)
 
 Read in the 2215 listing, 24 December 2026 (RetroCore DOCS TDV2215_ROM_U31_U32_disassembly.lst):

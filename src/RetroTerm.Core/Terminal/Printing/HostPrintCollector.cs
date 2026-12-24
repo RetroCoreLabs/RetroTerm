@@ -27,7 +27,8 @@ namespace RetroTerm.Core.Terminal.Printing
     ///    turned off end through <see cref="PrintCommandFinished"/>.
     ///
     /// <para><b>Text, not a printer language</b></para>
-    /// The bytes become lines of text. A line ends at CR, LF or CR LF; a Form Feed (X'0C', or
+    /// The bytes become lines of text. A line ends at LF; a CR returns the head to column 0 without a line feed, so CR LF is one
+    /// line end and text after a lone CR is struck over the line; a Form Feed (X'0C', or
     /// <see cref="FormFeed"/>) starts a new page; a TAB goes to the next multiple of eight
     /// columns; an escape sequence for the printer (ESC [ ... final, or ESC and one byte) and every
     /// other control byte is left out, because a PDF has no printer to obey it. A sixel picture
@@ -53,7 +54,10 @@ namespace RetroTerm.Core.Terminal.Printing
         private readonly EpsonDotPrinter _dotPrinter = new EpsonDotPrinter();
         private byte[] _line = new byte[256];
         private int _lineLength;
-        private bool _lastWasCr;
+        // What the head has already struck on the line being written, from the CRs before the
+        // bytes in _line. A CR returns the head without a line feed, so the text after it is
+        // struck over this from column 0.
+        private readonly StringBuilder _struck = new StringBuilder();
         private long _bytes;
         private bool _anything;
 
@@ -89,19 +93,18 @@ namespace RetroTerm.Core.Terminal.Printing
                     continue;
                 }
 
+                // The paper is a printer with no line feed after CR (Ronny, 24 December 2026): LF
+                // ends the line, CR only returns the head. So CR LF is one line end, and the CR a
+                // TDV screen print sends before its first row leaves no empty line.
                 if (b == 0x0A)
                 {
-                    // LF straight after CR is the same line end, not a blank line.
-                    if (!_lastWasCr) EndLine();
-                    _lastWasCr = false;
+                    EndLine();
                     continue;
                 }
 
-                _lastWasCr = false;
                 if (b == 0x0D)
                 {
-                    EndLine();
-                    _lastWasCr = true;
+                    ReturnTheHead();
                     continue;
                 }
 
@@ -124,7 +127,6 @@ namespace RetroTerm.Core.Terminal.Printing
         public void FormFeed()
         {
             _anything = true;
-            _lastWasCr = false;
             BreakPage();
         }
 
@@ -144,7 +146,7 @@ namespace RetroTerm.Core.Terminal.Printing
                 return;
             }
 
-            if (_lineLength != 0)
+            if (_lineLength != 0 || _struck.Length != 0)
             {
                 EndLine();
             }
@@ -162,7 +164,7 @@ namespace RetroTerm.Core.Terminal.Printing
             _pictures = new List<DotPicture?>();
             _page = new List<string>();
             _lineLength = 0;
-            _lastWasCr = false;
+            _struck.Length = 0;
             _bytes = 0;
             _anything = false;
             _printed(job);
@@ -173,7 +175,7 @@ namespace RetroTerm.Core.Terminal.Printing
         /// </summary>
         private void BreakPage()
         {
-            if (_lineLength != 0)
+            if (_lineLength != 0 || _struck.Length != 0)
             {
                 EndLine();
             }
@@ -200,9 +202,47 @@ namespace RetroTerm.Core.Terminal.Printing
         }
 
         /// <summary>
-        /// Turns the bytes of the line being written into its printed text and adds it to the page.
+        /// Strikes the bytes written since the last CR over the line from column 0, and leaves the
+        /// head at column 0.
+        /// </summary>
+        private void ReturnTheHead()
+        {
+            string text = PrintedText();
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (i < _struck.Length)
+                {
+                    // A space strikes nothing, so what is already on the paper shows through.
+                    if (text[i] != ' ') _struck[i] = text[i];
+                }
+                else
+                {
+                    _struck.Append(text[i]);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Ends the line: what was struck on it, with the bytes since the last CR over it, goes on
+        /// the page without its trailing spaces.
         /// </summary>
         private void EndLine()
+        {
+            ReturnTheHead();
+            int end = _struck.Length;
+            while (end > 0 && _struck[end - 1] == ' ')
+            {
+                end--;
+            }
+
+            _page.Add(_struck.ToString(0, end));
+            _struck.Length = 0;
+        }
+
+        /// <summary>
+        /// Turns the bytes written since the last CR into their printed text and empties them.
+        /// </summary>
+        private string PrintedText()
         {
             string raw = Encoding.UTF8.GetString(_line, 0, _lineLength);
             _lineLength = 0;
@@ -248,14 +288,7 @@ namespace RetroTerm.Core.Terminal.Printing
                 text.Append(c);
             }
 
-            int end = text.Length;
-            while (end > 0 && text[end - 1] == ' ')
-            {
-                end--;
-            }
-
-            text.Length = end;
-            _page.Add(text.ToString());
+            return text.ToString();
         }
     }
 }

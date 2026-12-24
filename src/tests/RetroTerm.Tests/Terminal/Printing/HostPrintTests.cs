@@ -168,16 +168,15 @@ public class HostPrintTests
     {
         // MC 0, the default: "Initiate a hard copy" (TDV 2215 section 8.7). Since 24 December 2026
         // the bytes follow the 2215 firmware (print_screen 3EF0): a CR first, then each row with CR
-        // LF. This collector ends a line at a bare CR (a printer with line feed after CR), so the
-        // first line of the page is empty and the screen's first row is the second line.
+        // LF. The paper is a printer with no line feed after CR (Ronny, 24 December 2026), so the
+        // first CR only returns the head and the screen's first row is the first line.
         var emulator = Build("TDV2215", out var jobs);
         Feed(emulator, "ON SCREEN");
 
         Feed(emulator, "\x1b[i");
 
         var page = Assert.Single(jobs).Page(0);
-        Assert.Equal("", page[0]);
-        Assert.Equal("ON SCREEN", page[1]);
+        Assert.Equal("ON SCREEN", page[0]);
     }
 
     [Fact]
@@ -232,7 +231,21 @@ public class HostPrintTests
         collector.Write(Encoding.ASCII.GetBytes("\x1b[1mBOLD\x1b[0m\tX\x07\rLONE CR\nLF  \n"));
         collector.EndJob();
 
-        Assert.Equal(new[] { "BOLD    X", "LONE CR", "LF" }, Assert.Single(jobs).Page(0));
+        // No line feed after CR (Ronny, 24 December 2026): the lone CR returns the head, so
+        // "LONE CR" is struck over "BOLD    X" and the X past its end stays.
+        Assert.Equal(new[] { "LONE CR X", "LF" }, Assert.Single(jobs).Page(0));
+    }
+
+    [Fact]
+    public void ACrOnlyReturnsTheHeadAndTheLineEndsAtLf()
+    {
+        var jobs = new List<PrintJob>();
+        var collector = new HostPrintCollector(jobs.Add);
+
+        collector.Write(Encoding.ASCII.GetBytes("\rROW ONE\r\nABCDEF\rxy\r\n\r\r\nLAST\n"));
+        collector.EndJob();
+
+        Assert.Equal(new[] { "ROW ONE", "xyCDEF", "", "LAST" }, Assert.Single(jobs).Page(0));
     }
 
     [Fact]
