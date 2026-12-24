@@ -219,6 +219,14 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
             if ((key.Flags & TDVKeyFlags.IsProgrammable) != 0)
                 return null;
 
+            // CTRL with a number-pad key sends nothing, in Numeric and in Function mode: measured
+            // 24 December 2026 on the 9 S firmware in RetroCore (Tdv2200NumberPadCtrlTests; CTRL with
+            // A sends 01 in the same rig). The pad keys are the ones with a pad-function column. The
+            // pad's own space key, D54, has no PC key in the rig and was not measured, so it keeps
+            // what it did before (BUGS.md B89).
+            if (ctrl && key.NumPadFunc != null && gridPosition != "D54")
+                return null;
+
             // Numeric pad function mode stays on this table's own column: the shared TDV 2200 spec
             // did not measure it, and the column cites spec 6.8.4.
             bool padFunction = extendedMode && numPadFuncMode && key.NumPadFunc != null;

@@ -66,6 +66,14 @@ watchdog or settle timer thread had not yet added the FAILED or done report. The
 reported first. `TheOutcomeIsReportedBeforeTheCallerIsToldTheCommandFinished` fails with the old order
 and passes with the new one.
 
+## B89 - TDV 2200: CTRL with the number pad's own space key (D54) is not measured (open)
+
+24 December 2026, measured on the 9 S firmware in RetroCore (Tdv2200NumberPadCtrlTests): CTRL with
+every other number-pad key sends nothing in Numeric and in Function mode, and RetroTerm follows it
+(TDV2200KeyRegistry.GetSequence, Tdv2200NumberPadWithCtrlSendsNothingTests). D54 has no PC key in
+the RetroCore rig, so it was not pressed, and RetroTerm leaves it as before. To close it: press the
+4580's D54 by its keyboard-line code in the rig, with and without CTRL.
+
 ## B88 - Ibm3287PrinterSessionHostTests.APrinterWhoseHostWentAwayPrintsAgainOnceReconnected failed once under the full fast gate (open)
 
 24 December 2026, fast gate run: failed in 69 ms; alone it passed 3 times of 3. The gate printed

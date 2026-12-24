@@ -1107,11 +1107,15 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
                     // (docs\spec\TDV1200\ROM\measured-open-cases-2026-12-23.txt, cases 1.0 to
                     // 1.5): "41 42 1B 5B 31 0D 6D 41", the same with 0A, and "1B 5B 31 3B 0D"
                     // leave the cursor at column 3 and draw "m A" as text, in the CR and the
-                    // CRLF set-up alike. After an intermediate byte it was not measured, so
-                    // there it still goes the ordinary way. In state A ESC [ is no sequence at
+                    // CRLF set-up alike. After an intermediate byte the same, measured 24
+                    // December 2026 in RetroCore (Tdv2200CrLfAfterIntermediateTests): "HELLO"
+                    // then ESC [ SP CR, ESC [ SP LF, ESC [ 1 SP CR, ESC [ 1 SP LF or ESC [ ! CR,
+                    // then "X", shows "HELLOX" with the cursor at row 1 column 7, so the X is
+                    // text and not the final byte. In state A ESC [ is no sequence at
                     // all (ConsumeByteAfterEscape is not reached; the 2115 handling shows the
                     // '['), so this cannot arise there.
-                    if ((Parser.State == Parsing.ParserState.CsiEntry || Parser.State == Parsing.ParserState.CsiParam)
+                    if ((Parser.State == Parsing.ParserState.CsiEntry || Parser.State == Parsing.ParserState.CsiParam
+                         || Parser.State == Parsing.ParserState.CsiIntermediate)
                         && !Is2115CompatibilityMode)
                     {
                         Parser.Reset();
