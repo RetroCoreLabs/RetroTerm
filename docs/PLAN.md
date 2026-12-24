@@ -1,8 +1,8 @@
 # RetroTerm — what is left to do
 
 **Full path:** `docs\PLAN.md`
-**Updated:** 23 December 2026
-**Next:** the "Without Ronny" queue below, from Q1a down.
+**Updated:** 24 December 2026
+**Next:** the "Without Ronny" queue below, from Q1e down (Q1a to Q1d done).
 
 
 
@@ -15,7 +15,7 @@ missing source can settle are NOT in this queue.
 
 Q1. TDV, no machine
 - [x] Q1a. RetroTerm PC number pad in Numeric Pad Function Mode: done b7140db4 (User's Guide 9.2); PC pad ENTER still open as BUGS.md B83.
-- [ ] Q1b. T-B1c read-cell DCS T A / C in RetroTerm and ndterm (held by the "Tektronix rendering in TDV2200 terminal" session).
+- [x] Q1b. T-B1c read-cell DCS T A / C: done 23 December 2026 (8998d775): the 9 S answers nothing, RetroTerm already did nothing, pinned by a test; BUGS.md B84.
 - [x] Q1c. T-B1d, done 23 December 2026 (see T-B1d below; what is left is BUGS.md B85 and B86).
 - [x] Q1d. Done 23 December 2026: SENDKEY ctrl=true, and the TDV 2200 lamps are one set (measured in RetroCore). The rest of B81 has no source yet and stays open there. ndterm already has one lamp set (c/src/tdv2200.c: ENQ/ACK/NAK and CSI n S both use rt_set_lamp), so it needs no change.
 - [ ] Q1e. TDV hard copy rules from the 2215 manual 7.4.1 / 7.4.3 (only 20h-7Eh to the printer, XON/XOFF handshake, LOG mode by switch 69), and ND-1200 page 80 (MC 0 with Origin Mode prints the work area).
@@ -58,8 +58,8 @@ T-B. Findings that ndterm/ndtermx should have (done in RetroTermWeb directly, te
   - [x] T-B1f. (Done 23 December 2026 by the retro-tdv session, checked in RetroTermWeb's log: CSI n X 459539e and 47e0ff6; CR/LF inside ESC [ and CR on row 25 18a6506; STX/ETX, CSI 62 l, CTRL+CLEAR and SYN 728a438, 09e43af and b80c8b0; Page/Roll a174bc0. RetroTerm 0c158144.) CSI n X past the end of the row: measured 22 December 2026 (it runs into the next row and stops after row 25; BUGS.md B80, RetroTerm fixed). ndterm erases nothing past the screen end: check ndterm against the measurement. Also check ndterm for B80's CR-with-CRLF, LF keeps the column, CR/LF right after ESC [ or after a parameter in state B, CR with CRLF on row 25 (rolls in Roll, not in Page), and for B81's 2200 STX/ETX video off, CSI 62 l erase, Ctrl+CLEAR (FBh) and SYN clearing lamps 1-3 by Clear Lamps (all measured 23 December 2026, docs\spec\TDV1200\ROM\measured-open-cases-2026-12-23.txt; RetroTerm fixed).
   - [x] T-B1g. (Settled 23 December 2026, no change: ESC c is one of the extras RetroTerm keeps by Ronny's rule of 12 December 2026, and the 22 December 2026 decision names ESC c among the extras ndterm keeps too.) RetroTerm: ESC c reaches the base reset although the 9 S firmware ignores it; check against the 12 December decision before changing.
 - [ ] T-B2. From now on every RetroTerm TDV fix says whether ndterm/ndtermx need the same, and does it there too.
-  - [ ] T-B2b. RetroTerm TDV 2200 Printer Mode (5F28) with mode 69 and LOG (done in ndterm c01172a: LF, CR with CRLF, FF and the wrap print the cursor row first; every CSI i ignored in LOG). RetroTerm has a Printer Mode only for the 2215, set from the connection, and no LOG printing.
-  - [ ] T-B2a. RetroTerm TDV 2200 print screen as the 9 S firmware (U32 9923, done in ndterm as T-B1a): a form feed before and after by the Printer Form-feed set-up 5F2F and mode 72, CR first, blanks as the firmware; today RetroTerm follows the DEC rules (one form feed after, by DECPFF). Read in U32 on 23 December 2026: 992C form feed if 5F2F bit 0, CR, rows 1-25 by 80 cells (994F-999F), CR LF after each row, 993E form feed if 5F2F bit 1; a cell is blank if its attribute top bits are 2 or 3 or its low six bits 0Fh, or (top bits 0) its byte is below 21h or from 80h up; blanks are sent as spaces only before the next printed byte (99A7); top bits 1 go through 99E6 (76h a backslash with national column 0Bh, else blank; 40h up blank; below 40h the table at 9A16). Blocked on a decision: RetroTerm cells keep a Unicode codepoint, not the stored byte and its page bits, so these cell rules need the 2200 to keep the stored byte per cell. T-B2b (LOG) uses the same row loop and waits on the same decision.
+  - [x] T-B2b. (Done 24 December 2026: TDV 2200 Printer Mode, mode 69 Local/Rem., Remote, Log; in LOG the cursor row is printed before LF, CR with CRLF, a bare FF and the end-of-line wrap (not on the bottom row in Page mode, U32 9502), and every CSI i is ignored (3BAC); Tdv2200PrinterModeLogTests, red first. The 2215 keeps its printer mode from the connection, BUGS.md B53.)
+  - [x] T-B2a. (Done 24 December 2026: TDV 2200 print screen as U32 9923, mode 72 Printer Form-feed, the printer table 9A16 copied from the ROM, the stored byte per cell from TDV2200Emulator.TryGetStoredBytes, which the spec suite now reads through too; Tdv2200PrintScreenFollowsTheFirmwareTests, red first. Ronny decided 24 December that print screen follows the stored byte. Also: the TDV 2200 key click starts Off, measured; 3df75b9a had followed the 2215 manual.)
 
 T-C. RetroTerm TDV items a manual can settle (test first, each from a quoted manual line; no source = written as none)
 - [x] T-C1. (Done 23 December 2026, TDV 1200, BUGS.md B81/B36; 2200 left open.) NDVIDEO's final byte (ND-1200 manual 5.59 gives 7F)

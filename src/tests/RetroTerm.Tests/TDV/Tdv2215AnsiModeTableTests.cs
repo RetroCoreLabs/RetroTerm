@@ -157,16 +157,17 @@ public class Tdv2215AnsiModeTableTests
     /// The mode number from section 8.7.1.
     /// </param>
     /// <remarks>
-    /// 40, 42, 43 and 69 are the printer; 67 is the serial handshake. None of them is something
-    /// this program can act on, and the point of the test is that they still reach the unhandled
-    /// counter with their number attached, which is what makes a real host's use of one visible.
+    /// 40, 42 and 43 are the printer port; 67 is the serial handshake (BUGS.md B86). None of them
+    /// is something this program can act on, and the point of the test is that they still reach the
+    /// unhandled counter with their number attached, which is what makes a real host's use of one
+    /// visible. 69, Printer Mode, left this list on 24 December 2026: the TDV 2200 carries it out
+    /// now (Tdv2200PrinterModeLogTests, from the 9 S firmware).
     /// </remarks>
     [Theory]
     [InlineData(40)]
     [InlineData(42)]
     [InlineData(43)]
     [InlineData(67)]
-    [InlineData(69)]
     public void AModeThisTerminalCannotActOnIsStillCounted(int mode)
     {
         var emulator = new TDV2200Emulator(80, 24);

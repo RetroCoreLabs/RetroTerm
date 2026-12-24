@@ -383,6 +383,8 @@ public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.
         DecimalSeparatorMode = TDVDecimalSeparator.Period;   // ND private mode 7, RM position
         GraphicRenditionMode = TDVGraphicRenditionMode.Sgr;  // what this program actually does
         ClearLampsSwitch = TDVClearLampsSwitch.Both;          // mode 61 RESET, 2215 chapter 4 "Clear Lamps Both"
+        PrinterFormFeed = 0;                                 // mode 72 RESET, None; 5F2F = 00 on a fresh 2200/9 S
+        PrinterModeSwitch = 0;                               // mode 69 RESET, Local/Rem.; 5F28 = 00 on a fresh 2200/9 S
         PageMode = false;                                    // ND private 3 / ANSI 47: ROLL
         KeyClickEnabled = false;                             // ND private 4 RESET: DISABLE
         PushKeyLabelsHidden = false;                         // ND private 5 RESET: labels ON
@@ -1083,6 +1085,25 @@ public abstract partial class TDVEmulatorBase : TerminalEmulatorBase, RetroTerm.
     /// (<see cref="ClearKeyClearsLamps"/>, since 23 December 2026).
     /// </remarks>
     public TDVClearLampsSwitch ClearLampsSwitch { get; protected set; }
+
+    /// <summary>
+    /// The TDV 2200's Printer Mode set-up (5F28), 0 to 2: Local/Rem., Remote, Log.
+    /// </summary>
+    /// <remarks>
+    /// A fresh 9 S terminal has 0 (measured 23 December 2026 in RetroCore,
+    /// Tdv2200DefaultSetupTests). Set by mode 69 on the 2200 only.
+    /// </remarks>
+    public int PrinterModeSwitch { get; protected set; }
+
+    /// <summary>
+    /// The TDV 2200's Printer Form-feed set-up (5F2F), 0 to 3: None, Before, After, Both.
+    /// </summary>
+    /// <remarks>
+    /// Bit 0 sends a form feed before a screen print (U32 992C), bit 1 one after it (993E). A
+    /// fresh 9 S terminal has 0, None (measured 23 December 2026 in RetroCore,
+    /// Tdv2200DefaultSetupTests). Set by mode 72 on the 2200 only.
+    /// </remarks>
+    public int PrinterFormFeed { get; protected set; }
 
     /// <summary>
     /// True when SYN clears the keyboard lamps: the Clear Lamps switch is in BOTH or SYN.

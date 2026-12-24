@@ -59,10 +59,8 @@ public class Tdv2200SpecHostSequenceTests
     private const int Rows = 25;
     private const int Columns = 80;
 
-    // Where RetroTerm's TDV 2200 character sets 0 to 7 start among the font's glyphs
-    // (FontTDV2200.fontNumOffset), which are U63's characters in ROM order. Sets 5 to 7 and 1
-    // reach pages 2 and 3, written only by ESC E to ESC L (12 December 2026).
-    private static readonly int[] FontStart = { 0, 0x380, 0x80, 0x100, 0x180, 0x200, 0x280, 0x300 };
+    // Where the character sets start among U63's glyphs is now TDV2200Emulator.U63FontStart, read
+    // through TDV2200Emulator.TryGetStoredBytes (moved there 24 December 2026, for print screen).
 
     /// <summary>
     /// The id of every host case.
@@ -184,23 +182,19 @@ public class Tdv2200SpecHostSequenceTests
     internal static (string Code, string Attr) Read(TDV2200Emulator emulator, int row, int column)
     {
         emulator.Buffer.TryGetCell(row, column, out TerminalCell cell);
-        uint code = TdvCharacterGenerator.HasRomCode(cell) ? TdvCharacterGenerator.RomCode(cell) : cell.Codepoint;
-        int page = 0;
-        string text;
-        if (TdvCharacterGenerator.HasRomCode(cell) && cell.FontNumber <= 7)
+
+        // The stored byte and page come from the emulator's own TryGetStoredBytes, the method print
+        // screen uses too, so the suite checks the same mapping the printer gets (24 December 2026).
+        if (emulator.TryGetStoredBytes(row, column, out byte stored, out byte attribute))
         {
-            // The glyph's place in U63, then its page and its code on that page.
-            int glyph = FontStart[cell.FontNumber] + (int)code;
-            page = glyph >> 8;
-            text = (glyph & 0xFF).ToString("X2");
-        }
-        else
-        {
-            text = code <= 0xFF ? code.ToString("X2") : "U+" + code.ToString("X4");
-            if (cell.FontNumber != 0) text += "(font " + cell.FontNumber + ")";
+            return (stored.ToString("X2"), Attribute(cell.Attributes, attribute >> 6));
         }
 
-        return (text, Attribute(cell.Attributes, page));
+        // No stored byte: print what RetroTerm holds, so it can never compare equal.
+        uint code = TdvCharacterGenerator.HasRomCode(cell) ? TdvCharacterGenerator.RomCode(cell) : cell.Codepoint;
+        string text = code <= 0xFF ? code.ToString("X2") : "U+" + code.ToString("X4");
+        if (cell.FontNumber != 0) text += "(font " + cell.FontNumber + ")";
+        return (text, Attribute(cell.Attributes, 0));
     }
 
     private static string Describe(string code, string attr) => code + "/" + attr;

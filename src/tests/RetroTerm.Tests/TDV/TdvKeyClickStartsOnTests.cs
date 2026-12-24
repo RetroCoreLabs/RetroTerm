@@ -11,27 +11,29 @@ using Xunit;
 namespace RetroTerm.Tests.TDV;
 
 /// <summary>
-/// The key click starts On on the TDV 2200 and 2215, as ndterm (RetroTermWeb 1c34c62).
+/// The key click at power-on: Off on the TDV 2200, On on the TDV 2215.
 /// </summary>
 /// <remarks>
-/// TDV 2215 manual 5.3, the factory soft-switch list: "Key Click On". The TDV 2200/9 S set-up lists Key
-/// Click (5F14) as On / Off with On the first choice (docs\spec\TDV1200\ROM\TDV2200-9S-FIRMWARE-FINDINGS.md,
-/// the set-up table). The TDV 1200 is not changed: its manual (ND-12054, 4.15 and the mode 4 table) gives
-/// what SET and RESET do but no power-on value.
+/// TDV 2200: measured 23 December 2026 on the 9 S firmware in RetroCore
+/// (Tdv2200DefaultSetupTests.FreshTerminal_PrinterAndBellFields): a fresh terminal unpacks Key Click
+/// (5F14) as 01, and the set-up menu's choices for it are "On, Off" in that order
+/// (docs\spec\TDV1200\ROM\ghidra-command-lists.md), so it starts Off. TDV 2215: its manual 5.3, the
+/// factory soft-switch list, "Key Click On". The TDV 1200 is not changed: its manual (ND-12054) gives
+/// no power-on value.
 /// </remarks>
 public class TdvKeyClickStartsOnTests
 {
     [Fact]
-    public void Tdv2200StartsWithTheKeyClickOn_AndAResetPutsItBack()
+    public void Tdv2200StartsWithTheKeyClickOff_AndAResetPutsItBack()
     {
         var emulator = new TDV2200Emulator(80, 24);
-        Assert.True(emulator.KeyClickEnabled);
-
-        emulator.ProcessData(System.Text.Encoding.ASCII.GetBytes("\x1b[53h"));
         Assert.False(emulator.KeyClickEnabled);
 
-        emulator.ResetToInitialState();
+        emulator.ProcessData(System.Text.Encoding.ASCII.GetBytes("\x1b[53l"));
         Assert.True(emulator.KeyClickEnabled);
+
+        emulator.ResetToInitialState();
+        Assert.False(emulator.KeyClickEnabled);
     }
 
     [Fact]

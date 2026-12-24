@@ -2280,6 +2280,10 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
         // a newline. Screen-to-text reads need it, and reflow on resize is impossible without it.
         Buffer.SetLineWrapped(rowBeforeWrap, true);
 
+        // The row is full and the wrap goes on: a terminal that prints the row now (TDV 2200 Printer
+        // Mode LOG, U32 94F5 / 9507) does it here, after the bottom-row PAGE check above.
+        OnRowWrapping(rowBeforeWrap);
+
         Cursor.ResolvePendingWrapTo(FirstUsableColumn);
 
         // Only scroll when the wrap ran off the BOTTOM OF THE SCROLL REGION. Writing outside that
@@ -2289,6 +2293,19 @@ public abstract class TerminalEmulatorBase : ITerminalEmulator, IProtocolTraceDe
             ScrollUp();
             Cursor.Row = ScrollBottom;
         }
+    }
+
+    /// <summary>
+    /// Called when an automatic wrap leaves a full row for the next, before the cursor moves.
+    /// </summary>
+    /// <param name="row">
+    /// The row being left, zero based.
+    /// </param>
+    /// <remarks>
+    /// Nothing happens here. The TDV 2200 prints the row in Printer Mode LOG.
+    /// </remarks>
+    protected virtual void OnRowWrapping(int row)
+    {
     }
 
     protected virtual void HandleCharacter(uint codepoint)

@@ -11,6 +11,7 @@ using RetroTerm.Core.Configuration;
 using RetroTerm.Core.Terminal.Buffer;
 using RetroTerm.Core.Terminal.Emulators.TDV.Components;
 using RetroTerm.Core.Terminal.Parsing;
+using RetroTerm.Core.Terminal.Printing;
 using RetroTerm.Core.Terminal.Rendering;
 
 namespace RetroTerm.Core.Terminal.Emulators.TDV
@@ -1125,10 +1126,17 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
                         // the base's CR. States A and B alike, and an echoed RETURN (Q1 e) the
                         // same way. What CR does on row 25 with CRLF was not measured; it takes
                         // the line feed's path (HandleLineFeed), as a received LF there does.
+                        // Printer Mode LOG: CR with CRLF jumps to the LF routine (U93 25A8 -> 257F),
+                        // which prints the cursor's row first (9587).
+                        LogRow();
                         base.HandleExecute(control);
                         HandleLineFeed();
                         return;
                     }
+
+                    // Printer Mode LOG: the LF routine (U93 257F) prints the cursor's row first
+                    // (U32 9587). A plain CR does not.
+                    if (control == 0x0A && !TektronixMode) LogRow();
 
                     // A received LF keeps the column whatever the set-up says: see
                     // LineFeedReturnsInNewLineMode.
@@ -1231,6 +1239,7 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
                     // spec (B-c0-top-0C, B-c0-mid-0C); the base's FF is a line feed.
                     if (Parser.State != Parsing.ParserState.Escape)
                     {
+                        LogRow();   // Printer Mode LOG: 259A calls 9587 before the roll
                         ScrollUp();
                         return;
                     }
@@ -1657,10 +1666,10 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         {
             base.ResetToInitialState();
 
-            // Key Click On: the 2215 factory list (manual 5.3, "Key Click On"); the 9 S set-up lists
-            // Key Click (5F14) On first. The base starts it off for the TDV 1200, whose manual gives
-            // no power-on value.
-            KeyClickEnabled = true;
+            // Key Click Off: a fresh 9 S terminal unpacks 5F14 as 01, which is Off (menu order "On,
+            // Off"; measured 23 December 2026, RetroCore Tdv2200DefaultSetupTests). The base already
+            // starts it off. The 2215 manual's "Key Click On" (5.3) is for the 2215 only.
+            KeyClickEnabled = false;
 
             // G0/G1 default to US ASCII per TDV spec (base.ResetToInitialState already sets this)
             // G2/G3 for special graphics/math characters when explicitly invoked
@@ -2457,6 +2466,216 @@ namespace RetroTerm.Core.Terminal.Emulators.TDV
         /// instructions later; both back off after ETX.
         /// </summary>
         protected override bool TextVideoOff => !CompatibilityHandler.VideoOn;
+
+        /// <summary>
+        /// Where each character set starts in the U63 character ROM, in glyphs, by
+        /// <see cref="TerminalCell.FontNumber"/>. A glyph's place divided by 256 is its page, the
+        /// attribute byte's top two bits; the rest is the byte the terminal stores.
+        /// </summary>
+        /// <remarks>
+        /// The font's glyphs (FontTDV2200.fontNumOffset) are U63's characters in ROM order. Sets 5 to 7
+        /// and 1 reach pages 2 and 3, written only by ESC E to ESC L (12 December 2026). Moved here
+        /// from the spec suite (Tdv2200SpecHostSequenceTests), which reads the screen through
+        /// <see cref="TryGetStoredBytes"/> and checks these numbers against the measured 9 S cells.
+        /// </remarks>
+        private static readonly int[] U63FontStart = { 0, 0x380, 0x80, 0x100, 0x180, 0x200, 0x280, 0x300 };
+
+        /// <summary>
+        /// The two bytes the TDV 2200/9 S holds for a screen cell: the stored character and the
+        /// attribute byte, page bits included.
+        /// </summary>
+        /// <param name="row">
+        /// Row, zero based.
+        /// </param>
+        /// <param name="column">
+        /// Column, zero based.
+        /// </param>
+        /// <param name="stored">
+        /// The stored character byte.
+        /// </param>
+        /// <param name="attribute">
+        /// The attribute byte: bits 6 and 7 the page, the low bits the rendition (0Fh an attribute
+        /// mark, 0Eh double width).
+        /// </param>
+        /// <returns>
+        /// False when the cell holds something the terminal cannot store (a character from outside
+        /// its character ROM), or the cell is outside the screen.
+        /// </returns>
+        /// <remarks>
+        /// RetroTerm keeps a cell as its character set and the code into the character ROM; the
+        /// page and byte follow from where that set starts in U63 (Ronny's decision, 24 December
+        /// 2026, that print screen and Printer Mode LOG use the stored byte). The rendition bits are
+        /// the four SO / SGR bits (firmware findings, Attributes): 1 inverse, 2 low intensity,
+        /// 4 underline, 8 blink.
+        /// </remarks>
+        public bool TryGetStoredBytes(int row, int column, out byte stored, out byte attribute)
+        {
+            stored = 0;
+            attribute = 0;
+            if (!Buffer.TryGetCell(row, column, out TerminalCell cell)) return false;
+
+            int page = 0;
+            uint code;
+            if (TdvCharacterGenerator.HasRomCode(cell) && cell.FontNumber <= 7)
+            {
+                int glyph = U63FontStart[cell.FontNumber] + TdvCharacterGenerator.RomCode(cell);
+                page = glyph >> 8;
+                code = (uint)(glyph & 0xFF);
+            }
+            else
+            {
+                code = cell.Codepoint;
+                if (code > 0xFF || cell.FontNumber != 0) return false;
+            }
+
+            int low;
+            CharacterAttributes a = cell.Attributes;
+            if ((a & CharacterAttributes.Hidden) != 0)
+            {
+                low = 0x0F;
+            }
+            else if ((a & CharacterAttributes.DoubleWidth) != 0)
+            {
+                low = 0x0E;
+            }
+            else
+            {
+                low = 0;
+                if ((a & CharacterAttributes.Reverse) != 0) low |= 0x01;
+                if ((a & CharacterAttributes.Dim) != 0) low |= 0x02;
+                if ((a & CharacterAttributes.Underline) != 0) low |= 0x04;
+                if ((a & CharacterAttributes.Blink) != 0) low |= 0x08;
+            }
+
+            stored = (byte)code;
+            attribute = (byte)((page << 6) | low);
+            return true;
+        }
+
+        /// <summary>
+        /// Print screen as the 9 S firmware does it (U32 9923), instead of the DEC rules.
+        /// </summary>
+        /// <remarks>
+        /// A form feed when bit 0 of Printer Form-feed is set (992C), CR, then every row by
+        /// <see cref="PrintStoredRow"/>, then a form feed when bit 1 is set (993E). The DEC extent
+        /// and form feed modes (DECPEX, DECPFF) are not the 2200's and play no part.
+        /// </remarks>
+        protected override void PrintScreen()
+        {
+            var sink = PrintSink;
+            if (sink == null) return;
+
+            if ((PrinterFormFeed & 1) != 0) sink.FormFeed();
+            ReadOnlySpan<byte> cr = stackalloc byte[] { 0x0D };
+            sink.Write(cr);
+            for (int row = 0; row < Height; row++) PrintStoredRow(sink, row);
+            if ((PrinterFormFeed & 2) != 0) sink.FormFeed();
+        }
+
+        /// <summary>
+        /// Printer Mode LOG: prints the cursor's row, as U32 9587 -> 9918 (the print-screen row loop
+        /// for one row, no CR before it). Nothing in the other printer modes.
+        /// </summary>
+        private void LogRow()
+        {
+            if (PrinterModeSwitch != 2) return;
+            var sink = PrintSink;
+            if (sink == null) return;
+            PrintStoredRow(sink, Cursor.Row);
+        }
+
+        /// <summary>
+        /// The end-of-line wrap prints the row in Printer Mode LOG (U32 94F5, and 9507 on the bottom
+        /// row in Roll mode; in Page mode the wrap stops there before 9587).
+        /// </summary>
+        /// <param name="row">
+        /// The full row being left.
+        /// </param>
+        protected override void OnRowWrapping(int row)
+        {
+            if (PrinterModeSwitch != 2) return;
+            var sink = PrintSink;
+            if (sink == null) return;
+            PrintStoredRow(sink, row);
+        }
+
+        /// <summary>
+        /// Media copy: in Printer Mode LOG every CSI i is ignored (U93 3BAC, 5F28 = 2), print screen
+        /// and the CSI 5 i relay among them.
+        /// </summary>
+        /// <param name="privateMarker">
+        /// The private marker, 0 for none.
+        /// </param>
+        /// <param name="parameter">
+        /// The first parameter.
+        /// </param>
+        protected override void HandleMediaCopy(byte privateMarker, int parameter)
+        {
+            if (PrinterModeSwitch == 2) return;
+            base.HandleMediaCopy(privateMarker, parameter);
+        }
+
+        /// <summary>
+        /// One row as the firmware's print loop sends it (U32 994F-999F), then CR LF.
+        /// </summary>
+        /// <param name="sink">
+        /// The printer.
+        /// </param>
+        /// <param name="row">
+        /// Row, zero based.
+        /// </param>
+        /// <remarks>
+        /// A cell is blank when its attribute top bits are 2 or 3 or its low six bits are 0Fh (995B,
+        /// 9966), or, with top bits 0, when its byte is below 21h or from 80h up (9975, 997A). Top
+        /// bits 1 go through the printer table (99D5, <see cref="Tdv2200PrinterTable"/>) at the
+        /// national column. Blanks are held back and sent as spaces only before the next printed
+        /// byte (99A7), so a row ends with no spaces. A cell with no stored byte (see
+        /// <see cref="TryGetStoredBytes"/>) is counted where UNHANDLED shows it and not printed.
+        /// </remarks>
+        private void PrintStoredRow(IPrintSink sink, int row)
+        {
+            Span<byte> line = stackalloc byte[(Width * 2) + 2];
+            int used = 0;
+            int blanks = 0;
+            for (int column = 0; column < Width; column++)
+            {
+                if (!TryGetStoredBytes(row, column, out byte stored, out byte attribute))
+                {
+                    CountUnrecognisedSequence("print screen: a cell with no TDV 2200 stored byte");
+                    blanks++;
+                    continue;
+                }
+
+                int top = attribute >> 6;
+                byte send;
+                if (top >= 2 || (attribute & 0x3F) == 0x0F)
+                {
+                    blanks++;
+                    continue;
+                }
+
+                if (top == 1)
+                {
+                    send = Tdv2200PrinterTable.PrinterByte(stored, NationalColumn);
+                }
+                else if (stored < 0x21 || stored >= 0x80)
+                {
+                    blanks++;
+                    continue;
+                }
+                else
+                {
+                    send = stored;
+                }
+
+                for (; blanks > 0; blanks--) line[used++] = 0x20;
+                line[used++] = send;
+            }
+
+            line[used++] = 0x0D;
+            line[used++] = 0x0A;
+            sink.Write(line.Slice(0, used));
+        }
 
         /// <summary>
         /// Lamps 1 to 3 as ENQ, ACK and NAK light them, read from the TDV 2200's one lamp byte.

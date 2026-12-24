@@ -89,7 +89,7 @@ not carried out (`rt_report_mode` in `c/src/tdv_modes.c`). Each is left out for 
   once its printer port is wired.
 
 Done in the same piece of work (23 December 2026), so not part of this entry: margin bell (54), Bell
-set-up, key click (53), Printer Mode with LOG (69), Printer Form-feed (72), the CSI 5 i relay.
+set-up, key click (53; the TDV 2200 starts Off, measured), Printer Mode with LOG (69), Printer Form-feed (72, in RetroTerm too since 24 December), the CSI 5 i relay.
 
 ## B85 - TDV 2200 and 2215: the margin bell on a double-width line has no measurement (open, left out)
 
