@@ -198,7 +198,6 @@ jobs:
         shell: bash
         run: |
           set -e
-          brew install librsvg
           version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/Directory.Build.props | head -1)
           app=out/pkg/RetroTerm.app
           mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
@@ -206,13 +205,15 @@ jobs:
           chmod +x "$app/Contents/MacOS/RetroTerm"
           sed "s/__VERSION__/$version/g" src/packaging/macos/Info.plist > "$app/Contents/Info.plist"
           plutil -lint "$app/Contents/Info.plist"
-          iconset=out/RetroTerm.iconset
-          mkdir -p "$iconset"
-          for s in 16 32 128 256 512; do
-            rsvg-convert -w $s -h $s src/assets/RetroTerm.svg -o "$iconset/icon_${s}x${s}.png"
-            rsvg-convert -w $((s*2)) -h $((s*2)) src/assets/RetroTerm.svg -o "$iconset/icon_${s}x${s}@2x.png"
-          done
-          iconutil -c icns "$iconset" -o "$app/Contents/Resources/RetroTerm.icns"
+          # The icon is a committed file, drawn once from src/assets/RetroTerm.svg (16 to 1024
+          # pixels). It used to be drawn here with "brew install librsvg", which on the Intel Mac
+          # runner builds librsvg from source and hung the job for six hours until GitHub
+          # cancelled it (25 December 2026). Icons are ready-made files, never drawn in the build
+          # (Ronny's decision, recorded in HdlcGatewayTest 63e325a). iconutil, part of macOS,
+          # unpacks it once to prove the file is a good icon set.
+          iconutil -c iconset src/packaging/macos/RetroTerm.icns -o out/check.iconset
+          ls out/check.iconset
+          cp src/packaging/macos/RetroTerm.icns "$app/Contents/Resources/RetroTerm.icns"
           codesign --force --deep --sign - "$app"
           codesign --verify --deep --strict --verbose=2 "$app"
           cp out/dist/README.md out/dist/.mcp.json out/dist/add-mcp-to-claude-code.ps1 out/pkg/
