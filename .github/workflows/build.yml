@@ -252,7 +252,8 @@ jobs:
           set -e
           case "${{ matrix.asset }}" in
             *.tar.gz) list=$(tar -tzf out/${{ matrix.asset }}) ;;
-            *.zip)    list=$(unzip -Z1 out/${{ matrix.asset }}) ;;
+            # unzip is not on the Windows runner (exit 127); Python is on every runner.
+            *.zip)    list=$($(command -v python3 || command -v python) -c "import sys, zipfile; print(chr(10).join(zipfile.ZipFile(sys.argv[1]).namelist()))" out/${{ matrix.asset }}) ;;
           esac
           echo "$list"
           for f in README.md .mcp.json add-mcp-to-claude-code.ps1; do
