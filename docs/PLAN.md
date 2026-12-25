@@ -1,9 +1,8 @@
 # RetroTerm — what is left to do
 
 **Full path:** `docs\PLAN.md`
-**Updated:** 24 December 2026
+**Updated:** 25 December 2026
 **Next:** the "Without Ronny" queue below, from Q3 down.
-
 
 
 ## Without Ronny: the queue to finish on our own (written 23 December 2026)
@@ -15,16 +14,7 @@ missing source can settle are NOT in this queue.
 
 Q0. Look at what was drawn (found 24 December 2026: these changes were tested but never rendered and looked at)
 - [ ] Q0a. ndterm national letters from the ROM, all 12 sets: render (C and web) and look at the picture.
-- [x] Q0b. Done 24 December 2026: STX/ETX, the mode 62 erase and CSI X over a row end rendered, the PNGs looked at, pinned in Tdv2200FirmwareChangesRenderTests (all three red with the fixes broken). Print screen draws nothing on the screen; its printer bytes are checked one by one in Tdv2200PrintScreenFollowsTheFirmwareTests.
 - [ ] Q0c. ndterm web STX blanking: read real canvas pixels if the web tests can, otherwise say it was not looked at.
-
-Q1. TDV, no machine
-- [x] Q1a. RetroTerm PC number pad in Numeric Pad Function Mode: done b7140db4 (User's Guide 9.2); PC pad ENTER still open as BUGS.md B83.
-- [x] Q1b. T-B1c read-cell DCS T A / C: done 23 December 2026 (8998d775): the 9 S answers nothing, RetroTerm already did nothing, pinned by a test; BUGS.md B84.
-- [x] Q1c. T-B1d, done 23 December 2026 (see T-B1d below; what is left is BUGS.md B85 and B86).
-- [x] Q1d. Done 23 December 2026: SENDKEY ctrl=true, and the TDV 2200 lamps are one set (measured in RetroCore). The rest of B81 has no source yet and stays open there. ndterm already has one lamp set (c/src/tdv2200.c: ENQ/ACK/NAK and CSI n S both use rt_set_lamp), so it needs no change.
-
-Q2. TDV, measured on the real 9 S firmware in RetroCore (method: docs\spec\TDV1200\ROM\measured-*.txt)
 
 Q3. Code health, no machine
 - [ ] Q3a. B82, the side panel test that failed once: run the full fast gate until it fails, keep the message, fix the cause.
@@ -46,28 +36,8 @@ Q5. Bigger features, no machine
 
 Two programs emulate the TDV terminals: RetroTerm (C#, this repository) and ndterm/ndtermx (C, the RetroTermWeb repository in WSL; since 22 December 2026 this session owns its changes and validation, Ronny). Both follow the measured TDV 2200/9 S spec. State read 22 December 2026: RetroTermWeb's c/docs/tdv-spec-bugs.md says the C library passes all 653 host sequences, 1142 keys and 117 PC keys (state of 12 December); RetroTerm fails 77 host sequences (B61, red by Ronny's decision of 12 December).
 
-T-A. The shared spec
-- [x] T-A1. (Done 22 December 2026: host-sequences.json, keys.json and the schema are byte for byte the same; pc-keymap.json has the same data (JSON compared equal) and differs only in line endings; README.md says the same about pc-keymap 1.1.0 in other words; RetroTermWeb also has SPEC.md and the font folder, which RetroTerm's tests do not use.) Check that RetroTerm's copy of the spec (src\tests\RetroTerm.Tests\TDV\Spec) is the same version and the same files as RetroTermWeb's spec/tdv2200; list every difference.
-
-T-B. Findings that ndterm/ndtermx should have (done in RetroTermWeb directly, test first)
-- [x] T-B1. (Done 22 December 2026, read-only comparison; sources checked: ghidra-command-lists.md line 390 ESC dispatch "anything else | ignored", lines 399-402 CSI with a private marker dropped, TDV2200-9S-FIRMWARE-FINDINGS.md lines 91-95 mode list without 4.) Results for ndterm (RetroTermWeb 546b9a3), each with its firmware source:
-  - [x] T-B1a. (Done 22 December 2026, RetroTermWeb 5790049, not pushed: as U32 9923-9A15; test_print_screen_bytes red then green.) Print screen: ndterm sends '?' for cells outside 20h-7Eh, sends trailing spaces, never sends the form feeds; the firmware prints those cells as blanks, sends no trailing spaces, and sends FF by set-up bits (findings lines 160-164). Fix in ndterm, test first.
-  - [x] T-B1b. (Done 22 December 2026, RetroTermWeb 11bdd0f, not pushed: CSI n U as U93 34F0, national positions stored by the column table at 2A2C. Left open: the 8 sets only CSI U reaches are stored and printed right but DRAWN as plain ASCII - drawing them from the character ROM changes the web version too and replaces the hand-drawn national letters, Ronny to decide; CSI 0 U stores FFh, effect not read; power-on value of 5F2F not read.) CSI n U, national set (findings line 84): missing in ndterm (only 4 sets, ESC % I/N/S/G); RetroTerm has it. Add to ndterm, test first.
-  - [x] T-B1c. (Closed 23 December 2026, no code change: the real 9 S firmware answers nothing, measured in RetroCore; both programs already do nothing; tests pin it in both. BUGS.md B84.) DCS T A / DCS T C, read the cell at the cursor (findings line 65): missing in ndterm AND RetroTerm.
-  - [x] T-B1d. (Done 23 December 2026 in ndterm, RetroTermWeb 251412f, 7acbaba, 2cc58e6, 46972b0, 1c34c62, c01172a: margin bell, CSI 5 i relay (measured on the 9 S), Bell set-up, modes 53, 69 with LOG, 72. Not built, with reasons: modes 40/42/43/67/79/86 and host XON/XOFF, BUGS.md B86; margin bell on double width, B85.)
-  - [x] T-B1e. (Decided 22 December 2026, Ronny: ndterm keeps them, like RetroTerm.) Extras the 9 S firmware ignores but ndterm acts on: ESC c/D/E/M/7/8/=/>, ESC ( n and ESC % x set changes, CSI ? and CSI > sequences, CSI 4 h insert mode. RetroTerm keeps such extras by Ronny's decision of 12 December 2026; whether ndterm keeps them too is Ronny's call.
-  - [x] T-B1f. (Done 23 December 2026 by the retro-tdv session, checked in RetroTermWeb's log: CSI n X 459539e and 47e0ff6; CR/LF inside ESC [ and CR on row 25 18a6506; STX/ETX, CSI 62 l, CTRL+CLEAR and SYN 728a438, 09e43af and b80c8b0; Page/Roll a174bc0. RetroTerm 0c158144.) CSI n X past the end of the row: measured 22 December 2026 (it runs into the next row and stops after row 25; BUGS.md B80, RetroTerm fixed). ndterm erases nothing past the screen end: check ndterm against the measurement. Also check ndterm for B80's CR-with-CRLF, LF keeps the column, CR/LF right after ESC [ or after a parameter in state B, CR with CRLF on row 25 (rolls in Roll, not in Page), and for B81's 2200 STX/ETX video off, CSI 62 l erase, Ctrl+CLEAR (FBh) and SYN clearing lamps 1-3 by Clear Lamps (all measured 23 December 2026, docs\spec\TDV1200\ROM\measured-open-cases-2026-12-23.txt; RetroTerm fixed).
-  - [x] T-B1g. (Settled 23 December 2026, no change: ESC c is one of the extras RetroTerm keeps by Ronny's rule of 12 December 2026, and the 22 December 2026 decision names ESC c among the extras ndterm keeps too.) RetroTerm: ESC c reaches the base reset although the 9 S firmware ignores it; check against the 12 December decision before changing.
+T-B. Findings that ndterm/ndtermx should have (made in RetroTermWeb directly, test first)
 - [ ] T-B2. From now on every RetroTerm TDV fix says whether ndterm/ndtermx need the same, and does it there too.
-  - [x] T-B2b. (Done 24 December 2026: TDV 2200 Printer Mode, mode 69 Local/Rem., Remote, Log; in LOG the cursor row is printed before LF, CR with CRLF, a bare FF and the end-of-line wrap (not on the bottom row in Page mode, U32 9502), and every CSI i is ignored (3BAC); Tdv2200PrinterModeLogTests, red first. The 2215 keeps its printer mode from the connection, BUGS.md B53.)
-  - [x] T-B2a. (Done 24 December 2026: TDV 2200 print screen as U32 9923, mode 72 Printer Form-feed, the printer table 9A16 copied from the ROM, the stored byte per cell from TDV2200Emulator.TryGetStoredBytes, which the spec suite now reads through too; Tdv2200PrintScreenFollowsTheFirmwareTests, red first. Ronny decided 24 December that print screen follows the stored byte. Also: the TDV 2200 key click starts Off, measured; 3df75b9a had followed the 2215 manual.)
-
-T-C. RetroTerm TDV items a manual can settle (test first, each from a quoted manual line; no source = written as none)
-- [x] T-C1. (Done 23 December 2026, TDV 1200, BUGS.md B81/B36; 2200 left open.) NDVIDEO's final byte (ND-1200 manual 5.59 gives 7F)
-- [x] T-C2. (Done 23 December 2026, 1200/2200/2215, BUGS.md B81.) PAGE mode does not change what the screen does
-- [x] T-C3. (Done 23 December 2026, TDV 2215 only; 2200 firmware sends STX/ETX to the graphics board, 1200 no source; BUGS.md B81.) STX, ETX and EOT outside 2115 mode (2215 manual 8.4)
-- [x] T-C4. (Done 23 December 2026, TDV 2215 erases on a change; 2200 no source; BUGS.md B81.) GRM, mode 62: start with the rendered test
-- [x] T-C5. (Done 23 December 2026, TDV 2215 CLEAR key; 2200/1200 no source; BUGS.md B81.) 61 CLL, the lamp-clear setting (BOTH, KEY, SYN; 2215 manual 8.7.1)
 
 T-D. Blocked on a source or hardware (each stays open until a source is found)
 - [ ] T-D1. TDV 2215 keyboard: which keyboard (item number) and legends
@@ -83,7 +53,6 @@ T-E. Ronny
 Answered by Ronny 20 December 2026: mode table = obey only each model's manual; Phase C runs against the Hercules already running (not Docker); Phase P TK5 setup is the RetroCore session's; hardware facts are to be looked for in the Tandberg documentation folder (E-side HW\Tandberg) first.
 Answered later the same day: the live TK5 tests use the running Hercules named in %USERPROFILE%\.retroterm\tk5-tests.json (they write data sets and jobs there; the 1 December container-only rule is dropped while the file exists); the TDV 2215 gets the real 4024 keyboard built from its layout file.
 
-- P. (Done: checked by Ronny, 23 December 2026; no test log in the repositories.) Print a job from a RetroCore System/370 to RetroTerm's line printer: no TK5 is installed for RetroCore on this PC (no Media folder, RetroCore not running). Needs TK5 installed and booted in RetroCore (RetroCore's own install script; its sessions' work). Unblocks the last Phase P item.
 - C (items 13-17). The TK5 test container: Docker is not running (neither Docker Desktop on Windows nor the docker daemon in WSL). Needs Docker started. Unblocks all of Phase C.
 - R10. TDV 2200 graphics board: only port 00 bit 5 is left (T6), and it needs the schematic.
 - Mode table, per row: the table already has a "only where the manual lists it" switch per row (src/RetroTerm.Core/Terminal/Emulators/TDV/TDVEmulatorBase.ModeTable.cs); only row 61 uses it. Turning it on for the others makes e.g. CSI 31 h do nothing on a TDV 1200, which a host may rely on. Needs Ronny to choose: obey only the manual, or keep all models obeying all rows.
@@ -92,11 +61,6 @@ Answered later the same day: the live TK5 tests use the running Hercules named i
 - B (items 8, 9, 9a, 9b). Ronny looks at the app: the print windows and sample PDF, the IBM keyboards and 3270 colours, Alt+Shift+letter in ISPF, Automatic Replies and All Tabs.
 - D (items 18, 19). RetroIO changes (IND$FILE record size and buffer limits; refusing extended orders without -E) are in the RetroIO session's repository.
 
-- [x] (Done 20 December 2026: Tdv4024Keyboard and Tdv4024KeyboardTables, every row of the layout file; G13 ends a 2215 privacy message from every key surface, PC key Alt+O; Tdv4024KeyboardTests. Typing on the 2215 goes through the 4024 and the 2215 firmware's code table since 20 December 2026 (Tdv2215KeyCodes); the 2215 on-screen keyboard still draws the 4580. See BUGS.md B53.) TDV 2215: build the real 4024 keyboard from its layout file (Keyboard 4024, firmware 961292 rev 2) and use it for the 2215; CLEAR is G13 = FBh (Ronny, 20 December 2026).
-
-- [x] (Done 20 December 2026: Tdv4024KeyVisualLayout, VirtualKeyboardPanel.Draws4024Keyboard in theme brushes, the 2215 special keys bar with 4024 legends, SENDKEY names through the 4024; Tdv2215OnScreenKeyboardTests, Tdv4024KeyVisualLayoutTests. What stays open is in BUGS.md B53.) TDV 2215: draw the 4024 on the on-screen keyboard, from its layout file, themed (Ronny, 20 December 2026).
-- [x] (Done 20 December 2026: Tdv2215PrinterMode, printer_mode on the connection, Manage Connections list; Tdv2215KeyCodesTests, Tdv2215PrinterModeSettingTests. What stays open is in BUGS.md B53.) TDV 2215: a Printer Mode setting (Local, Remote, Log) so PRINT sends CSI i / CSI 4 i in Remote mode (Ronny, 20 December 2026).
-- [x] (Done 20 December 2026: Tdv4024Keyboard.KeyboardCode with Lock and Caps, Tdv4024KeyboardState held by TDV2215Emulator.Keyboard4024, the G51 row; Tdv4024KeyboardTests. BREAK G54 stays open in BUGS.md B53.) TDV 2215: apply what the 4024 keyboard ROM (961292 2, 8048; checked byte by byte 20 December 2026) settles: G53 with Shift = F8h MODE (ROM 527h), and the layout file's line 103 "G53 --- 93" is really G51 (ROM 52Fh = 93h, flags 42Fh = 34h); Ctrl+Shift sends the Ctrl code (Ctrl tested first); Lock latches like a held Shift until Shift is pressed, and keys flagged "Shift but not Caps/Lock" send nothing under Lock or Caps alone. BREAK stays open: the ROM has two paths (key table FE/F9/F4, or the special line: F9 with Shift held, FE on release) and which one the key is wired to needs the 4024 schematic (sintran.com) or a real keyboard. The FUNK button stays off the 2215 row (Ronny).
 
 ## TDV 2215 keyboard: the 4024 is unwired (Ronny, 21 December 2026)
 
@@ -104,45 +68,6 @@ The 4024 assignment had no photo or manual behind it; photos in the Tandberg har
 
 - [ ] TDV 2215 keyboard: which keyboard (item no.) and legends; source needed - photos show the 4580 shape
 - [ ] PRINT on a 2215: the Printer Mode setting is kept but no key reaches it now (G52 sends the 2200's ESC [ 4 4 _); decide once the keyboard question above is settled (BUGS.md B53)
-
-## Phase X - follow-ups found 14 December 2026 - ALL DONE 20 December 2026
-
-Done that day, for the record: ESC A to ESC L draw every U63 picture in RetroTerm (ee8a9c6d, 768-code render test) and
-in RetroCore (test ff8aa2a02, pushed); 7Fh inside a drawing is a coordinate again (9092add3, reported by the
-notis-debug session); the TDV 1200 product sheet is in docs\spec\TDV1200; src\publish\RetroTerm.exe rebuilt.
-
-- [x] X1. (Done: notis-debug replayed the 2713 recorded host bytes of BG-EX04, 12 of them 7Fh, into RetroTerm built from e24f4b61 and again from ba090fb9; the picture matches RetroCore's notis-bg-b04-ex04.png point for point, no stray line. Live NOTIS-BG on a real ND not tried, the machine was off.) notis-debug session to confirm NOTIS-BG chart BG-EX04 draws right in the rebuilt src\publish\RetroTerm.exe (no stray line off the top).
-- [x] X2. (Done 18 December 2026: measured through both firmwares in RetroCore, 6aa034301, pushed, FFh draws exactly as 7Fh; RetroTerm follows.) FFh inside a drawing: RetroTerm still drops it (only 7Fh goes to the drawing decoder). Measure what the real firmware does (RetroCore TDV 2200 + TD720 replay), then follow it.
-- [x] X3. (Done 18 December 2026: read in the listing, US 26FA sets the host-byte handler to 97A9, which sends every byte to the board AND 7Fh until CAN, so no attribute mark while the board has the line; RetroTerm test was red, row 747 instead of 715, now green.) Attribute mode: a high byte whose 7-bit value is 20h-7Eh becomes an attribute mark before the drawing decoder is asked (notis-debug, by reading only). Check it against the firmware and with a test.
-- [x] X4. ndterm C library (RetroTermWeb, WSL ~/repos/RetroTermWeb, owned by its own session): ESC A to ESC L store the set (tdv_page) but nothing draws it, so the plain character shows. Answer written 18 December 2026 to docs\spec\TDV1200\ROM\answer-for-ndterm-esc-a-to-l.md (29fe7e88) for Ronny to paste into the WSL session; RetroTerm's Tdv2200GraphicSetsRenderTests is the reference. Also ask whether it has the same 7Fh drop.
-- [x] X5. (Done 18 December 2026, RetroCore fd97a7895, pushed.) RetroCore TdvDisplay.cs: the comments at lines 272 and 535 and the 9 S block still call the ESC A-L picture rule a GUESS; it is proven (ff8aa2a02). Update the comments (RetroCore: tell its other sessions first).
-- [x] X6. (Done 18 December 2026: real firmware behaviour, not a RetroCore fault. With End of Line Wrap off, the factory set-up, U32 94E3/94E7 leave the cursor on the last column and every further character overwrites it; the first test run sent 768 characters with no CR LF, and the last, ESC L 5Fh, is stored as FFh. Measured by Tdv2200RightMarginTests, RetroCore 93a1f08f9, pushed.) RetroCore TDV 2200: with ESC B the 64th character on an 80-column row (column 79) was stored as FFh, not as the picture code (seen in the first run of Tdv2200GraphicSetsTests). Find whether the real firmware does that or RetroCore is wrong.
-
-### How to fix the Phase X items (plan, 18 December 2026)
-
-Order: X3 and X4 first (they need nothing), then X2 and X6 (RetroCore replays, no machine), X5 with X6
-(same RetroCore files, one heads-up to its sessions), X1 last (waits on notis-debug).
-
-1. X1, NOTIS-BG check: send the notis-debug session the published exe's date (14 December 11:57) and ask for
-   a run of chart BG-EX04 against RetroCore's correct picture (screenshots\notis-bg\notis-bg-b04-ex04.png).
-   Done when they report it matches; if not, their recording becomes a RetroTerm replay test.
-2. X2, FFh in a drawing: in RetroCore, replay the bytes US, ESC " 5;1h, GS, 21 FF 23 44 twice through the real
-   firmware (Tdv2200SpecRig + TD720) and read where the dot lands. Write the answer as a RetroCore test, then
-   a RetroTerm test that fails first, then follow the firmware in TDVInputProcessor (offer FFh to the drawing
-   decoder, or keep dropping it). The firmware read decides; nothing is written before.
-3. X3, attribute mode: read U93 2320-2367 and 25F2 in Ghidra (TDV2200-9S-main): is graph mode checked before a
-   high byte becomes an attribute mark? Then replay in RetroCore with attribute mode on and a drawing open.
-   RetroTerm test first, then the order in TDVInputProcessor follows what was read.
-4. X4, ndterm: Ronny pastes the line pointing at docs\spec\TDV1200\ROM\answer-for-ndterm-esc-a-to-l.md into
-   the WSL ndterm session. That session builds the drawing and its own 7Fh check. Done here when it is pasted.
-5. X5, RetroCore comments: tell RetroCore's sessions, then change the GUESS comments in
-   Nuget/RetroCore.Machines.TdvFamily/src/TdvDisplay.cs (lines 272, 535, the 9 S block) to the proven rule,
-   citing the User's Guide figure 10.1 and Tdv2200GraphicSetsTests. Comments only, build and that test.
-6. X6, column 79 FFh: in RetroCore, put 64 ESC B characters on one row so the last lands in column 79, and read
-   the character and attribute RAM after each byte. Then read in Ghidra what the firmware does at the right
-   margin (wrap, auto-newline, the column-79 write). If the firmware writes FFh there, it is real and the test
-   says so; if not, find the RetroCore fault, test first. Nothing is guessed: until read, it stays unknown.
-
 
 ## Priority order (1 December 2026)
 
@@ -163,10 +88,6 @@ comments and bookmarks may be written into `/TDV1200-main`.
 
 Phases in order. A loop can do all of A1-A8 alone (no machine, no Ronny); things that need his
 clicks or a look at the real board are asked together at the end.
-- [x] A3. (Closed 22 December 2026, Ronny: it changes nothing RetroTerm does; what was found stays in the firmware documents.) Processor part number (80186 or 80188) and U33: both under heatsinks in every photo; the
-  other chips are listed in the README beside the ROMs (9 December 2026). Needs a photo without
-  heatsinks (needs Ronny)
-- [x] A4c. (Closed 22 December 2026, Ronny: it changes nothing RetroTerm does; what was found stays in the firmware documents.) Ports 0280/0300 drive an Intel 82586 (memory layout checked against its 1983 manual, see README-Ghidra.md); still to settle: which chip on the board it is (hidden under the heat sink or the clip, needs a look at the real board) and what the four 6-bit registers at 0180-0183 control
 
 #### R-B. TDV 2200/9 S, after the TDV 1200
 Rules: the retro-rom-reverse-engineering skill (method) and ghidra-re (driving Ghidra). Every name from symbols or from code that was read, never a
@@ -175,43 +96,6 @@ programs are open there: `TDV2200-9S-main` (imported 9 December 2026: ROMs read-
 added, 270 functions, 269 unnamed) and `TDV2200-terminal` (older import, ROMs still writable, no RAM
 blocks, 409 functions of which 303 carry names nobody has checked). Each step costs hours; none
 needs a machine.
-- [x] R-END: TDV 1200 emulator report brought up to date 13 December 2026 (82586 network chip at 0280/0300, feature
-  table split into what the ROM does and what manual ND-12054-1 says). Left: what needs the board (A3, A4c: which chip
-  is the 82586 and the 0180 device, the video board). 80186 or 80188 is not needed (Ronny, 13 December 2026: no cycle-exact timing).
-- [x] R1. Names from `TDV2200-terminal` carried into `TDV2200-9S-main` on 10 December 2026: every one of its 303 names that
-  sat on an unnamed routine was checked against the code; names the code did not support were replaced by what the code
-  does (old name kept in the comment). Port 11 = keyboard and the XON/XOFF hold/resume pair were validated on the way.
-  Old program kept (Ronny, 13 December 2026: keep both; TDV2200-9S-main is the reference). Nothing left.
-- [x] R3. (Done 20 December 2026: the 128 key strings decoded from the ROM, table in TDV2200-9S-FIRMWARE-FINDINGS.md.) Data and code mostly separated (10 December 2026): undecoded bytes down from 10374 to about 3000, tables
-  marked with their readers (baud divisors, keyboard nationality 2BA5-34A4, national characters, jump tables 29A8 and
-  9729, version banner 2420). 12 December 2026: word_table_3d47 and table_3e55 were two pieces of one table,
-  key_code_string_pointers at 3D09 (128 words, one per keyboard code AND 7Fh, read at 3CF7) and its strings from 3E0B.
-  9D94 is part of the printer character table 9A16-9E15 (read by 99F2 with a computed address, 13 December 2026).
-  Left: what each key string holds.
-- [x] R4. (Closed 22 December 2026, Ronny: it changes nothing RetroTerm does; what was found stays in the firmware documents.) Ports listed 10 December 2026 (159 IN/OUT, 28 ports) and tied to chips from RetroCore's TDV machine, with
-  the firmware evidence that agrees; map in the plate at 0000; every IN/OUT carries the register name and latch bit names (PortComments.java). Left: check the RetroCore bit names against the 2200 schematic when one is available.
-- [x] R5. RAM variables named: done 13 December 2026 (two agents): every work-RAM address the code names directly has a
-  plate comment, about 210 in all, most with a name. Left, meaning not known: 580A, 581C, 5823, 594D, 5951, 5952, 5DF9,
-  5E08, 5E0A; and RAM reached only through computed pointers, which a reference search cannot find.
-- [x] R6. Every routine in TDV2200-9S-main named (11 December 2026): no FUN_ left; 12 false functions made at
-  internal jump targets removed (FalseFunctions.java finds them). Names say only what was read; many comments
-  still end "rest not read". Left: nothing for the names - the reading goes on in R7.
-- [x] R-A-SEQ. (Closed 22 December 2026, Ronny: it changes nothing RetroTerm does; what was found stays in the firmware documents.) (20 December 2026: `<6`, `<7`, `<8` read as far as the code shows, in the sequences document; left: the text of message 0674h, what RAM 7399 controls, which keys reach e000:70E0 and 6405, and what CSI w levels 0, 1 and 4 show (they load key table 9 or 10 into 73B4 and step state 5440; what those mean on screen is not traced).) TDV 1200 sequences: written and compared with ND-12054-1 in
-  docs/spec/TDV1200/ROM/TDV1200-FIRMWARE-SEQUENCES.md. Only details inside called routines are left (what
-  the `<6`/`<7`/`<8` stores change on screen, CSI w levels 0, 1 and 4); low value, do with R-END.
-- [x] R7. A comment on every routine in TDV2200-9S-main: done 13 December 2026 (four agents by address range, every
-  routine read; six wrong comments corrected). ESC A to ESC L settled the same day: ROM picture = bank x 100h + quarter +
-  (character - 20h), proven by the User's Guide figure 10.1 (scan page 32-33, on the NAS) against the U63 dots, and
-  RetroTerm already does it (WriteGraphicPageCharacter). Open hardware questions found on the way (TRAP wiring, tick
-  rate, which timer counter clocks which line, 5E0B, 5EF8) are in TDV2200-9S-FIRMWARE-FINDINGS.md.
-- [x] R8. (Closed 20 December 2026: every printable run of 6+ bytes in U93 and U32 checked against the listing; all are the set-up texts, the 2420 banner, the 9FCA/9FDB texts or tables and code bytes, all defined or commented.) Strings named and commented. Set-up menu done 11 December 2026: word table 920B decoded, all 41
-  menu items tied to their set-up byte (5F00 + item byte) with every choice, table in the findings document;
-  printer Format 5F2D -> 5F08 / 5F0A (9E16) read. Other texts listed and labelled in Ghidra too
-  (ERROR NO., PUSH-KEY MENU, set-up help lines, EAROM error). Left: nothing known; close after a last check.
-- [x] R9. (Done: the findings document is kept up to date - key strings added 20 December 2026; the listing PDF exists, E:-side ROM folder.) Findings written into a document beside the ROMs
-  Started 11 December 2026: docs/spec/TDV1200/ROM/TDV2200-9S-FIRMWARE-FINDINGS.md (now with the set-up menu table) (control characters, ESC/DCS/CSI
-  sequences, set-up numbers, attributes, lamps), each line marked VALIDATED / Read / GUESS; updated with every new finding.
-  (ROM-Files folder, `TDV-2200S Base Unit TDV-2200-9S`, outside git), then the PDF of the listing
 - [ ] R10. The graphics board's Z80 firmware (U61 at 0000, U53 at 2000) imported as its own program
   and taken through R2-R9 the same way (needed for T6 and T8)
   State checked 11 December 2026: program /TDV2200-graphics exists (Z80, 185 functions, all named), 64 have a
@@ -224,10 +108,6 @@ each terminal acts on, proven from the code, written to `docs/spec/TDV1200/ROM/g
 It names port 8089; the Ghidra in use here is 8090. Read only: no ROM file is changed. The
 2200/9 S findings listed in that file came from a plain disassembler: each is checked in Ghidra
 before it is used.
-- [x] C1. (Closed 22 December 2026, Ronny: it changes nothing RetroTerm does; what was found stays in the firmware documents.) TDV 1200: written in ghidra-command-lists.md (control codes, ESC, CSI, answers, device strings, settings, rectangle commands absent); left: 80186 or 80188 (needs the chip seen, with A3) and (20 December 2026: all 75 set-up items now listed with text, byte, values; about 55 effects read) the effects of 4708, 4712, 4732, 4736-473C (no code reads them) and the partly read ones listed in the sectionords
-- [x] C3. (Done 20 December 2026: command list in ghidra-command-lists.md; the open points are marked NOT KNOWN there.) TDV 2215: new Ghidra program (8085; U31 at 0000, U32 at 2000, U33 at 4000, folder
-  `TDV-2200 Base Unit TDV-2215`), the same lists. Blocked: this Ghidra server has no import tool
-- [x] C4. (2215 column filled 20 December 2026.) The grid is written for the 1200 and the 2200/9 S; the 2215 column waits for C3
 
 Phase T items are read from the firmware as R reaches them: T1 to T17 each name the routine they
 need, so a T item can be done as soon as its routine is understood.
@@ -255,7 +135,6 @@ Open questions:
 - [ ] T9. Key caps (9 December 2026): the key left of Z is fixed (< plain, > shifted, as the photo, the ROM layout file and the measured codes agree). Open: the on-screen keyboard shows the NOTIS caps that the keyboard ROM's layout file names (ESC, P1-P8, MERK, FELT, AVSN, SETN, ORD, LOKAL, ANGRE, JUST ...); the photographed keyboard (imgur QcDRz58, ntKoTRD, tLIfMRS) has a different, standard cap set (DEL, P1-P8 with P9-P16 shifted, DEL LINE, INS LINE, DEL CHAR, INS CHAR, CLEAR, LINE, ER LINE, ER PAGE, PRINT, MODE, ESC, BREAK, CSI, SP, lamps L1-L4 without EXP/APP/BSY/MSG). Ronny, 9 December 2026: there were several different TDV 2200 keyboards, not one; the NOTIS one was probably unique, so RetroTerm may need one implementation and one on-screen keyboard per real keyboard. Needed first, per keyboard: photos of every cap and its ROM or measured codes (only the NOTIS 4580, ROM 965313 layout 531300, is measured). Rendered picture: src\tests\RetroTerm.Tests\Avalonia\images\rendered\keyboard-tdv2200-no.png
 
 ### Phase B - Ronny looks (one short sitting, no machine)
-- [x] 7. Run `src\tools\build-release.bat` so the app has the 30 November work
 - [ ] 8. Look at the print windows (Open/Print/Cancel, Printed Files) and the sample PDF
 - [ ] 9. Look at both IBM keyboards in the running app, the 3270 colours against wc3270, and the two keyboard/symbol comparison pages of 28 November
 - [ ] 9a. Check that Alt+Shift+letter opens the ISPF menu and does not switch the Windows keyboard layout
@@ -302,11 +181,7 @@ Open questions:
 
 ## TDV emulation faults (Ronny, 4 December 2026: fix all, tests first, every behaviour from a manual)
 
-Done so far: CSI > list, 2215 2115-mode text, VEM mode 7, 2215 SGR gated by GRM, NDSSKL and SEE, mode 61 (2215 only), PM privacy message (docs\TDV-EMULATION-CHANGES.md 1 to 9); the rectangle finals in one place; the SINTRAN start/end texts replayed in the TestServer (SintranTerminalTextsTests); the 1200 status line written up as BUGS.md B52.
-
 - [ ] Answers needed from Ronny: BUGS.md B45, B47, B48, B49, B50, B51, B52, B53
-- [x] (Done 20 December 2026, Ronny chose: obey only each model's documentation; the 2200 from its firmware table 91BA.) Mode table: every row except 61 is still obeyed by all three models although its manual lists fewer; decide per row, from the manuals
-- [ ] The rest of what the CLEAR key does on the TDV 2215 and 2200 (the ERROR indicator, the printer routines, the lamps under the CLL switch; BUGS.md B53). The key itself is done: G13 on the 2215 (4024 keyboard, 20 December 2026), Ctrl+F4 on the 2200.
 
 ## Settings folders (after the TDV work)
 
@@ -542,8 +417,6 @@ From now on every picture question goes to him WITH IBM's own figure beside ours
 - [ ] Log in to the Hercules host from RetroTerm once TN3270 works. The host is MVS 3.8J Turnkey 5 (TK5), on port 3270, which answers IAC DO TERMINAL-TYPE (`FF FD 18`), checked 22 November 2026. Logins are in the Hercules folder's README (ordinary user HERC03); never copy the passwords into this repo. The login steps make a good first end-to-end test: type the user id at `Logon ===>` and press Enter, then type the password at `ENTER CURRENT PASSWORD` and press Enter. The typed password does not show; the field is presumably marked non-display (attribute bits 4-5 = `11`) — not yet checked in a recorded session. If so, it is a ready-made test for that attribute
 - [ ] On TK5 (models 3-5 DO get the bigger screen: ISPF runs on 80x32, 80x43 and 132x27, measured 23 November 2026 by `Tk5ModelSizeTests`): what Attn does (TSO answers Attn then Enter with a bar and READY; RetroTerm and s3270 differ after it, BUGS.md B9); why the `@device` connections showed only the Hercules screen within 3 s
 
-**Done 22 November 2026:** the five spec files in `docs\spec\IBM3270\` (data stream, EBCDIC, TN3270, keyboard, IND$FILE) and the IBM manuals behind them. Facts found that steer the build: TK5 offers plain TN3270 only, never TN3270E; TK5 sends colour even to a no-colour terminal type; TK5's IND$FILE runs in DFT mode; Lucida Console has the box characters of code page 310 but 64 of its APL symbols are missing.
-
 **Decided by Ronny, 22 November 2026:**
 - Alt+letter gives the 3270 key printed on the front of the key, as on IBM's 3278 keyboard — NOT tnz's ISPF menu shortcut
 - Page Up / Page Down send PF7 / PF8
@@ -773,9 +646,6 @@ Nothing here should be started to look busy.
       loaded set combined into a 16 by 24 shape. Needs the soft font to become a cursor bitmap, and
       nothing in any corpus asks for it. Its syntax is stepped over rather than misread, which has
       a test.
-
-
-
 
 
 - [ ] **NDSS1 to NDSS9 are not implemented, and the blocker is WHICH SET each one means.**
