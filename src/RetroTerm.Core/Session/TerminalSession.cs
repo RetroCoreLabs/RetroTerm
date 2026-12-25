@@ -1263,7 +1263,7 @@ public partial class TerminalSession : IDisposable
             && (terminal.PrivacyMessage.IsActive || !terminal.GraphicsBoardHasKeyboard)
             && TDV2200Emulator.IsClearKey(gridPosition, shift, ctrl))
         {
-            _ = _pump.RunAsync(() => { terminal.PressClearKey(); });
+            _ = _pump.RunAsync(() => { terminal.PressClearKeyCode(); });
             return true;
         }
 
