@@ -48,8 +48,8 @@ public sealed class ShowcaseTours
         Path.GetDirectoryName(typeof(ShowcaseTours).Assembly.Location) ?? "", "..", "..", ".."));
 
     /// <summary>
-    /// DEC graphics: Sixel pictures and a ReGIS drawing on a VT340, then the Galileo probe turning
-    /// and the world map on a Tektronix 4014.
+    /// DEC graphics: Sixel pictures and ReGIS drawings on a VT340, then the Galileo probe and a
+    /// DNA strand turning, the Hubble telescope and the world map on a Tektronix 4014.
     /// </summary>
     /// <returns>A task that completes when every frame is written.</returns>
     [AvaloniaFact]
@@ -76,7 +76,7 @@ public sealed class ShowcaseTours
             // VT340 that stays set for the next picture. The corpus's own resetpalette.regis puts
             // the default colours back before each one, so no picture inherits the last one's.
             byte[] resetPalette = File.ReadAllBytes(Path.Combine(regis, "resetpalette.regis"));
-            string[] sixels = { "colorwheel.six", "steiner.six", "cat-vt340.six" };
+            string[] sixels = { "colorwheel.six", "steiner.six", "cat-vt340.six", "enigma.six" };
             for (int i = 0; i < sixels.Length; i++)
             {
                 await Show(dec, decLine, resetPalette);
@@ -92,22 +92,36 @@ public sealed class ShowcaseTours
             await Show(dec, decLine, File.ReadAllBytes(Path.Combine(regis, "hersheydemo.regis")));
             tour.Frame(window, hold: 4);
 
+            // A ReGIS test card from the same corpus (registest.sh): a plaid of filled colour bars.
+            await Show(dec, decLine, resetPalette);
+            await Show(dec, decLine, ClearScreen);
+            await Show(dec, decLine, File.ReadAllBytes(Path.Combine(regis, "registest-plaid.regis")));
+            tour.Frame(window, hold: 3);
+
             TabSession tek4014 = window.AddTabForTesting("tek4014 graphics", "TEK4014");
             var tekLine = new InMemoryConnection();
             await tek4014.Session.ConnectAsync(tekLine);
             window.SelectTabForTesting(tek4014);
 
-            // GALSPIN holds twelve pictures, each starting with ESC FF (erase): one frame each.
-            byte[] spin = File.ReadAllBytes(Path.Combine(tek, "GALSPIN.PLT"));
-            int start = 0;
-            for (int i = 1; i <= spin.Length; i++)
+            // GALSPIN and DNASPIN hold twelve pictures each, every one starting with ESC FF (erase):
+            // one frame each, so the probe and the strand turn.
+            string[] spins = { "GALSPIN.PLT", "DNASPIN.PLT" };
+            for (int f = 0; f < spins.Length; f++)
             {
-                bool end = i == spin.Length || (spin[i] == 0x1B && i + 1 < spin.Length && spin[i + 1] == 0x0C);
-                if (!end) continue;
-                await Show(tek4014, tekLine, spin.AsSpan(start, i - start).ToArray());
-                tour.Frame(window, hold: 1);
-                start = i;
+                byte[] spin = File.ReadAllBytes(Path.Combine(tek, spins[f]));
+                int start = 0;
+                for (int i = 1; i <= spin.Length; i++)
+                {
+                    bool end = i == spin.Length || (spin[i] == 0x1B && i + 1 < spin.Length && spin[i + 1] == 0x0C);
+                    if (!end) continue;
+                    await Show(tek4014, tekLine, spin.AsSpan(start, i - start).ToArray());
+                    tour.Frame(window, hold: 1);
+                    start = i;
+                }
             }
+
+            await Show(tek4014, tekLine, File.ReadAllBytes(Path.Combine(tek, "HUBBLE.PLT")));
+            tour.Frame(window, hold: 3);
 
             await Show(tek4014, tekLine, File.ReadAllBytes(Path.Combine(tek, "WORLD.PLT")));
             tour.Frame(window, hold: 4);
