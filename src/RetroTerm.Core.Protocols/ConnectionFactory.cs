@@ -1240,7 +1240,7 @@ public static class ConnectionFactory
 
     /// <summary>
     /// TN3270: plain TN3270 (RFC 1576) answering as the chosen 3278 model, e.g. IBM-3278-4-E. By
-    /// type name for the same reason as Telnet: the classes live in RetroTerm.Ibm3270 (net10.0, on
+    /// type name for the same reason as Telnet: the classes live in RetroTerm.Ibm3270 (net11.0, on
     /// the RetroIO 3270 packages) and this layer must not depend on them. Pair it with the emulator
     /// of the same model, which expects one whole 3270 record per DataReceived.
     /// </summary>

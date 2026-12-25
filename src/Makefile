@@ -43,7 +43,7 @@ DATADIR     ?= $(PREFIX)/share
 CONFIG      ?= Release
 RID         ?= linux-x64
 PROJECT     := RetroTerm.Desktop/RetroTerm.Desktop.csproj
-PUBLISH_DIR := RetroTerm.Desktop/bin/$(CONFIG)/net10.0/$(RID)/publish
+PUBLISH_DIR := RetroTerm.Desktop/bin/$(CONFIG)/net11.0/$(RID)/publish
 APP_BIN     := RetroTerm
 
 DOTNET      ?= dotnet

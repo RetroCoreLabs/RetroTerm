@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net11.0-windows</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
@@ -11,7 +11,7 @@
          Same runtime as they use: win-x64. -->
     <SelfContained>true</SelfContained>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <!-- Keep the output at bin\Debug\net10.0-windows\ and not ...\win-x64\. Tests find docs\, src\
+    <!-- Keep the output at bin\Debug\net11.0-windows\ and not ...\win-x64\. Tests find docs\, src\
          and the conformance fixtures by climbing a fixed number of folders from the output
          directory, and the extra RID level put 34 of them one folder short of the repo. -->
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>

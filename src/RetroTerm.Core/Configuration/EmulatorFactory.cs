@@ -103,7 +103,7 @@ public static class EmulatorFactory
             // without picking a Norwegian terminal first.
             "TEK4014" => new Tek4014Emulator(configuration.Width, configuration.Height, configuration.MaxScrollback),
 
-            // The IBM 3278 models 2 to 5. The class lives in RetroTerm.Ibm3270, which is net10.0
+            // The IBM 3278 models 2 to 5. The class lives in RetroTerm.Ibm3270, which is net11.0
             // because the RetroIO 3270 packages are, so Core (netstandard2.1) cannot name it and
             // loads it by type name. It ignores the size settings: the model fixes the size (24 x 80,
             // 32 x 80, 43 x 80, 27 x 132) unless the connection has a larger screen of its own
@@ -430,7 +430,7 @@ public static class EmulatorFactory
     }
 
     /// <summary>
-    /// Creates an emulator whose class lives in an assembly Core cannot reference (a net10.0
+    /// Creates an emulator whose class lives in an assembly Core cannot reference (a net11.0
     /// project), by its assembly-qualified type name. Fails loudly when the assembly is missing.
     /// </summary>
     /// <param name="assemblyQualifiedName">

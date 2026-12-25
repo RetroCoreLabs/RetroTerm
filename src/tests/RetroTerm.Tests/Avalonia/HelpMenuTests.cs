@@ -72,7 +72,7 @@ public class HelpMenuTests
 
         // .NET: what it was built for, the SDK that built it (stamped by Directory.Build.props),
         // and what it runs on.
-        Assert.Contains("Built for .NET 10", about, StringComparison.Ordinal);
+        Assert.Contains("Built for .NET 11", about, StringComparison.Ordinal);
         Assert.DoesNotContain("SDK unknown", about, StringComparison.Ordinal);
         Assert.Contains("with the .NET SDK " + RetroTerm.Core.BuildIdentity.DotNetSdk, about, StringComparison.Ordinal);
         Assert.Contains("Running on .NET", about, StringComparison.Ordinal);

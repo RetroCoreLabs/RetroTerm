@@ -8,10 +8,10 @@
     can use it too. This project only fits that model into RetroTerm: it shows the 3270 screen
     through the normal TerminalEmulatorBase cell buffer so the existing renderer draws it.
 
-    net10.0 because the RetroIO packages are net10.0; RetroTerm.Core stays netstandard2.1.
+    net11.0 because the RetroIO packages are net11.0; RetroTerm.Core stays netstandard2.1.
   -->
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>

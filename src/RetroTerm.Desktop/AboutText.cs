@@ -173,7 +173,7 @@ public static class AboutText
     };
 
     // The .NET the program was built for, from its own TargetFramework attribute, for example
-    // ".NET 10.0".
+    // ".NET 11.0".
     private static string TargetFramework()
     {
         var attribute = typeof(AboutText).Assembly.GetCustomAttribute<TargetFrameworkAttribute>();
