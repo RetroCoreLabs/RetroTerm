@@ -60,6 +60,21 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      # RetroFrame.Avalonia (RetroTerm.Desktop.csproj) is on no package feed: it is packed here from
+      # its public repository into the "localfeed" folder beside this checkout, where src/nuget.config
+      # looks. The commit is the one the csproj comment names; the version is read from the csproj,
+      # so the two cannot drift. Without this, restore fails with NU1301 (every run since 6 December 2026).
+      - uses: actions/checkout@v4
+        with:
+          repository: RetroCoreLabs/RetroFrame
+          ref: 0ff458343b6c3aa925f3a573f5720f0a05ee29b3
+          path: retroframe
+      - name: Pack RetroFrame into the local feed
+        shell: bash
+        run: |
+          version=$(grep -o 'Include="RetroFrame.Avalonia" Version="[^"]*"' src/RetroTerm.Desktop/RetroTerm.Desktop.csproj | sed 's/.*Version="0\.1\.0-//; s/"$//')
+          dotnet pack retroframe/src/RetroFrame.slnx -c Release -nodeReuse:false -o ../localfeed -p:VersionSuffix="$version"
+          ls ../localfeed
       # The token only raises the GitHub API rate limit for the directory listings.
       - run: pwsh src/tools/fetch-conformance-corpora.ps1
         env:
@@ -107,6 +122,21 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      # RetroFrame.Avalonia (RetroTerm.Desktop.csproj) is on no package feed: it is packed here from
+      # its public repository into the "localfeed" folder beside this checkout, where src/nuget.config
+      # looks. The commit is the one the csproj comment names; the version is read from the csproj,
+      # so the two cannot drift. Without this, restore fails with NU1301 (every run since 6 December 2026).
+      - uses: actions/checkout@v4
+        with:
+          repository: RetroCoreLabs/RetroFrame
+          ref: 0ff458343b6c3aa925f3a573f5720f0a05ee29b3
+          path: retroframe
+      - name: Pack RetroFrame into the local feed
+        shell: bash
+        run: |
+          version=$(grep -o 'Include="RetroFrame.Avalonia" Version="[^"]*"' src/RetroTerm.Desktop/RetroTerm.Desktop.csproj | sed 's/.*Version="0\.1\.0-//; s/"$//')
+          dotnet pack retroframe/src/RetroFrame.slnx -c Release -nodeReuse:false -o ../localfeed -p:VersionSuffix="$version"
+          ls ../localfeed
       # The one test project with no Windows dependency, run on the platform being shipped.
       - run: dotnet test src/tests/RetroTerm.Core.Protocols.Kermit.Tests/RetroTerm.Core.Protocols.Kermit.Tests.csproj -c Release -nodeReuse:false --logger "console;verbosity=minimal"
         env:
