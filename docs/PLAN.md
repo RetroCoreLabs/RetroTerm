@@ -27,7 +27,7 @@ Q4. 3270 against the TK5 test container (never Ronny's TK5 on 3270)
 Q5. Bigger features, no machine
 - [ ] Q5a. 3270: clickable PF1-PF24 row, block copy and cut, macros on the script language, several sessions to one host with an LU name.
 - [ ] Q5b. One keyboard window: the TDV keyboard onto the shared description (TDV panel tests kept green).
-- [ ] Q5c. Every 3270 feature reachable over MCP, declared on the command metadata. Done 26 December 2026: READSCREEN attributes=true (colours, protected or input), ui.printers.list/switch/address (the Printers window). Left: the Printers window's job log (print-jobs.log in the print folder) has no command; check the Host Files window and the 3270 key map editor the same way.
+- [ ] Q5c. Every 3270 feature reachable over MCP, declared on the command metadata. Done 26 December 2026: READSCREEN attributes=true (colours, protected or input); ui.printers.list/switch/address/jobs (all of the Printers window; its traffic is TRACESTART on the printer's tab). Left: (1) HOSTSEND and HOSTRECEIVE do not do what the Host Files window does around a transfer (HostFileTransfer.AtReadyAsync: wait for TSO's READY again and press Clear; on CICS wait and Clear; on CMS wait for R;) - one behaviour in two places, fix with a TK5 test (Q4); (2) the window's View (a data set shown as text) has no command, HOSTRECEIVE into a file is the way round; (3) check the 3270 key map editor the same way.
 
 ## TDV plan: RetroTerm and ndterm/ndtermx together (Ronny, 22 December 2026)
 

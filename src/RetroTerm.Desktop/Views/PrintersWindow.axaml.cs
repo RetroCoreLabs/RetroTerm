@@ -263,49 +263,14 @@ public partial class PrintersWindow : Window
     {
         _jobRows.Clear();
         if (_owner == null) return;
-        var folders = new List<string>();
-        for (int i = 0; i < _rows.Count; i++)
-        {
-            AddFolder(folders, PrinterJobLog.FolderFor(_rows[i].Config.PrinterFolder));
-        }
 
-        List<TabSession> tabs = _owner.PrinterTabs();
-        for (int i = 0; i < tabs.Count; i++)
-        {
-            AddFolder(folders, PrinterJobLog.FolderFor(tabs[i].LastConnectionParameters?.PrinterFolder));
-        }
-
-        var all = new List<JobLogRow>();
-        for (int f = 0; f < folders.Count; f++)
-        {
-            List<PrinterJobLogLine> lines;
-            try
-            {
-                lines = PrinterJobLog.Read(folders[f]);
-            }
-            catch (System.IO.IOException ex)
-            {
-                SetStatusText("Job log in " + folders[f] + " could not be read: " + ex.Message);
-                continue;
-            }
-
-            for (int i = 0; i < lines.Count; i++) all.Add(new JobLogRow(lines[i]));
-        }
-
-        all.Sort((a, b) => b.Time.CompareTo(a.Time));
-        for (int i = 0; i < all.Count; i++) _jobRows.Add(all[i]);
+        // The same reading ui.printers.jobs does (MainWindow.ReadPrinterJobLog): one place.
+        var problems = new List<string>();
+        List<PrinterJobLogLine> lines = _owner.ReadPrinterJobLog(problems);
+        for (int i = 0; i < problems.Count; i++) SetStatusText(problems[i]);
+        for (int i = 0; i < lines.Count; i++) _jobRows.Add(new JobLogRow(lines[i]));
         this.FindControl<TextBlock>("JobsEmpty")!.IsVisible = _jobRows.Count == 0;
         this.FindControl<TextBlock>("JobCountText")!.Text = _jobRows.Count == 1 ? "1 job" : _jobRows.Count + " jobs";
-    }
-
-    private static void AddFolder(List<string> folders, string folder)
-    {
-        for (int i = 0; i < folders.Count; i++)
-        {
-            if (string.Equals(folders[i], folder, StringComparison.OrdinalIgnoreCase)) return;
-        }
-
-        folders.Add(folder);
     }
 
     private void LoadTrafficPrinters()

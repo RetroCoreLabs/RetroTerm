@@ -340,6 +340,14 @@ public interface IUiHost
     Task<CommandResult> SwitchPrinterAsync(string name, bool on);
 
     /// <summary>
+    /// Lists every printer job logged, newest first, as the Printers window's Job log page does.
+    /// </summary>
+    /// <returns>
+    /// One line per job, or a line saying there are none.
+    /// </returns>
+    Task<CommandResult> ListPrinterJobsAsync();
+
+    /// <summary>
     /// Changes a saved printer's host address and port and saves it, as Apply address in the
     /// Printers window does; a printer that is on connects again at the new address.
     /// </summary>
@@ -613,6 +621,10 @@ public static class UiCommands
                     "true to switch it on, false to switch it off"),
             },
             (h, a) => h.SwitchPrinterAsync(a.GetString("name") ?? string.Empty, a.GetBool("on", false))));
+
+        registry.Register(new UiCommand(host, "ui.printers.jobs",
+            "List every printer job logged, newest first, as the Job log page of the Printers window does: time, printer, job number, pages, how it ended and where it went",
+            "ui.printers.jobs", none, (h, a) => h.ListPrinterJobsAsync()));
 
         registry.Register(new UiCommand(host, "ui.printers.address",
             "Change a saved printer's host address and port, as Apply address in the Printers window does; a printer that is on connects again there",

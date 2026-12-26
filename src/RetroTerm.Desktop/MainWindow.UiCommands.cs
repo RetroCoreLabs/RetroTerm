@@ -518,6 +518,32 @@ public partial class MainWindow
             return CommandResult.Ok(text.ToString());
         });
 
+        public Task<CommandResult> ListPrinterJobsAsync() => OnUiThread(() =>
+        {
+            var problems = new List<string>();
+            List<RetroTerm.Core.Terminal.Printing.PrinterJobLogLine> lines = _window.ReadPrinterJobLog(problems);
+            var text = new StringBuilder(lines.Count * 80 + 64);
+            for (int i = 0; i < lines.Count; i++)
+            {
+                RetroTerm.Core.Terminal.Printing.PrinterJobRecord job = lines[i].Job;
+                if (text.Length > 0) text.Append('\n');
+                text.Append(job.LocalTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture))
+                    .Append(' ').Append(lines[i].Printer)
+                    .Append(" job ").Append(job.Number)
+                    .Append(", ").Append(job.Pages).Append(job.Pages == 1 ? " page" : " pages")
+                    .Append(", ended by ").Append(job.EndedBy)
+                    .Append(job.Failed ? ", FAILED: " : ": ").Append(job.Result);
+            }
+
+            for (int i = 0; i < problems.Count; i++)
+            {
+                if (text.Length > 0) text.Append('\n');
+                text.Append(problems[i]);
+            }
+
+            return CommandResult.Ok(text.Length == 0 ? "no printer jobs are logged" : text.ToString());
+        });
+
         public Task<CommandResult> SwitchPrinterAsync(string name, bool on) => OnUiThreadAsync(async () =>
         {
             HostConfiguration? printer = _window.PrinterNamed(name, out string? error);

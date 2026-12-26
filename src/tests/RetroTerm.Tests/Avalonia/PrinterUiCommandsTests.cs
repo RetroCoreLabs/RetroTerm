@@ -133,4 +133,45 @@ public sealed class PrinterUiCommandsTests : IDisposable
             File.Delete(path);
         }
     }
+
+    [AvaloniaFact]
+    public async Task TheJobLogIsListedNewestFirstAsTheWindowShowsIt()
+    {
+        // Two jobs in the log of the print folder every printer here uses (none names its own).
+        RetroTerm.Core.Terminal.Printing.PrinterJobLog.Append(_printFolder, "1403",
+            new RetroTerm.Core.Terminal.Printing.PrinterJobRecord(1, new DateTime(2026, 12, 26, 10, 0, 0), 3, "quiet time", false, "saved"));
+        RetroTerm.Core.Terminal.Printing.PrinterJobLog.Append(_printFolder, "3287",
+            new RetroTerm.Core.Terminal.Printing.PrinterJobRecord(2, new DateTime(2026, 12, 26, 11, 30, 0), 1, "the host", true, "no printer"));
+
+        string path = await SavedPrintersFileAsync(1);
+        string? before = MainWindow.ConfigPathForTesting;
+        MainWindow.ConfigPathForTesting = path;
+        var window = new MainWindow { Width = 1000, Height = 600 };
+        try
+        {
+            window.Show();
+            await window.LoadSavedConnectionsForTesting();
+
+            CommandResult jobs = await window.RunUiCommandAsync("ui.printers.jobs");
+            Assert.True(jobs.Success, jobs.Error);
+            Assert.Equal(
+                "2026-12-26 11:30:00 3287 job 2, 1 page, ended by the host, FAILED: no printer\n"
+                + "2026-12-26 10:00:00 1403 job 1, 3 pages, ended by quiet time: saved",
+                jobs.Output);
+
+            // The window's Job log page reads the same place and shows the same two, in the same order.
+            Assert.True((await window.RunUiCommandAsync("ui.tool.open", "tool", "printers")).Success);
+            Dispatcher.UIThread.RunJobs();
+            var rows = window.LastPrintersWindowForTesting!.JobRows;
+            Assert.Equal(2, rows.Count);
+            Assert.Equal(new DateTime(2026, 12, 26, 11, 30, 0), rows[0].Time);
+            Assert.Equal(new DateTime(2026, 12, 26, 10, 0, 0), rows[1].Time);
+        }
+        finally
+        {
+            window.Close();
+            MainWindow.ConfigPathForTesting = before;
+            File.Delete(path);
+        }
+    }
 }

@@ -64,6 +64,7 @@ internal sealed class UnusedUiHost : IUiHost
 
     public Task<CommandResult> SetColouredIconsAsync(bool coloured) => throw new InvalidOperationException("never asked");
     public Task<CommandResult> ListPrintersAsync() => throw new InvalidOperationException("never asked");
+    public Task<CommandResult> ListPrinterJobsAsync() => throw new InvalidOperationException("never asked");
     public Task<CommandResult> SwitchPrinterAsync(string name, bool on) => throw new InvalidOperationException("never asked");
     public Task<CommandResult> SetPrinterAddressAsync(string name, string host, int port) => throw new InvalidOperationException("never asked");
 

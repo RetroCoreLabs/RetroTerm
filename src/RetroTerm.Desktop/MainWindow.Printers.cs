@@ -137,6 +137,59 @@ public partial class MainWindow
     }
 
     /// <summary>
+    /// Every printer job logged, newest first, from the job log (print-jobs.log) in each folder a
+    /// saved printer or an open printer tab prints to. The Printers window's Job log page and
+    /// ui.printers.jobs both read it here.
+    /// </summary>
+    /// <param name="problems">
+    /// Gets one line for each folder whose log could not be read.
+    /// </param>
+    /// <returns>
+    /// The jobs.
+    /// </returns>
+    internal List<RetroTerm.Core.Terminal.Printing.PrinterJobLogLine> ReadPrinterJobLog(List<string> problems)
+    {
+        var folders = new List<string>();
+        List<HostConfiguration> printers = PrinterConnections.Printers(_configManager.Configurations);
+        for (int i = 0; i < printers.Count; i++)
+        {
+            AddJobLogFolder(folders, RetroTerm.Core.Terminal.Printing.PrinterJobLog.FolderFor(printers[i].PrinterFolder));
+        }
+
+        List<TabSession> tabs = PrinterTabs();
+        for (int i = 0; i < tabs.Count; i++)
+        {
+            AddJobLogFolder(folders, RetroTerm.Core.Terminal.Printing.PrinterJobLog.FolderFor(tabs[i].LastConnectionParameters?.PrinterFolder));
+        }
+
+        var all = new List<RetroTerm.Core.Terminal.Printing.PrinterJobLogLine>();
+        for (int f = 0; f < folders.Count; f++)
+        {
+            try
+            {
+                all.AddRange(RetroTerm.Core.Terminal.Printing.PrinterJobLog.Read(folders[f]));
+            }
+            catch (System.IO.IOException ex)
+            {
+                problems.Add("Job log in " + folders[f] + " could not be read: " + ex.Message);
+            }
+        }
+
+        all.Sort((a, b) => b.Job.LocalTime.CompareTo(a.Job.LocalTime));
+        return all;
+    }
+
+    private static void AddJobLogFolder(List<string> folders, string folder)
+    {
+        for (int i = 0; i < folders.Count; i++)
+        {
+            if (string.Equals(folders[i], folder, StringComparison.OrdinalIgnoreCase)) return;
+        }
+
+        folders.Add(folder);
+    }
+
+    /// <summary>
     /// The saved printer connection with this name, for ui.printers.switch and ui.printers.address.
     /// Case is ignored, as a person typing it would expect.
     /// </summary>
