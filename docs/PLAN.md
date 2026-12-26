@@ -19,7 +19,6 @@ Q0. Look at what was drawn (found 24 December 2026: these changes were tested bu
 Q3. Code health, no machine
 - [ ] Q3a. B82, the side panel test that failed once: run the full fast gate until it fails, keep the message, fix the cause.
 - [ ] Q3c. SessionPreflightTests (recommended 26 August 2026, never built); the two MCP roadmap items (attribute-aware screen read).
-- [ ] Q3d. TestServerApp state per session instead of per process.
 - [ ] Q3e. Settings folders to Documents\RetroTerm (settings, connections, scripts, key bindings, colour schemes, fonts, SSH known hosts), with a move of the old files.
 
 Q4. 3270 against the TK5 test container (never Ronny's TK5 on 3270)
@@ -683,12 +682,6 @@ Nothing here should be started to look busy.
       FOUR sets: standard, semigraphic, subscript/superscript, and control-code display. The
       national names look like the same invention that put Danish and Finnish into the ISO 646
       variant list. Settling it needs a manual page nobody has found yet, or a real terminal.
-
-- [ ] **TestServerApp state is per-process, not per-session.** One instance serves every client, so
-      two clients connected AT THE SAME TIME share one menu level and one detected terminal type.
-      Resetting the fields on connect (11 September) fixes the sequential case, which is the one
-      that bit. The real fix is moving the fields onto an object hung off the session, and nothing
-      here drives two clients at once today.
 
 - [ ] **The two ND model identification bytes.** Needs a machine that may never appear.
 

@@ -39,9 +39,27 @@ public enum MenuLevel
 
 public partial class TestServerApp : ITelnetApp
 {
-    private TerminalType _detectedTerminalType = TerminalType.Unknown;
-    private MenuLevel _currentMenuLevel = MenuLevel.Main;
-    private TDVCapabilityChecker? _capabilityChecker;
+    // WHAT EACH CLIENT HAS CHOSEN LIVES ON ITS OWN CONNECTION, NOT ON THIS OBJECT.
+    //
+    // TelnetServer holds ONE TestServerApp for the whole process, so fields here are shared by
+    // every client. Until 26 December 2026 the menu level, the detected terminal type and the
+    // capability checker were such fields, and two clients connected at the same time shared one
+    // menu: a key pressed by one moved the other's. TestServerAppTwoClientsTests pins it.
+    // ConditionalWeakTable lets a client's state go when its TelnetSession does.
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<TelnetSession, ClientState> _clients = new();
+
+    // One client's choices: where it is in the menu, what terminal it was found to be, and what
+    // that terminal can do.
+    private sealed class ClientState
+    {
+        public TerminalType DetectedTerminalType { get; set; } = TerminalType.Unknown;
+
+        public MenuLevel CurrentMenuLevel { get; set; } = MenuLevel.Main;
+
+        public TDVCapabilityChecker? CapabilityChecker { get; set; }
+    }
+
+    private ClientState StateOf(TelnetSession session) => _clients.GetValue(session, static _ => new ClientState());
 
     public async Task OnConnectedAsync(TelnetSession session)
     {
@@ -60,18 +78,19 @@ public partial class TestServerApp : ITelnetApp
         // these three fields survived the client that set them. That is a nasty one to meet by
         // hand - the menu you are looking at answers to keys nobody pressed in this session.
         //
-        // This resets them. It does NOT make the state per-session: two clients connected AT THE
-        // SAME TIME still share one menu level, and fixing that properly means moving these fields
-        // onto an object hung off the session. Nothing here drives two at once today.
-        _currentMenuLevel = MenuLevel.Main;
-        _detectedTerminalType = TerminalType.Unknown;
-        _capabilityChecker = null;
+        // Since 26 December 2026 the three live on the connection (see StateOf), so a new client
+        // starts with fresh ones and two clients at the same time no longer share them. The reset
+        // below stays so a TelnetSession that is ever handed in twice also starts at the top.
+        ClientState fresh = StateOf(session);
+        fresh.CurrentMenuLevel = MenuLevel.Main;
+        fresh.DetectedTerminalType = TerminalType.Unknown;
+        fresh.CapabilityChecker = null;
 
         try
         {
             await WriteWelcomeAsync(session);
             await DetectTerminalTypeAsync(session);
-            _capabilityChecker = new TDVCapabilityChecker(_detectedTerminalType);
+            StateOf(session).CapabilityChecker = new TDVCapabilityChecker(StateOf(session).DetectedTerminalType);
 
             session.StartInputPump();
             try
@@ -131,7 +150,7 @@ public partial class TestServerApp : ITelnetApp
                     }
 
                     // Route to appropriate menu handler
-                    switch (_currentMenuLevel)
+                    switch (StateOf(session).CurrentMenuLevel)
                     {
                         case MenuLevel.Main:
                             await HandleMainMenuAsync(session, key);
@@ -219,32 +238,32 @@ public partial class TestServerApp : ITelnetApp
 
     private async Task NavigateBackAsync(TelnetSession session)
     {
-        switch (_currentMenuLevel)
+        switch (StateOf(session).CurrentMenuLevel)
         {
             case MenuLevel.StandardTests:
             case MenuLevel.TDVTests:
             case MenuLevel.DECTests:
             case MenuLevel.XtermTests:
             case MenuLevel.GraphicsTests:
-                _currentMenuLevel = MenuLevel.Main;
+                StateOf(session).CurrentMenuLevel = MenuLevel.Main;
                 break;
             case MenuLevel.TDV1200Tests:
             case MenuLevel.TDV2215Tests:
             case MenuLevel.TDV2200Tests:
             case MenuLevel.TDVKeyDetection:
-                _currentMenuLevel = MenuLevel.TDVTests;
+                StateOf(session).CurrentMenuLevel = MenuLevel.TDVTests;
                 break;
             case MenuLevel.TDVFunctionKeys:
             case MenuLevel.TDVPushKeys:
             case MenuLevel.TDVSoftKeys:
             case MenuLevel.TDVControlKeys:
-                _currentMenuLevel = MenuLevel.TDVKeyDetection;
+                StateOf(session).CurrentMenuLevel = MenuLevel.TDVKeyDetection;
                 break;
             case MenuLevel.Main:
                 // Already at main menu, do nothing
                 break;
             default:
-                _currentMenuLevel = MenuLevel.Main;
+                StateOf(session).CurrentMenuLevel = MenuLevel.Main;
                 break;
         }
         await WriteMenuAsync(session);
@@ -253,27 +272,27 @@ public partial class TestServerApp : ITelnetApp
     /// <summary>
     /// Validates that the terminal type supports the requested test
     /// </summary>
-    private bool ValidateTerminalType(TerminalType requiredType)
+    private bool ValidateTerminalType(TelnetSession session, TerminalType requiredType)
     {
-        return _detectedTerminalType == requiredType;
+        return StateOf(session).DetectedTerminalType == requiredType;
     }
 
     /// <summary>
     /// Validates that the terminal is a TDV terminal
     /// </summary>
-    private bool ValidateTDVTerminal()
+    private bool ValidateTDVTerminal(TelnetSession session)
     {
-        return _detectedTerminalType == TerminalType.TDV1200 ||
-               _detectedTerminalType == TerminalType.TDV2200 ||
-               _detectedTerminalType == TerminalType.TDV2215;
+        return StateOf(session).DetectedTerminalType == TerminalType.TDV1200 ||
+               StateOf(session).DetectedTerminalType == TerminalType.TDV2200 ||
+               StateOf(session).DetectedTerminalType == TerminalType.TDV2215;
     }
 
     /// <summary>
     /// Validates that the terminal supports a specific feature
     /// </summary>
-    private bool ValidateFeature(string feature)
+    private bool ValidateFeature(TelnetSession session, string feature)
     {
-        return _capabilityChecker?.Supports(feature) ?? false;
+        return StateOf(session).CapabilityChecker?.Supports(feature) ?? false;
     }
 
     private async Task HandleMainMenuAsync(TelnetSession session, char key)
@@ -281,15 +300,15 @@ public partial class TestServerApp : ITelnetApp
         switch (key)
         {
             case '1':
-                _currentMenuLevel = MenuLevel.StandardTests;
+                StateOf(session).CurrentMenuLevel = MenuLevel.StandardTests;
                 await WriteMenuAsync(session);
                 break;
             case '2':
-                if (_detectedTerminalType == TerminalType.TDV1200 ||
-                    _detectedTerminalType == TerminalType.TDV2215 ||
-                    _detectedTerminalType == TerminalType.TDV2200)
+                if (StateOf(session).DetectedTerminalType == TerminalType.TDV1200 ||
+                    StateOf(session).DetectedTerminalType == TerminalType.TDV2215 ||
+                    StateOf(session).DetectedTerminalType == TerminalType.TDV2200)
                 {
-                    _currentMenuLevel = MenuLevel.TDVTests;
+                    StateOf(session).CurrentMenuLevel = MenuLevel.TDVTests;
                     await WriteMenuAsync(session);
                 }
                 break;
@@ -297,15 +316,15 @@ public partial class TestServerApp : ITelnetApp
             // Deliberately: the point of a manual pass is often to see what a terminal does with a
             // sequence it does not claim, and gating them behind detection would hide exactly that.
             case '3':
-                _currentMenuLevel = MenuLevel.DECTests;
+                StateOf(session).CurrentMenuLevel = MenuLevel.DECTests;
                 await WriteMenuAsync(session);
                 break;
             case '4':
-                _currentMenuLevel = MenuLevel.XtermTests;
+                StateOf(session).CurrentMenuLevel = MenuLevel.XtermTests;
                 await WriteMenuAsync(session);
                 break;
             case '5':
-                _currentMenuLevel = MenuLevel.GraphicsTests;
+                StateOf(session).CurrentMenuLevel = MenuLevel.GraphicsTests;
                 await WriteMenuAsync(session);
                 break;
             case 'I':
@@ -364,7 +383,7 @@ public partial class TestServerApp : ITelnetApp
     private async Task HandleTDVTestsMenuAsync(TelnetSession session, char key)
     {
         // Validate TDV terminal
-        if (!ValidateTDVTerminal())
+        if (!ValidateTDVTerminal(session))
         {
             await session.WriteAsync("\r\n\x1b[31mError: TDV tests require a TDV terminal (TDV1200, TDV2200, or TDV2215).\x1b[0m\r\n");
             await WriteMenuAsync(session);
@@ -394,13 +413,13 @@ public partial class TestServerApp : ITelnetApp
                 await WriteMenuAsync(session); // Return to menu after test
                 break;
             case '6':
-                _currentMenuLevel = MenuLevel.TDVKeyDetection;
+                StateOf(session).CurrentMenuLevel = MenuLevel.TDVKeyDetection;
                 await WriteMenuAsync(session);
                 break;
             case '7':
-                if (ValidateTerminalType(TerminalType.TDV1200))
+                if (ValidateTerminalType(session, TerminalType.TDV1200))
                 {
-                    _currentMenuLevel = MenuLevel.TDV1200Tests;
+                    StateOf(session).CurrentMenuLevel = MenuLevel.TDV1200Tests;
                     await WriteMenuAsync(session);
                 }
                 else
@@ -410,9 +429,9 @@ public partial class TestServerApp : ITelnetApp
                 }
                 break;
             case '8':
-                if (ValidateTerminalType(TerminalType.TDV2215))
+                if (ValidateTerminalType(session, TerminalType.TDV2215))
                 {
-                    _currentMenuLevel = MenuLevel.TDV2215Tests;
+                    StateOf(session).CurrentMenuLevel = MenuLevel.TDV2215Tests;
                     await WriteMenuAsync(session);
                 }
                 else
@@ -422,9 +441,9 @@ public partial class TestServerApp : ITelnetApp
                 }
                 break;
             case '9':
-                if (ValidateTerminalType(TerminalType.TDV2200))
+                if (ValidateTerminalType(session, TerminalType.TDV2200))
                 {
-                    _currentMenuLevel = MenuLevel.TDV2200Tests;
+                    StateOf(session).CurrentMenuLevel = MenuLevel.TDV2200Tests;
                     await WriteMenuAsync(session);
                 }
                 else
@@ -448,7 +467,7 @@ public partial class TestServerApp : ITelnetApp
     private async Task HandleTDV1200TestsMenuAsync(TelnetSession session, char key)
     {
         // Validate terminal type
-        if (!ValidateTerminalType(TerminalType.TDV1200))
+        if (!ValidateTerminalType(session, TerminalType.TDV1200))
         {
             await session.WriteAsync("\r\n\x1b[31mError: TDV1200 tests require TDV1200 terminal.\x1b[0m\r\n");
             await WriteMenuAsync(session);
@@ -479,7 +498,7 @@ public partial class TestServerApp : ITelnetApp
     private async Task HandleTDV2215TestsMenuAsync(TelnetSession session, char key)
     {
         // Validate terminal type
-        if (!ValidateTerminalType(TerminalType.TDV2215))
+        if (!ValidateTerminalType(session, TerminalType.TDV2215))
         {
             await session.WriteAsync("\r\n\x1b[31mError: TDV2215 tests require TDV2215 terminal.\x1b[0m\r\n");
             await WriteMenuAsync(session);
@@ -506,7 +525,7 @@ public partial class TestServerApp : ITelnetApp
     private async Task HandleTDV2200TestsMenuAsync(TelnetSession session, char key)
     {
         // Validate terminal type
-        if (!ValidateTerminalType(TerminalType.TDV2200))
+        if (!ValidateTerminalType(session, TerminalType.TDV2200))
         {
             await session.WriteAsync("\r\n\x1b[31mError: TDV2200 tests require TDV2200 terminal.\x1b[0m\r\n");
             await WriteMenuAsync(session);
@@ -626,12 +645,12 @@ public partial class TestServerApp : ITelnetApp
         MenuLevel listLevel,
         Func<TelnetSession, Task> interactiveTest)
     {
-        _currentMenuLevel = listLevel;
+        StateOf(session).CurrentMenuLevel = listLevel;
         await WriteMenuAsync(session);
 
         await interactiveTest(session);
 
-        _currentMenuLevel = MenuLevel.TDVKeyDetection;
+        StateOf(session).CurrentMenuLevel = MenuLevel.TDVKeyDetection;
         await WriteMenuAsync(session);
     }
 
@@ -758,8 +777,8 @@ public partial class TestServerApp : ITelnetApp
         var detectedType = await TryDetectViaTerminalTypeAsync(session);
         if (detectedType != TerminalType.Unknown)
         {
-            _detectedTerminalType = detectedType;
-            await session.WriteAsync($"\x1b[32m[OK] Detected via TERMINAL-TYPE: {_detectedTerminalType}\x1b[0m\r\n\r\n");
+            StateOf(session).DetectedTerminalType = detectedType;
+            await session.WriteAsync($"\x1b[32m[OK] Detected via TERMINAL-TYPE: {StateOf(session).DetectedTerminalType}\x1b[0m\r\n\r\n");
             return;
         }
 
@@ -768,8 +787,8 @@ public partial class TestServerApp : ITelnetApp
         detectedType = await TryDetectViaDeviceAttributesAsync(session);
         if (detectedType != TerminalType.Unknown)
         {
-            _detectedTerminalType = detectedType;
-            await session.WriteAsync($"\x1b[32m[OK] Detected via DA: {_detectedTerminalType}\x1b[0m\r\n\r\n");
+            StateOf(session).DetectedTerminalType = detectedType;
+            await session.WriteAsync($"\x1b[32m[OK] Detected via DA: {StateOf(session).DetectedTerminalType}\x1b[0m\r\n\r\n");
             return;
         }
 
@@ -982,7 +1001,7 @@ public partial class TestServerApp : ITelnetApp
 
         if (choiceStr != null && choiceStr.Length > 0)
         {
-            _detectedTerminalType = choiceStr switch
+            StateOf(session).DetectedTerminalType = choiceStr switch
             {
                 "1" => TerminalType.VT100,
                 "2" => TerminalType.TDV1200,
@@ -992,12 +1011,12 @@ public partial class TestServerApp : ITelnetApp
                 _ => TerminalType.Unknown
             };
 
-            await session.WriteAsync($"\r\n\x1b[32mTerminal type set to: {_detectedTerminalType}\x1b[0m\r\n\r\n");
+            await session.WriteAsync($"\r\n\x1b[32mTerminal type set to: {StateOf(session).DetectedTerminalType}\x1b[0m\r\n\r\n");
         }
         else
         {
-            _detectedTerminalType = TerminalType.Unknown;
-            await session.WriteAsync($"\r\n\x1b[33mNo input received, defaulting to: {_detectedTerminalType}\x1b[0m\r\n\r\n");
+            StateOf(session).DetectedTerminalType = TerminalType.Unknown;
+            await session.WriteAsync($"\r\n\x1b[33mNo input received, defaulting to: {StateOf(session).DetectedTerminalType}\x1b[0m\r\n\r\n");
         }
     }
 
@@ -1005,7 +1024,7 @@ public partial class TestServerApp : ITelnetApp
     {
         var writer = new StringBuilder();
 
-        switch (_currentMenuLevel)
+        switch (StateOf(session).CurrentMenuLevel)
         {
             case MenuLevel.Main:
                 await WriteMainMenuAsync(session, writer);
@@ -1067,9 +1086,9 @@ public partial class TestServerApp : ITelnetApp
         writer.AppendLine("1. Standard Tests (VT100/ANSI)");
 
         // Add TDV-specific tests if TDV terminal detected
-        if (_detectedTerminalType == TerminalType.TDV1200 ||
-            _detectedTerminalType == TerminalType.TDV2215 ||
-            _detectedTerminalType == TerminalType.TDV2200)
+        if (StateOf(session).DetectedTerminalType == TerminalType.TDV1200 ||
+            StateOf(session).DetectedTerminalType == TerminalType.TDV2215 ||
+            StateOf(session).DetectedTerminalType == TerminalType.TDV2200)
         {
             writer.AppendLine("2. TDV Terminal Tests");
         }
@@ -1110,15 +1129,15 @@ public partial class TestServerApp : ITelnetApp
         writer.AppendLine("6. Key Detection - Submenu for key types");
 
         // Only show version-specific menus for the detected terminal type
-        if (_detectedTerminalType == TerminalType.TDV1200)
+        if (StateOf(session).DetectedTerminalType == TerminalType.TDV1200)
         {
             writer.AppendLine("7. TDV1200 Tests - TDV1200-specific features");
         }
-        else if (_detectedTerminalType == TerminalType.TDV2215)
+        else if (StateOf(session).DetectedTerminalType == TerminalType.TDV2215)
         {
             writer.AppendLine("8. TDV2215 Tests - TDV2215-specific features");
         }
-        else if (_detectedTerminalType == TerminalType.TDV2200)
+        else if (StateOf(session).DetectedTerminalType == TerminalType.TDV2200)
         {
             writer.AppendLine("9. TDV2200 Tests - TDV2200-specific features");
         }
@@ -1326,6 +1345,34 @@ public partial class TestServerApp : ITelnetApp
     /// connection only; a later connection does not reset it.
     /// </remarks>
     internal Task MenuLoopStarted => _menuLoopStarted.Task;
+
+    /// <summary>
+    /// The menu level the given client is at, for a test.
+    /// </summary>
+    /// <param name="session">
+    /// The server side of the client's connection.
+    /// </param>
+    /// <returns>
+    /// The menu that client is looking at.
+    /// </returns>
+    internal MenuLevel MenuLevelOf(TelnetSession session) => StateOf(session).CurrentMenuLevel;
+
+    /// <summary>
+    /// Tells the server what terminal a client is, as terminal detection would have, for a test
+    /// that drives one test routine directly without running the menu loop.
+    /// </summary>
+    /// <param name="session">
+    /// The server side of the client's connection.
+    /// </param>
+    /// <param name="type">
+    /// The terminal the server should believe it is talking to.
+    /// </param>
+    internal void SetTerminalTypeForTesting(TelnetSession session, TerminalType type)
+    {
+        ClientState state = StateOf(session);
+        state.DetectedTerminalType = type;
+        state.CapabilityChecker = new TDVCapabilityChecker(type);
+    }
 
     /// <summary>
     /// Waits for the menu loop to report an escape sequence from the terminal.
@@ -1604,10 +1651,10 @@ public partial class TestServerApp : ITelnetApp
     private async Task RunTDVTestsAsync(TelnetSession session)
     {
         await session.WriteAsync("\x1b[2J\x1b[H\r\n\x1b[1;33m=== TDV Terminal Tests ===\x1b[0m\r\n\r\n");
-        await session.WriteAsync($"Testing {_detectedTerminalType} terminal...\r\n\r\n");
+        await session.WriteAsync($"Testing {StateOf(session).DetectedTerminalType} terminal...\r\n\r\n");
 
         // Test ND-specific sequences based on terminal type
-        switch (_detectedTerminalType)
+        switch (StateOf(session).DetectedTerminalType)
         {
             case TerminalType.TDV1200:
                 await RunTDV1200TestsAsync(session);
@@ -1813,10 +1860,10 @@ public partial class TestServerApp : ITelnetApp
     private async Task RunTerminalInfoAsync(TelnetSession session)
     {
         await session.WriteAsync("\x1b[2J\x1b[H\r\n\x1b[1;33m=== Terminal Information ===\x1b[0m\r\n\r\n");
-        await session.WriteAsync($"Detected Terminal Type: \x1b[1;32m{_detectedTerminalType}\x1b[0m\r\n\r\n");
+        await session.WriteAsync($"Detected Terminal Type: \x1b[1;32m{StateOf(session).DetectedTerminalType}\x1b[0m\r\n\r\n");
 
         await session.WriteAsync("Terminal Capabilities:\r\n");
-        switch (_detectedTerminalType)
+        switch (StateOf(session).DetectedTerminalType)
         {
             case TerminalType.TDV1200:
                 await session.WriteAsync("* ISO 646/2022/6429 compliant\r\n");
@@ -1858,7 +1905,7 @@ public partial class TestServerApp : ITelnetApp
     private async Task RunTDV1200_2115CompatibilityAsync(TelnetSession session)
     {
         // Validate terminal type
-        if (!ValidateTerminalType(TerminalType.TDV1200))
+        if (!ValidateTerminalType(session, TerminalType.TDV1200))
         {
             await session.WriteAsync("\r\n\x1b[31mError: TDV1200 2115 compatibility test requires TDV1200 terminal.\x1b[0m\r\n");
             await WriteMenuAsync(session);
@@ -1896,7 +1943,7 @@ public partial class TestServerApp : ITelnetApp
     private async Task RunTDV1200_NDGraphicsAsync(TelnetSession session)
     {
         // Validate terminal type
-        if (!ValidateTerminalType(TerminalType.TDV1200))
+        if (!ValidateTerminalType(session, TerminalType.TDV1200))
         {
             await session.WriteAsync("\r\n\x1b[31mError: TDV1200 ND Graphics test requires TDV1200 terminal.\x1b[0m\r\n");
             await WriteMenuAsync(session);
@@ -1904,7 +1951,7 @@ public partial class TestServerApp : ITelnetApp
         }
 
         // Validate ND Graphics capability
-        if (!ValidateFeature("NDGraphics"))
+        if (!ValidateFeature(session, "NDGraphics"))
         {
             await session.WriteAsync("\r\n\x1b[31mError: ND Graphics test requires ND Graphics capability.\x1b[0m\r\n");
             await WriteMenuAsync(session);
@@ -1966,7 +2013,7 @@ public partial class TestServerApp : ITelnetApp
     private async Task RunTDV1200_ProtectedAreasAsync(TelnetSession session)
     {
         // Validate terminal type
-        if (!ValidateTerminalType(TerminalType.TDV1200))
+        if (!ValidateTerminalType(session, TerminalType.TDV1200))
         {
             await session.WriteAsync("\r\n\x1b[31mError: TDV1200 protected areas test requires TDV1200 terminal.\x1b[0m\r\n");
             await WriteMenuAsync(session);
@@ -1974,7 +2021,7 @@ public partial class TestServerApp : ITelnetApp
         }
 
         // Validate Protected Areas capability
-        if (!ValidateFeature("ProtectedAreas"))
+        if (!ValidateFeature(session, "ProtectedAreas"))
         {
             await session.WriteAsync("\r\n\x1b[31mError: Protected areas test requires Protected Areas capability.\x1b[0m\r\n");
             await WriteMenuAsync(session);
@@ -2044,7 +2091,7 @@ public partial class TestServerApp : ITelnetApp
     private async Task RunTDV1200_CharacterSetsAsync(TelnetSession session)
     {
         // Validate terminal type
-        if (!ValidateTerminalType(TerminalType.TDV1200))
+        if (!ValidateTerminalType(session, TerminalType.TDV1200))
         {
             await session.WriteAsync("\r\n\x1b[31mError: TDV1200 character sets test requires TDV1200 terminal.\x1b[0m\r\n");
             await WriteMenuAsync(session);
@@ -2080,7 +2127,7 @@ public partial class TestServerApp : ITelnetApp
     private async Task RunTDV2215_ExtendedModeAsync(TelnetSession session)
     {
         // Validate terminal type
-        if (!ValidateTerminalType(TerminalType.TDV2215))
+        if (!ValidateTerminalType(session, TerminalType.TDV2215))
         {
             await session.WriteAsync("\r\n\x1b[31mError: TDV2215 extended mode test requires TDV2215 terminal.\x1b[0m\r\n");
             await WriteMenuAsync(session);
@@ -2088,7 +2135,7 @@ public partial class TestServerApp : ITelnetApp
         }
 
         // Validate Extended Mode capability
-        if (!ValidateFeature("ExtendedMode"))
+        if (!ValidateFeature(session, "ExtendedMode"))
         {
             await session.WriteAsync("\r\n\x1b[31mError: Extended mode test requires Extended Mode capability.\x1b[0m\r\n");
             await WriteMenuAsync(session);
@@ -2122,7 +2169,7 @@ public partial class TestServerApp : ITelnetApp
     private async Task RunTDV2215_TransparentModeAsync(TelnetSession session)
     {
         // Validate terminal type
-        if (!ValidateTerminalType(TerminalType.TDV2215))
+        if (!ValidateTerminalType(session, TerminalType.TDV2215))
         {
             await session.WriteAsync("\r\n\x1b[31mError: TDV2215 transparent mode test requires TDV2215 terminal.\x1b[0m\r\n");
             await WriteMenuAsync(session);
@@ -2130,7 +2177,7 @@ public partial class TestServerApp : ITelnetApp
         }
 
         // Validate Transparent Mode capability
-        if (!ValidateFeature("TransparentMode"))
+        if (!ValidateFeature(session, "TransparentMode"))
         {
             await session.WriteAsync("\r\n\x1b[31mError: Transparent mode test requires Transparent Mode capability.\x1b[0m\r\n");
             await WriteMenuAsync(session);
@@ -2172,7 +2219,7 @@ public partial class TestServerApp : ITelnetApp
     private async Task RunTDV2215_DCSSequencesAsync(TelnetSession session)
     {
         // Validate terminal type
-        if (!ValidateTerminalType(TerminalType.TDV2215))
+        if (!ValidateTerminalType(session, TerminalType.TDV2215))
         {
             await session.WriteAsync("\r\n\x1b[31mError: TDV2215 DCS sequences test requires TDV2215 terminal.\x1b[0m\r\n");
             await WriteMenuAsync(session);
@@ -2180,7 +2227,7 @@ public partial class TestServerApp : ITelnetApp
         }
 
         // Validate DCS Sequences capability
-        if (!ValidateFeature("DCSSequences"))
+        if (!ValidateFeature(session, "DCSSequences"))
         {
             await session.WriteAsync("\r\n\x1b[31mError: DCS sequences test requires DCS Sequences capability.\x1b[0m\r\n");
             await WriteMenuAsync(session);
@@ -2212,7 +2259,7 @@ public partial class TestServerApp : ITelnetApp
     private async Task RunTDV2200_GraphicsExtensionAsync(TelnetSession session)
     {
         // Validate terminal type
-        if (!ValidateTerminalType(TerminalType.TDV2200))
+        if (!ValidateTerminalType(session, TerminalType.TDV2200))
         {
             await session.WriteAsync("\r\n\x1b[31mError: TDV2200 graphics extension test requires TDV2200 terminal.\x1b[0m\r\n");
             await WriteMenuAsync(session);
@@ -2220,7 +2267,7 @@ public partial class TestServerApp : ITelnetApp
         }
 
         // Validate Graphics Extension capability
-        if (!ValidateFeature("GraphicsExtension"))
+        if (!ValidateFeature(session, "GraphicsExtension"))
         {
             await session.WriteAsync("\r\n\x1b[31mError: Graphics extension test requires Graphics Extension capability.\x1b[0m\r\n");
             await WriteMenuAsync(session);
@@ -2264,7 +2311,7 @@ public partial class TestServerApp : ITelnetApp
     private async Task RunTDV2200_TektronixModeAsync(TelnetSession session)
     {
         // Validate terminal type
-        if (!ValidateTerminalType(TerminalType.TDV2200))
+        if (!ValidateTerminalType(session, TerminalType.TDV2200))
         {
             await session.WriteAsync("\r\n\x1b[31mError: TDV2200 Tektronix mode test requires TDV2200 terminal.\x1b[0m\r\n");
             await WriteMenuAsync(session);
@@ -2272,7 +2319,7 @@ public partial class TestServerApp : ITelnetApp
         }
 
         // Validate Tektronix Mode capability
-        if (!ValidateFeature("TektronixMode"))
+        if (!ValidateFeature(session, "TektronixMode"))
         {
             await session.WriteAsync("\r\n\x1b[31mError: Tektronix mode test requires Tektronix Mode capability.\x1b[0m\r\n");
             await WriteMenuAsync(session);
@@ -2311,7 +2358,7 @@ public partial class TestServerApp : ITelnetApp
     private async Task RunTDV2200_ISO646VariantsAsync(TelnetSession session)
     {
         // Validate terminal type
-        if (!ValidateTerminalType(TerminalType.TDV2200))
+        if (!ValidateTerminalType(session, TerminalType.TDV2200))
         {
             await session.WriteAsync("\r\n\x1b[31mError: TDV2200 ISO646 variants test requires TDV2200 terminal.\x1b[0m\r\n");
             await WriteMenuAsync(session);
@@ -2319,7 +2366,7 @@ public partial class TestServerApp : ITelnetApp
         }
 
         // Validate ISO646 Variants capability
-        if (!ValidateFeature("ISO646Variants"))
+        if (!ValidateFeature(session, "ISO646Variants"))
         {
             await session.WriteAsync("\r\n\x1b[31mError: ISO646 variants test requires ISO646 Variants capability.\x1b[0m\r\n");
             await WriteMenuAsync(session);
@@ -2373,7 +2420,7 @@ public partial class TestServerApp : ITelnetApp
     private async Task RunTDV_QueryResponseTestsAsync(TelnetSession session)
     {
         // Validate TDV terminal
-        if (!ValidateTDVTerminal())
+        if (!ValidateTDVTerminal(session))
         {
             await session.WriteAsync("\r\n\x1b[31mError: Query/Response tests require a TDV terminal.\x1b[0m\r\n");
             await WriteMenuAsync(session);
@@ -2435,7 +2482,7 @@ public partial class TestServerApp : ITelnetApp
             if (secondaryDAResponse.FirmwareId.HasValue)
             {
                 await session.WriteAsync($"  Firmware ID: {secondaryDAResponse.FirmwareId}\r\n");
-                var expectedType = _detectedTerminalType;
+                var expectedType = StateOf(session).DetectedTerminalType;
                 if (TDVResponseValidator.ValidateDATerminalType(secondaryDAResponse, expectedType))
                 {
                     await session.WriteAsync($"  \x1b[32m[OK] Terminal type matches detected type ({expectedType})\x1b[0m\r\n");
@@ -2530,9 +2577,9 @@ public partial class TestServerApp : ITelnetApp
             {
                 await session.WriteAsync($"  Terminal Type: {terminalIDResponse.TerminalType}\r\n");
             }
-            if (TDVResponseValidator.ValidateTerminalIDType(terminalIDResponse, _detectedTerminalType))
+            if (TDVResponseValidator.ValidateTerminalIDType(terminalIDResponse, StateOf(session).DetectedTerminalType))
             {
-                await session.WriteAsync($"  \x1b[32m[OK] Terminal type matches detected type ({_detectedTerminalType})\x1b[0m\r\n");
+                await session.WriteAsync($"  \x1b[32m[OK] Terminal type matches detected type ({StateOf(session).DetectedTerminalType})\x1b[0m\r\n");
             }
         }
         else
@@ -2607,7 +2654,7 @@ public partial class TestServerApp : ITelnetApp
     private async Task RunTDV_CharacterSetsTestsAsync(TelnetSession session)
     {
         // Validate TDV terminal
-        if (!ValidateTDVTerminal())
+        if (!ValidateTDVTerminal(session))
         {
             await session.WriteAsync("\r\n\x1b[31mError: Character sets tests require a TDV terminal.\x1b[0m\r\n");
             await WriteMenuAsync(session);
@@ -2677,7 +2724,7 @@ public partial class TestServerApp : ITelnetApp
     private async Task RunTDV_DrawingOperationsTestsAsync(TelnetSession session)
     {
         // Validate TDV terminal
-        if (!ValidateTDVTerminal())
+        if (!ValidateTDVTerminal(session))
         {
             await session.WriteAsync("\r\n\x1b[31mError: Drawing operations tests require a TDV terminal.\x1b[0m\r\n");
             await WriteMenuAsync(session);
@@ -2685,7 +2732,7 @@ public partial class TestServerApp : ITelnetApp
         }
 
         // Validate ND Graphics capability
-        if (!ValidateFeature("NDGraphics"))
+        if (!ValidateFeature(session, "NDGraphics"))
         {
             await session.WriteAsync("\r\n\x1b[31mError: Drawing operations require ND Graphics capability.\x1b[0m\r\n");
             await WriteMenuAsync(session);
@@ -2744,7 +2791,7 @@ public partial class TestServerApp : ITelnetApp
     private async Task RunTDV_FunctionKeysTestsAsync(TelnetSession session)
     {
         // Validate TDV terminal
-        if (!ValidateTDVTerminal())
+        if (!ValidateTDVTerminal(session))
         {
             await session.WriteAsync("\r\n\x1b[31mError: Function keys tests require a TDV terminal.\x1b[0m\r\n");
             await WriteMenuAsync(session);
@@ -2780,7 +2827,7 @@ public partial class TestServerApp : ITelnetApp
     private async Task RunTDV_ModesFeaturesTestsAsync(TelnetSession session)
     {
         // Validate TDV terminal
-        if (!ValidateTDVTerminal())
+        if (!ValidateTDVTerminal(session))
         {
             await session.WriteAsync("\r\n\x1b[31mError: Modes & features tests require a TDV terminal.\x1b[0m\r\n");
             await WriteMenuAsync(session);
@@ -2872,7 +2919,7 @@ public partial class TestServerApp : ITelnetApp
     private async Task RunTDV_ComprehensiveDemoAsync(TelnetSession session)
     {
         // Validate TDV terminal
-        if (!ValidateTDVTerminal())
+        if (!ValidateTDVTerminal(session))
         {
             await session.WriteAsync("\r\n\x1b[31mError: Comprehensive demo requires a TDV terminal.\x1b[0m\r\n");
             await WriteMenuAsync(session);
@@ -2897,7 +2944,7 @@ public partial class TestServerApp : ITelnetApp
         await Task.Delay(1000);
 
         // Drawing demo
-        if (ValidateFeature("NDGraphics"))
+        if (ValidateFeature(session, "NDGraphics"))
         {
             await session.WriteAsync("\r\n\x1b[1;36mDrawing Operations Demo:\x1b[0m\r\n");
             var ndsarDemo = TDVSequenceBuilder.BuildNDSAR(10, 10, 30, 15, 7); // Set inverse in rectangle

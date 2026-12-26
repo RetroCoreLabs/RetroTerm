@@ -93,24 +93,24 @@ public class TestServerAppFullIntegrationTests : IDisposable
         // terminal type nobody was there to answer.
         //
         // Starting the pump directly is both simpler and truer to what is being tested: the
-        // routine under test is the only thing talking. The terminal type it needs is set by
-        // reflection just below, which is what OnConnectedAsync's detection would have worked out.
+        // routine under test is the only thing talking. The terminal type it needs is set just
+        // below, which is what OnConnectedAsync's detection would have worked out.
         mockSession.StartInputPump();
 
         Assert.True(mockSession.IsInputPumpRunning,
             "the mock session's input pump did not start");
 
         // Manually set terminal type to avoid waiting for detection
-        SetTerminalTypeViaReflection(emulator);
+        SetTerminalType(emulator);
     }
 
     /// <summary>
-    /// Sets the terminal type in TestServerApp via reflection to avoid detection delay.
+    /// Sets the terminal type in TestServerApp to avoid detection delay.
     /// </summary>
     /// <param name="emulator">
     /// The emulator whose type the server should believe it is talking to.
     /// </param>
-    private void SetTerminalTypeViaReflection(TerminalEmulatorBase emulator)
+    private void SetTerminalType(TerminalEmulatorBase emulator)
     {
         var terminalType = emulator switch
         {
@@ -120,20 +120,10 @@ public class TestServerAppFullIntegrationTests : IDisposable
             _ => TerminalType.Unknown
         };
 
-        var fieldInfo = typeof(TestServerApp).GetField("_detectedTerminalType",
-            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-        if (fieldInfo != null && _testServerApp != null)
-        {
-            fieldInfo.SetValue(_testServerApp, terminalType);
-
-            // Also initialize capability checker
-            var capabilityCheckerField = typeof(TestServerApp).GetField("_capabilityChecker",
-                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-            if (capabilityCheckerField != null)
-            {
-                capabilityCheckerField.SetValue(_testServerApp, new TDVCapabilityChecker(terminalType));
-            }
-        }
+        // Through the server's own setter, onto THIS client's state. It used to write the private
+        // fields by reflection and quietly do nothing when they were not found - which they
+        // stopped being on 26 December 2026, when the state moved onto each connection.
+        _testServerApp!.SetTerminalTypeForTesting(_telnetSession!, terminalType);
     }
 
     /// <summary>

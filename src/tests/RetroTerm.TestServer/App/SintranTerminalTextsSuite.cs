@@ -156,7 +156,7 @@ public partial class TestServerApp
     /// </param>
     private async Task RunSintranTerminalTextsAsync(TelnetSession session)
     {
-        SintranTerminalTexts.Model wanted = _detectedTerminalType == TerminalType.TDV1200
+        SintranTerminalTexts.Model wanted = StateOf(session).DetectedTerminalType == TerminalType.TDV1200
             ? SintranTerminalTexts.Model.Tdv1200
             : SintranTerminalTexts.Model.Tdv2200;
 
