@@ -43,6 +43,21 @@ public class EmulationMenuTests
     /// <returns>
     /// The entry, or null.
     /// </returns>
+    // The menu click starts the change and returns; the session's EmulatorChanged comes back onto
+    // the UI thread later. Run the dispatcher until the active tab names the new terminal, with a
+    // deadline. This used to sleep 50 ms and then assert (CLAUDE.md, "Never wait on the clock and
+    // then assert"); the caller's own assert reports a change that never arrives.
+    private static async Task WaitForEmulatorAsync(MainWindow window, string name)
+    {
+        var deadline = System.DateTime.UtcNow.AddSeconds(10);
+        Dispatcher.UIThread.RunJobs();
+        while (window.ActiveTabEmulatorName != name && System.DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(10);
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
     private static MenuItem? EntryNamed(MenuItem parent, string header)
     {
         var items = parent.ItemsSource;
@@ -103,8 +118,7 @@ public class EmulationMenuTests
 
         // The click starts the change and returns; letting the dispatcher run is what delivers the
         // session's EmulatorChanged back onto the UI thread.
-        await Task.Delay(50);
-        Dispatcher.UIThread.RunJobs();
+        await WaitForEmulatorAsync(window, "TDV2200");
 
         // Changed IN PLACE. Opening a second tab would lose whatever was on this one, which is the
         // behaviour this replaced: the connect path used to throw the tab away on a type mismatch.
@@ -127,8 +141,7 @@ public class EmulationMenuTests
 
         tek!.RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
 
-        await Task.Delay(50);
-        Dispatcher.UIThread.RunJobs();
+        await WaitForEmulatorAsync(window, "TEK4014");
 
         Assert.Equal("TEK4014", window.ActiveTabEmulatorName);
 

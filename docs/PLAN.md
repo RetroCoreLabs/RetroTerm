@@ -18,7 +18,7 @@ Q0. Look at what was drawn (found 24 December 2026: these changes were tested bu
 
 Q3. Code health, no machine
 - [ ] Q3a. B82, the side panel test that failed once: run the full fast gate until it fails, keep the message, fix the cause.
-- [ ] Q3b. About 200 Task.Delay-then-assert waits in src\tests\RetroTerm.Tests (CLAUDE.md "Never wait on the clock"): replace with FlushAsync or a deadline poll, file by file, starting with TerminalSessionRealConnectionTests.
+- [ ] Q3b. Task.Delay-then-assert waits in src\tests\RetroTerm.Tests (CLAUDE.md "Never wait on the clock"): replace with FlushAsync or a deadline poll. Counted 26 December 2026: about 120 Task.Delay calls in the tests (the 124 in TestServerApp.cs are the test server's own pacing), and most are already deadline polls or deliberate gaps with a comment; TerminalSessionRealConnectionTests, ScriptRunnerTests, FileSessionDataLoggerTests, GatewayListenerTests and EmulationMenuTests are done. Left to read: the Avalonia closing and quick-connect tests, ConfigurationManagerTests, Ibm3270ConnectionChoiceTests, SerialReconnectTests, WaitForScreenTests.
 - [ ] Q3c. SessionPreflightTests (recommended 26 August 2026, never built); the two MCP roadmap items (attribute-aware screen read).
 - [ ] Q3d. TestServerApp state per session instead of per process.
 - [ ] Q3e. Settings folders to Documents\RetroTerm (settings, connections, scripts, key bindings, colour schemes, fonts, SSH known hosts), with a move of the old files.
