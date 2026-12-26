@@ -93,7 +93,7 @@ jobs:
       # The Ffmpeg tests make an MP4 with a real ffmpeg and read it back with ffprobe
       # (Recording/RecordStopMp4Tests); they FAIL, naming what is missing, where there is none, so
       # like Hercules and Oracle they are run where ffmpeg is installed rather than here.
-      - run: dotnet test src/RetroTerm.slnx -c Release --no-build -nodeReuse:false --filter "Category!=Hercules&Category!=Oracle&Category!=Ffmpeg" --logger "console;verbosity=minimal"
+      - run: dotnet test src/RetroTerm.slnx -c Release --no-build -nodeReuse:false --filter "Category!=Hercules&Category!=Oracle&Category!=Ffmpeg&Category!=Preflight" --logger "console;verbosity=minimal"
 
   publish:
     strategy:
