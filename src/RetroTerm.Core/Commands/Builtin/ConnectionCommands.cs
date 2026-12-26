@@ -365,6 +365,11 @@ public sealed class ConnectCommand : ISessionCommand
             return CommandResult.Fail($"connect to {parameters.DisplayName} failed: {ex.Message}");
         }
 
+        // Tell whoever owns the session what it is now connected with: a desktop tab takes it as
+        // its own connection, and with it the printer settings, the Delete key and what Enter
+        // reconnects to (TerminalSession.ConnectedWithSettings says why).
+        session.ReportConnectedWith(parameters);
+
         return CommandResult.Ok($"connected to {parameters.DisplayName}");
     }
 

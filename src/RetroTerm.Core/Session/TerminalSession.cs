@@ -342,6 +342,31 @@ public partial class TerminalSession : IDisposable
     public event Action? AutoResizeChanged;
 
     /// <summary>
+    /// Raised by CONNECT after it has connected this session, with the settings it connected with,
+    /// on the thread CONNECT ran on.
+    /// </summary>
+    /// <remarks>
+    /// A desktop tab takes them as its own connection (TabSession.LastConnectionParameters), which
+    /// is where everything a connection decides about its tab is applied: the printer settings, the
+    /// Delete key, what Enter reconnects to. Until 26 December 2026 CONNECT from a script or MCP
+    /// never told the tab, so a stored printer connection's 3287 settings did not reach a tab that
+    /// was already open (PLAN.md, Q5c).
+    /// </remarks>
+    public event Action<ConnectionFactory.ConnectionParameters>? ConnectedWithSettings;
+
+    /// <summary>
+    /// Tells whoever owns this session the settings it was just connected with. CONNECT calls it.
+    /// </summary>
+    /// <param name="parameters">
+    /// The settings the connection was made with.
+    /// </param>
+    public void ReportConnectedWith(ConnectionFactory.ConnectionParameters parameters)
+    {
+        if (parameters == null) throw new ArgumentNullException(nameof(parameters));
+        ConnectedWithSettings?.Invoke(parameters);
+    }
+
+    /// <summary>
     /// Creates a new terminal session with the specified emulator
     /// </summary>
     public TerminalSession(TerminalEmulatorBase emulator, string title = "Terminal")

@@ -230,6 +230,29 @@ public class ConnectionCommandsTests : IDisposable
     }
 
     [Fact]
+    public async Task Connect_ByStoredName_TellsTheSessionTheSettingsItConnectedWith()
+    {
+        // The desktop tab takes these as its own connection, which is where a stored printer
+        // connection's 3287 settings reach it (PLAN.md Q5c, 26 December 2026).
+        var save = await _registry.ExecuteAsync("CONNSAVE", _session,
+            new CommandArgs().Set("name", "told").Set("host", "10.0.0.9").Set("port", "2323"),
+            TestContext.Current.CancellationToken);
+        Assert.True(save.Success, save.Error);
+
+        RetroTerm.Core.Protocols.ConnectionFactory.ConnectionParameters? told = null;
+        _session.ConnectedWithSettings += p => told = p;
+
+        var connect = await _registry.ExecuteAsync("CONNECT", _session,
+            new CommandArgs().Set("name", "told"), TestContext.Current.CancellationToken);
+
+        Assert.True(connect.Success, connect.Error);
+        Assert.NotNull(told);
+        Assert.Same(_lastParameters, told);
+        Assert.Equal("10.0.0.9", told!.Host);
+        Assert.Equal(2323, told.Port);
+    }
+
+    [Fact]
     public async Task ConnSave_Serial_RoundTrip_KeepsEveryField()
     {
         // Create — the ND-120 console shape: COM11 at 115200 7E1.

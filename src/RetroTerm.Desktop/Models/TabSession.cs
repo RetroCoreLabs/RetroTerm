@@ -112,15 +112,13 @@ public sealed class TabSession : IDisposable
             IDisposable? quietTime = ConnectionPrintSettings.Apply(Session, value, PrintOutputs);
             if (quietTime != null)
             {
-                // The first timer keeps running; the printer it checks is the same terminal.
-                if (_quietTimeTimer == null)
-                {
-                    _quietTimeTimer = quietTime;
-                }
-                else
-                {
-                    quietTime.Dispose();
-                }
+                // The NEWEST hooks are kept and the old ones stopped. They are the quiet-time timer
+                // AND the job log, and the job log writes to the connection's printer folder: until
+                // 26 December 2026 the first ones were kept and the new ones thrown away, so after
+                // a connection with a different folder the jobs went to the new folder and their
+                // log lines to the old one.
+                _quietTimeTimer?.Dispose();
+                _quietTimeTimer = quietTime;
             }
         }
     }
@@ -175,6 +173,11 @@ public sealed class TabSession : IDisposable
         Control.FollowWindowSize = Session.AutoResize;
         Session.AutoResizeChanged += OnAutoResizeChanged;
 
+        // CONNECT from a script or MCP connects this tab's session without the window; the tab
+        // takes the settings it connected with as its own connection, on the UI thread, so
+        // everything LastConnectionParameters applies follows a CONNECT too (PLAN.md Q5c).
+        Session.ConnectedWithSettings += OnConnectedWithSettings;
+
         // The window drives the terminal size. Handed straight to the session, which resizes the
         // emulator on its pump and tells the host - neither of which is the UI's business.
         // Fire-and-forget on purpose: a resize must not block laying the window out, and the
@@ -188,6 +191,20 @@ public sealed class TabSession : IDisposable
     }
 
     private void OnTerminalResizeRequested(int columns, int rows) => _ = Session.ResizeAsync(columns, rows);
+
+    // Raised by CONNECT, on whatever thread it ran on; the settings are applied on the UI thread,
+    // where the control reads them.
+    private void OnConnectedWithSettings(ConnectionFactory.ConnectionParameters parameters)
+    {
+        if (global::Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+        {
+            LastConnectionParameters = parameters;
+        }
+        else
+        {
+            global::Avalonia.Threading.Dispatcher.UIThread.Post(() => LastConnectionParameters = parameters);
+        }
+    }
 
     // The session's auto resize setting changed - by CONNECT from a script or MCP, which run off
     // the UI thread, or by LastConnectionParameters on it. The control lays itself out again when
@@ -239,6 +256,7 @@ public sealed class TabSession : IDisposable
         _quietTimeTimer = null;
         Session.AutoResizeChanged -= OnAutoResizeChanged;
         Control.TerminalResizeRequested -= OnTerminalResizeRequested;
+        Session.ConnectedWithSettings -= OnConnectedWithSettings;
 
         if (Logger != null)
         {

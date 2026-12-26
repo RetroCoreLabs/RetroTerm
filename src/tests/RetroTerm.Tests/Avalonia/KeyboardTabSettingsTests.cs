@@ -297,6 +297,28 @@ public class KeyboardTabSettingsTests
         return Path.Combine(root, Path.Combine(parts));
     }
 
+    [AvaloniaFact]
+    public void ATabTakesTheSettingsItsSessionWasConnectedWithAsItsOwnConnection()
+    {
+        // CONNECT from a script or MCP connects the session behind an open tab; the tab must then
+        // hold that connection, so what the connection decides (here the Delete key; for a 3287
+        // the printer settings) reaches it, and Enter reconnects to it (PLAN.md Q5c).
+        var tab = NewTab();
+        var connected = new ConnectionFactory.ConnectionParameters
+        {
+            Protocol = ConnectionFactory.ProtocolType.Telnet,
+            Host = "10.0.0.9",
+            Port = 2323,
+            DeleteSendsDel = true
+        };
+
+        tab.Session.ReportConnectedWith(connected);
+        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        Assert.Same(connected, tab.LastConnectionParameters);
+        Assert.True(tab.Control.DeleteSendsDel);
+    }
+
     private static TabSession NewTab()
     {
         var session = new TerminalSession(new VT100Emulator(80, 24), "KeyboardTabTest");
