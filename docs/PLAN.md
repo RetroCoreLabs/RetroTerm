@@ -25,7 +25,7 @@ Q4. 3270 against the TK5 test container (never Ronny's TK5 on 3270)
 - [ ] Q4b. TK5 logon with IBM-3277-2, 3179-2, 3180-2 and 3279-n-E.
 
 Q5. Bigger features, no machine
-- [ ] Q5a. 3270: clickable PF1-PF24 row, block copy and cut, macros on the script language, several sessions to one host with an LU name.
+- [ ] Q5a. 3270: cut, macros on the script language, several sessions to one host with an LU name. Checked 26 December 2026: the clickable PF1-PF24 row is built (SpecialKeysBar, 30 November 2026, PF1-PF24 and 11 more keys, SpecialKeysBarTests), and rectangle selection (Alt+drag) with copy and field-by-field paste (IFieldPaste) are built. Cut is NOT built and needs RetroIO first: x3270's Cut (x3270/select.c, Cut_xaction, lines 1044-1103) puts a SPACE in every selected cell of an unprotected field and sets that field's MDT, field attributes and protected cells untouched, with no keyboard-lock check; RetroIO's Display3270 has no such call (Type is refused while locked and shifts in insert mode, so building it on Type would only approximate it). Ask the retroio session for one.
 - [ ] Q5b. One keyboard window: the TDV keyboard onto the shared description (TDV panel tests kept green).
 - [ ] Q5c. Every 3270 feature reachable over MCP, declared on the command metadata. Done 26 December 2026: READSCREEN attributes=true (colours, protected or input); ui.printers.list/switch/address/jobs (all of the Printers window; its traffic is TRACESTART on the printer's tab). KEYMAP (terminal_keymap): everything the 3270 key map editor does. Left: (1) HOSTSEND and HOSTRECEIVE do not do what the Host Files window does around a transfer (HostFileTransfer.AtReadyAsync: wait for TSO's READY again and press Clear; on CICS wait and Clear; on CMS wait for R;) - one behaviour in two places, fix with a TK5 test (Q4); (2) the window's View (a data set shown as text) has no command, HOSTRECEIVE into a file is the way round.
 
@@ -400,8 +400,7 @@ From now on every picture question goes to him WITH IBM's own figure beside ours
 - [ ] Virtual keyboard: 3270 layout with ALT key combinations for keys a PC keyboard lacks, the same way the TDV one works
 - [ ] Ronny's list, 22 November 2026:
   - [ ] Real 3270 grid: a fixed character grid where each field attribute takes up a blank cell, exactly as the terminal showed it (my reading of "real 3270 grid" — confirm when the screen model is built)
-  - [ ] PF keys reachable from the PC keyboard, the on-screen keyboard and a clickable row of PF1-PF24 buttons
-  - [ ] Block copy and cut: select a rectangle; copy takes the text, cut also erases it but only in unprotected fields; paste puts it back field by field
+  - [ ] Cut (copy and paste are built): see Q5a at the top - needs a RetroIO call first
   - [ ] Macros: record and replay keys and text, built on RetroTerm's existing script language so MCP and scripts get them too
   - [ ] Several sessions to one host: each tab its own TN3270 connection, with an optional LU name per connection (RFC 1646 / RFC 2355) so each tab can get a set terminal
 - [ ] From ZOC (commercial terminal, emtec.com/zoc/features.html; chosen by Ronny 22 November 2026; automatic replies, typing to all tabs and the tab pictures were built 1 December 2026):
