@@ -205,17 +205,22 @@ public class GatewayListenerTests : IDisposable
         await _listener.StartAsync(port);
 
         var connectedEvent = new TaskCompletionSource<bool>();
+        var terminalListEvent = new TaskCompletionSource<bool>();
         _listener.EmulatorConnected += () => connectedEvent.TrySetResult(true);
+        _listener.TerminalListChanged += () => terminalListEvent.TrySetResult(true);
 
         using var client = new ClientWebSocket();
         await client.ConnectAsync(new Uri($"ws://127.0.0.1:{port}/"), CancellationToken.None);
         await connectedEvent.Task;
 
-        // Register terminals
+        // Register terminals, and wait until the listener has taken the list in. This used to
+        // sleep 100 ms and hope; on a slow machine the connection below could be made before the
+        // terminal was registered (CLAUDE.md, "Never wait on the clock and then assert").
         var registerMsg = "{\"type\":\"register\",\"terminals\":[{\"identCode\":43,\"name\":\"TERMINAL 12\",\"logicalDevice\":1}]}";
         await client.SendAsync(new ArraySegment<byte>(Encoding.UTF8.GetBytes(registerMsg)),
             WebSocketMessageType.Text, true, CancellationToken.None);
-        await Task.Delay(100, TestContext.Current.CancellationToken);
+        await Task.WhenAny(terminalListEvent.Task, Task.Delay(5000, TestContext.Current.CancellationToken));
+        Assert.True(terminalListEvent.Task.IsCompleted, "TerminalListChanged event should have fired");
 
         // Create and connect a GatewayConnection
         var connection = new GatewayConnection(_listener, 43, "TERMINAL 12");
