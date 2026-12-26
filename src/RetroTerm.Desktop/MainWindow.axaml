@@ -93,6 +93,11 @@
                           Click="OnScriptEditorClick"/>
                 <MenuItem Header="Script _Console"
                           Click="OnScriptConsoleClick"/>
+                <!-- Records what is typed into the tab in front as a script (the MACRO command); the
+                     text says Stop Recording Macro while it records. See MainWindow.Macro.cs. -->
+                <MenuItem Header="Record Ke_ys as Script..."
+                          Name="RecordMacroMenuItem"
+                          Click="OnRecordMacroClick"/>
                 <MenuItem Header="MCP Lo_g"
                           Click="OnMcpLogClick"/>
                 <Separator Background="{DynamicResource BorderBrush}" Margin="0,4"/>

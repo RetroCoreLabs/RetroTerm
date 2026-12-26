@@ -628,6 +628,7 @@ public partial class MainWindow : Window
         // And the same list again, this time changing the tab you are already looking at.
         BuildEmulationSubmenu();
         BuildFontSubmenu();
+        BuildRecordMacroItem();
 
         // Create initial tab
         // Sized by the terminal, not by a literal: the profile knows its own screen.
