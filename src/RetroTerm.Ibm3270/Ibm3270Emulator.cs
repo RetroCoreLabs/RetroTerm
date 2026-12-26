@@ -47,7 +47,7 @@ namespace RetroTerm.Ibm3270
     /// 80 to the host.
     /// </para>
     /// </remarks>
-    public sealed class Ibm3270Emulator : TerminalEmulatorBase, ILocalKeyboard, INamedKeyTerminal, IHasOnScreenKeyboards, IConnectionStatusAware, IBreakSource, IStatusLineTerminal, IPointerCursorTerminal, IFieldPaste, IFieldScreen, IHostFileTransfer, ICodePageTerminal, ITn3270EAware, IRuledRowTerminal, IHostRecordOutcomeTerminal, IModelScreenTerminal, IIndicatorLampTerminal, IWindowStatusTerminal, RetroTerm.Core.Logging.IHiddenInputRedaction, IColourSchemeTerminal, ISpecialKeysTerminal, IKeyMapTerminal, IUnderlineEmptyInputTerminal, IStartCursorTerminal, IIspfMenuKeyTerminal, ITypeAheadTerminal, RetroTerm.Core.Transfer.IHostFileTransferSettings, ILocalCopyTerminal
+    public sealed class Ibm3270Emulator : TerminalEmulatorBase, ILocalKeyboard, INamedKeyTerminal, IHasOnScreenKeyboards, IConnectionStatusAware, IBreakSource, IStatusLineTerminal, IPointerCursorTerminal, IFieldPaste, IFieldScreen, IHostFileTransfer, ICodePageTerminal, ITn3270EAware, IRuledRowTerminal, IHostRecordOutcomeTerminal, IModelScreenTerminal, IIndicatorLampTerminal, IWindowStatusTerminal, RetroTerm.Core.Logging.IHiddenInputRedaction, IColourSchemeTerminal, ISpecialKeysTerminal, IKeyMapTerminal, IUnderlineEmptyInputTerminal, IStartCursorTerminal, ITypedInputTerminal, IIspfMenuKeyTerminal, ITypeAheadTerminal, RetroTerm.Core.Transfer.IHostFileTransferSettings, ILocalCopyTerminal
     {
         // The 3279 colours as x3270 draws them in RGB mode: Common\c3270\cscreen.c, rgbmap (the
         // table wc3270 also takes its blue from, remap_blue in wc3270\screen.c). Fixed RGB, not
@@ -1243,6 +1243,7 @@ namespace RetroTerm.Ibm3270
                     continue;
                 }
 
+                CursorPlaced(address, pressEnter: true);
                 _display.MoveCursor(address);
                 _display.Attention(Aid.Enter);
                 return;
@@ -1477,37 +1478,38 @@ namespace RetroTerm.Ibm3270
                     return NamedKeyResult.UnknownName;
                 }
 
-                Attention(Aid.Pf(pf));
+                Attention(key, Aid.Pf(pf));
                 return NamedKeyResult.Pressed;
             }
 
             switch (key)
             {
-                case "ENTER": Attention(Aid.Enter); return NamedKeyResult.Pressed;
-                case "CLEAR": Attention(Aid.Clear); return NamedKeyResult.Pressed;
-                case "PA1": Attention(Aid.PA1); return NamedKeyResult.Pressed;
-                case "PA2": Attention(Aid.PA2); return NamedKeyResult.Pressed;
-                case "PA3": Attention(Aid.PA3); return NamedKeyResult.Pressed;
-                case "RESET": Local(ResetKey); return NamedKeyResult.Pressed;
-                case "TAB": Keyed(() => _display.Tab()); return NamedKeyResult.Pressed;
-                case "HOME": Keyed(() => _display.Home()); return NamedKeyResult.Pressed;
-                case "LEFT": Keyed(() => _display.MoveCursorBy(-1, 0)); return NamedKeyResult.Pressed;
-                case "RIGHT": Keyed(() => _display.MoveCursorBy(1, 0)); return NamedKeyResult.Pressed;
-                case "UP": Keyed(() => _display.MoveCursorBy(0, -1)); return NamedKeyResult.Pressed;
-                case "DOWN": Keyed(() => _display.MoveCursorBy(0, 1)); return NamedKeyResult.Pressed;
-                case "BACKTAB": Keyed(() => _display.BackTab()); return NamedKeyResult.Pressed;
-                case "NEWLINE": Keyed(() => _display.NewLine()); return NamedKeyResult.Pressed;
-                case "BACKSPACE": Keyed(() => _display.Erase()); return NamedKeyResult.Pressed; // erase left, as wc3270 (Ronny, 23 November 2026)
-                case "DELETE": Keyed(() => _display.Delete()); return NamedKeyResult.Pressed;
-                case "INSERT": Keyed(() => _display.ToggleInsert()); return NamedKeyResult.Pressed;
-                case "END": Keyed(() => _display.FieldEnd()); return NamedKeyResult.Pressed;
-                case "ERASEEOF": Keyed(() => _display.EraseEndOfField()); return NamedKeyResult.Pressed;
-                case "ERASEINPUT": Keyed(() => _display.EraseInput()); return NamedKeyResult.Pressed;
-                case "DUP": Keyed(() => _display.Dup()); return NamedKeyResult.Pressed;
-                case "FIELDMARK": Keyed(() => _display.FieldMark()); return NamedKeyResult.Pressed;
+                case "ENTER": Attention(key, Aid.Enter); return NamedKeyResult.Pressed;
+                case "CLEAR": Attention(key, Aid.Clear); return NamedKeyResult.Pressed;
+                case "PA1": Attention(key, Aid.PA1); return NamedKeyResult.Pressed;
+                case "PA2": Attention(key, Aid.PA2); return NamedKeyResult.Pressed;
+                case "PA3": Attention(key, Aid.PA3); return NamedKeyResult.Pressed;
+                case "RESET": Local(() => { KeyTyped(key); ResetKey(); }); return NamedKeyResult.Pressed;
+                case "TAB": Keyed(key, () => _display.Tab()); return NamedKeyResult.Pressed;
+                case "HOME": Keyed(key, () => _display.Home()); return NamedKeyResult.Pressed;
+                case "LEFT": Keyed(key, () => _display.MoveCursorBy(-1, 0)); return NamedKeyResult.Pressed;
+                case "RIGHT": Keyed(key, () => _display.MoveCursorBy(1, 0)); return NamedKeyResult.Pressed;
+                case "UP": Keyed(key, () => _display.MoveCursorBy(0, -1)); return NamedKeyResult.Pressed;
+                case "DOWN": Keyed(key, () => _display.MoveCursorBy(0, 1)); return NamedKeyResult.Pressed;
+                case "BACKTAB": Keyed(key, () => _display.BackTab()); return NamedKeyResult.Pressed;
+                case "NEWLINE": Keyed(key, () => _display.NewLine()); return NamedKeyResult.Pressed;
+                case "BACKSPACE": Keyed(key, () => _display.Erase()); return NamedKeyResult.Pressed; // erase left, as wc3270 (Ronny, 23 November 2026)
+                case "DELETE": Keyed(key, () => _display.Delete()); return NamedKeyResult.Pressed;
+                case "INSERT": Keyed(key, () => _display.ToggleInsert()); return NamedKeyResult.Pressed;
+                case "END": Keyed(key, () => _display.FieldEnd()); return NamedKeyResult.Pressed;
+                case "ERASEEOF": Keyed(key, () => _display.EraseEndOfField()); return NamedKeyResult.Pressed;
+                case "ERASEINPUT": Keyed(key, () => _display.EraseInput()); return NamedKeyResult.Pressed;
+                case "DUP": Keyed(key, () => _display.Dup()); return NamedKeyResult.Pressed;
+                case "FIELDMARK": Keyed(key, () => _display.FieldMark()); return NamedKeyResult.Pressed;
                 case "ATTN":
                     Local(() =>
                     {
+                        KeyTyped(key);
                         if (_inTn3270E)
                         {
                             // x3270 Attn_action, TN3270E: IAC IP only when an SNA session is
@@ -1543,6 +1545,7 @@ namespace RetroTerm.Ibm3270
                     // without it nothing, as x3270 net_abort does nothing.
                     Local(() =>
                     {
+                        KeyTyped(key);
                         if (!_inTn3270E)
                         {
                             _display.SysReq();
@@ -1554,22 +1557,22 @@ namespace RetroTerm.Ibm3270
                     });
 
                     return NamedKeyResult.Pressed;
-                case "CURSORSELECT": Keyed(() => _display.CursorSelect()); return NamedKeyResult.Pressed;
+                case "CURSORSELECT": Keyed(key, () => _display.CursorSelect()); return NamedKeyResult.Pressed;
 
                 // The partition keys, all in RetroIO's Display3270, which holds the rules: Jump
                 // does nothing in implicit partition state or with a single partition (TWAIT,
                 // p. 3-20), and a scroll at the end of the presentation space does nothing with no
                 // indicator (p. 7-17).
-                case "JUMP": Local(() => _display.JumpPartition()); return NamedKeyResult.Pressed;
-                case "SCROLLUP": Local(() => _display.ScrollUp()); return NamedKeyResult.Pressed;
-                case "SCROLLDOWN": Local(() => _display.ScrollDown()); return NamedKeyResult.Pressed;
+                case "JUMP": Local(() => { KeyTyped(key); _display.JumpPartition(); }); return NamedKeyResult.Pressed;
+                case "SCROLLUP": Local(() => { KeyTyped(key); _display.ScrollUp(); }); return NamedKeyResult.Pressed;
+                case "SCROLLDOWN": Local(() => { KeyTyped(key); _display.ScrollDown(); }); return NamedKeyResult.Pressed;
 
                 // GA27-2890-4 p. 3-36: CURSR BLINK starts or stops the blinking, ALT CURSR switches
                 // between the normal (underline) and the alternate (reverse image) cursor. Both
                 // work on either cursor and never reach the host. Through Local, so they are
                 // refused like any other key while a file transfer owns the screen.
-                case "CURSORBLINK": Local(() => _cursorBlinks = !_cursorBlinks); return NamedKeyResult.Pressed;
-                case "ALTCURSOR": Local(() => _alternateCursor = !_alternateCursor); return NamedKeyResult.Pressed;
+                case "CURSORBLINK": Local(() => { KeyTyped(key); _cursorBlinks = !_cursorBlinks; }); return NamedKeyResult.Pressed;
+                case "ALTCURSOR": Local(() => { KeyTyped(key); _alternateCursor = !_alternateCursor; }); return NamedKeyResult.Pressed;
                 default: return NamedKeyResult.UnknownName;
             }
         }
@@ -1600,11 +1603,11 @@ namespace RetroTerm.Ibm3270
                     // connection keeps keys typed while locked (KeepKeysTypedWhileLocked).
                     if (_keepKeysTypedWhileLocked && (_typeAhead.Count > 0 || IsHostWait(_display.Lock)))
                     {
-                        _typeAhead.Enqueue(() => _display.Type(c));
+                        _typeAhead.Enqueue(() => TypeAndReport(c));
                         continue;
                     }
 
-                    _display.Type(c);
+                    TypeAndReport(c);
                 }
             });
         }
@@ -1664,6 +1667,7 @@ namespace RetroTerm.Ibm3270
 
             Local(() =>
             {
+                CursorPlaced(address, doubleClick);
                 _display.MoveCursor(address);
                 if (doubleClick)
                 {
@@ -1682,7 +1686,11 @@ namespace RetroTerm.Ibm3270
         /// </param>
         public void PasteIntoFields(string text)
         {
-            Local(() => _display.Paste(text));
+            Local(() =>
+            {
+                InputTyped?.Invoke(TypedInput.Paste(text));
+                _display.Paste(text);
+            });
         }
 
         /// <summary>
@@ -2552,9 +2560,44 @@ namespace RetroTerm.Ibm3270
             return false;
         }
 
-        private bool Attention(byte aid)
+        private bool Attention(string name, byte aid)
         {
-            return Keyed(() => _display.Attention(aid));
+            return Keyed(name, () => _display.Attention(aid));
+        }
+
+        /// <summary>
+        /// Raised on the session thread for each piece of input the screen takes, at the moment it
+        /// takes it (ITypedInputTerminal): a macro recorder listens here.
+        /// </summary>
+        public event Action<TypedInput>? InputTyped;
+
+        // A named key reached the screen: tell a recorder, by the name SENDKEY IBM.name presses.
+        private void KeyTyped(string name)
+        {
+            InputTyped?.Invoke(TypedInput.Key(name, IsAttentionKey(name)));
+        }
+
+        // Types one character and tells a recorder, with whether the field it went into is one the
+        // screen does not show (a password field). The field is read before typing, at the cursor,
+        // which is where the character goes. A character the screen refused (a protected field, a
+        // locked keyboard) is not reported: a macro holds what was typed in.
+        private void TypeAndReport(char c)
+        {
+            Action<TypedInput>? typed = InputTyped;
+            bool hidden = typed != null && HiddenAt(_display.ActivePartition, _display.ActivePartition.CursorAddress);
+            if (_display.Type(c))
+            {
+                typed?.Invoke(TypedInput.Character(c, hidden));
+            }
+        }
+
+        // The cursor put on an address of the active partition, and Enter after it when asked:
+        // told to a recorder as the row and column CURSOR takes, which CURSOR turns back into the
+        // same address ((row - 1) * Columns + column - 1, MoveCursorTo).
+        private void CursorPlaced(int address, bool pressEnter)
+        {
+            int columns = _display.Columns;
+            InputTyped?.Invoke(TypedInput.Cursor((address / columns) + 1, (address % columns) + 1, pressEnter));
         }
 
         // The keys kept while the keyboard waits on the host (KeepKeysTypedWhileLocked), oldest
@@ -2597,17 +2640,24 @@ namespace RetroTerm.Ibm3270
         // host (or keys are already kept, so the order holds), otherwise pressed at once. Keys that
         // work on a locked keyboard (Reset, Attn, Sys Req, the cursor look, the partition keys)
         // do not come through here and are never kept, as x3270 never queues Reset or Attn.
-        private bool Keyed(SessionJob key)
+        private bool Keyed(string name, SessionJob key)
         {
+            // The key is told to a recorder when it reaches the screen: now, or when a kept key is
+            // typed after the host unlocks the keyboard.
+            SessionJob typed = () =>
+            {
+                KeyTyped(name);
+                key();
+            };
             return Local(() =>
             {
                 if (_keepKeysTypedWhileLocked && (_typeAhead.Count > 0 || IsHostWait(_display.Lock)))
                 {
-                    _typeAhead.Enqueue(key);
+                    _typeAhead.Enqueue(typed);
                     return;
                 }
 
-                key();
+                typed();
             });
         }
 

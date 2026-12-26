@@ -5,6 +5,7 @@
 // RetroTerm — Connecting today's machines to yesterday's systems
 //
 
+using System;
 using System.Text;
 
 namespace RetroTerm.Core.Scripting;
@@ -97,6 +98,58 @@ public static class ScriptStringEscapes
                 error = $"Unknown escape \\{next} — valid: \\\" \\\\ \\r \\n \\t \\e \\xHH \\NNN (octal)";
                 return false;
         }
+    }
+
+    /// <summary>
+    /// Writes a text as a quoted script string that reads back as exactly that text: the reverse
+    /// of the parser's quoting and of the runner's variable expansion together.
+    /// </summary>
+    /// <remarks>
+    /// Added 26 December 2026 for the macro recorder (MacroRecorder), which writes what was typed
+    /// as SEND and PASTE lines. A quote and a backslash are escaped; CR, LF, TAB and ESC get their
+    /// letters; any other control character and DEL become \xHH; a dollar sign is doubled,
+    /// because the runner expands $name and ${name} in every argument when the step runs and
+    /// reads $$ as one dollar sign (ScriptContext.Expand). Everything else is written as it is.
+    /// </remarks>
+    /// <param name="text">
+    /// The text.
+    /// </param>
+    /// <returns>
+    /// The text in double quotes, escaped.
+    /// </returns>
+    public static string ToScriptLiteral(string text)
+    {
+        if (text == null) throw new ArgumentNullException(nameof(text));
+        var sb = new StringBuilder(text.Length + 8);
+        sb.Append('"');
+        for (int i = 0; i < text.Length; i++)
+        {
+            char c = text[i];
+            switch (c)
+            {
+                case '"': sb.Append("\\\""); break;
+                case '\\': sb.Append("\\\\"); break;
+                case '\r': sb.Append("\\r"); break;
+                case '\n': sb.Append("\\n"); break;
+                case '\t': sb.Append("\\t"); break;
+                case (char)27: sb.Append("\\e"); break;
+                case '$': sb.Append("$$"); break;
+                default:
+                    if (c < ' ' || c == (char)127)
+                    {
+                        sb.Append("\\x").Append(((int)c).ToString("X2", System.Globalization.CultureInfo.InvariantCulture));
+                    }
+                    else
+                    {
+                        sb.Append(c);
+                    }
+
+                    break;
+            }
+        }
+
+        sb.Append('"');
+        return sb.ToString();
     }
 
     /// <summary>
