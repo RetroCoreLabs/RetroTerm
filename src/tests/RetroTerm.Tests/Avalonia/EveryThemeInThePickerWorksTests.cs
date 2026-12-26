@@ -174,6 +174,11 @@ public sealed class EveryThemeInThePickerWorksTests : IDisposable
     // Opens the list the theme is in (light or dark) and clicks its tile, as a person does.
     private static void ClickTile(ThemeChoices choices, FrameTheme theme)
     {
+        // From Follow Windows, the mode of a first run: RetroFrame's own SetTheme then only keeps a
+        // theme of the other kind for later and shows nothing (without a display Windows counts as
+        // light, so every dark theme). A click in RetroTerm must show the theme whatever the mode.
+        FrameThemeManager.Instance.SetMode(RetroFrame.Avalonia.Themes.ThemeMode.FollowWindows, persist: false);
+
         // Through the other list first: the tiles are made again when the list changes, and a closed
         // picker does not yet have the tile of a theme made since it was last filled.
         choices.LightShown = !theme.IsLight;
