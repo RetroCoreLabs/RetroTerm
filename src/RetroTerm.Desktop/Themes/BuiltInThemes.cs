@@ -389,12 +389,16 @@ public static class BuiltInThemes
 
     /// <summary>
     /// Finds a theme by the id RetroFrame gives it (for example <c>RetroDark</c>), ignoring capitals.
+    /// Every theme RetroFrame has is found, because its theme picker offers every one: a theme
+    /// that is not in <see cref="All"/> (RetroFrame's newer ones, and the themes a user made) is
+    /// built from RetroFrame's own colours. Until 26 December 2026 those were not found, and
+    /// picking one said "RetroTerm has no theme WorkbenchBlue".
     /// </summary>
     /// <param name="frameId">
     /// The RetroFrame theme id.
     /// </param>
     /// <returns>
-    /// The theme, or null when RetroTerm has none for that id.
+    /// The theme, or null when RetroFrame has none with that id either.
     /// </returns>
     public static ThemeDefinition? FindByFrameId(string frameId)
     {
@@ -404,7 +408,46 @@ public static class BuiltInThemes
                 return All[i];
         }
 
-        return null;
+        FrameThemeDefinition? frame = FrameThemeManager.Instance.Find(frameId);
+        return frame == null ? null : FromFrame(frame);
+    }
+
+    /// <summary>
+    /// The RetroTerm theme for a RetroFrame theme RetroTerm has no colours of its own for. The
+    /// window colours come from RetroFrame when the theme is applied, as for every theme
+    /// (<see cref="WithFrameColours"/>); the few colours only RetroTerm has are taken from
+    /// RetroFrame's colour set here. Makes colours only, never a brush (see WithFrame).
+    /// </summary>
+    /// <param name="frame">
+    /// The RetroFrame theme.
+    /// </param>
+    /// <returns>
+    /// The theme; its id is RetroFrame's.
+    /// </returns>
+    private static ThemeDefinition FromFrame(FrameThemeDefinition frame)
+    {
+        RetroFrame.Avalonia.Themes.Palette p = frame.Palette;
+
+        // Screen is RetroFrame's colour behind a terminal; empty means #0C0E10 (its Palette.Screen).
+        Color screen = C(p.Screen.Length != 0 ? p.Screen : "#0C0E10");
+
+        // The theme's text colour on that screen, or black or white where it cannot be read there
+        // (4.5 to 1, UI style guide section 9): Beige Box has near-black text and a teal screen.
+        Color text = C(p.Text);
+        if (RetroFrame.Avalonia.Themes.Contrast.Ratio(text, screen) < 4.5)
+            text = RetroFrame.Avalonia.Themes.Contrast.TextOn(screen);
+
+        return Combine(new ThemeDefinition
+        {
+            Id = frame.Id,
+            DisplayName = frame.DisplayName,
+            TerminalForeground = text,
+            TerminalBackground = screen,
+            TransferIndicator = C(p.Accent),
+            RecordIndicator = C(p.Fault),
+            CodeKeyword = C(p.Items.Teal),
+            CodeString = C(p.Items.Pink),
+        }, frame.Id, frame.IsLight, null);
     }
 
     /// <summary>

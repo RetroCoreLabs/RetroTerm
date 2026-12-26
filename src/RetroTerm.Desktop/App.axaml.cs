@@ -72,11 +72,10 @@ public partial class App : Application
             AppStorage.Start();
         }
 
-        // Initialize theme manager — loads saved theme and applies it
-        ThemeManager.Instance.Initialize();
-
         // The user's own themes, from the data root's Themes folder (RetroFrame AppFolders),
-        // before the first window. A file that could not be read is logged with the reason.
+        // before the first window and before the saved choice is applied: a saved theme that is one
+        // of the user's own is only found once it is loaded. A file that could not be read is
+        // logged with the reason.
         if (AppStorage.Folders is { } folders)
         {
             System.Collections.Generic.IReadOnlyList<string> skipped =
@@ -87,6 +86,9 @@ public partial class App : Application
                     RetroTerm.Core.Logging.LogLevel.Warn, "Themes", "User theme skipped: " + skipped[i]);
             }
         }
+
+        // Initialize theme manager — loads saved theme and applies it
+        ThemeManager.Instance.Initialize();
 
         // The installed monospaced fonts and the loaded font files a connection may draw in
         // (Ronny, 30 November 2026); the core asks here when a font is not one of its own.

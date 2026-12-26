@@ -421,12 +421,14 @@ public Task<CommandResult> TektronixWindowAsync(string? tab, bool open) => OnUiT
         public Task<CommandResult> SetThemeAsync(string theme) => OnUiThread(() =>
         {
             var names = new StringBuilder();
-            for (int i = 0; i < BuiltInThemes.All.Length; i++)
+            // Every theme the theme picker offers, the user's own included: RetroFrame's list.
+            var themes = RetroFrame.Avalonia.Themes.ThemeManager.Instance.Themes;
+            for (int i = 0; i < themes.Count; i++)
             {
-                ThemeDefinition t = BuiltInThemes.All[i];
+                RetroFrame.Avalonia.Themes.ThemeDefinition t = themes[i];
                 if (string.Equals(t.DisplayName, theme, StringComparison.OrdinalIgnoreCase))
                 {
-                    ThemeManager.Instance.ApplyTheme(t);
+                    ThemeManager.Instance.ApplyTheme(BuiltInThemes.FindByFrameId(t.Id)!);
                     return CommandResult.Ok("theme: " + t.DisplayName);
                 }
 

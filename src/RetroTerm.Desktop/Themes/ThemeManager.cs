@@ -441,6 +441,7 @@ public sealed class ThemeManager
             return;
         _frameStarted = true;
         FrameThemeManager.Instance.Applied += OnFrameApplied;
+        FrameThemeManager.Instance.UserThemeChanged += OnUserThemeChanged;
         FrameThemeManager.Instance.Initialize(app, saved, SaveThemeChoice);
     }
 
@@ -472,6 +473,16 @@ public sealed class ThemeManager
         if (theme == null)
             return;
         ApplyResources(theme);
+    }
+
+    // The user changed one of their own themes in the theme editor (Settings). RetroFrame raises
+    // Applied only when another theme comes into use, so a new colour or name of the theme in use
+    // is taken over here.
+    private void OnUserThemeChanged(string frameId, RetroFrame.Avalonia.Themes.UserThemeChange change)
+    {
+        if (change == RetroFrame.Avalonia.Themes.UserThemeChange.Changed
+            && string.Equals(frameId, FrameThemeManager.Instance.ActiveThemeId, StringComparison.OrdinalIgnoreCase))
+            OnFrameApplied(frameId);
     }
 
     /// <summary>
@@ -550,7 +561,7 @@ public sealed class ThemeManager
     }
 
     /// <summary>
-    /// Finds a theme by ID. Returns Dark if not found.
+    /// Finds a theme by ID, RetroTerm's own or RetroFrame's. Returns Dark if not found.
     /// </summary>
     public ThemeDefinition GetThemeById(string id)
     {
@@ -559,7 +570,8 @@ public sealed class ThemeManager
             if (string.Equals(BuiltInThemes.All[i].Id, id, StringComparison.OrdinalIgnoreCase))
                 return BuiltInThemes.All[i];
         }
-        return BuiltInThemes.Dark;
+        // The id saved for a theme RetroTerm has no colours of its own for is RetroFrame's.
+        return BuiltInThemes.FindByFrameId(id) ?? BuiltInThemes.Dark;
     }
 
     private static ResourceDictionary BuildDictionary(ThemeDefinition t)
