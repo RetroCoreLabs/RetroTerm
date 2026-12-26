@@ -24,6 +24,22 @@ namespace RetroTerm.Core.Terminal.Input
         string DescribeFields();
 
         /// <summary>
+        /// Whether the cell at a row and column is in a protected field, for READSCREEN
+        /// attributes=true.
+        /// </summary>
+        /// <param name="row">
+        /// The row, from 0.
+        /// </param>
+        /// <param name="column">
+        /// The column, from 0.
+        /// </param>
+        /// <returns>
+        /// True for a protected field, false for an input field, null when the screen has no
+        /// fields at all (an unformatted screen) or the cell is outside it.
+        /// </returns>
+        bool? IsProtectedAt(int row, int column);
+
+        /// <summary>
         /// Replaces the text of one input field, as an operator would: the cursor goes to the
         /// field's first position, Erase EOF empties it, and the text is typed.
         /// </summary>

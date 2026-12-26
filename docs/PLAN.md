@@ -18,7 +18,7 @@ Q0. Look at what was drawn (found 24 December 2026: these changes were tested bu
 
 Q3. Code health, no machine
 - [ ] Q3a. B82, the side panel test that failed once: run the full fast gate until it fails, keep the message, fix the cause.
-- [ ] Q3c. Ronny chose (26 December 2026): (1) the hand-test check, a test that fails before a by-hand session if a picture it shows is missing or empty, a case does not name its terminal, machine and build, or the published exe is older than the last commit touching src; (2) an MCP screen read that also returns each cell's colours and whether a 3270 field is protected. The headless MCP host without the window is dropped.
+- [ ] Q3c. Ronny chose (26 December 2026): (1) the hand-test check, a test that fails before a by-hand session if a picture it shows is missing or empty, a case does not name its terminal, machine and build, or the published exe is older than the last commit touching src. The headless MCP host without the window is dropped.
 - [ ] Q3e. Settings folders the way RetroCore does it (Ronny, 26 December 2026: align with the RetroCore Avalonia UI): house UI style guide section 17 through RetroFrame's AppFolders, as RetroCore's RetroCoreHome does - one data root named by a pointer file in the user's RetroTerm folder (RETROTERM_HOME may name it, as RETROCORE_HOME does), logs and crash.log in the hidden folder, the old folder read once on first start. Read section 17 and RetroCoreHome first; check that an environment variable fits RetroTerm's no-environment-variables rule before using one.
 
 Q4. 3270 against the TK5 test container (never Ronny's TK5 on 3270)

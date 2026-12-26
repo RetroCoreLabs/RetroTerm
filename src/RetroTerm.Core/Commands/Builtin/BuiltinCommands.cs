@@ -326,7 +326,9 @@ public sealed class ReadScreenCommand : ISessionCommand
     public IReadOnlyList<CommandParameter> Parameters { get; } = new[]
     {
         new CommandParameter("strip", CommandParameterType.Bool, required: false, defaultValue: "true",
-            "Strip trailing blanks from rows and drop trailing blank rows")
+            "Strip trailing blanks from rows and drop trailing blank rows"),
+        new CommandParameter("attributes", CommandParameterType.Bool, required: false, defaultValue: "false",
+            "Also list how the screen looks: each run of cells with its colours as drawn, bold, underline, blink, and on a 3270 whether it is protected or input")
     };
 
     public async Task<CommandResult> ExecuteAsync(TerminalSession session, CommandArgs args, CancellationToken cancellationToken)
@@ -335,6 +337,18 @@ public sealed class ReadScreenCommand : ISessionCommand
         var sb = new StringBuilder(screen.Text.Length + 48);
         sb.Append(screen.Text);
         sb.Append("\n[cursor ").Append(screen.CursorRow).Append(',').Append(screen.CursorColumn).Append(']');
+        if (args.GetBool("attributes", false))
+        {
+            // Asked for by Ronny, 26 December 2026 (PLAN.md Q3c): an AI reading the screen sees
+            // highlighted errors and input fields, not only text. Taken from the same picture and
+            // the same colour rules as the HTML snapshot, so it cannot differ from the window.
+            string look = await session.ReadScreenLookAsync().ConfigureAwait(false);
+            sb.Append("\n[look]");
+            if (look.Length > 0)
+            {
+                sb.Append('\n').Append(look);
+            }
+        }
         return CommandResult.Ok(sb.ToString());
     }
 }

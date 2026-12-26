@@ -78,14 +78,7 @@ public static class ScreenHtmlWriter
     {
         if (frame == null) throw new ArgumentNullException(nameof(frame));
         theme ??= DefaultTheme;
-
-        // A Sixel image's colour map can stand in for the theme's pair (TerminalRenderer.ApplyImageColours).
-        int defaultForeground = frame.ImageForeground.HasValue
-            ? Pack(frame.ImageForeground.Value.R, frame.ImageForeground.Value.G, frame.ImageForeground.Value.B)
-            : Pack(theme.DefaultForeground.R, theme.DefaultForeground.G, theme.DefaultForeground.B);
-        int defaultBackground = frame.ImageBackground.HasValue
-            ? Pack(frame.ImageBackground.Value.R, frame.ImageBackground.Value.G, frame.ImageBackground.Value.B)
-            : Pack(theme.DefaultBackground.R, theme.DefaultBackground.G, theme.DefaultBackground.B);
+        Defaults(frame, theme, out int defaultForeground, out int defaultBackground);
 
         // Under DECSCNM the ground itself is the foreground colour.
         int pageForeground = frame.ReverseScreen ? defaultBackground : defaultForeground;
@@ -133,27 +126,8 @@ public static class ScreenHtmlWriter
                     continue;
                 }
 
-                int foreground = CellForeground(cell, theme, defaultForeground, regisColours);
-                int background = CellBackground(cell, theme, defaultBackground);
-                if (cell.Attributes.HasAttribute(CharacterAttributes.Reverse) != frame.ReverseScreen)
-                {
-                    (foreground, background) = (background, foreground);
-                }
-
-                int flags = 0;
-                if (cell.Attributes.HasAttribute(CharacterAttributes.Underline)
-                    || cell.CharacterSet == Emulators.TerminalEmulatorBase.UnderlinedBlankCharacterSet)
-                {
-                    flags |= FlagUnderline;
-                }
-                if (cell.Attributes.HasAttribute(CharacterAttributes.Blink)
-                    || cell.Attributes.HasAttribute(CharacterAttributes.RapidBlink))
-                {
-                    flags |= FlagBlink;
-                }
-                if (cell.Attributes.HasAttribute(CharacterAttributes.Italic)) flags |= FlagItalic;
-                if (cell.Attributes.HasAttribute(CharacterAttributes.Strikethrough)) flags |= FlagStrike;
-                if (cell.Attributes.HasAttribute(CharacterAttributes.Bold)) flags |= FlagBold;
+                CellLook(frame, cell, theme, defaultForeground, defaultBackground, regisColours,
+                    out int foreground, out int background, out int flags);
 
                 if (!runOpen || foreground != runForeground || background != runBackground || flags != runFlags)
                 {
@@ -188,6 +162,158 @@ public static class ScreenHtmlWriter
 
         html.Append("</pre>\n</body>\n</html>\n");
         return html.ToString();
+    }
+
+    /// <summary>
+    /// Writes how the screen LOOKS, as text: one line per run of cells with the same colours and
+    /// style, with the colours the renderer paints (the same rules as <see cref="Write"/>), and on
+    /// a screen made of fields whether each run is protected or input.
+    /// </summary>
+    /// <remarks>
+    /// For READSCREEN attributes=true (Ronny, 26 December 2026: an MCP screen read that reports
+    /// colours and protected fields, not only text). Rows and columns are counted from 1. On a
+    /// screen without fields, runs in the page's own colours with no style are left out, so a plain
+    /// screen gives no lines; on a field screen every run is listed, because protected or input is
+    /// the point there. A line reads, for example,
+    /// "row 3 col 1-10: #00ff88 on #001911 bold underline protected".
+    /// </remarks>
+    /// <param name="frame">
+    /// The screen, captured on the session pump.
+    /// </param>
+    /// <param name="theme">
+    /// The colours the tab is drawn in, or null for <see cref="DefaultTheme"/>.
+    /// </param>
+    /// <param name="regisColours">
+    /// The emulator's graphics colour map, for text ReGIS has recoloured; null when there is none.
+    /// </param>
+    /// <param name="isProtected">
+    /// For a screen made of fields (a 3270): whether the cell at a row and column (from 0) is in a
+    /// protected field, or null when the screen has no fields. Null for any other terminal.
+    /// </param>
+    /// <returns>
+    /// The lines, joined by newlines; empty when there is nothing to report.
+    /// </returns>
+    public static string WriteLook(ScreenFrame frame, TerminalTheme? theme, GraphicsColorMap? regisColours,
+        Func<int, int, bool?>? isProtected)
+    {
+        if (frame == null) throw new ArgumentNullException(nameof(frame));
+        theme ??= DefaultTheme;
+        Defaults(frame, theme, out int defaultForeground, out int defaultBackground);
+        int pageForeground = frame.ReverseScreen ? defaultBackground : defaultForeground;
+        int pageBackground = frame.ReverseScreen ? defaultForeground : defaultBackground;
+
+        var text = new StringBuilder(1024);
+        for (int row = 0; row < frame.Height; row++)
+        {
+            bool doubleWidth = frame.Width > 0 && frame[row, 0].DoubleWidth;
+            int lastColumn = doubleWidth ? frame.Width / 2 - 1 : frame.Width - 1;
+            int runStart = -1;
+            int runForeground = 0, runBackground = 0, runFlags = 0;
+            bool? runProtected = null;
+            for (int col = 0; col <= lastColumn + 1; col++)
+            {
+                bool end = col > lastColumn;
+                int foreground = 0, background = 0, flags = 0;
+                bool? cellProtected = null;
+                if (!end)
+                {
+                    TerminalCell cell = frame[row, col];
+                    CellLook(frame, cell, theme, defaultForeground, defaultBackground, regisColours,
+                        out foreground, out background, out flags);
+                    cellProtected = isProtected?.Invoke(row, col);
+                }
+
+                if (runStart >= 0 && (end || foreground != runForeground || background != runBackground
+                    || flags != runFlags || cellProtected != runProtected))
+                {
+                    bool plain = runForeground == pageForeground && runBackground == pageBackground
+                        && runFlags == 0 && runProtected == null;
+                    if (!plain)
+                    {
+                        AppendLookLine(text, row, runStart, col - 1, runForeground, runBackground, runFlags, runProtected);
+                    }
+
+                    runStart = -1;
+                }
+
+                if (!end && runStart < 0)
+                {
+                    runStart = col;
+                    runForeground = foreground;
+                    runBackground = background;
+                    runFlags = flags;
+                    runProtected = cellProtected;
+                }
+            }
+        }
+
+        return text.ToString();
+    }
+
+    // One line of WriteLook.
+    private static void AppendLookLine(StringBuilder text, int row, int first, int last,
+        int foreground, int background, int flags, bool? protectedField)
+    {
+        if (text.Length > 0)
+        {
+            text.Append('\n');
+        }
+
+        text.Append("row ").Append(row + 1).Append(" col ").Append(first + 1);
+        if (last > first)
+        {
+            text.Append('-').Append(last + 1);
+        }
+
+        text.Append(": ").Append(Hex(foreground)).Append(" on ").Append(Hex(background));
+        if ((flags & FlagBold) != 0) text.Append(" bold");
+        if ((flags & FlagItalic) != 0) text.Append(" italic");
+        if ((flags & FlagUnderline) != 0) text.Append(" underline");
+        if ((flags & FlagStrike) != 0) text.Append(" strikethrough");
+        if ((flags & FlagBlink) != 0) text.Append(" blink");
+        if (protectedField == true) text.Append(" protected");
+        else if (protectedField == false) text.Append(" input");
+    }
+
+    // The page's two colours: the theme's pair, or a Sixel image's colour map standing in for it
+    // (TerminalRenderer.ApplyImageColours).
+    private static void Defaults(ScreenFrame frame, TerminalTheme theme, out int foreground, out int background)
+    {
+        foreground = frame.ImageForeground.HasValue
+            ? Pack(frame.ImageForeground.Value.R, frame.ImageForeground.Value.G, frame.ImageForeground.Value.B)
+            : Pack(theme.DefaultForeground.R, theme.DefaultForeground.G, theme.DefaultForeground.B);
+        background = frame.ImageBackground.HasValue
+            ? Pack(frame.ImageBackground.Value.R, frame.ImageBackground.Value.G, frame.ImageBackground.Value.B)
+            : Pack(theme.DefaultBackground.R, theme.DefaultBackground.G, theme.DefaultBackground.B);
+    }
+
+    // The finished colours and style flags of one cell, by the renderer's rules (see the remarks on
+    // this class): the ONE place both Write and WriteLook take them from.
+    private static void CellLook(ScreenFrame frame, in TerminalCell cell, TerminalTheme theme,
+        int defaultForeground, int defaultBackground, GraphicsColorMap? regisColours,
+        out int foreground, out int background, out int flags)
+    {
+        foreground = CellForeground(cell, theme, defaultForeground, regisColours);
+        background = CellBackground(cell, theme, defaultBackground);
+        if (cell.Attributes.HasAttribute(CharacterAttributes.Reverse) != frame.ReverseScreen)
+        {
+            (foreground, background) = (background, foreground);
+        }
+
+        flags = 0;
+        if (cell.Attributes.HasAttribute(CharacterAttributes.Underline)
+            || cell.CharacterSet == Emulators.TerminalEmulatorBase.UnderlinedBlankCharacterSet)
+        {
+            flags |= FlagUnderline;
+        }
+        if (cell.Attributes.HasAttribute(CharacterAttributes.Blink)
+            || cell.Attributes.HasAttribute(CharacterAttributes.RapidBlink))
+        {
+            flags |= FlagBlink;
+        }
+        if (cell.Attributes.HasAttribute(CharacterAttributes.Italic)) flags |= FlagItalic;
+        if (cell.Attributes.HasAttribute(CharacterAttributes.Strikethrough)) flags |= FlagStrike;
+        if (cell.Attributes.HasAttribute(CharacterAttributes.Bold)) flags |= FlagBold;
     }
 
     /// <summary>

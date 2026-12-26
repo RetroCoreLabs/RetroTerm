@@ -261,7 +261,7 @@ Required parameters are in **bold**. Defaults in brackets. Every one also takes 
 
 | Tool | Parameters | What it does |
 |------|-----------|--------------|
-| `terminal_readscreen` | `strip` [true] | The rendered screen as plain text, with the cursor position. |
+| `terminal_readscreen` | `strip` [true], `attributes` [false] | The rendered screen as plain text, with the cursor position. With `attributes=true` a `[look]` section follows: one line per run of cells, with its colours as drawn and its style, such as `row 3 col 1-10: #FF0000 on #001911 bold underline`. Runs in the screen's own colours with no style are left out, so a plain screen gives an empty section. On a 3270 every run is listed and ends in `protected` or `input`; line 25, the status line, has neither. |
 | `terminal_readfield` | **`row`**, **`column`**, **`length`**, `trim` [true] | The text at one place on the screen, row and column counted from 1, for `length` characters. A place outside the screen, or a field that runs past the end of its row, is refused with the screen size. |
 | `terminal_readnew` | none | Scrollback lines added since the last READNEW, then the current screen - for listings that scrolled past. |
 | `terminal_status` | none | Connected or not, terminal type, screen size, bytes in and out, and the time since the last byte (tells busy from broken). |
@@ -413,7 +413,7 @@ same parameters and defaults; `IND$PUT` and `IND$GET` are script-only aliases of
 | `WAITFOR` | `WAITFOR "X-C:" timeout=30000` — timeout in **ms** (30000 = 30 s); `regex=true`, `where=tail\|screen\|scrollback`, `tailrows=N` |
 | `WAITIDLE` | `WAITIDLE 500` — screen quiet for 500 **ms** |
 | `WAITSCREEN` | `WAITSCREEN READY timeout=30000` — on an IBM 3270 tab, waits until RetroTerm names the host screen as the one given: `READY` (TSO waiting for a command), `MORE` (TSO's `***`), `LOGON`, `PASSWORD`, `ISPF`, `RFE`, `RPF` or `BLANK`. Any other name is refused when the script is parsed, with the list. A timeout (in **ms**) fails with the name of the screen that was showing instead (`UNKNOWN` when RetroTerm cannot name it); `ontimeout=label` works and `into=var` stores the name. Over MCP it is `terminal_waitscreen` |
-| `READSCREEN` | `READSCREEN` — checkpoint: captures the screen into the run's transcript at this point |
+| `READSCREEN` | `READSCREEN` — checkpoint: captures the screen into the run's transcript at this point. `READSCREEN attributes=true` adds the `[look]` section described under `terminal_readscreen`: colours, style, and on a 3270 protected or input |
 | `READFIELD` | `READFIELD 3 10 8 into=jobname` — the text at row 3, column 10, 8 characters long (counted from 1), blanks at both ends left out unless `trim=false`; works on every terminal type. Over MCP it is `terminal_readfield` |
 | `READNEW` | `READNEW` — checkpoint: new scrollback since last READNEW, into the transcript |
 | `STATUS` | `STATUS` — connected or not, the connection, and on a Telnet or TN3270 connection a `tls:` line: `no`, or the TLS version, whether the certificate was checked and trusted or accepted anyway and why (for example `NOT trusted, accepted anyway because it is self-signed, or signed by an authority this computer does not trust`), its subject and its SHA-256 fingerprint, and at the end `(by STARTTLS)` when the connection switched to TLS by telnet STARTTLS |

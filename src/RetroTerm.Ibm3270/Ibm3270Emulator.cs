@@ -1702,6 +1702,31 @@ namespace RetroTerm.Ibm3270
         /// <returns>
         /// The lines, or "no fields (unformatted screen)".
         /// </returns>
+        public bool? IsProtectedAt(int row, int column)
+        {
+            int size = _display.Size;
+            int columns = _display.Columns;
+            if (row < 0 || column < 0 || column >= columns || row * columns + column >= size)
+            {
+                return null;
+            }
+
+            // The field a cell belongs to is the one whose attribute comes before it, wrapping
+            // round the end of the buffer (GA23-0059-4, the field attribute starts a field that
+            // runs to the next one). A field attribute position belongs to its own field.
+            int address = row * columns + column;
+            for (int step = 0; step < size; step++)
+            {
+                int a = (address - step + size) % size;
+                if (_display.IsFieldAttribute(a))
+                {
+                    return FieldAttribute.IsProtected(_display.GetByte(a));
+                }
+            }
+
+            return null; // no field attribute anywhere: an unformatted screen
+        }
+
         public string DescribeFields()
         {
             int size = _display.Size;

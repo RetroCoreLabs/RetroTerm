@@ -1506,6 +1506,31 @@ public partial class TerminalSession : IDisposable
     }
 
     /// <summary>
+    /// How the live screen looks, as text: each run of cells with its colours as the tab draws
+    /// them and its style, and on a screen made of fields whether it is protected or input
+    /// (ScreenHtmlWriter.WriteLook). Taken on the session pump.
+    /// </summary>
+    /// <returns>
+    /// The lines; empty for a plain screen with no fields.
+    /// </returns>
+    public Task<string> ReadScreenLookAsync()
+    {
+        return _pump.RunAsync(() =>
+        {
+            var emulator = Emulator;
+            var frame = new Terminal.Rendering.ScreenFrame();
+            emulator.CaptureLiveScreen(frame);
+            System.Func<int, int, bool?>? isProtected = null;
+            if (emulator is Terminal.Input.IFieldScreen fields)
+            {
+                isProtected = fields.IsProtectedAt;
+            }
+            return Terminal.Rendering.ScreenHtmlWriter.WriteLook(frame, emulator.DisplayTheme, emulator.GraphicsColorMap,
+                isProtected);
+        });
+    }
+
+    /// <summary>
     /// The screen as <see cref="ReadScreenAsync"/> returns it. MUST run on the session pump.
     /// </summary>
     /// <param name="stripTrailingBlanks">
