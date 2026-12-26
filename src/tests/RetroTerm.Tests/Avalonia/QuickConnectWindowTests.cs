@@ -45,9 +45,35 @@ public class QuickConnectWindowTests
     /// </remarks>
     private static QuickConnectWindow FreshWindow()
     {
+        // CLOSE WHAT EARLIER TESTS LEFT OPEN FIRST. Every Quick Connect window listens to
+        // SerialPortList from its constructor until it is closed, and SerialPortList is one for
+        // the whole process: while any window listens, a new one joins without the ports being
+        // read again, so the watcher's last list is whatever an earlier test (or, with no fake
+        // ports, this PC's real COM ports) left there. A test that then changed the ports to that
+        // same list got no event, and APortPluggedInOrPulledOutShowsUpWithoutOpeningTheWindowAgain
+        // failed depending on which tests ran before it (26 December 2026). Closed here, on the
+        // test's own UI thread, every test starts with no window listening.
+        for (int i = 0; i < OpenWindows.Count; i++)
+        {
+            OpenWindows[i].Close();
+        }
+
+        OpenWindows.Clear();
         QuickConnectWindow.ForgetLastUsed();
-        return new QuickConnectWindow();
+        var window = new QuickConnectWindow();
+        OpenWindows.Add(window);
+        return window;
     }
+
+    // A window a test made itself, added to the ones the next test closes.
+    private static QuickConnectWindow Tracked(QuickConnectWindow window)
+    {
+        OpenWindows.Add(window);
+        return window;
+    }
+
+    // Every window FreshWindow made, so the next test can close the ones left open.
+    private static readonly System.Collections.Generic.List<QuickConnectWindow> OpenWindows = new();
 
     /// <summary>
     /// Types an address into the form.
@@ -200,14 +226,22 @@ public class QuickConnectWindowTests
     private static void WithPorts(string[] ports, System.Action<QuickConnectWindow> test)
     {
         SerialPortList.SourceForTesting = () => ports;
+        QuickConnectWindow? window = null;
         try
         {
-            var window = FreshWindow();
+            window = FreshWindow();
             ChooseProtocol(window, ConnectionFactory.ProtocolType.Serial);
             test(window);
         }
         finally
         {
+            // CLOSE IT. An open Quick Connect window keeps listening to SerialPortList, which is
+            // one for the whole process, and while anything listens the watcher does not read
+            // the ports again for the next window. Left open, this window left the watcher's last
+            // list at whatever ports this test used, and a later test that changed the ports to
+            // that same list got no event: APortPluggedInOrPulledOutShowsUpWithoutOpeningTheWindowAgain
+            // failed every time in its class and passed alone (26 December 2026).
+            window?.Close();
             SerialPortList.SourceForTesting = null;
             QuickConnectWindow.ForgetLastUsed();
         }
@@ -225,6 +259,13 @@ public class QuickConnectWindowTests
             ChooseProtocol(window, ConnectionFactory.ProtocolType.Serial);
             var box = window.FindControl<ComboBox>("SerialPortBox")!;
             Assert.Equal(new[] { "COM3" }, box.ItemsSource);
+
+            // Let the watcher see the starting ports, as its timer would. It is one for the whole
+            // process and only reads them when the FIRST listener joins; a window another test
+            // left open anywhere in the run means it may still hold that test's list, and if that
+            // list was COM3 and COM11 the change below would look like no change (26 December 2026).
+            SerialPortList.CheckNow();
+            global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
             ports = new[] { "COM11", "COM3" };
             SerialPortList.CheckNow();
@@ -280,7 +321,7 @@ public class QuickConnectWindowTests
             Assert.Equal(2, parameters.HandshakeValue);
 
             // The next window opens on the same port and settings.
-            var second = new QuickConnectWindow();
+            var second = Tracked(new QuickConnectWindow());
             Assert.Equal("COM10", second.FindControl<ComboBox>("SerialPortBox")!.SelectedItem);
             Assert.Equal("115200", second.FindControl<ComboBox>("BaudBox")!.SelectedItem);
         });
@@ -461,7 +502,7 @@ public class QuickConnectWindowTests
         TypeAddress(first, "d100.lab:9010");
         Assert.NotNull(first.BuildParameters(out _));
 
-        var second = new QuickConnectWindow();
+        var second = Tracked(new QuickConnectWindow());
 
         Assert.Equal("d100.lab:9010", second.FindControl<TextBox>("HostBox")!.Text);
     }
