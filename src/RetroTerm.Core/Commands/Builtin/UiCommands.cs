@@ -317,6 +317,47 @@ public interface IUiHost
     Task<CommandResult> SetColouredIconsAsync(bool coloured);
 
     /// <summary>
+    /// Lists the saved printer connections (IBM 3287 and line printers), as the Printers window
+    /// does: name, on or off, state with its reason, and host address and port.
+    /// </summary>
+    /// <returns>
+    /// One line per printer, or a line saying there are none.
+    /// </returns>
+    Task<CommandResult> ListPrintersAsync();
+
+    /// <summary>
+    /// Switches a saved printer on or off and saves it, as its switch in the Printers window does.
+    /// </summary>
+    /// <param name="name">
+    /// The printer connection's name.
+    /// </param>
+    /// <param name="on">
+    /// True to switch it on.
+    /// </param>
+    /// <returns>
+    /// What happened.
+    /// </returns>
+    Task<CommandResult> SwitchPrinterAsync(string name, bool on);
+
+    /// <summary>
+    /// Changes a saved printer's host address and port and saves it, as Apply address in the
+    /// Printers window does; a printer that is on connects again at the new address.
+    /// </summary>
+    /// <param name="name">
+    /// The printer connection's name.
+    /// </param>
+    /// <param name="host">
+    /// The host name or address.
+    /// </param>
+    /// <param name="port">
+    /// The TCP port, 1 to 65535.
+    /// </param>
+    /// <returns>
+    /// What happened.
+    /// </returns>
+    Task<CommandResult> SetPrinterAddressAsync(string name, string host, int port);
+
+    /// <summary>
     /// Sets how the tabs look: two lines (name, and the connection state under it) or one-line
     /// cards. The shared Tab style choice in Settings, Appearance runs it.
     /// </summary>
@@ -554,6 +595,39 @@ public static class UiCommands
                     "true for coloured icons, false for icons in the text colour"),
             },
             (h, a) => h.SetColouredIconsAsync(a.GetBool("on", true))));
+
+        // The Printers window's own work, so a script or MCP can do it too (PLAN.md Q5c, every
+        // 3270 feature reachable over MCP; 26 December 2026).
+        registry.Register(new UiCommand(host, "ui.printers.list",
+            "List the saved printer connections (IBM 3287 and line printers) as the Printers window does: on or off, state and why, host and port",
+            "ui.printers.list", none, (h, a) => h.ListPrintersAsync()));
+
+        registry.Register(new UiCommand(host, "ui.printers.switch",
+            "Switch a saved printer on or off, as its switch in the Printers window does; it is saved, and on connects it",
+            "ui.printers.switch name=\"3287\" on=true",
+            new[]
+            {
+                new CommandParameter("name", CommandParameterType.String, required: true, defaultValue: null,
+                    "the printer connection's name, as ui.printers.list gives it"),
+                new CommandParameter("on", CommandParameterType.Bool, required: true, defaultValue: null,
+                    "true to switch it on, false to switch it off"),
+            },
+            (h, a) => h.SwitchPrinterAsync(a.GetString("name") ?? string.Empty, a.GetBool("on", false))));
+
+        registry.Register(new UiCommand(host, "ui.printers.address",
+            "Change a saved printer's host address and port, as Apply address in the Printers window does; a printer that is on connects again there",
+            "ui.printers.address name=\"3287\" host=localhost port=3270",
+            new[]
+            {
+                new CommandParameter("name", CommandParameterType.String, required: true, defaultValue: null,
+                    "the printer connection's name, as ui.printers.list gives it"),
+                new CommandParameter("host", CommandParameterType.String, required: true, defaultValue: null,
+                    "the host name or address"),
+                new CommandParameter("port", CommandParameterType.Int, required: true, defaultValue: null,
+                    "the TCP port, 1 to 65535"),
+            },
+            (h, a) => h.SetPrinterAddressAsync(a.GetString("name") ?? string.Empty, a.GetString("host") ?? string.Empty,
+                a.GetInt("port", 0))));
 
         registry.Register(new UiCommand(host, "ui.tabs.style",
             "Show the tabs on two lines (name, and the connection state under it) or as one-line cards, as the Tab style choice in Settings does; it applies at once and is saved",

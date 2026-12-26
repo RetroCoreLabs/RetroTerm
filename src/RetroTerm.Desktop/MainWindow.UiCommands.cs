@@ -6,6 +6,7 @@
 //
 
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using System.Threading.Tasks;
@@ -17,6 +18,7 @@ using Avalonia.Threading;
 
 using RetroTerm.Core.Commands;
 using RetroTerm.Core.Commands.Builtin;
+using RetroTerm.Core.Configuration;
 using RetroTerm.Desktop.Models;
 using RetroTerm.Desktop.Themes;
 
@@ -101,6 +103,24 @@ public partial class MainWindow
     }
 
     /// <summary>
+    /// Runs a ui command with any number of arguments through the window's command registry, as
+    /// an MCP client runs it.
+    /// </summary>
+    /// <param name="name">
+    /// The command's name.
+    /// </param>
+    /// <param name="args">
+    /// Its arguments.
+    /// </param>
+    /// <returns>
+    /// The command's answer.
+    /// </returns>
+    internal Task<CommandResult> RunUiCommandAsync(string name, CommandArgs args)
+    {
+        return GetOrCreateCommandRegistry().ExecuteAsync(name, null, args);
+    }
+
+    /// <summary>
     /// Runs a session command (ZOOM, CONNECT and the rest) on a tab through the window's command
     /// registry, the same command a script or an MCP client runs: one behaviour, one place.
     /// </summary>
@@ -137,6 +157,17 @@ public partial class MainWindow
 
     // Runs on the UI thread: at once when already there (a menu click), otherwise queued to it
     // (an MCP call), so the screen changes live either way.
+    // OnUiThread for work that awaits (a printer switched on connects first).
+    private static async Task<CommandResult> OnUiThreadAsync(Func<Task<CommandResult>> work)
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            return await work();
+        }
+
+        return await Dispatcher.UIThread.InvokeAsync(work);
+    }
+
     private static async Task<CommandResult> OnUiThread(Func<CommandResult> work)
     {
         if (Dispatcher.UIThread.CheckAccess())
@@ -399,22 +430,22 @@ public partial class MainWindow
             return CommandResult.Ok("popped out: " + found.Title);
         });
 
-public Task<CommandResult> TektronixWindowAsync(string? tab, bool open) => OnUiThread(() =>
-        {
-            TabSession? found = string.IsNullOrEmpty(tab) ? _window._activeTab : _window.FindTab(tab);
-            if (found == null)
-                return CommandResult.Fail("no tab " + (tab ?? "active") + "; ui.state lists them");
-            if (!found.Session.Emulator.TektronixHasOwnWindow)
-                return CommandResult.Fail(found.Title + " has no Tektronix window: only an XTERM tab that has entered Tektronix mode (CSI ? 38 h) has one");
-            if (open)
-            {
-                _window.ShowTektronixWindow(found);
-                return CommandResult.Ok("Tektronix window open: " + found.Title);
-            }
+        public Task<CommandResult> TektronixWindowAsync(string? tab, bool open) => OnUiThread(() =>
+                {
+                    TabSession? found = string.IsNullOrEmpty(tab) ? _window._activeTab : _window.FindTab(tab);
+                    if (found == null)
+                        return CommandResult.Fail("no tab " + (tab ?? "active") + "; ui.state lists them");
+                    if (!found.Session.Emulator.TektronixHasOwnWindow)
+                        return CommandResult.Fail(found.Title + " has no Tektronix window: only an XTERM tab that has entered Tektronix mode (CSI ? 38 h) has one");
+                    if (open)
+                    {
+                        _window.ShowTektronixWindow(found);
+                        return CommandResult.Ok("Tektronix window open: " + found.Title);
+                    }
 
-            _window.TektronixWindowOf(found)?.Close();
-            return CommandResult.Ok("Tektronix window closed: " + found.Title);
-        });
+                    _window.TektronixWindowOf(found)?.Close();
+                    return CommandResult.Ok("Tektronix window closed: " + found.Title);
+                });
 
         public Task<CommandResult> PutBackAsync(string? tab) => OnUiThread(() => _window.PutBack(tab));
 
@@ -462,6 +493,49 @@ public Task<CommandResult> TektronixWindowAsync(string? tab, bool open) => OnUiT
             // box follows it.
             RetroFrame.Avalonia.Themes.ThemeManager.Instance.SetColouredIcons(coloured);
             return CommandResult.Ok(coloured ? "icons: coloured" : "icons: text colour");
+        });
+
+        public Task<CommandResult> ListPrintersAsync() => OnUiThread(() =>
+        {
+            List<HostConfiguration> printers = PrinterConnections.Printers(_window._configManager.Configurations);
+            if (printers.Count == 0)
+            {
+                return CommandResult.Ok("no printer connections are saved");
+            }
+
+            var text = new StringBuilder(printers.Count * 64);
+            for (int i = 0; i < printers.Count; i++)
+            {
+                HostConfiguration printer = printers[i];
+                PrinterStatus status = _window.Printers.StatusOf(printer);
+                if (i > 0) text.Append('\n');
+                text.Append(printer.Name).Append(": ").Append(PrinterConnections.IsOn(printer) ? "on" : "off")
+                    .Append(", ").Append(status.State.ToString());
+                if (status.Reason.Length > 0) text.Append(" (").Append(status.Reason).Append(')');
+                text.Append(", ").Append(printer.Host).Append(':').Append(printer.Port);
+            }
+
+            return CommandResult.Ok(text.ToString());
+        });
+
+        public Task<CommandResult> SwitchPrinterAsync(string name, bool on) => OnUiThreadAsync(async () =>
+        {
+            HostConfiguration? printer = _window.PrinterNamed(name, out string? error);
+            if (printer == null) return CommandResult.Fail(error!);
+            await _window.SetPrinterOnAsync(printer, on);
+            return CommandResult.Ok(printer.Name + (on ? " switched on: " : " switched off: ")
+                + _window.Printers.StatusOf(printer).State);
+        });
+
+        public Task<CommandResult> SetPrinterAddressAsync(string name, string host, int port) => OnUiThreadAsync(async () =>
+        {
+            HostConfiguration? printer = _window.PrinterNamed(name, out string? error);
+            if (printer == null) return CommandResult.Fail(error!);
+            if (string.IsNullOrWhiteSpace(host)) return CommandResult.Fail("the host address is empty");
+            // The same words the Printers window uses for a bad port (PrinterRow.ReadAddress).
+            if (port < 1 || port > 65535) return CommandResult.Fail("the port must be a number from 1 to 65535");
+            await _window.SetPrinterAddressAsync(printer, host, port);
+            return CommandResult.Ok(printer.Name + ": address saved, " + printer.Host + ":" + printer.Port);
         });
 
         public Task<CommandResult> SetTabStyleAsync(string style) => OnUiThread(() =>

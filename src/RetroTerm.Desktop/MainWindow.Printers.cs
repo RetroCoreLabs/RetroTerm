@@ -137,6 +137,41 @@ public partial class MainWindow
     }
 
     /// <summary>
+    /// The saved printer connection with this name, for ui.printers.switch and ui.printers.address.
+    /// Case is ignored, as a person typing it would expect.
+    /// </summary>
+    /// <param name="name">
+    /// The connection's name.
+    /// </param>
+    /// <param name="error">
+    /// Why there is none, naming the printers there are; null when found.
+    /// </param>
+    /// <returns>
+    /// The printer, or null.
+    /// </returns>
+    internal HostConfiguration? PrinterNamed(string name, out string? error)
+    {
+        List<HostConfiguration> printers = PrinterConnections.Printers(_configManager.Configurations);
+        var names = new System.Text.StringBuilder();
+        for (int i = 0; i < printers.Count; i++)
+        {
+            if (string.Equals(printers[i].Name, name?.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                error = null;
+                return printers[i];
+            }
+
+            if (names.Length > 0) names.Append(", ");
+            names.Append(printers[i].Name);
+        }
+
+        error = printers.Count == 0
+            ? "there is no printer " + name + "; no printer connections are saved"
+            : "there is no printer " + name + "; there are " + names;
+        return null;
+    }
+
+    /// <summary>
     /// Gets the printer tab of a connection id, or null. For tests.
     /// </summary>
     /// <param name="id">
