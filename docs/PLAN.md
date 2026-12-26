@@ -18,8 +18,8 @@ Q0. Look at what was drawn (found 24 December 2026: these changes were tested bu
 
 Q3. Code health, no machine
 - [ ] Q3a. B82, the side panel test that failed once: run the full fast gate until it fails, keep the message, fix the cause.
-- [ ] Q3c. SessionPreflightTests (recommended 26 August 2026, never built); the two MCP roadmap items (attribute-aware screen read).
-- [ ] Q3e. Settings folders to Documents\RetroTerm (settings, connections, scripts, key bindings, colour schemes, fonts, SSH known hosts), with a move of the old files.
+- [ ] Q3c. Ronny chose (26 December 2026): (1) the hand-test check, a test that fails before a by-hand session if a picture it shows is missing or empty, a case does not name its terminal, machine and build, or the published exe is older than the last commit touching src; (2) an MCP screen read that also returns each cell's colours and whether a 3270 field is protected. The headless MCP host without the window is dropped.
+- [ ] Q3e. Settings folders the way RetroCore does it (Ronny, 26 December 2026: align with the RetroCore Avalonia UI): house UI style guide section 17 through RetroFrame's AppFolders, as RetroCore's RetroCoreHome does - one data root named by a pointer file in the user's RetroTerm folder (RETROTERM_HOME may name it, as RETROCORE_HOME does), logs and crash.log in the hidden folder, the old folder read once on first start. Read section 17 and RetroCoreHome first; check that an environment variable fits RetroTerm's no-environment-variables rule before using one.
 
 Q4. 3270 against the TK5 test container (never Ronny's TK5 on 3270)
 - [ ] Q4a. Phase C items 15-17: LISTCAT/LISTDS paging, second logon, TRANS messages, DFT abort reply, RECFM=U, HTTPD/FTPD, mvsMF writes and token lifetime; then the Host Files work they unblock.
@@ -183,7 +183,7 @@ Open questions:
 
 ## Settings folders (after the TDV work)
 
-- [ ] Move settings, connections, scripts, key bindings, colour schemes, fonts and SSH known hosts to Documents\RetroTerm, logs and crash.log to the local data folder, through RetroFrame's AppFolders only (package from RetroFrame main 165e3c4; always use the copy result's UsePath, and show Needed and Free on screen when there is not enough space). Load user themes from the themes folder before the first window. Where data lives may still change (Ronny is asking about big data on C:)
+- [ ] See Q3e at the top: the folders follow RetroCore (house UI style guide section 17, RetroFrame AppFolders), decided 26 December 2026.
 
 ## TDV character sets
 
@@ -704,16 +704,6 @@ Nothing here should be started to look busy.
       so a 94-character set would draw one place out. `docs\EMULATOR-VALIDATION-STATUS-2026-08-11.md`
       (the Pcss paragraph near line 135) says that was fixed on 17 August. One of the two is stale.
       Read `SoftFont` and the renderer and correct whichever is wrong.
-
-- [ ] **`SessionPreflightTests` was recommended on 26 August and never built.** One test per
-      by-hand session, checking before Ronny is asked anything that every picture the session shows
-      him exists and carries ink, that every case names its terminal type, machine and build, and
-      that the published binary is newer than the last commit touching `src\`. Ronny decides
-      whether wanted.
-
-- [ ] **Two MCP roadmap items never built:** an attribute-aware screen read (colours and protected
-      fields, not just text) and a headless console MCP host reusing the Core code without the
-      desktop window. Ronny decides whether wanted.
 
 - [ ] **Six of 42 bytes came back as `?` on the nexys serial link, clustered.** A 7E1 against 8N1
       framing mismatch would fail parity on nearly every odd-population character and shred the
