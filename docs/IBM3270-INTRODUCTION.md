@@ -71,7 +71,7 @@ rows than fit in its area on the screen. These keys only change your own screen;
 Ctrl+Shift was chosen (Ronny, 29 November 2026) because the plain keys are taken: Ctrl+Tab moves to
 the next RetroTerm tab, PgUp and PgDn are PF7 and PF8, and Alt+Tab belongs to Windows. At the top or
 bottom of the partition a scroll does nothing, with no message, as on the real terminal (p. 7-17).
-The other Ctrl+Shift keys (copy, paste, find) stay RetroTerm's own.
+The other Ctrl+Shift keys (copy, cut, paste, find) stay RetroTerm's own.
 
 ## 4. Keys that only change your own screen
 
@@ -88,6 +88,21 @@ The other Ctrl+Shift keys (copy, paste, find) stay RetroTerm's own.
 Keys a PC keyboard does not have (Sys Req, Erase Input, Cursor Select, Newline and the others) are
 on the on-screen keyboard (Keyboard menu), and every key has a name scripts and MCP can press with
 `SENDKEY`. The full list, with the IBM manual pages, is `docs\spec\IBM3270\KEYBOARD.md`.
+
+**Copy, cut and paste.** Drag over the screen to select text; Alt+drag selects a rectangle.
+Edit, Copy (Ctrl+Shift+C) copies it. Edit, Cut (Ctrl+Shift+X) copies it and then blanks the selected
+cells that are in boxes you may type into, and marks those boxes changed so the blanks go to the
+mainframe with the next Enter; labels and other protected text stay, as in x3270. Edit, Paste
+(Ctrl+Shift+V) types the text into the boxes from the cursor. In a script, `CUT top= left= bottom=
+right=` cuts a rectangle and gives back its text.
+
+**Recording what you type.** View, Record Keys as Script... asks for a name and then records what you
+type into the 3270 tab: text, keys, mouse clicks that move the cursor, and pastes. Choose the item
+again (it now reads Stop Recording Keys) and it is saved in the script library as a script that
+types it all again (`MACRO` does the same from a script or MCP). A password typed into a hidden box
+is kept like this: on Windows encrypted for your Windows user, so only you can play it back; on
+other systems RetroTerm warns that it can only be kept in a form anyone can read and asks. If you
+say no, the script asks for the password each time it runs, in a window that shows only dots.
 
 ## 5. Line 25: the status line
 
@@ -196,7 +211,8 @@ Text and takes none of those three. The window first checks that TSO is at `READ
 otherwise, so it never types into ISPF or another program. When the transfer ends it presses
 Clear, so you get an empty screen back at `READY`, and shows the mainframe's answer (TRANS03 or
 TRANS04 means it worked) at the bottom of the window. One transfer runs at a time; Cancel stops
-waiting for it.
+waiting for it. View is also a command: `HOSTVIEW HERC01.DEMO.CNTL(HELLO)` gives back the data
+set's text in a script or over MCP, with the same checks.
 
 **Running a batch job from a PC file: SUBMIT.** Hercules can have a card reader that listens on a
 network port (on TK5 it is port 3505, the `3505 ... sockdev` line in `conf\tk5.cnf`). Text sent

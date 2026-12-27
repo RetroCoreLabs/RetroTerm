@@ -14,6 +14,7 @@ using System.Threading.Tasks;
 
 using RetroIO.Protocols.Tn3270;
 
+using RetroTerm.Core.Commands;
 using RetroTerm.Core.Commands.Builtin;
 using RetroTerm.Core.Session;
 using RetroTerm.Ibm3270;
@@ -302,6 +303,43 @@ namespace RetroTerm.Tests.Ibm3270
             HostFilesOutcome outcome = await run;
             Assert.True(outcome.Success, outcome.Message);
             Assert.Equal("HELLO FROM RETROTERM\r\nLINE TWO OF THE TEST\r\n", outcome.Text);
+        }
+
+        [Fact]
+        public async Task HostViewGivesBackTheTextAsTheWindowsViewDoes()
+        {
+            // HOSTVIEW runs the window's own View call, so the same command is typed and the same
+            // text comes back, now as the command's output (PLAN.md Q5c, 27 December 2026).
+            var (session, connection, _) = await HostFileTransferCommandTests.Open(Ready);
+
+            Task<CommandResult> run = new HostViewCommand().ExecuteAsync(session,
+                new CommandArgs().Set("dataset", "RTTFT.TEXT"), TestContext.Current.CancellationToken);
+            await WaitForSentAsync(connection, 1);
+            ScreenSnapshot typed = await session.ReadScreenAsync(stripTrailingBlanks: true);
+            Assert.Equal("READY  IND$FILE GET RTTFT.TEXT ASCII CRLF", typed.Text.Split('\n')[0].Trim());
+
+            await PlayAsync(session, connection, HostFileTransferCommandTests.Tk5Download("TRANS03   File transfer complete"));
+            await AnswerClearAsync(session, connection);
+
+            CommandResult result = await run;
+            Assert.True(result.Success, result.Error);
+            Assert.Equal("HELLO FROM RETROTERM\r\nLINE TWO OF THE TEST\r\n", result.Output);
+        }
+
+        [Fact]
+        public async Task HostViewOfAMissingDataSetFailsWithTheHostsMessage()
+        {
+            var (session, connection, _) = await HostFileTransferCommandTests.Open(Ready);
+
+            Task<CommandResult> run = new HostViewCommand().ExecuteAsync(session,
+                new CommandArgs().Set("dataset", "NO.SUCH"), TestContext.Current.CancellationToken);
+            await WaitForSentAsync(connection, 1);
+            await PlayAsync(session, connection, HostFileTransferCommandTests.Tk5Download("TRANS17   Missing or incorrect TSO data set name"));
+            await AnswerClearAsync(session, connection);
+
+            CommandResult result = await run;
+            Assert.False(result.Success);
+            Assert.StartsWith("TRANS17", result.Error, StringComparison.Ordinal);
         }
 
         [Fact]

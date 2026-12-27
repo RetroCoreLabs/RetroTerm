@@ -44,6 +44,7 @@ public static class BuiltinCommands
         registry.Register(new CursorCommand());
         registry.Register(new HostSendCommand());
         registry.Register(new HostReceiveCommand());
+        registry.Register(new HostViewCommand());
         registry.Register(new SubmitCommand());
         registry.Register(new PrintScreenCommand());
 
