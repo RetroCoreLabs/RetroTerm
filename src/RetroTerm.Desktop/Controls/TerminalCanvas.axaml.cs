@@ -1758,6 +1758,12 @@ public partial class TerminalCanvas : Control
                 e.Handled = true;
                 return;
             }
+            else if (e.Key == Key.X)
+            {
+                HandleCut();
+                e.Handled = true;
+                return;
+            }
             else if (e.Key == Key.V)
             {
                 HandlePaste();
@@ -1963,6 +1969,55 @@ public partial class TerminalCanvas : Control
     /// Copies the current selection to the clipboard
     /// </summary>
     public void Copy() => HandleCopy();
+
+    /// <summary>
+    /// Cuts the selection: copies it as Copy does, then, on a terminal that can cut (the 3270,
+    /// ICutTerminal), blanks the selected cells of fields the operator may type into. On any other
+    /// terminal it is Copy, since nothing on such a screen is the operator's to erase.
+    /// </summary>
+    public void Cut() => HandleCut();
+
+    // The cells are the ones drawn as selected (TryGetSelectedColumnRange, the renderer's rule),
+    // so the cut blanks what the person sees highlighted. Only on the live screen: a selection in
+    // scrolled-back lines points at no screen cell. The blanking runs on the session thread, as
+    // every change to the screen does (ILocalKeyboard.SessionThread).
+    private void HandleCut()
+    {
+        if (_selectionManager == null || !_selectionManager.HasSelection)
+        {
+            return;
+        }
+
+        HandleCopy();
+        if (_emulator is not RetroTerm.Core.Terminal.Input.ICutTerminal cut || _scrollOffset != 0)
+        {
+            return;
+        }
+
+        int rows = _emulator.GetBuffer().Height;
+        var runs = new System.Collections.Generic.List<RetroTerm.Core.Terminal.Input.CellRun>();
+        for (int row = 0; row < rows; row++)
+        {
+            if (_selectionManager.TryGetSelectedColumnRange(row, out int first, out int last))
+            {
+                runs.Add(new RetroTerm.Core.Terminal.Input.CellRun(row, first, last));
+            }
+        }
+
+        _selectionManager.ClearSelection();
+        RetroTerm.Core.Terminal.Input.SessionThreadRunner? sessionThread =
+            (_emulator as RetroTerm.Core.Terminal.Input.ILocalKeyboard)?.SessionThread;
+        if (sessionThread == null)
+        {
+            cut.CutCells(runs);
+        }
+        else
+        {
+            sessionThread(() => cut.CutCells(runs));
+        }
+
+        InvalidateVisual();
+    }
 
     /// <summary>
     /// Pastes text from the clipboard

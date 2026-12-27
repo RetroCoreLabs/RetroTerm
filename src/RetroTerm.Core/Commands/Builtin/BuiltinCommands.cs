@@ -58,6 +58,7 @@ public static class BuiltinCommands
         registry.Register(new KeyboardCommand());
         registry.Register(new KeyMapCommand());
         registry.Register(new MacroCommand(registry));
+        registry.Register(new CutCommand());
         // Automatic replies on a live tab (PLAN.md item 23); the window edits the stored ones.
         registry.Register(new AutoReplyCommand());
         // HELP is an ordinary command holding a reference to its own registry —

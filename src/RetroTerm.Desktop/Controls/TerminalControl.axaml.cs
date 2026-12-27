@@ -218,6 +218,11 @@ public partial class TerminalControl : UserControl
     public void Copy() => _canvas?.Copy();
 
     /// <summary>
+    /// Cuts the selection: copies it, then on a 3270 blanks the selected cells of input fields.
+    /// </summary>
+    public void Cut() => _canvas?.Cut();
+
+    /// <summary>
     /// Pastes text from the clipboard
     /// </summary>
     public void Paste() => _canvas?.Paste();

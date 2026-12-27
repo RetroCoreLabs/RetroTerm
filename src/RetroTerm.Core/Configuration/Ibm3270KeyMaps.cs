@@ -744,6 +744,7 @@ public static class Ibm3270KeyMaps
             what = key switch
             {
                 "C" => "copy",
+                "X" => "cut",
                 "V" => "paste",
                 "A" => "select all",
                 "F" => "find",

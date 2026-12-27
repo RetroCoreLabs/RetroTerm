@@ -47,7 +47,7 @@ namespace RetroTerm.Ibm3270
     /// 80 to the host.
     /// </para>
     /// </remarks>
-    public sealed class Ibm3270Emulator : TerminalEmulatorBase, ILocalKeyboard, INamedKeyTerminal, IHasOnScreenKeyboards, IConnectionStatusAware, IBreakSource, IStatusLineTerminal, IPointerCursorTerminal, IFieldPaste, IFieldScreen, IHostFileTransfer, ICodePageTerminal, ITn3270EAware, IRuledRowTerminal, IHostRecordOutcomeTerminal, IModelScreenTerminal, IIndicatorLampTerminal, IWindowStatusTerminal, RetroTerm.Core.Logging.IHiddenInputRedaction, IColourSchemeTerminal, ISpecialKeysTerminal, IKeyMapTerminal, IUnderlineEmptyInputTerminal, IStartCursorTerminal, ITypedInputTerminal, IIspfMenuKeyTerminal, ITypeAheadTerminal, RetroTerm.Core.Transfer.IHostFileTransferSettings, ILocalCopyTerminal
+    public sealed class Ibm3270Emulator : TerminalEmulatorBase, ILocalKeyboard, INamedKeyTerminal, IHasOnScreenKeyboards, IConnectionStatusAware, IBreakSource, IStatusLineTerminal, IPointerCursorTerminal, IFieldPaste, IFieldScreen, IHostFileTransfer, ICodePageTerminal, ITn3270EAware, IRuledRowTerminal, IHostRecordOutcomeTerminal, IModelScreenTerminal, IIndicatorLampTerminal, IWindowStatusTerminal, RetroTerm.Core.Logging.IHiddenInputRedaction, IColourSchemeTerminal, ISpecialKeysTerminal, IKeyMapTerminal, IUnderlineEmptyInputTerminal, IStartCursorTerminal, ITypedInputTerminal, ICutTerminal, IIspfMenuKeyTerminal, ITypeAheadTerminal, RetroTerm.Core.Transfer.IHostFileTransferSettings, ILocalCopyTerminal
     {
         // The 3279 colours as x3270 draws them in RGB mode: Common\c3270\cscreen.c, rgbmap (the
         // table wc3270 also takes its blue from, remap_blue in wc3270\screen.c). Fixed RGB, not
@@ -1692,6 +1692,48 @@ namespace RetroTerm.Ibm3270
                 _display.Paste(text);
             });
         }
+        /// <summary>
+        /// Blanks the selected cells of the active partition that the operator may type into, as
+        /// x3270's Cut does (ICutTerminal; RetroIO Display3270.CutCharacter). Call it on the
+        /// session thread. A cell drawn from another partition is left alone: the keyboard works
+        /// on the active partition only (GA23-0059-4 p. 2-5).
+        /// </summary>
+        /// <param name="runs">
+        /// The selected cells, one run per row, rows and columns counted from 0 on the screen.
+        /// </param>
+        /// <returns>
+        /// How many cells were blanked.
+        /// </returns>
+        public int CutCells(IReadOnlyList<CellRun> runs)
+        {
+            if (runs == null) throw new ArgumentNullException(nameof(runs));
+
+            // An IND$FILE transfer owns the screen, as it does for every key (Local).
+            if (_transferRunning)
+            {
+                return 0;
+            }
+
+            int blanked = 0;
+            for (int i = 0; i < runs.Count; i++)
+            {
+                CellRun run = runs[i];
+                for (int column = run.FirstColumn; column <= run.LastColumn; column++)
+                {
+                    // Through the viewports, as a click is, so the cell is the one drawn there.
+                    if (_display.TryGetScreenPosition(run.Row, column, out Partition3270? partition, out int address)
+                        && partition != null && partition == _display.ActivePartition
+                        && _display.CutCharacter(address))
+                    {
+                        blanked++;
+                    }
+                }
+            }
+
+            Refresh();
+            return blanked;
+        }
+
 
         /// <summary>
         /// Lists every field for the FIELDS command (IFieldScreen).

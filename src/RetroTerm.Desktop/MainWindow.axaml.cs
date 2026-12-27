@@ -4198,6 +4198,8 @@ public partial class MainWindow : Window
     }
 
     private void OnCopyClick(object? sender, RoutedEventArgs e) => _activeTab?.Control.Copy();
+
+    private void OnCutClick(object? sender, RoutedEventArgs e) => _activeTab?.Control.Cut();
     private void OnPasteClick(object? sender, RoutedEventArgs e) => _activeTab?.Control.Paste();
     private void OnSelectAllClick(object? sender, RoutedEventArgs e) => _activeTab?.Control.SelectAll();
     private void OnFindClick(object? sender, RoutedEventArgs e) => ToggleSearchBar();
