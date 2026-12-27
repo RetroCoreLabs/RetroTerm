@@ -27,6 +27,10 @@ public static class EthernetCaptureSetting
             return tm.EthernetCaptureFile.Trim();
         }
 
+        // THE DEFAULT RULE for the capture file, decided by Ronny on 27 December 2026: it stays in
+        // Documents, outside the data folder (%USERPROFILE%\RetroTerm) that the RetroCore UI rule
+        // (section 17) uses for everything else, because a capture is the user's own file. It is
+        // only the default: Preferences (the capture file box) sets any file the user wants.
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
                             "RetroTerm", "ethernet.pcapng");
     }

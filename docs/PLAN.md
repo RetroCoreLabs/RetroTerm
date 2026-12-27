@@ -18,7 +18,6 @@ Q0. Look at what was drawn (found 24 December 2026: these changes were tested bu
 
 Q3. Code health, no machine
 - [ ] Q3a. B82, the side panel test that failed once: run the full fast gate until it fails, keep the message, fix the cause.
-- [ ] Q3e. Checked 26 December 2026: RetroTerm already follows section 17 (d35a9b47, 4 December 2026: AppFolders, pointer file, marker, logs in the local folder, old files copied once, Storage page, missing-home question). Two defaults are still outside the data root: print jobs in Documents\RetroTerm\Printer (PrintJobOutput.StandardFolder, set 1 December 2026, before section 17) and network captures in Documents\RetroTerm\ethernet.pcapng (EthernetCaptureSetting). Whether they move into the data root is asked of Ronny.
 
 Q4. 3270 against the TK5 test container (never Ronny's TK5 on 3270)
 - [ ] Q4a. Phase C items 15-17: LISTCAT/LISTDS paging, second logon, TRANS messages, DFT abort reply, RECFM=U, HTTPD/FTPD, mvsMF writes and token lifetime; then the Host Files work they unblock.
@@ -182,7 +181,6 @@ Open questions:
 
 ## Settings folders (after the TDV work)
 
-- [ ] See Q3e at the top: the folders follow RetroCore (house UI style guide section 17, RetroFrame AppFolders), decided 26 December 2026.
 
 ## TDV character sets
 

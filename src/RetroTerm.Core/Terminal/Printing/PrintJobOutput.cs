@@ -66,6 +66,12 @@ namespace RetroTerm.Core.Terminal.Printing
         /// from the system's Documents folder (Environment.SpecialFolder.MyDocuments), so it is
         /// right on Windows, Linux and macOS alike.
         /// </summary>
+        /// <remarks>
+        /// THE DEFAULT RULE for printed jobs, decided by Ronny on 27 December 2026: they stay in
+        /// Documents, outside the data folder (%USERPROFILE%\RetroTerm) that the RetroCore UI rule
+        /// (section 17) uses for everything else, because a print job is the user's own document.
+        /// It is only the default: Preferences, Printing sets any folder the user wants.
+        /// </remarks>
         public static string StandardFolder =>
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "RetroTerm", "Printer");
 
