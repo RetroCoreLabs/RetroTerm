@@ -66,6 +66,18 @@ watchdog or settle timer thread had not yet added the FAILED or done report. The
 reported first. `TheOutcomeIsReportedBeforeTheCallerIsToldTheCommandFinished` fails with the old order
 and passes with the new one.
 
+## B93 - On GitHub the theme editor's list box runs past its card at 640 by 420 (open)
+
+`AppearanceIsNotCutOffTests.NothingInAppearanceIsCutOffAtTheRightEdge(640, 420, "smallest")` fails
+on the GitHub build runner in every run read on 27 December 2026 (eight runs, back to the KEYMAP
+commit) and passes on the development machine. The message: `"None yet" ends at 165, the card's
+content ends at 139` and the same for `"A copy of Dark"`. Both texts belong to RetroFrame's theme
+editor (`src/RetroFrame.Avalonia/src/Controls/ThemeEditor.cs` in the RetroFrame repository, line
+53): the theme ComboBox has `MinWidth = 180`, wider than the 139 the card has at the smallest window
+size on the runner. Why the card is wider on this machine is not measured yet (the runner's fonts
+are the first thing to check). The fix is in RetroFrame, then a new RetroFrame package here; the
+test stays red until then.
+
 ## B92 - BellServiceAudibleTests.Play_DoesNotBlockCaller failed once under the fast gate (open)
 
 24 December 2026, fast gate: failed in 500 ms. Alone it passed 3 times of 3, in 142-175 ms. The test
