@@ -1,8 +1,8 @@
 //
 // SPDX-License-Identifier: MIT
 // Copyright (c) 1985-2026 Ronny Hansen
-// RetroCore Labs — https://github.com/RetroCoreLabs
-// RetroTerm - Terminal emulator for retro computers
+// RetroCore Labs — https://github.com/RetroCoreLabs/RetroTerm
+// RetroTerm — Connecting today's machines to yesterday's systems
 //
 
 using System.Collections.Generic;
@@ -36,6 +36,12 @@ public class AppearanceIsNotCutOffTests
     [InlineData(800, 600, "default")]
     public void NothingInAppearanceIsCutOffAtTheRightEdge(double width, double height, string name)
     {
+        // The app loads the user themes at start (App.axaml.cs), and RetroFrame's theme editor shows
+        // only after that. Loaded here too, or the editor was in the page only when another test
+        // had loaded them first, and its cut-off list box went red on GitHub and green here
+        // (BUGS.md B93, 27 December 2026).
+        string themes = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "retroterm-cutoff-themes-" + System.Guid.NewGuid().ToString("N"));
+        RetroFrame.Avalonia.Themes.ThemeManager.Instance.LoadUserThemes(themes);
         MainWindow window = SettingsTabHost.MainWindowWithSettings();
         window.Width = width;
         window.Height = height;
@@ -97,6 +103,7 @@ public class AppearanceIsNotCutOffTests
         finally
         {
             window.Close();
+            if (System.IO.Directory.Exists(themes)) System.IO.Directory.Delete(themes, recursive: true);
         }
     }
 }

@@ -66,7 +66,23 @@ watchdog or settle timer thread had not yet added the FAILED or done report. The
 reported first. `TheOutcomeIsReportedBeforeTheCallerIsToldTheCommandFinished` fails with the old order
 and passes with the new one.
 
-## B93 - On GitHub the theme editor's list box runs past its card at 640 by 420 (open)
+## B93 - On GitHub the theme editor's list box runs past its card at 640 by 420 (FIXED 27 December 2026)
+
+**Cause and fix** (Ronny chose "Claude fixes RetroFrame", 27 December 2026): the editor shows only
+after `ThemeManager.LoadUserThemes`, which the app always calls at start (App.axaml.cs) and the
+tests called only in `EveryThemeInThePickerWorksTests`, on the one ThemeManager the whole run
+shares. So the cut-off test saw the editor only when that test had run before it: always on the
+runner, not on this PC. The fault itself was real in the app. RetroFrame a992a81 puts each list box
+on its own line, as wide as the card up to 240, and wraps each colour row (its test
+`Editor_FitsANarrowCard`, seen red with the old MinWidth). `AppearanceIsNotCutOffTests` now loads the
+user themes itself, so the editor is always in the page it checks; it went red here with the old
+package and green with the new one. RetroTerm takes RetroFrame 0.1.0-local.20261227113549, and the
+workflows pack 2db8400. That build also brings RetroFrame 2db8400: the status text had lost its
+11 size when it became a selectable text (RetroFrame 7813048, a style matched TextBlock by exact
+type); `WindowChromeStyleTests.TheChromeUsesTheSharedTypeScale` caught it.
+
+What follows is the first finding, kept for the record.
+
 
 `AppearanceIsNotCutOffTests.NothingInAppearanceIsCutOffAtTheRightEdge(640, 420, "smallest")` fails
 on the GitHub build runner in every run read on 27 December 2026 (eight runs, back to the KEYMAP
