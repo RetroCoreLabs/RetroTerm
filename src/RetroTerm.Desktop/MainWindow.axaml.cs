@@ -629,6 +629,8 @@ public partial class MainWindow : Window
         BuildEmulationSubmenu();
         BuildFontSubmenu();
         BuildRecordMacroItem();
+        // SENDSECRET ask= in a running script asks here, with the typed text hidden.
+        Core.Scripting.ScriptSecret.Prompt = new Views.WindowSecretPrompt();
 
         // Create initial tab
         // Sized by the terminal, not by a literal: the profile knows its own screen.

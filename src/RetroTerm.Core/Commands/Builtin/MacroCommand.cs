@@ -87,7 +87,18 @@ public sealed class MacroCommand : ISessionCommand
             "The script name the macro is saved under, for start (a plain file name)"),
         new CommandParameter("replace", CommandParameterType.Bool, required: false, defaultValue: "false",
             "For start: save over a script that already has the name"),
+        new CommandParameter("unsafepassword", CommandParameterType.String, required: false, defaultValue: null,
+            "For stop, on a system that is not Windows, when a password was typed: allow keeps it as XOR 127 and base64, which anyone with the script can read; refuse keeps none and the script asks for it when it runs",
+            allowedValues: UnsafePasswordAnswers),
     };
+
+    /// <summary>
+    /// The words MACRO status ends with while a password is waiting to be kept, before the count:
+    /// the window reads them to know it must warn and ask (on a system that is not Windows).
+    /// </summary>
+    public const string PasswordCharactersMarker = ", password characters typed: ";
+
+    private static readonly string[] UnsafePasswordAnswers = { "allow", "refuse" };
 
     /// <inheritdoc/>
     public async Task<CommandResult> ExecuteAsync(TerminalSession session, CommandArgs args, CancellationToken cancellationToken)
@@ -101,7 +112,7 @@ public sealed class MacroCommand : ISessionCommand
                 return await session.RunOnSessionThreadAsync(() => Start(session, library, args)).ConfigureAwait(false);
 
             case "stop":
-                return await session.RunOnSessionThreadAsync(() => Stop(session, library)).ConfigureAwait(false);
+                return await session.RunOnSessionThreadAsync(() => Stop(session, library, args)).ConfigureAwait(false);
 
             case "status":
                 return await session.RunOnSessionThreadAsync(() => Status(session)).ConfigureAwait(false);
@@ -148,17 +159,42 @@ public sealed class MacroCommand : ISessionCommand
         return CommandResult.Ok("recording " + name + "; MACRO action=stop saves it to " + path);
     }
 
-    private CommandResult Stop(TerminalSession session, ScriptLibrary library)
+    private CommandResult Stop(TerminalSession session, ScriptLibrary library, CommandArgs args)
     {
         if (!Running.TryGetValue(session, out Recording? recording))
         {
             return CommandResult.Fail("MACRO stop: the tab is not recording");
         }
 
+        // How a password is kept, by Ronny's rule of 27 December 2026 (ScriptSecret): Windows Data
+        // Protection on Windows, with no question; elsewhere only what the user has answered to
+        // the warning. With no answer the recording goes on, so nothing typed is lost.
+        SecretStorage storage = SecretStorage.Ask;
+        if (recording.Recorder.HiddenCharacters > 0)
+        {
+            if (ScriptSecret.HasWindowsProtection)
+            {
+                storage = SecretStorage.Windows;
+            }
+            else
+            {
+                string? answer = args.GetString("unsafepassword");
+                if (answer == null)
+                {
+                    return CommandResult.Fail("MACRO stop: a password was typed (" + recording.Recorder.HiddenCharacters
+                        + " characters into a field the screen does not show). On this system it can only be kept the unsafe way,"
+                        + " XOR 127 and base64, which anyone with the script can read. Stop again with unsafepassword=allow to keep it"
+                        + " that way, or unsafepassword=refuse to keep none and have the script ask for it when it runs. Still recording.");
+                }
+
+                storage = string.Equals(answer.Trim(), "allow", StringComparison.OrdinalIgnoreCase) ? SecretStorage.Xor127 : SecretStorage.Ask;
+            }
+        }
+
         recording.Recorder.Stop();
         Running.Remove(session);
         string script = recording.Recorder.ToScript("Macro " + recording.Name + ", recorded by RetroTerm "
-            + DateTime.Now.ToString("d MMMM yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture));
+            + DateTime.Now.ToString("d MMMM yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture), storage);
 
         // Checked as terminal_scripts checks a script it saves, so the library never holds one
         // that cannot run. A recorder line that does not parse is a defect here, and says so.
@@ -173,8 +209,12 @@ public sealed class MacroCommand : ISessionCommand
         string saved = "saved " + recording.Name + " (" + parsed.Steps.Count + " steps) to " + library.PathFor(recording.Name);
         if (recording.Recorder.HiddenCharacters > 0)
         {
-            saved += "; " + recording.Recorder.HiddenCharacters
-                + " characters typed into fields the screen does not show (passwords) were not kept";
+            saved += storage switch
+            {
+                SecretStorage.Windows => "; the password is kept with Windows Data Protection, readable only by this Windows user",
+                SecretStorage.Xor127 => "; the password is kept the unsafe way (XOR 127 and base64): anyone with the script can read it",
+                _ => "; the password was not kept: the script asks for it when it runs",
+            };
         }
 
         return CommandResult.Ok(saved);
@@ -183,7 +223,8 @@ public sealed class MacroCommand : ISessionCommand
     private static CommandResult Status(TerminalSession session)
     {
         return Running.TryGetValue(session, out Recording? recording)
-            ? CommandResult.Ok("recording " + recording.Name + ", " + recording.Recorder.InputCount + " inputs so far")
+            ? CommandResult.Ok("recording " + recording.Name + ", " + recording.Recorder.InputCount + " inputs so far"
+                + (recording.Recorder.HiddenCharacters > 0 ? PasswordCharactersMarker + recording.Recorder.HiddenCharacters : string.Empty))
             : CommandResult.Ok("not recording");
     }
 

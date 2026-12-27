@@ -68,7 +68,7 @@ public sealed class MacroCommandTests : IDisposable
     }
 
     [Fact]
-    public async Task WhatIsTypedIsSavedAsTheLinesThatTypeItAgainAndAPasswordIsNotKept()
+    public async Task WhatIsTypedIsSavedAsTheLinesThatTypeItAgainAndAPasswordIsKeptOnlyAsTheRuleSays()
     {
         var emulator = new Ibm3270Emulator();
         using var session = new TerminalSession(emulator, "Macro");
@@ -89,21 +89,86 @@ public sealed class MacroCommandTests : IDisposable
         Assert.True(emulator.HandleKey("Enter", false, false, false));
         await session.FlushAsync();
 
-        CommandResult stop = await Macro(session, "action", "stop");
-        Assert.True(stop.Success, stop.Error);
-        Assert.Contains("2 characters typed into fields the screen does not show (passwords) were not kept", stop.Output);
+        CommandResult status = await Macro(session, "action", "status");
+        Assert.EndsWith(MacroCommand.PasswordCharactersMarker + "2", status.Output);
 
-        string[] lines = File.ReadAllText(_library.PathFor("logon")).Split('\n');
+        // Ronny's rule of 27 December 2026: on Windows the password is kept with Windows Data
+        // Protection and nothing is asked; anywhere else the stop needs the user's answer first.
+        if (!ScriptSecret.HasWindowsProtection)
+        {
+            CommandResult unanswered = await Macro(session, "action", "stop");
+            Assert.False(unanswered.Success);
+            Assert.Contains("unsafepassword=allow", unanswered.Error);
+            Assert.EndsWith("2", (await Macro(session, "action", "status")).Output);
+        }
+
+        CommandResult stop = await Macro(session, "action", "stop", "unsafepassword", "refuse");
+        Assert.True(stop.Success, stop.Error);
+
+        string text = File.ReadAllText(_library.PathFor("logon"));
+        string[] lines = text.Split('\n');
         Assert.StartsWith("# Macro logon, recorded by RetroTerm ", lines[0]);
         Assert.Equal("SEND \"ab$$\\\"c\"", lines[1]);
         Assert.Equal("CURSOR 1 8", lines[2]);
         Assert.Equal("SENDKEY IBM.TAB", lines[3]);
-        Assert.Equal("# 2 characters typed into a field the screen does not show (a password) are not kept here", lines[4]);
+        if (ScriptSecret.HasWindowsProtection)
+        {
+            Assert.Contains("the password is kept with Windows Data Protection", stop.Output);
+            Assert.StartsWith("SENDSECRET windows=\"", lines[4]);
+        }
+        else
+        {
+            Assert.Contains("the password was not kept: the script asks for it when it runs", stop.Output);
+            Assert.Equal("SENDSECRET ask=\"Password 1 of this script (2 characters were typed when it was recorded)\"", lines[4]);
+        }
+
         Assert.Equal("SENDKEY IBM.ENTER", lines[5]);
         Assert.Equal("WAITUNLOCK", lines[6]);
         Assert.Equal("", lines[7]);
         Assert.Equal(8, lines.Length);
-        Assert.DoesNotContain("pw", File.ReadAllText(_library.PathFor("logon")));
+        Assert.DoesNotContain("pw", text);
+    }
+
+    [Fact]
+    public async Task OnWindowsTheKeptPasswordIsTypedAgainWhenTheMacroIsPlayed()
+    {
+        Assert.SkipUnless(ScriptSecret.HasWindowsProtection, "Windows Data Protection is only on Windows");
+        var registry = new CommandRegistry();
+        BuiltinCommands.RegisterAll(registry);
+
+        var recorded = new Ibm3270Emulator();
+        using var first = new TerminalSession(recorded, "Recorded");
+        var firstConnection = new InMemoryConnection();
+        await first.ConnectAsync(firstConnection, TestContext.Current.CancellationToken);
+        firstConnection.SimulateReceive(LogonScreen);
+        await first.FlushAsync();
+
+        Assert.True((await Macro(first, "action", "start", "name", "pw")).Success);
+        Assert.True(recorded.HandleKey("Tab", false, false, false));
+        Assert.True(recorded.HandleText("pw"));
+        await first.FlushAsync();
+        Assert.True((await Macro(first, "action", "stop")).Success);
+
+        // Enter is pressed by hand after the playback: recorded, it is followed by WAITUNLOCK,
+        // and no host answers here to unlock the keyboard.
+        var played3270 = new Ibm3270Emulator();
+        using var second = new TerminalSession(played3270, "Played");
+        var secondConnection = new InMemoryConnection();
+        await second.ConnectAsync(secondConnection, TestContext.Current.CancellationToken);
+        secondConnection.SimulateReceive(LogonScreen);
+        await second.FlushAsync();
+        secondConnection.ClearSentData();
+
+        ParsedScript script = new ScriptParser(registry).Parse(_library.Load("pw"));
+        Assert.True(script.IsValid);
+        ScriptRunResult played = await new ScriptRunner(registry).RunAsync(script, second, TestContext.Current.CancellationToken);
+        Assert.True(played.Success, played.Error);
+        Assert.True(played3270.HandleKey("Enter", false, false, false));
+        await second.FlushAsync();
+
+        // Enter reads the changed fields back to the host: the password field's text, in EBCDIC
+        // (p X'97', w X'A6'), is in what was sent.
+        Assert.True(SentContains(secondConnection, new byte[] { 0x97, 0xA6 }));
     }
 
     [Fact]
@@ -188,5 +253,29 @@ public sealed class MacroCommandTests : IDisposable
         // is what a SEND line goes through when it runs.
         Assert.True(ScriptStringEscapes.TryDecode(literal.Substring(1, literal.Length - 2), out string decoded, out string? error), error);
         Assert.Equal(text, new ScriptContext().Expand(decoded));
+    }
+
+    private static bool SentContains(InMemoryConnection connection, byte[] wanted)
+    {
+        var sent = connection.GetSentData();
+        for (int n = 0; n < sent.Count; n++)
+        {
+            byte[] block = sent[n];
+            for (int a = 0; a + wanted.Length <= block.Length; a++)
+            {
+                int m = 0;
+                while (m < wanted.Length && block[a + m] == wanted[m])
+                {
+                    m++;
+                }
+
+                if (m == wanted.Length)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 }

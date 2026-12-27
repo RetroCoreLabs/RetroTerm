@@ -28,10 +28,12 @@ namespace RetroTerm.Core.Scripting;
 /// typing on would be refused, and the recording was made by a person who waited.
 /// </para>
 /// <para>
-/// A character typed into a field the screen does not show (a password field) is NOT written:
-/// the script file is plain text in the settings folder. A comment line stands where it was, says
-/// how many characters there were, and <see cref="HiddenCharacters"/> counts them, so playing the
-/// macro fails at the password visibly rather than leaking it.
+/// Characters typed into a field the screen does not show (a password field) become one
+/// SENDSECRET line, kept as the stop chooses (<see cref="SecretStorage"/>, Ronny's rule of
+/// 27 December 2026): Windows Data Protection on Windows; elsewhere XOR 127 and base64 only when
+/// the user has allowed it, or else no password at all and a line that asks for it when the
+/// script runs. The plain password is held in memory only until the script is built.
+/// <see cref="HiddenCharacters"/> counts them, so the stop knows whether to ask.
 /// </para>
 /// <para>
 /// Input arrives on the session thread; build the script after <see cref="Stop"/>, on that thread
@@ -42,9 +44,12 @@ public sealed class MacroRecorder
 {
     private readonly ITypedInputTerminal _terminal;
     private readonly string _family;
-    private readonly List<string> _lines = new List<string>();
+    private readonly List<string?> _lines = new List<string?>();
     private readonly StringBuilder _text = new StringBuilder();
-    private int _hiddenRun;
+    private readonly StringBuilder _hidden = new StringBuilder();
+
+    // The passwords, in order; a null in _lines stands where each one goes.
+    private readonly List<string> _secrets = new List<string>();
     private bool _recording;
 
     /// <summary>
@@ -95,20 +100,32 @@ public sealed class MacroRecorder
     /// <param name="heading">
     /// The first comment line, without the #.
     /// </param>
+    /// <param name="storage">
+    /// How each password is kept.
+    /// </param>
     /// <returns>
     /// The script text, ending in a line break.
     /// </returns>
-    public string ToScript(string heading)
+    public string ToScript(string heading, SecretStorage storage)
     {
         var script = new StringBuilder(256);
         script.Append("# ").Append(heading).Append('\n');
+        // What is still open at the end, the typed text or a run of hidden characters, is a
+        // line like the rest; flushing is harmless after Stop, as no input comes any more.
+        FlushText();
+        FlushHidden();
+        int secret = 0;
         for (int i = 0; i < _lines.Count; i++)
         {
-            script.Append(_lines[i]).Append('\n');
+            string? line = _lines[i];
+            if (line == null)
+            {
+                line = SecretLine(_secrets[secret], ++secret, storage);
+            }
+
+            script.Append(line).Append('\n');
         }
 
-        // What is still open at the end: the typed text, or a run of hidden characters.
-        AppendPending(script);
         return script.ToString();
     }
 
@@ -120,7 +137,7 @@ public sealed class MacroRecorder
             if (input.Hidden)
             {
                 FlushText();
-                _hiddenRun++;
+                _hidden.Append(input.Text);
                 HiddenCharacters++;
             }
             else
@@ -174,32 +191,33 @@ public sealed class MacroRecorder
 
     private void FlushHidden()
     {
-        if (_hiddenRun == 0)
+        if (_hidden.Length == 0)
         {
             return;
         }
 
-        _lines.Add(HiddenLine(_hiddenRun));
-        _hiddenRun = 0;
+        _lines.Add(null);
+        _secrets.Add(_hidden.ToString());
+        _hidden.Clear();
     }
 
-    private void AppendPending(StringBuilder script)
+    private static string SecretLine(string secret, int number, SecretStorage storage)
     {
-        if (_text.Length > 0)
+        switch (storage)
         {
-            script.Append("SEND ").Append(ScriptStringEscapes.ToScriptLiteral(_text.ToString())).Append('\n');
-        }
+            case SecretStorage.Windows:
+                return "SENDSECRET windows=" + ScriptStringEscapes.ToScriptLiteral(ScriptSecret.ProtectForWindows(secret));
 
-        if (_hiddenRun > 0)
-        {
-            script.Append(HiddenLine(_hiddenRun)).Append('\n');
+            case SecretStorage.Xor127:
+                return "# The password below is kept the unsafe way, XOR 127 and base64: anyone with this file can read it\n"
+                    + "SENDSECRET xor127=" + ScriptStringEscapes.ToScriptLiteral(ScriptSecret.ProtectWithXor127(secret));
+
+            default:
+                return "SENDSECRET ask=" + ScriptStringEscapes.ToScriptLiteral("Password "
+                    + number.ToString(System.Globalization.CultureInfo.InvariantCulture) + " of this script ("
+                    + secret.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + (secret.Length == 1 ? " character" : " characters") + " were typed when it was recorded)");
         }
     }
 
-    private static string HiddenLine(int count)
-    {
-        return "# " + count.ToString(System.Globalization.CultureInfo.InvariantCulture)
-            + (count == 1 ? " character" : " characters")
-            + " typed into a field the screen does not show (a password) are not kept here";
-    }
 }

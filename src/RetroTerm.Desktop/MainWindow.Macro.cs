@@ -71,6 +71,12 @@ public partial class MainWindow
         return status.Success && (status.Output ?? string.Empty).StartsWith("recording ", System.StringComparison.Ordinal);
     }
 
+    private async Task<bool> PasswordWasTypedAsync(TabSession tab)
+    {
+        CommandResult status = await RunSessionCommandAsync(tab, "MACRO", "action", "status");
+        return status.Success && (status.Output ?? string.Empty).Contains(Core.Commands.Builtin.MacroCommand.PasswordCharactersMarker, System.StringComparison.Ordinal);
+    }
+
     private async void OnRecordMacroClick(object? sender, RoutedEventArgs e)
     {
         TabSession? tab = _activeTab;
@@ -82,7 +88,20 @@ public partial class MainWindow
         CommandResult result;
         if (await IsRecordingMacroAsync(tab))
         {
-            result = await RunSessionCommandAsync(tab, "MACRO", "action", "stop");
+            // Ronny's rule of 27 December 2026 (ScriptSecret): a password is kept with Windows Data
+            // Protection on Windows; anywhere else the user is warned and decides.
+            var stop = new CommandArgs().Set("action", "stop");
+            if (!Core.Scripting.ScriptSecret.HasWindowsProtection && await PasswordWasTypedAsync(tab))
+            {
+                bool allow = await ErrorDialogHelper.ShowConfirmDialogAsync(this, "A password was typed",
+                    "A password was typed into this recording. On this system it can only be kept in an unsafe way"
+                    + " (XOR 127 and base64): anyone who has the script can read it. Keep it that way? If not, the"
+                    + " password is left out and the script asks for it each time it runs.",
+                    "Keep it, unsafe", "Leave it out", isDanger: true);
+                stop.Set("unsafepassword", allow ? "allow" : "refuse");
+            }
+
+            result = await GetOrCreateCommandRegistry().ExecuteAsync("MACRO", tab.Session, stop);
             if (result.Success)
             {
                 await ErrorDialogHelper.ShowConfirmDialogAsync(this, "Macro saved", "Macro " + result.Output + ".", "OK", "Close");
