@@ -82,9 +82,19 @@ public class TelnetConnection : IConnection, IBreakConnection, ITlsConnection, I
     /// True once the server has asked for window sizes (IAC DO NAWS) and this side has agreed.
     /// </summary>
     /// <remarks>
-    /// RFC 1073: the size subnegotiation is only sent after the option is agreed, so a resize
-    /// before that (or on a server that refused it with DONT) sends nothing. Until 28 November
-    /// 2026 every resize sent IAC SB NAWS to any connected server, asked or not.
+    /// DO NOT CHANGE THIS BACK to sending the size at connect or on every resize. The order is fixed
+    /// by the standards:
+    /// RFC 855: "first, both parties agree to "discuss" the parameter(s) and, second, the
+    /// "discussion" takes place." and "Once both parties have agreed to use the option,
+    /// subnegotiation takes place by using the command SB".
+    /// RFC 1073: "If the client and server agree, the client may then send a subnegotiation to
+    /// convey the window size." Its example 1 is DO NAWS, WILL NAWS, SB NAWS.
+    /// So a resize before the agreement, or on a server that refused it with DONT, sends nothing.
+    /// Until 28 November 2026 every resize sent IAC SB NAWS to any connected server, asked or not.
+    /// Some servers do not survive that: SunOS 4.1.4's in.telnetd never starts login, and the
+    /// window stays empty with the connection open. Measured on 29 December 2026: 6 of 6
+    /// connections that sent the size first hung, 6 of 6 without it got "login:".
+    /// The test is AResizeSendsNawsOnlyAfterTheServerAskedAndAfterTheWill.
     /// </remarks>
     private volatile bool _nawsAgreed;
 
@@ -494,9 +504,10 @@ public class TelnetConnection : IConnection, IBreakConnection, ITlsConnection, I
                 // Server wants us to enable an option
                 if (option == TERMINAL_TYPE || option == NAWS)
                 {
-                    // Accept TERMINAL_TYPE and NAWS. The WILL goes out FIRST: RFC 1073 has the
-                    // client agree and then send its size. Until 28 November 2026 the size
-                    // subnegotiation was written before the WILL that agreed to it.
+                    // Accept TERMINAL_TYPE and NAWS. The WILL goes out FIRST, then the
+                    // subnegotiation: keep this order, see _nawsAgreed for RFC 855, RFC 1073 and
+                    // the server that hangs. Until 28 November 2026 the size subnegotiation was
+                    // written before the WILL that agreed to it.
                     response = new byte[] { IAC, WILL, option };
                     await WriteAsync(response, cancellationToken);
 
@@ -578,7 +589,7 @@ public class TelnetConnection : IConnection, IBreakConnection, ITlsConnection, I
         WindowSize = (width, height);
 
         // Only once the server has agreed to NAWS; before that the new size is kept and goes out
-        // with the agreement (see _nawsAgreed).
+        // with the agreement. Do not take this check away (see _nawsAgreed).
         if (Status == ConnectionStatus.Connected && _nawsAgreed)
         {
             await SendWindowSize(CancellationToken.None);

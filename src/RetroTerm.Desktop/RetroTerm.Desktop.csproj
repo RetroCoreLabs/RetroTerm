@@ -135,7 +135,7 @@
   </Target>
 
   <!-- Drop the ASP.NET web-app feature areas the MCP server never touches: MVC, Razor,
-       Blazor components, SignalR, Identity, CORS, localization and antiforgery. They are
+       Blazor components, SignalR, Identity, CORS, most of localization and antiforgery. They are
        published only because a self-contained build with a FrameworkReference to
        Microsoft.AspNetCore.App ships the ENTIRE shared framework, used or not; the app
        itself only calls AddMcpServer().WithHttpTransport() + MapMcp() over Kestrel.
@@ -145,6 +145,11 @@
        POSTed a real MCP "initialize" JSON-RPC request to the endpoint - HTTP 200 with a
        correct MCP response. Repeated to confirm.
 
+       Microsoft.Extensions.Localization.Abstractions STAYS IN: since .NET 11 the routing code
+       loads it through Microsoft.Extensions.Validation. Without it the MCP endpoint answered
+       500 to every request in the published program, while the port was open and the window
+       showed it (found 29 December 2026 in the GitHub build of 27 December).
+
        DO NOT WIDEN THIS LIST WITHOUT RE-RUNNING THAT TEST. Removing more was tried and
        broke the server: taking out Server.IIS / Server.HttpSys / the Quic and NamedPipes
        transports stops Kestrel starting, because ASP.NET probes for IIS hosting during
@@ -153,7 +158,7 @@
        the exception rather than crashing. -->
   <Target Name="RemoveUnusedAspNetFeatureAreas" AfterTargets="ComputeResolvedFilesToPublishList">
     <ItemGroup>
-      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$([System.String]::Copy('%(Filename)').Contains('Mvc'))&#xD;&#xA;                                     Or $([System.String]::Copy('%(Filename)').Contains('Razor'))&#xD;&#xA;                                     Or $([System.String]::Copy('%(Filename)').Contains('Components'))&#xD;&#xA;                                     Or $([System.String]::Copy('%(Filename)').Contains('Blazor'))&#xD;&#xA;                                     Or $([System.String]::Copy('%(Filename)').Contains('JSInterop'))&#xD;&#xA;                                     Or $([System.String]::Copy('%(Filename)').Contains('Antiforgery'))&#xD;&#xA;                                     Or $([System.String]::Copy('%(Filename)').Contains('Localization'))&#xD;&#xA;                                     Or $([System.String]::Copy('%(Filename)').Contains('ApiExplorer'))&#xD;&#xA;                                     Or $([System.String]::Copy('%(Filename)').Contains('Cors'))&#xD;&#xA;                                     Or $([System.String]::Copy('%(Filename)').Contains('Identity'))&#xD;&#xA;                                     Or $([System.String]::Copy('%(Filename)').Contains('SignalR'))" />
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$([System.String]::Copy('%(Filename)').Contains('Mvc'))&#xD;&#xA;                                     Or $([System.String]::Copy('%(Filename)').Contains('Razor'))&#xD;&#xA;                                     Or $([System.String]::Copy('%(Filename)').Contains('Components'))&#xD;&#xA;                                     Or $([System.String]::Copy('%(Filename)').Contains('Blazor'))&#xD;&#xA;                                     Or $([System.String]::Copy('%(Filename)').Contains('JSInterop'))&#xD;&#xA;                                     Or $([System.String]::Copy('%(Filename)').Contains('Antiforgery'))&#xD;&#xA;                                     Or ($([System.String]::Copy('%(Filename)').Contains('Localization')) And '%(Filename)' != 'Microsoft.Extensions.Localization.Abstractions')&#xD;&#xA;                                     Or $([System.String]::Copy('%(Filename)').Contains('ApiExplorer'))&#xD;&#xA;                                     Or $([System.String]::Copy('%(Filename)').Contains('Cors'))&#xD;&#xA;                                     Or $([System.String]::Copy('%(Filename)').Contains('Identity'))&#xD;&#xA;                                     Or $([System.String]::Copy('%(Filename)').Contains('SignalR'))" />
     </ItemGroup>
   </Target>
 
