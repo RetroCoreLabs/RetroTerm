@@ -56,6 +56,7 @@ public class TelnetConnection : IConnection, IBreakConnection, ITlsConnection, I
     private const byte ECHO = 1;           // RFC 857
     private const byte SUPPRESS_GO_AHEAD = 3; // RFC 858
     private const byte TERMINAL_TYPE = 24; // RFC 1091
+    private const byte TERMINAL_TYPE_SEND = 1; // RFC 1091: the server requests the terminal type
     private const byte NAWS = 31;          // RFC 1073 - Negotiate About Window Size
     private const byte TERMINAL_SPEED = 32; // RFC 1079
     private const byte LINEMODE = 34;      // RFC 1184
@@ -97,6 +98,18 @@ public class TelnetConnection : IConnection, IBreakConnection, ITlsConnection, I
     /// The test is AResizeSendsNawsOnlyAfterTheServerAskedAndAfterTheWill.
     /// </remarks>
     private volatile bool _nawsAgreed;
+
+    /// <summary>
+    /// True once the server has sent IAC DO TERMINAL-TYPE and this side has answered WILL.
+    /// </summary>
+    /// <remarks>
+    /// DO NOT CHANGE THIS BACK to sending the type together with the WILL. RFC 1091: "Terminal
+    /// type information may not be sent spontaneously, but only in response to a request." The
+    /// request is IAC SB TERMINAL-TYPE SEND IAC SE, and every request gets an answer. Until
+    /// 29 December 2026 the type went out right after the WILL and the request was not answered.
+    /// The tests are in TelnetNegotiationOrderTests.
+    /// </remarks>
+    private bool _terminalTypeAgreed;
 
     /// <summary>
     /// Gets a value indicating whether the connection is TLS from its first byte.
@@ -370,6 +383,11 @@ public class TelnetConnection : IConnection, IBreakConnection, ITlsConnection, I
         var dataBuffer = new byte[8192];
         int dataLength = 0;
 
+        // Bytes at the start of the buffer from the last read: a telnet command that had not all
+        // arrived. TCP keeps no message borders, so a command can be split between any two bytes.
+        // Until 29 December 2026 the first part was dropped or shown on the screen.
+        int kept = 0;
+
         ApplicationLogger.Log(LogCategory.Network, LogLevel.Info, "TelnetConnection", "Receive loop started");
 
         try
@@ -378,8 +396,8 @@ public class TelnetConnection : IConnection, IBreakConnection, ITlsConnection, I
             {
                 // NOTE: the old "Waiting for data from stream..." line was emitted once per
                 // iteration and carried no information - it just doubled the log volume.
-                var bytesRead = await _stream.ReadAsync(buffer, cancellationToken);
-                if (bytesRead == 0)
+                var newBytes = await _stream.ReadAsync(buffer.AsMemory(kept), cancellationToken);
+                if (newBytes == 0)
                 {
                     // Connection closed by remote host
                     ApplicationLogger.Log(LogCategory.Network, LogLevel.Info, "TelnetConnection",
@@ -391,10 +409,20 @@ public class TelnetConnection : IConnection, IBreakConnection, ITlsConnection, I
                 // (still IAC-escaped) are dumped.
                 if (ApplicationLogger.IsEnabled(LogCategory.Network, LogLevel.Trace))
                 {
-                    var raw = new byte[bytesRead];
-                    Array.Copy(buffer, raw, bytesRead);
+                    var raw = new byte[newBytes];
+                    Array.Copy(buffer, kept, raw, 0, newBytes);
                     ApplicationLogger.Log(LogCategory.Network, LogLevel.Trace, "TelnetConnection",
-                        $"read {bytesRead} bytes", raw);
+                        $"read {newBytes} bytes", raw);
+                }
+
+                // The bytes to go through now, and the unfinished command after them, which waits
+                // for the next read. A command that fills the whole buffer without its end cannot
+                // be finished: it goes through as it is, so the connection carries on.
+                int available = kept + newBytes;
+                int bytesRead = CompleteLength(buffer, available);
+                if (bytesRead == 0 && available == buffer.Length)
+                {
+                    bytesRead = available;
                 }
 
                 // Process telnet protocol and extract data
@@ -430,6 +458,13 @@ public class TelnetConnection : IConnection, IBreakConnection, ITlsConnection, I
                             var sbEnd = FindSubnegotiationEnd(buffer, sbStart, bytesRead);
                             if (sbEnd > 0)
                             {
+                                // RFC 1091: IAC SB TERMINAL-TYPE SEND IAC SE is the request for the
+                                // terminal type, and the only time it is sent.
+                                if (_terminalTypeAgreed && sbEnd - sbStart == 3
+                                    && buffer[sbStart] == TERMINAL_TYPE && buffer[sbStart + 1] == TERMINAL_TYPE_SEND)
+                                {
+                                    await SendTerminalType(cancellationToken);
+                                }
                                 i = sbEnd; // Skip to end of subnegotiation
                             }
                         }
@@ -454,6 +489,9 @@ public class TelnetConnection : IConnection, IBreakConnection, ITlsConnection, I
                         }
                     }
                 }
+
+                kept = available - bytesRead;
+                Array.Copy(buffer, bytesRead, buffer, 0, kept);
             }
 
             // Normal exit from receive loop - connection was closed by remote host
@@ -511,10 +549,10 @@ public class TelnetConnection : IConnection, IBreakConnection, ITlsConnection, I
                     response = new byte[] { IAC, WILL, option };
                     await WriteAsync(response, cancellationToken);
 
-                    // Send subnegotiation if needed
                     if (option == TERMINAL_TYPE)
                     {
-                        await SendTerminalType(cancellationToken);
+                        // Only the WILL. The type itself waits for the server's request.
+                        _terminalTypeAgreed = true;
                     }
                     else if (option == NAWS)
                     {
@@ -538,6 +576,10 @@ public class TelnetConnection : IConnection, IBreakConnection, ITlsConnection, I
                 if (command == DONT && option == NAWS)
                 {
                     _nawsAgreed = false;
+                }
+                else if (command == DONT && option == TERMINAL_TYPE)
+                {
+                    _terminalTypeAgreed = false;
                 }
                 return;
 
@@ -647,6 +689,48 @@ public class TelnetConnection : IConnection, IBreakConnection, ITlsConnection, I
         ApplicationLogger.Log(LogCategory.Network, LogLevel.Warn, "TelnetConnection",
             "keepalive NOP to " + Description + " could not be written: " + ex.Message);
         ErrorOccurred?.Invoke(ex);
+    }
+
+    // How many of the bytes can be gone through now: all of them, or up to the IAC of a command
+    // whose last byte has not arrived.
+    private static int CompleteLength(byte[] buffer, int length)
+    {
+        for (int i = 0; i < length; i++)
+        {
+            if (buffer[i] != IAC)
+            {
+                continue;
+            }
+
+            if (i + 1 >= length)
+            {
+                return i;
+            }
+
+            byte command = buffer[i + 1];
+            if (command == SB)
+            {
+                int end = FindSubnegotiationEnd(buffer, i + 2, length);
+                if (end < 0)
+                {
+                    return i;
+                }
+                i = end;
+            }
+            else if (command == WILL || command == WONT || command == DO || command == DONT)
+            {
+                if (i + 2 >= length)
+                {
+                    return i;
+                }
+                i += 2;
+            }
+            else
+            {
+                i++;
+            }
+        }
+        return length;
     }
 
     private static int FindSubnegotiationEnd(byte[] buffer, int start, int length)
