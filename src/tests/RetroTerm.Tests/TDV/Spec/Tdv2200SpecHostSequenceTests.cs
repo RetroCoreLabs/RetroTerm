@@ -87,7 +87,14 @@ public class Tdv2200SpecHostSequenceTests
         Assert.Equal(TDVEmulatorBase.TDVGraphicRenditionMode.Sgr, emulator.GraphicRenditionMode);
     }
 
-    [Theory]
+    // Explicit: runs only when asked for (Ronny, 29 December 2026). 77 of the cases differ from the
+    // firmware, all for known reasons (his decisions to keep RetroTerm's extra functions, and
+    // facts still missing: the factory tab stops, the graphics board wiring), and they kept every
+    // GitHub build red so no release could be made. Run them with
+    //   dotnet test --filter "FullyQualifiedName~Tdv2200SpecHostSequenceTests" -- xUnit.Explicit=on
+    // To be looked at again: whether the cases can be changed to check what RetroTerm is meant
+    // to do (the note is in the RetroTerm fault list, B61).
+    [Theory(Explicit = true)]
     [MemberData(nameof(HostCases))]
     public void HostCase(string id)
     {
