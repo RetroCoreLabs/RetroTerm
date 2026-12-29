@@ -188,17 +188,15 @@ public class ManualTestDocumentConsistencyTests
         // outstanding in the run sheet's session 1 table, so Ronny was asked to judge it twice.
         var cases = ReadCases();
 
+        // The run sheet only. The plan was checked here too until 29 December 2026, when it moved
+        // out of this public repository into the private notes repository (Ronny's rule of that
+        // day; he chose to keep this test on the run sheet alone), so GitHub cannot read it.
         string runSheet = File.ReadAllText(Path.Combine(DocsFolder, "RUN-SHEET.md"));
-        string plan = File.ReadAllText(Path.GetFullPath(
-            Path.Combine(DocsFolder, "..", "PLAN.md")));
 
         // Only the parts that LIST work. The run sheet's own Results table at the bottom is a
         // record and is supposed to name finished cases.
         int resultsAt = runSheet.IndexOf("## Results", StringComparison.Ordinal);
         string runSheetWork = resultsAt < 0 ? runSheet : runSheet.Substring(0, resultsAt);
-
-        int callsAt = plan.IndexOf("## Standing judgement calls", StringComparison.Ordinal);
-        string planWork = callsAt < 0 ? plan : plan.Substring(0, callsAt);
 
         var stale = new StringBuilder();
         for (int i = 0; i < cases.Count; i++)
@@ -211,13 +209,6 @@ public class ManualTestDocumentConsistencyTests
                 stale.Append(cases[i].Id).Append(" is ").Append(cases[i].Result)
                      .Append(" in ").Append(cases[i].File)
                      .Append(" but RUN-SHEET.md still lists it as work\n");
-            }
-
-            if (planWork.Contains(needle, StringComparison.Ordinal))
-            {
-                stale.Append(cases[i].Id).Append(" is ").Append(cases[i].Result)
-                     .Append(" in ").Append(cases[i].File)
-                     .Append(" but PLAN.md still lists it as work\n");
             }
         }
 

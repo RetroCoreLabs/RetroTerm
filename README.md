@@ -158,15 +158,15 @@ binaries: Windows x64, Linux x64, macOS Intel and macOS Apple silicon.
 - **The whole solution builds with no warnings**, and the routine test run passes:
   **11,246 tests, 1 skipped, 0 failed, plus 132 in the Kermit suite**, measured 12 December 2026
   without the slow fuzz test, the live TK5 tests and the TDV 2200 firmware cases. Those 654
-  firmware cases compare RetroTerm with the real TDV 2200/9 S; 77 still differ, each one named
-  with its reason in `docs/BUGS.md` B61.
+  firmware cases compare RetroTerm with the real TDV 2200/9 S; 77 still differ, and each one fails
+  under its own name.
 - **Fourteen terminal types are selectable and tested**; the table above says exactly what each
   one claims and what it deliberately does not.
 - **Telnet, SSH, serial and TN3270 connections work.**
 - **Not yet settled**: the things only a real host or a human eye can - mouse reporting driven by
   a program that actually tracks the pointer, bracketed paste in a real shell, and the flagged
-  assumptions in the ND graphics protocol. Each is listed with what would settle it in
-  [`docs/PLAN.md`, Phase 4](docs/PLAN.md#phase-4--cannot-be-settled-yet).
+  assumptions in the ND graphics protocol. Each waits on a real host or a person to
+  judge it.
 
 ## Prerequisites
 
@@ -237,8 +237,7 @@ src\tools\build-release.bat
 
 ## Current limitations
 
-- **IBM 3270**: built and tested against MVS 3.8J (TK5); what is still missing is listed in
-  [`docs/PLAN.md`](docs/PLAN.md) Phase G.
+- **IBM 3270**: built and tested against MVS 3.8J (TK5).
 - **The VT220 and VT320 do not claim a printer port or national replacement character sets**,
   because they are not built. The DA replies say so.
 - **Tektronix 4014 character sizes and the alternate-column text wrap** are not implemented.
@@ -276,14 +275,12 @@ the manual page for each, in
 
 ## Roadmap
 
-The open work is in [`docs/PLAN.md`](docs/PLAN.md): what needs nobody, what needs a person to
-judge it, what needs a real ND machine, and what cannot be settled yet.
+Open work is tracked outside this repository. Faults and requests are welcome as GitHub issues.
 
 ## Documentation
 
 - **[MCP and Scripting](docs/MCP-AND-SCRIPTING.md)** - drive RetroTerm from an LLM or with stored scripts
 - **[Running the published exe](docs/DISTRIBUTION-README.md)** - the README that ships beside the exe: what it writes where, and MCP setup for Claude Code or any client
-- **[Plan](docs/PLAN.md)** - the open work, grouped by what it needs
 - **[ND-100 gateway](docs/ND100-GATEWAY.md)** and **[OPCOM command reference](docs/OPCOM-COMMAND-REFERENCE.md)**
 - **[TDV modes and reports](docs/TDV-MODES-AND-REPORTS-FROM-THE-MANUALS.md)** and **[TDV keyboard reference](docs/TDV-KEYBOARD-COMPLETE-REFERENCE.md)**
 - **[Manual tests](docs/manual-tests/INDEX.md)** - the by-hand cases, with what each needs and who judges it
