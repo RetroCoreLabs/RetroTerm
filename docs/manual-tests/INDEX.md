@@ -36,9 +36,7 @@ the documents below say *how* to run a case and never said *when*, which is why 
 moving. It also records what is genuinely reachable on this machine — a real SSH host and real
 SINTRAN both are, which the plan had wrong.
 
-**It holds outstanding work only.** What the sessions already run found — the ND work list, the
-132-column answer, the PED keyboard evidence, and two corrections to my own findings — is in
-`docs\manual-tests\FINDINGS-2026-08-20.md`.
+**It holds outstanding work only.**
 
 ## If you only have an hour
 

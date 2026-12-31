@@ -19,8 +19,6 @@
           href: "../../docs/KBD-ND-246.md"
         - name: "TDV and ND terminal modes and reports - what the manuals actually say"
           href: "../../docs/TDV-MODES-AND-REPORTS-FROM-THE-MANUALS.md"
-        - name: "TDV emulation changes"
-          href: "../../docs/TDV-EMULATION-CHANGES.md"
         - name: "TDV1200/TDV2200/TDV2215 Keyboard Complete Reference"
           href: "../../docs/TDV-KEYBOARD-COMPLETE-REFERENCE.md"
     - name: "OPCOM"
@@ -35,20 +33,10 @@
           href: "../../docs/LOGO-DESIGN-GUIDE.md"
     - name: "Documents"
       items:
-        - name: "Ethernet and XMSG through the gateway - what really happens on the wire"
-          href: "../../docs/ETHERNET-AND-XMSG-GATEWAY-ANALYSIS.md"
-        - name: "ND machine over XMSG - terminal session and file transfer (design, not built)"
-          href: "../../docs/XMSG-TERMINAL-AND-FILE-TRANSFER-DESIGN.md"
-        - name: "Script language options for RetroTerm"
-          href: "../../docs/SCRIPTING-LANGUAGE-OPTIONS.md"
         - name: "Tektronix notes: what is known, where it came from, and what the test server should show"
           href: "../../docs/TEKTRONIX-NOTES.md"
         - name: "The IBM 3270 terminal - an introduction for people who have never used one"
           href: "../../docs/IBM3270-INTRODUCTION.md"
-        - name: "Vista TN3270 compared with RetroTerm's 3270 terminal"
-          href: "../../docs/VISTA-TN3270-ANALYSIS.md"
-        - name: "web3270 file transfer options, and what RetroTerm has"
-          href: "../../docs/WEB3270-FILE-TRANSFER-OPTIONS.md"
 - name: Manuals and source material
   items:
     - name: "DEC VT Family and ANSI Terminal — Verified Validation Matrix"
@@ -103,8 +91,6 @@
           href: "../../docs/spec/SINTRAN-TERMINAL-TYPES/README.md"
     - name: "ND Display Terminal 1200"
       items:
-        - name: "Answer for the ndterm session: how the TDV 2200/9 S draws ESC A to ESC L (18 December 2026)"
-          href: "../../docs/spec/TDV1200/ROM/answer-for-ndterm-esc-a-to-l.md"
         - name: "Extended ND Display Terminal 1200 Graphics Programming Guide"
           href: "../../docs/spec/TDV1200/tdv_1200_graphics_library_extended.md"
         - name: "Host command lists read from the firmware (Ghidra)"
@@ -125,8 +111,6 @@
           href: "../../docs/spec/TDV1200/nd_1200_graphics_protocol.md"
         - name: "TDV 1200 firmware - every escape sequence it handles"
           href: "../../docs/spec/TDV1200/ROM/TDV1200-FIRMWARE-SEQUENCES.md"
-        - name: "TDV 1200 in RetroCore: what it would take"
-          href: "../../docs/spec/TDV1200/ROM/TDV1200-EMULATOR-REPORT.md"
         - name: "TDV 2200/9 S main firmware - what the code does"
           href: "../../docs/spec/TDV1200/ROM/TDV2200-9S-FIRMWARE-FINDINGS.md"
     - name: "TDV 2115"
@@ -183,10 +167,6 @@
           href: "../../docs/spec/TDV2200/Testing2215/tdv2215_analysis.md"
         - name: "TDV 2215 Terminal Interrupt System Analysis & Debug Guide"
           href: "../../docs/spec/TDV2200/Testing2215/tdv2215_interrupt_analysis.md"
-        - name: "TDV 2215 Terminal Restart Problem Debug Guide"
-          href: "../../docs/spec/TDV2200/Testing2215/tdv2215_restart_debug.md"
-        - name: "TDV 2215 Terminal Self-Test Debug Guide"
-          href: "../../docs/spec/TDV2200/Testing2215/tdv2215_selftest_debug.md"
         - name: "TDV 2215: Intel 8253 Timer Integration with Z80SIO/2"
           href: "../../docs/spec/TDV2200/Testing2215/tdv2215_8253_sio_clocking.md"
         - name: "TDV Keys"
@@ -213,8 +193,6 @@
       items:
         - name: "Norsk Data Graphic Terminal Protocol Analysis"
           href: "../../docs/spec/Tektronix/nd-graphic-terminal-analysis.md"
-        - name: "RetroTerm — ND Graphic Terminal Implementation Plan"
-          href: "../../docs/spec/Tektronix/retroterm-nd-graphics-plan.md"
 - name: API Reference
   href: api/
   topicHref: api/index.md

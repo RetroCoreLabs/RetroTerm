@@ -11,7 +11,7 @@ Labels:
   given is the usual ECMA-48 / VT220 one for that letter. Not proved.
 - **GUESS** - not proved; do not build on it.
 
-Important: this ROM is the "1200/7" NOTIS / VT 220 firmware (see `TDV1200-EMULATOR-REPORT.md`), while
+Important: this ROM is the "1200/7" NOTIS / VT 220 firmware, while
 ND-12054-1 describes the ND native firmware ("alpha emulator 3.03"). The two differ, and the tables below
 say where.
 

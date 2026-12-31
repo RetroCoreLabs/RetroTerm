@@ -75,8 +75,7 @@ had been typed in, and said VT100, TDV2200 and TDV2215 only - so ten of these te
 tested and described here as shipped while nobody could actually pick one for a connection.
 `TerminalTypeIsSelectableTests` now fails if the dialog and the factory ever disagree again.
 
-The table is the planned set against what actually exists, in the order
-`docs/ARCHITECTURE-REVIEW-TERMINAL-EMULATION-2026-08-08.md` recommends adding them - ordered by
+The table is the planned set against what actually exists, ordered by
 dependency, not preference, so each one reuses what the ones above it forced into place.
 
 | # | Terminal | State |

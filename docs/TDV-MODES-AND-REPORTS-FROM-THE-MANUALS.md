@@ -612,7 +612,6 @@ No SINTRAN type in these files names the TDV 2215.
 ### 10.5 Related files
 
 - `docs\spec\SINTRAN-TERMINAL-TYPES\README.md` - the VTM terminal tables, decoded.
-- `docs\TDV-EMULATION-CHANGES.md` - every TDV behaviour change since 4 December 2026, for the ports.
 - This file, sections 1-9 - the mode numbers and reports from the manuals.
 
 ## 11. Graphics on the TDV terminals - what the ND sources say, 5 December 2026

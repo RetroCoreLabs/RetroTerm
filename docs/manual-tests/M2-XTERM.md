@@ -2,7 +2,6 @@
 
 **Full path:** `docs\manual-tests\M2-XTERM.md`
 **Parent:** `docs\manual-tests\INDEX.md`
-**Backs:** the sweep at `docs\XTERM-CTLSEQS-SWEEP-2026-08-17.md`
 
 `ctlseqs.txt` has been walked end to end and every sequence is marked implemented, deliberately not,
 or missing. **So this pass is not about the document. It is about real programs**, which is the one

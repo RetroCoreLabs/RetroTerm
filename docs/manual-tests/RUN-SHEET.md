@@ -2,8 +2,7 @@
 
 **Full path:** `docs\manual-tests\RUN-SHEET.md`
 **Updated:** 29 September 2026
-**This sheet holds outstanding work only.** What earlier sessions found is in
-`docs\manual-tests\FINDINGS-2026-08-20.md`.
+**This sheet holds outstanding work only.**
 **The cases themselves:** `docs\manual-tests\INDEX.md` and the M1–M8 documents
 beside it. This sheet says **what order, which machine, and who does what**.
 

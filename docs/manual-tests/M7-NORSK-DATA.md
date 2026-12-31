@@ -35,8 +35,7 @@ need a real host.
 **Machine cover:** `NorskDataGraphicsRenderingTests` and the rendered `nd-graphics-*.png` files
 cover the six modes that are built — the rectangle, drawing over text, hiding and clearing. Nothing
 can cover the other twenty-four, because nothing here knows what they do.
-The first pass, 20 August 2026 (Ronny + Claude), ran PED alone and produced a five-key work list;
-its capture is in `FINDINGS-2026-08-20.md`.
+The first pass, 20 August 2026 (Ronny + Claude), ran PED alone and produced a five-key work list.
 
 **THE SWEEP WAS RUN, 28 August 2026**, against D100 on `localhost:9010` as a TDV2200, reading
 `UNHANDLED` after each program rather than once at the end. Programs run, in order: `QED`,
