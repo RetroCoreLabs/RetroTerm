@@ -1,8 +1,10 @@
 # TDV 2215 Terminal Interrupt System Analysis & Debug Guide
 
+> **Not checked against the firmware.** This analysis was written from a disassembly and has not been verified; treat every address and behaviour here as unconfirmed. Known error: the TDV 2215 CPU is an **Intel 8085** (the Z80 part is only the SIO serial chip).
+
 ## Interrupt Service Routine Overview
 
-The TDV 2215 terminal uses a **Z80 processor** with **Interrupt Mode 1** and **NMI** support. The system implements 6 distinct interrupt sources with specific handlers and priorities.
+The TDV 2215 terminal uses an **Intel 8085** processor. Z80 terms such as Interrupt Mode 1 and NMI do not apply; the 8085 non-maskable input is TRAP. Which handler below serves which input is unchecked. The system implements 6 distinct interrupt sources with specific handlers and priorities.
 
 ---
 

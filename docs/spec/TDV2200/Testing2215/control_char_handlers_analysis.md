@@ -1,5 +1,7 @@
 # Control Character Handlers Complete Analysis
 
+> **Not checked against the firmware.** This analysis was written from a disassembly and has not been verified; treat every address and behaviour here as unconfirmed. Known error: the TDV 2215 CPU is an **Intel 8085** (the Z80 part is only the SIO serial chip).
+
 ## Control Character Dispatch Table Handlers (0x2421)
 
 ### **NULL Character Handler (0x29b3)**

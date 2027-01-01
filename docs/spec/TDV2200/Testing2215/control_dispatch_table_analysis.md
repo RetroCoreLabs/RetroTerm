@@ -1,5 +1,7 @@
 # Control Code Dispatch Table Analysis
 
+> **Not checked against the firmware.** This analysis was written from a disassembly and has not been verified; treat every address and behaviour here as unconfirmed. Known error: the TDV 2215 CPU is an **Intel 8085** (the Z80 part is only the SIO serial chip).
+
 ## Function Overview
 
 The `control_code_dispatch_table` function implements a **dual dispatch system** for processing control characters and high characters using jump tables.

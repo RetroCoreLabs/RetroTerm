@@ -1,5 +1,7 @@
 # TDV 2215: Intel 8253 Timer Integration with Z80SIO/2
 
+> **Not checked against the firmware.** This analysis was written from a disassembly and has not been verified; treat every address and behaviour here as unconfirmed. Known error: the TDV 2215 CPU is an **Intel 8085** (the Z80 part is only the SIO serial chip).
+
 ## Introduction
 
 This document describes the configuration and wiring of the Intel 8253 Programmable Interval Timer (PIT) in the Tandberg TDV 2215 terminal. Specifically, it explains how the 8253 interacts with the Zilog Z80SIO/2 (Serial Input/Output Controller) to generate the clock signals necessary for serial communication (baud rate generation).

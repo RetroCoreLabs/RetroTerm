@@ -1,8 +1,10 @@
 # TDV 2215 Terminal Emulator ROM Analysis
 
+> **Not checked against the firmware.** This analysis was written from a disassembly and has not been verified; treat every address and behaviour here as unconfirmed. Known error: the TDV 2215 CPU is an **Intel 8085** (the Z80 part is only the SIO serial chip).
+
 ## Executive Summary
 
-The TDV 2215 is a sophisticated Z80-based terminal emulator implementing VT100-like functionality with extensions. Based on Ghidra analysis, the firmware demonstrates a well-structured state machine for terminal emulation with comprehensive I/O handling, NVRAM configuration storage, and extensive character processing capabilities.
+The TDV 2215 is a sophisticated Intel 8085-based terminal emulator implementing VT100-like functionality with extensions. Based on Ghidra analysis, the firmware demonstrates a well-structured state machine for terminal emulation with comprehensive I/O handling, NVRAM configuration storage, and extensive character processing capabilities.
 
 ## System Architecture Overview
 
@@ -435,6 +437,6 @@ The terminal uses a dual-dispatch system for character processing:
 ---
 
 **Analysis completed using Ghidra decompilation of TDV 2215 ROM dump**  
-**Target Platform**: Z80-based terminal system  
+**Target Platform**: Intel 8085-based terminal system  
 **Firmware Version**: Revision Level 11, February 1983  
 **Manufacturer**: TANDBERG DATA A/S, Part no. 385604

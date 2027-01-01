@@ -1,5 +1,7 @@
 # TDV 2215 Extended Mode - Complete ESC and CSI Sequence Reference
 
+> **Not checked against the firmware.** This analysis was written from a disassembly and has not been verified; treat every address and behaviour here as unconfirmed. Known error: the TDV 2215 CPU is an **Intel 8085** (the Z80 part is only the SIO serial chip).
+
 ## Overview
 
 When the TDV 2215 Extended Control switch (4.2.12) is ON, the terminal supports a comprehensive set of escape sequences beyond the basic TDV 2115 compatibility mode. These sequences follow ECMA-6, ECMA-35, and ECMA-48 standards where applicable, with TDV 2215-specific extensions.
