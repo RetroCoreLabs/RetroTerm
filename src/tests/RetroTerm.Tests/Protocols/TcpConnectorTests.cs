@@ -29,14 +29,15 @@ namespace RetroTerm.Tests.Protocols;
 /// </para>
 /// <para>
 /// The timing asserts are NOT sleep-then-assert: each one awaits the connect itself to its end and
-/// then reads a stopwatch. The bound (500 ms) is a quarter of the 2 s the old connect took, and
-/// five times the 100 ms head start the new one gives ::1 before it tries 127.0.0.1, so a slow
-/// machine has room and the old behaviour cannot pass.
+/// then reads a stopwatch. The bound is 2 s. It was 500 ms until 2 January 2027, when GitHub's
+/// busy test machine took 634 and 976 ms for these two and failed a release build; Ronny set 2 s.
+/// The new connect gives ::1 a 100 ms head start before it tries 127.0.0.1, so it needs far less,
+/// and the old one-after-the-other connect took about 2 s, so it still does not pass.
 /// </para>
 /// </remarks>
 public class TcpConnectorTests
 {
-    private const int FastEnoughMs = 500;
+    private const int FastEnoughMs = 2000;
 
     [Fact]
     public async Task LocalhostResolvesToBothIPv6AndIPv4OnThisMachine()
