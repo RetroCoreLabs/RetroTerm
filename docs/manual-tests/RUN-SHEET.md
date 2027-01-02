@@ -30,7 +30,7 @@ fortnight came from "that looks wrong" rather than from an assertion.
 **Before a sitting, the check goes green.** `dotnet test src\RetroTerm.slnx --filter "Category=Preflight"`
 fails when a picture a case names is missing or empty, when an open session below does not say
 `to <machine> as <terminal>` in its heading and carry a `**Build:**` line naming the published exe
-(its product version, such as `1.10.26.12+74d0ea14...`), or when `src\publish\RetroTerm.exe` was
+(its product version, such as `1.10.26.12+74d0ea14...`), or when `src\publish\RetroTerm.Desktop.exe` was
 built from older code than the checkout. Publish first, write the build line, then run it.
 
 **Recording goes on FIRST.** `terminal_logstart` for the transcript, `terminal_tracestart` for the

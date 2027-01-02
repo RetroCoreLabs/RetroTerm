@@ -47,9 +47,15 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <!-- The program is RetroTerm.exe (Ronny, 23 November 2026), not RetroTerm.Desktop.exe as the
-         project name would give it. The avares:// resource addresses follow this name. -->
-    <AssemblyName>RetroTerm</AssemblyName>
+    <!-- The file is RetroTerm.Desktop(.exe), by the naming rule of 1 January 2027 (repo-standards
+         NAMING.md, "Project and executable names"; UI-STYLE-GUIDE.md section 19): the window
+         program is <Product>.Desktop, and the bare lowercase name is kept for a command-line
+         program. From 23 November 2026 until then it was RetroTerm.exe. Everything a person sees
+         still says RetroTerm: Product (Directory.Build.props) and AssemblyTitle are the texts
+         Windows shows for the exe (Task Manager, the taskbar's menu, the file's Details page).
+         The avares:// resource addresses and app.manifest follow the assembly name. -->
+    <AssemblyName>RetroTerm.Desktop</AssemblyName>
+    <AssemblyTitle>RetroTerm</AssemblyTitle>
   </PropertyGroup>
 
   <Target Name="DropPackageSymbolsFromPublish" AfterTargets="ComputeResolvedFilesToPublishList">

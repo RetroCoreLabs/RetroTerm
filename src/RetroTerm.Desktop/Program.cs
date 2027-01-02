@@ -66,7 +66,7 @@ class Program
                             $"Type: {ex.GetType().Name}\n\n" +
                             $"Details logged to:\n{errorLog}\n\n" +
                             $"If native DLLs are missing (libSkiaSharp.dll, libHarfBuzzSharp.dll, av_libglesv2.dll),\n" +
-                            $"make sure they are in the same folder as RetroTerm.exe";
+                            $"make sure they are in the same folder as RetroTerm.Desktop.exe";
 
                 // Use Avalonia's cross-platform dialog system
                 ShowErrorDialog(message);
@@ -163,7 +163,7 @@ class Program
         => AppBuilder.Configure<App>()
             .UsePlatformDetect()
             // Linux only (ignored elsewhere): the window class the desktop matches against
-            // retroterm.desktop's StartupWMClass to pick the menu icon for the taskbar and dock.
+            // the menu entry's StartupWMClass (io.github.retrocorelabs.retroterm.desktop) to pick the menu icon for the taskbar and dock.
             .With(new X11PlatformOptions { WmClass = "retroterm" })
             .WithInterFont()
             .LogToTrace();

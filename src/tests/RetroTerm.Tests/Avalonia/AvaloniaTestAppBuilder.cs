@@ -120,13 +120,14 @@ public class TestApp : Application
         // The dock's styles, in App.axaml's place: after Fluent, before RetroTerm's own. Loaded
         // before any control is attached, or a docked tool draws nothing and its test proves nothing.
         Styles.Add(new global::Dock.Avalonia.Themes.Fluent.DockFluentTheme());
-        // Load the app assembly (RetroTerm.dll) before anything asks for an avares://RetroTerm/
+        // Load the app assembly (RetroTerm.Desktop.dll) before anything asks for an avares://RetroTerm.Desktop/
         // address. In the real app it is the program itself, so it is always loaded; in a test
         // run it is only loaded once some test has touched one of its types. Measured
         // 23 November 2026, after the assembly was renamed from RetroTerm.Desktop to RetroTerm:
         // run on their own, the WindowIcon and HostFiles tests failed with "No precompiled XAML
         // found for avares://RetroTerm/Styles/FluentTheme.axaml", and passed with this line. Why
-        // the old name was found without it is not known.
+        // the old name was found without it is not known. Since 1 January 2027 the assembly is
+        // RetroTerm.Desktop again (the naming rule), and the line stays: it costs nothing.
         System.GC.KeepAlive(typeof(RetroTerm.Desktop.App).Assembly);
         // RetroFrame's shared styles, between Fluent and RetroTerm's own, as in App.axaml.
         Styles.Add(new StyleInclude(new System.Uri("avares://RetroFrame.Avalonia/Styles/"))
@@ -139,13 +140,13 @@ public class TestApp : Application
         // fkey, the dialog footer - was invisible to every headless test: a button carrying
         // one of them rendered as a stock grey Fluent button and nothing went red. Found when a
         // test asserting the Close RetroTerm dialog's Close All button is red read back grey.
-        Styles.Add(new StyleInclude(new System.Uri("avares://RetroTerm/Styles/"))
+        Styles.Add(new StyleInclude(new System.Uri("avares://RetroTerm.Desktop/Styles/"))
         {
-            Source = new System.Uri("avares://RetroTerm/Styles/FluentTheme.axaml")
+            Source = new System.Uri("avares://RetroTerm.Desktop/Styles/FluentTheme.axaml")
         });
-        Styles.Add(new StyleInclude(new System.Uri("avares://RetroTerm/Styles/"))
+        Styles.Add(new StyleInclude(new System.Uri("avares://RetroTerm.Desktop/Styles/"))
         {
-            Source = new System.Uri("avares://RetroTerm/Styles/DarkTheme.axaml")
+            Source = new System.Uri("avares://RetroTerm.Desktop/Styles/DarkTheme.axaml")
         });
     }
 

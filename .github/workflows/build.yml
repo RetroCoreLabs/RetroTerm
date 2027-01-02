@@ -30,14 +30,16 @@
 #
 # What each platform gets, since 30 September 2026 (before that all four were bare binaries, and
 # macOS and Linux showed no icon anywhere):
-#   Windows  RetroTerm-win-x64.zip holding a RetroTerm-win-x64 folder - RetroTerm.exe (the icon is
+#   Windows  RetroTerm-win-x64.zip holding a RetroTerm-win-x64 folder - RetroTerm.Desktop.exe (the icon is
 #            compiled into it) and the three distribution files below.
 #   macOS    RetroTerm-osx-*.zip holding RetroTerm.app - Info.plist from src/packaging/macos/ and an
 #            .icns rendered from src/assets/RetroTerm.svg. Signed ad hoc, not notarised: Gatekeeper
 #            refuses a downloaded copy until the quarantine attribute is removed; the release
 #            notes say so.
-#   Linux    RetroTerm-linux-x64.tar.gz - the program, retroterm.desktop, the icon at the hicolor
+#   Linux    RetroTerm-linux-x64.tar.gz - the program, the menu entry io.github.retrocorelabs.retroterm.desktop, the icon at the hicolor
 #            sizes rendered from the same SVG, and install.sh from src/packaging/linux/.
+# The window program's file is RetroTerm.Desktop (naming rule of 1 January 2027, repo-standards
+# NAMING.md and UI-STYLE-GUIDE.md section 19); everything a person sees still says RetroTerm.
 # The SVG is the one source for every icon size on macOS and Linux.
 #
 # Every platform's download also carries the three files docs/DISTRIBUTION-README.md describes
@@ -103,19 +105,19 @@ jobs:
           # asset is the one file each runner hands to the release job.
           - os: windows-latest
             rid: win-x64
-            binary: RetroTerm.exe
+            binary: RetroTerm.Desktop.exe
             asset: RetroTerm-win-x64.zip
           - os: ubuntu-latest
             rid: linux-x64
-            binary: RetroTerm
+            binary: RetroTerm.Desktop
             asset: RetroTerm-linux-x64.tar.gz
           - os: macos-15-intel
             rid: osx-x64
-            binary: RetroTerm
+            binary: RetroTerm.Desktop
             asset: RetroTerm-osx-x64.zip
           - os: macos-latest
             rid: osx-arm64
-            binary: RetroTerm
+            binary: RetroTerm.Desktop
             asset: RetroTerm-osx-arm64.zip
     runs-on: ${{ matrix.os }}
     steps:
@@ -155,9 +157,9 @@ jobs:
           cd out/${{ matrix.rid }}
           ls -la
           if [ "${{ matrix.rid }}" = "win-x64" ]; then
-            mv RetroTerm.exe RetroTerm-${{ matrix.rid }}.exe
+            mv ${{ matrix.binary }} RetroTerm-${{ matrix.rid }}.exe
           else
-            mv RetroTerm RetroTerm-${{ matrix.rid }}
+            mv ${{ matrix.binary }} RetroTerm-${{ matrix.rid }}
             chmod +x RetroTerm-${{ matrix.rid }}
           fi
 
@@ -173,7 +175,7 @@ jobs:
           ls -la out/dist
 
       # Windows ships the exe in a zip with the distribution files: its icon is compiled into it
-      # from RetroTerm.ico. Inside the zip it is RetroTerm.exe again, the name the README uses.
+      # from RetroTerm.ico. Inside the zip it is RetroTerm.Desktop.exe again, the name the README uses.
       # ZipFile.CreateFromDirectory takes every file, .mcp.json included.
       - name: Windows - build the zip
         if: runner.os == 'Windows'
@@ -182,7 +184,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $pkg = 'out/pkg/RetroTerm-win-x64'
           New-Item -ItemType Directory -Force $pkg | Out-Null
-          Copy-Item out/win-x64/RetroTerm-win-x64.exe "$pkg/RetroTerm.exe"
+          Copy-Item out/win-x64/RetroTerm-win-x64.exe "$pkg/RetroTerm.Desktop.exe"
           Copy-Item out/dist/* $pkg -Force
           Copy-Item out/dist/.mcp.json $pkg -Force
           Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -201,8 +203,8 @@ jobs:
           version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/Directory.Build.props | head -1)
           app=out/pkg/RetroTerm.app
           mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-          cp out/${{ matrix.rid }}/RetroTerm-${{ matrix.rid }} "$app/Contents/MacOS/RetroTerm"
-          chmod +x "$app/Contents/MacOS/RetroTerm"
+          cp out/${{ matrix.rid }}/RetroTerm-${{ matrix.rid }} "$app/Contents/MacOS/RetroTerm.Desktop"
+          chmod +x "$app/Contents/MacOS/RetroTerm.Desktop"
           sed "s/__VERSION__/$version/g" src/packaging/macos/Info.plist > "$app/Contents/Info.plist"
           plutil -lint "$app/Contents/Info.plist"
           # The icon is a committed file, drawn once from src/assets/RetroTerm.svg (16 to 1024
@@ -232,10 +234,10 @@ jobs:
           set -e
           pkg=out/pkg/RetroTerm-linux-x64
           mkdir -p "$pkg"
-          cp out/linux-x64/RetroTerm-linux-x64 "$pkg/RetroTerm"
-          cp src/packaging/linux/retroterm.desktop src/packaging/linux/install.sh "$pkg/"
+          cp out/linux-x64/RetroTerm-linux-x64 "$pkg/RetroTerm.Desktop"
+          cp src/packaging/linux/io.github.retrocorelabs.retroterm.desktop src/packaging/linux/install.sh "$pkg/"
           cp out/dist/README.md out/dist/.mcp.json out/dist/add-mcp-to-claude-code.ps1 "$pkg/"
-          chmod +x "$pkg/RetroTerm" "$pkg/install.sh"
+          chmod +x "$pkg/RetroTerm.Desktop" "$pkg/install.sh"
           # The icon sizes are committed files in src/packaging/linux/icons, drawn once from
           # src/assets/RetroTerm.svg: icons are ready-made files, never drawn in the build.
           cp -r src/packaging/linux/icons "$pkg/icons"
@@ -285,9 +287,9 @@ jobs:
             --title "RetroTerm ${{ github.ref_name }}" \
             --notes "Self-contained builds, no .NET runtime needed.
 
-          - RetroTerm-win-x64.zip: Windows x64. Unzip it and run RetroTerm.exe; it is a single self-contained exe.
+          - RetroTerm-win-x64.zip: Windows x64. Unzip it and run RetroTerm.Desktop.exe; it is a single self-contained exe.
           - RetroTerm-osx-arm64.zip (Apple silicon) and RetroTerm-osx-x64.zip (Intel): unzip to get RetroTerm.app and drag it into Applications. It is not notarised, so the first time run: xattr -dr com.apple.quarantine /Applications/RetroTerm.app
-          - RetroTerm-linux-x64.tar.gz: Linux x64. tar -xzf RetroTerm-linux-x64.tar.gz && cd RetroTerm-linux-x64 && ./install.sh puts RetroTerm in the application menu with its icon (under ~/.local/share, no root). ./RetroTerm also runs it straight from the folder.
+          - RetroTerm-linux-x64.tar.gz: Linux x64. tar -xzf RetroTerm-linux-x64.tar.gz && cd RetroTerm-linux-x64 && ./install.sh puts RetroTerm in the application menu with its icon (under ~/.local/share, no root). ./RetroTerm.Desktop also runs it straight from the folder.
 
           Every build hosts the MCP server on http://127.0.0.1:5715/mcp. Each download carries README.md, .mcp.json (a Claude Code project configuration for that server) and add-mcp-to-claude-code.ps1." \
             artifacts/RetroTerm-win-x64/RetroTerm-win-x64.zip \

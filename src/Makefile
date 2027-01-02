@@ -18,14 +18,17 @@
 #
 # WHAT GETS INSTALLED (PREFIX is ~/.local, or /usr/local when run as root; override it with
 # `make install PREFIX=/some/where`; DESTDIR is honoured for packaging)
-#   $(PREFIX)/lib/retroterm/RetroTerm                    the program
+#   $(PREFIX)/lib/retroterm/RetroTerm.Desktop            the program
 #   $(PREFIX)/bin/retroterm                              command on your PATH, runs the program
-#   $(PREFIX)/share/applications/retroterm.desktop       the application-menu entry
+#   $(PREFIX)/share/applications/io.github.retrocorelabs.retroterm.desktop   the application-menu entry
 #   $(PREFIX)/share/icons/hicolor/{scalable,512x512}/apps/retroterm.{svg,png}   the icon
 #
 # The desktop app is a self-contained .NET publish. The menu entry sets StartupWMClass to
 # "retroterm", which is the window class Program.cs gives the window; the desktop uses that
 # match to show the icon on the taskbar or dock, so the two must stay in step.
+# The entry is named after the program's id, not retroterm.desktop: by the naming rule of
+# 1 January 2027 the program file is RetroTerm.Desktop, and on a disk that ignores case the two
+# names are one file. install and uninstall also remove an entry left by an install made before.
 
 # Not root: install into the home folder, so a plain `make install` just works.
 # Root (sudo make install): install system-wide, and only copy what `make` already built -
@@ -44,7 +47,8 @@ CONFIG      ?= Release
 RID         ?= linux-x64
 PROJECT     := RetroTerm.Desktop/RetroTerm.Desktop.csproj
 PUBLISH_DIR := RetroTerm.Desktop/bin/$(CONFIG)/net11.0/$(RID)/publish
-APP_BIN     := RetroTerm
+APP_BIN     := RetroTerm.Desktop
+MENU_ENTRY  := io.github.retrocorelabs.retroterm.desktop
 
 DOTNET      ?= dotnet
 INSTALL     ?= install
@@ -76,7 +80,8 @@ install: $(INSTALL_DEP)
 	printf '#!/bin/sh\nexec "%s/%s" "$$@"\n' "$(APPDIR)" "$(APP_BIN)" > "$(DESTDIR)$(BINDIR)/retroterm"
 	chmod +x "$(DESTDIR)$(BINDIR)/retroterm"
 	$(INSTALL) -d "$(DESTDIR)$(DATADIR)/applications"
-	sed 's|^Exec=.*|Exec=$(BINDIR)/retroterm|' packaging/linux/retroterm.desktop > "$(DESTDIR)$(DATADIR)/applications/retroterm.desktop"
+	rm -f "$(DESTDIR)$(DATADIR)/applications/retroterm.desktop" "$(DESTDIR)$(APPDIR)/RetroTerm"
+	sed 's|^Exec=.*|Exec=$(BINDIR)/retroterm|' packaging/linux/$(MENU_ENTRY) > "$(DESTDIR)$(DATADIR)/applications/$(MENU_ENTRY)"
 	$(INSTALL) -d "$(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps" "$(DESTDIR)$(DATADIR)/icons/hicolor/512x512/apps"
 	$(INSTALL) -m 644 assets/RetroTerm.svg "$(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/retroterm.svg"
 	$(INSTALL) -m 644 assets/RetroTerm-512.png "$(DESTDIR)$(DATADIR)/icons/hicolor/512x512/apps/retroterm.png"
@@ -87,7 +92,7 @@ install: $(INSTALL_DEP)
 uninstall:
 	rm -f  "$(DESTDIR)$(BINDIR)/retroterm"
 	rm -rf "$(DESTDIR)$(APPDIR)"
-	rm -f  "$(DESTDIR)$(DATADIR)/applications/retroterm.desktop"
+	rm -f  "$(DESTDIR)$(DATADIR)/applications/$(MENU_ENTRY)" "$(DESTDIR)$(DATADIR)/applications/retroterm.desktop"
 	rm -f  "$(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/retroterm.svg" "$(DESTDIR)$(DATADIR)/icons/hicolor/512x512/apps/retroterm.png"
 
 clean:

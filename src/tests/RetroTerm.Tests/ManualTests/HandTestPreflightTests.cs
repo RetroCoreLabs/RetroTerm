@@ -18,7 +18,7 @@ namespace RetroTerm.Tests.ManualTests;
 /// <summary>
 /// The check run BEFORE Claude asks Ronny to test anything by hand (docs\manual-tests). It fails
 /// when a picture a case names is missing, empty or not a picture, when an open session of the run sheet does not
-/// name its terminal, machine and build, or when the published RetroTerm.exe was built from older
+/// name its terminal, machine and build, or when the published RetroTerm.Desktop.exe was built from older
 /// code than the checkout.
 /// </summary>
 /// <remarks>
@@ -141,7 +141,7 @@ public class HandTestPreflightTests
         // committed or not.
         string changed = Git(root, "diff --name-only " + commit + " -- src");
         Assert.True(changed.Length == 0,
-            "src\\publish\\RetroTerm.exe (" + build + ") is older than the code; publish before a hand test. Changed since:\n"
+            "src\\publish\\RetroTerm.Desktop.exe (" + build + ") is older than the code; publish before a hand test. Changed since:\n"
             + changed);
     }
 
@@ -195,7 +195,7 @@ public class HandTestPreflightTests
     // The published exe's product version, such as 1.10.26.12+74d0ea1402ad... (version + commit).
     private static string PublishedBuild(string root)
     {
-        string exe = Path.Combine(root, "src", "publish", "RetroTerm.exe");
+        string exe = Path.Combine(root, "src", "publish", "RetroTerm.Desktop.exe");
         Assert.True(File.Exists(exe), "nothing published: " + exe + " is missing; run src\\tools\\build-release.bat");
         return FileVersionInfo.GetVersionInfo(exe).ProductVersion ?? "";
     }

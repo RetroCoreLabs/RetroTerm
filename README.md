@@ -145,7 +145,7 @@ dependency, not preference, so each one reuses what the ones above it forced int
   `terminal_build`, `terminal_run_script`, `terminal_scripts`) and one `terminal_<name>` tool for
   each of the 48 script commands. Every tool is listed with its arguments in
   [section 1.2](docs/MCP-AND-SCRIPTING.md#12-the-tools).
-- **The program**: the published exe is `RetroTerm.exe`; `src\tools\build-release.bat` writes it
+- **The program**: the published exe is `RetroTerm.Desktop.exe`; `src\tools\build-release.bat` writes it
   to `src\publish\`.
 
 ## Status

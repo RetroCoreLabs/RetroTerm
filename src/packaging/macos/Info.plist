@@ -3,7 +3,8 @@
 <!-- The Info.plist of RetroTerm.app. The release workflow copies it into
      RetroTerm.app/Contents/ and replaces __VERSION__ with the version from Directory.Build.props.
 
-     CFBundleExecutable is the file in Contents/MacOS/ that macOS starts, and CFBundleIconFile is
+     CFBundleExecutable is the file in Contents/MacOS/ that macOS starts (RetroTerm.Desktop, the
+     window program's file by the naming rule; the name shown is CFBundleName), and CFBundleIconFile is
      RetroTerm.icns in Contents/Resources/, which the workflow builds from assets/RetroTerm-1024.png.
      Without the bundle and this file a macOS executable has no icon at all: Finder and the Dock
      only read an icon out of a .app.
@@ -19,7 +20,7 @@
     <key>CFBundleIdentifier</key>
     <string>io.github.retrocorelabs.retroterm</string>
     <key>CFBundleExecutable</key>
-    <string>RetroTerm</string>
+    <string>RetroTerm.Desktop</string>
     <key>CFBundleIconFile</key>
     <string>RetroTerm.icns</string>
     <key>CFBundlePackageType</key>
