@@ -2,6 +2,9 @@
 bin/
 obj/
 out/
+# The GitHub workflow checks RetroFrame out here to pack it (build.yml). It is not part of
+# this repository; unignored, git status saw it and every GitHub build said "uncommitted changes".
+/retroframe/
 *.user
 *.suo
 *.cache

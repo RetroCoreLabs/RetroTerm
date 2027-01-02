@@ -145,6 +145,15 @@ jobs:
         env:
           RETROCORE_NUGET_USER: ${{ github.actor }}
           RETROCORE_NUGET_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # The build stamps "uncommitted changes" into the program when git status prints anything
+      # (src/Directory.Build.props). Until 2 January 2027 the RetroFrame checkout above was not
+      # ignored, so every download carried that label. A release is built from a clean checkout
+      # or not at all.
+      - name: The checkout is clean
+        shell: bash
+        run: |
+          status=$(git status --porcelain)
+          if [ -n "$status" ]; then echo "$status"; echo "the checkout is not clean; the program would say 'uncommitted changes'"; exit 1; fi
       - run: dotnet publish src/RetroTerm.Desktop/RetroTerm.Desktop.csproj -c Release -r ${{ matrix.rid }} -o out/${{ matrix.rid }} -nodeReuse:false
         env:
           RETROCORE_NUGET_USER: ${{ github.actor }}

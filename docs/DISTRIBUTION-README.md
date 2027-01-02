@@ -21,12 +21,12 @@ beside the Windows build, `RetroTerm-win-x64.zip`. Every one of them carries thi
 - `RetroTerm-linux-x64.tar.gz` unpacks to a `RetroTerm-linux-x64` folder holding the program,
   a menu entry, the icon and `install.sh`. `./install.sh` puts all three under
   `~/.local/share` so RetroTerm appears in the application menu with its icon; no root needed,
-  and `./install.sh --uninstall` takes it out again. `./RetroTerm` runs it without installing.
+  and `./install.sh --uninstall` takes it out again. `./RetroTerm.Desktop` runs it without installing.
 
-They are built and unit-tested on those systems but nobody has yet watched them draw a screen
-there. Everything below about settings and MCP applies to them the same way, with
-`~/.config/RetroTerm` in place of `%APPDATA%\RetroTerm` - not verified on a real Linux or macOS
-machine.
+On Linux the program draws its window, connects over telnet and logs in to a SINTRAN III host as
+a TDV 2200. It keeps its settings in `~/RetroTerm` where Windows uses `%APPDATA%\RetroTerm`, and
+serves MCP on the same port. The macOS builds are built and unit-tested but have not yet been seen
+running on a Mac.
 
 ## What is in this folder
 
