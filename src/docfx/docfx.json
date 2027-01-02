@@ -67,6 +67,7 @@
           "docs/TDV-MODES-AND-REPORTS-FROM-THE-MANUALS.md",
           "docs/TEKTRONIX-NOTES.md",
           "docs/TOUR.md",
+          "docs/building.md",
           "docs/spec/DEC_VT_Validation.md",
           "docs/spec/ECMA/ECMA-48_5th_edition_june_1991.md",
           "docs/spec/IBM3270/3270-DATA-STREAM.md",
@@ -131,7 +132,9 @@
           "docs/spec/TDV2215/TDV2215-vs.md",
           "docs/spec/TDV2215/TDV2215.md",
           "docs/spec/Technovision/TECHNOVISION-CAD-WORKSTATIONS.md",
-          "docs/spec/Tektronix/nd-graphic-terminal-analysis.md"
+          "docs/spec/Tektronix/nd-graphic-terminal-analysis.md",
+          "docs/terminals.md",
+          "docs/user-guide.md"
         ],
         "src": "../..",
         "dest": ""
